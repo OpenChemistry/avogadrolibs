@@ -12,6 +12,8 @@
 #include <avogadro/core/molecule.h>
 #include <avogadro/core/vector.h>
 
+#include <Eigen/Eigenvalues>
+
 #include <avogadro/quantumio/molden.h>
 
 #include <cmath>
@@ -1036,4 +1038,58 @@ TEST(MoldenTest, tabSeparatedColumns)
   EXPECT_NEAR(moMatrix(1, 0), 0.25, 1e-9);
   ASSERT_EQ(basis->moEnergy().size(), 1u);
   EXPECT_NEAR(basis->moEnergy()[0], -0.5 * 27.211386, 1e-4);
+}
+
+// Number of eigenvalues above a threshold of a symmetric positive
+// semidefinite matrix (the rank, here).
+static int positiveRank(const Avogadro::MatrixX& matrix)
+{
+  Eigen::SelfAdjointEigenSolver<Avogadro::MatrixX> solver(matrix);
+  int rank = 0;
+  for (Eigen::Index i = 0; i < solver.eigenvalues().size(); ++i)
+    if (solver.eigenvalues()(i) > 1.0e-6)
+      ++rank;
+  return rank;
+}
+
+// Open-shell electron counts. no2.molden (NO2 doublet from ORCA) lists 42 alpha
+// orbitals ("Spin= Alpha") followed by 42 beta ones ("Spin=Beta"). Twelve of
+// the alpha orbitals have "Occup= 1.000000" (the last at line 583) and eleven
+// of the beta ones do (the last at line 2469): 12 + 11 = 23 electrons.
+TEST(MoldenTest, unrestrictedElectronCounts)
+{
+  MoldenFile format;
+  Molecule molecule;
+  ASSERT_TRUE(
+    format.readFile(AVOGADRO_DATA "/data/molden/no2.molden", molecule))
+    << format.error();
+
+  auto* basis = dynamic_cast<GaussianSet*>(molecule.basisSet());
+  ASSERT_NE(basis, nullptr);
+  EXPECT_EQ(basis->scfType(), Avogadro::Core::Uhf);
+
+  EXPECT_EQ(basis->electronCount(BasisSet::Alpha), 12u);
+  EXPECT_EQ(basis->electronCount(BasisSet::Beta), 11u);
+  EXPECT_EQ(basis->molecularOrbitalCount(BasisSet::Alpha), 42u);
+  EXPECT_EQ(basis->molecularOrbitalCount(BasisSet::Beta), 42u);
+
+  // MO numbers count from one
+  EXPECT_EQ(basis->homo(BasisSet::Alpha), 12u);
+  EXPECT_EQ(basis->lumo(BasisSet::Alpha), 13u);
+  EXPECT_EQ(basis->homo(BasisSet::Beta), 11u);
+  EXPECT_EQ(basis->lumo(BasisSet::Beta), 12u);
+
+  // The alpha and beta densities, (P + Ps) / 2 and (P - Ps) / 2, are built
+  // from the occupied orbitals only, which are linearly independent, so their
+  // ranks are the numbers of electrons of each spin.
+  ASSERT_TRUE(basis->generateDensityMatrix());
+  ASSERT_TRUE(basis->generateSpinDensityMatrix());
+  const Avogadro::MatrixX& density = basis->densityMatrix();
+  const Avogadro::MatrixX& spin = basis->spinDensityMatrix();
+  ASSERT_EQ(density.rows(), basis->moMatrix(BasisSet::Alpha).rows());
+  ASSERT_EQ(spin.rows(), density.rows());
+  const Avogadro::MatrixX alphaDensity = 0.5 * (density + spin);
+  const Avogadro::MatrixX betaDensity = 0.5 * (density - spin);
+  EXPECT_EQ(positiveRank(alphaDensity), 12);
+  EXPECT_EQ(positiveRank(betaDensity), 11);
 }
