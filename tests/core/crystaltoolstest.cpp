@@ -391,3 +391,115 @@ TEST(CrystalToolsTest, buildSupercellWithoutOccupancyStoresNone)
   ASSERT_TRUE(CrystalTools::buildSupercell(mol, 2, 1, 1));
   EXPECT_TRUE(mol.occupancies().empty());
 }
+
+namespace {
+
+// A molecule with no atoms and a cell built from lengths and angles (degrees).
+Molecule cellFromParameters(Real a, Real b, Real c, Real alphaDeg, Real betaDeg,
+                            Real gammaDeg)
+{
+  const Real toRad = static_cast<Real>(M_PI / 180.0);
+  Molecule mol;
+  auto* cell = new UnitCell;
+  cell->setCellParameters(a, b, c, alphaDeg * toRad, betaDeg * toRad,
+                          gammaDeg * toRad);
+  mol.setUnitCell(cell);
+  return mol;
+}
+
+} // namespace
+
+TEST(CrystalToolsTest, isNiggliReducedTypeIIAllNegative)
+{
+  // a < b < c, alpha = beta = gamma = 100 deg: xi, eta, zeta all negative
+  // (type II). xi = 2bc cos(alpha) < 0 etc. Reduced.
+  Molecule mol = cellFromParameters(5.0, 6.0, 7.0, 100.0, 100.0, 100.0);
+  EXPECT_TRUE(CrystalTools::isNiggliReduced(mol));
+}
+
+TEST(CrystalToolsTest, isNiggliReducedRejectsMixedSigns)
+{
+  // a=5, b=6, c=7 (A < B < C). alpha = 80: xi = 2*6*7*cos(80) = +14.6;
+  // beta = 100: eta = 2*5*7*cos(100) = -12.2; gamma = 90: zeta = 0.
+  // Mixed signs are neither type I (all > 0) nor type II (all <= 0), so the
+  // cell is not reduced. The old check only looked at zeta and accepted it.
+  Molecule mixed = cellFromParameters(5.0, 6.0, 7.0, 80.0, 100.0, 90.0);
+  EXPECT_FALSE(CrystalTools::isNiggliReduced(mixed));
+
+  // xi < 0, eta > 0, zeta <= 0: alpha = 100, beta = 80, gamma = 90.
+  Molecule mixed2 = cellFromParameters(5.0, 6.0, 7.0, 100.0, 80.0, 90.0);
+  EXPECT_FALSE(CrystalTools::isNiggliReduced(mixed2));
+
+  // xi < 0, eta < 0, zeta > 0 is rejected too (gamma = 80).
+  Molecule mixed3 = cellFromParameters(5.0, 6.0, 7.0, 100.0, 100.0, 80.0);
+  EXPECT_FALSE(CrystalTools::isNiggliReduced(mixed3));
+}
+
+TEST(CrystalToolsTest, isNiggliReducedTypeIAndOrthogonal)
+{
+  // All three angles acute (all positive, type I) and all 90 deg (all zero).
+  Molecule acute = cellFromParameters(5.0, 6.0, 7.0, 80.0, 80.0, 80.0);
+  EXPECT_TRUE(CrystalTools::isNiggliReduced(acute));
+  Molecule ortho = cellFromParameters(5.0, 6.0, 7.0, 90.0, 90.0, 90.0);
+  EXPECT_TRUE(CrystalTools::isNiggliReduced(ortho));
+}
+
+TEST(CrystalToolsTest, niggliReduceOutputIsReduced)
+{
+  // A deliberately skewed cell: c has a large component along a and b.
+  Molecule mol;
+  mol.setUnitCell(new UnitCell(Vector3(5.0, 0.0, 0.0), Vector3(1.0, 6.0, 0.0),
+                               Vector3(11.0, 13.0, 7.0)));
+  EXPECT_FALSE(CrystalTools::isNiggliReduced(mol));
+  const Real volume = mol.unitCell()->volume();
+  EXPECT_TRUE(CrystalTools::niggliReduce(mol));
+  EXPECT_TRUE(CrystalTools::isNiggliReduced(mol));
+  EXPECT_NEAR(mol.unitCell()->volume(), volume, 1e-6);
+}
+
+TEST(CrystalToolsTest, setCellMatrixFailureLeavesAtomsAlone)
+{
+  Molecule mol = cubicCell();
+  const Vector3 before = mol.atomPosition3d(1);
+  const Matrix3 cellBefore = mol.unitCell()->cellMatrix();
+
+  Matrix3 singular = Matrix3::Zero();
+  singular.col(0) = Vector3(1.0, 0.0, 0.0);
+  singular.col(1) = Vector3(2.0, 0.0, 0.0); // parallel to column 0
+  singular.col(2) = Vector3(0.0, 0.0, 1.0);
+
+  EXPECT_FALSE(
+    CrystalTools::setCellMatrix(mol, singular, CrystalTools::TransformAtoms));
+  EXPECT_EQ(mol.atomPosition3d(1), before);
+  EXPECT_EQ(mol.unitCell()->cellMatrix(), cellBefore);
+}
+
+TEST(CrystalToolsTest, setCellMatrixTransformsAtoms)
+{
+  Molecule mol = cubicCell();
+  Matrix3 doubled = mol.unitCell()->cellMatrix() * 2.0;
+  EXPECT_TRUE(
+    CrystalTools::setCellMatrix(mol, doubled, CrystalTools::TransformAtoms));
+  EXPECT_NEAR(mol.atomPosition3d(1).x(), 5.0, 1e-9);
+  EXPECT_NEAR(mol.unitCell()->a(), 10.0, 1e-9);
+}
+
+TEST(CrystalToolsTest, setVolumeRejectsNonPositive)
+{
+  Molecule mol = cubicCell();
+  const Vector3 before = mol.atomPosition3d(1);
+  const Real volume = mol.unitCell()->volume();
+
+  EXPECT_FALSE(CrystalTools::setVolume(mol, 0.0, CrystalTools::TransformAtoms));
+  EXPECT_FALSE(
+    CrystalTools::setVolume(mol, -10.0, CrystalTools::TransformAtoms));
+  EXPECT_FALSE(CrystalTools::setVolume(
+    mol, std::numeric_limits<Real>::quiet_NaN(), CrystalTools::TransformAtoms));
+  EXPECT_EQ(mol.atomPosition3d(1), before);
+  EXPECT_NEAR(mol.unitCell()->volume(), volume, 1e-9);
+
+  EXPECT_TRUE(
+    CrystalTools::setVolume(mol, 8.0 * volume, CrystalTools::TransformAtoms));
+  EXPECT_NEAR(mol.unitCell()->volume(), 8.0 * volume, 1e-6);
+  EXPECT_NEAR(mol.atomPosition3d(1).x(), 5.0, 1e-9);
+}

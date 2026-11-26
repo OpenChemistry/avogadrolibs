@@ -140,8 +140,15 @@ bool CrystalTools::setVolume(Molecule& molecule, Real newVolume, Options opts)
 
   const UnitCell& cell = *molecule.unitCell();
 
+  // Reject non-positive (or NaN) volumes: they have no real scale factor.
+  const Real oldVolume = cell.volume();
+  if (!(newVolume > static_cast<Real>(0)) ||
+      !(oldVolume > static_cast<Real>(0))) {
+    return false;
+  }
+
   const Real scaleFactor =
-    std::pow(newVolume / cell.volume(), static_cast<Real>(1.0 / 3.0));
+    std::pow(newVolume / oldVolume, static_cast<Real>(1.0 / 3.0));
 
   const Matrix3 newMatrix(cell.cellMatrix() * scaleFactor);
 
@@ -512,9 +519,16 @@ bool CrystalTools::isNiggliReduced(const Molecule& molecule)
   if (!(fuzzyGreaterThan(xi, static_cast<Real>(0.0), tol) &&
         fuzzyGreaterThan(eta, static_cast<Real>(0.0), tol) &&
         fuzzyGreaterThan(zeta, static_cast<Real>(0.0), tol)) &&
-      !(fuzzyLessThanEq(zeta, static_cast<Real>(0.0), tol) &&
-        fuzzyLessThanEq(zeta, static_cast<Real>(0.0), tol) &&
+      !(fuzzyLessThanEq(xi, static_cast<Real>(0.0), tol) &&
+        fuzzyLessThanEq(eta, static_cast<Real>(0.0), tol) &&
         fuzzyLessThanEq(zeta, static_cast<Real>(0.0), tol))) {
+    return false;
+  }
+
+  // Main conditions: |xi| <= B, |eta| <= A, |zeta| <= A.
+  if (fuzzyGreaterThan(std::fabs(xi), B, tol) ||
+      fuzzyGreaterThan(std::fabs(eta), A, tol) ||
+      fuzzyGreaterThan(std::fabs(zeta), A, tol)) {
     return false;
   }
 
@@ -1109,17 +1123,23 @@ struct TransformAtomsFunctor
 bool CrystalTools::setCellMatrix(Molecule& molecule,
                                  const Matrix3& newCellColMatrix, Options opt)
 {
+  // Validate before touching any coordinates.
+  if (!UnitCell::isRegular(newCellColMatrix)) {
+    std::cerr << __FUNCTION__ << " cell matrix is singular\n";
+    return false;
+  }
+
   if (opt & TransformAtoms && molecule.unitCell()) {
+    // The transform needs the inverse of the current cell.
+    if (!UnitCell::isRegular(molecule.unitCell()->cellMatrix())) {
+      std::cerr << __FUNCTION__ << " current cell matrix is singular\n";
+      return false;
+    }
     const Matrix3 xform(newCellColMatrix *
                         molecule.unitCell()->cellMatrix().inverse());
     std::for_each(molecule.atomPositions3d().begin(),
                   molecule.atomPositions3d().end(),
                   TransformAtomsFunctor(xform));
-  }
-
-  if (!UnitCell::isRegular(newCellColMatrix)) {
-    std::cerr << __FUNCTION__ << " cell matrix is singular\n";
-    return false;
   }
 
   // only create a new unit cell if it doesn't exist
