@@ -7,14 +7,19 @@
 
 #include <gtest/gtest.h>
 
+#include <avogadro/core/avogadrocore.h>
+#include <avogadro/core/cube.h>
 #include <avogadro/core/gaussianset.h>
+#include <avogadro/core/gaussiansettools.h>
 #include <avogadro/core/molecule.h>
 
 #include <avogadro/quantumio/gamessus.h>
 
+#include <cmath>
 #include <string>
 
 using Avogadro::Core::GaussianSet;
+using Avogadro::Core::GaussianSetTools;
 using Avogadro::Core::Molecule;
 using Avogadro::QuantumIO::GAMESSUSOutput;
 
@@ -231,4 +236,88 @@ TEST(GAMESSUSTest, laterAtomBlockWithMoreAtomsIsRefused)
               0.5 * Avogadro::BOHR_TO_ANGSTROM_D, 1e-12);
   EXPECT_NE(format.error().find("more atoms than the first"), std::string::npos)
     << format.error();
+}
+
+namespace {
+
+// The integral of |psi|^2 over a grid, which does not depend on how the
+// reader assigned the shells and coefficients to the atoms.
+double orbitalNorm(Molecule& molecule, int mo, float spacing)
+{
+  Avogadro::Core::Cube cube;
+  EXPECT_TRUE(cube.setLimits(molecule, spacing, 3.0f));
+  GaussianSetTools tools(&molecule);
+  EXPECT_TRUE(tools.calculateMolecularOrbital(cube, mo));
+  double sum = 0.0;
+  for (float value : *cube.data())
+    sum += static_cast<double>(value) * value;
+  const double voxel = static_cast<double>(cube.spacing().x()) *
+                       static_cast<double>(cube.spacing().y()) *
+                       static_cast<double>(cube.spacing().z()) *
+                       std::pow(Avogadro::ANGSTROM_TO_BOHR, 3.0);
+  return sum * voxel;
+}
+
+// GAMESS prints the basis set only for the symmetry-unique atoms. Every
+// occupied MO that is not a 1s core orbital (too sharp for the grid) has to
+// integrate to one.
+void expectSymmetricBasisNormalized(const std::string& file, int cores,
+                                    float spacing, double tolerance)
+{
+  GAMESSUSOutput format;
+  Molecule molecule;
+  ASSERT_TRUE(format.readFile(AVOGADRO_DATA "/data/gamess/" + file, molecule))
+    << file << ": " << format.error();
+  auto* basis = dynamic_cast<GaussianSet*>(molecule.basisSet());
+  ASSERT_NE(basis, nullptr);
+  ASSERT_EQ(basis->molecularOrbitalCount(),
+            static_cast<unsigned int>(basis->moMatrix().rows()));
+  const int occupied = static_cast<int>(basis->electronCount()) / 2;
+  ASSERT_GT(occupied, cores);
+  for (int mo = cores; mo < occupied; ++mo)
+    EXPECT_NEAR(orbitalNorm(molecule, mo, spacing), 1.0, tolerance)
+      << file << " MO " << mo + 1;
+}
+
+} // namespace
+
+// 10 carbons and 10 hydrogens, from 10 unique atoms.
+TEST(GAMESSUSTest, symmetryUniqueBasisDvb)
+{
+  expectSymmetricBasisNormalized("dvb_sp.gamess", 10, 0.25f, 0.03);
+}
+
+// P, O and three hydrogens, from three unique atoms. The 1s, 2s and 2p
+// orbitals of phosphorus and the 1s of oxygen are the six core orbitals.
+TEST(GAMESSUSTest, symmetryUniqueBasisPhosphorus)
+{
+  expectSymmetricBasisNormalized("exam26.gamess", 6, 0.25f, 0.03);
+}
+
+// An ECP run: the core potential note must not be taken for an electron
+// count, and the unique phosphorus gives the basis of both.
+TEST(GAMESSUSTest, symmetryUniqueBasisWithCorePotential)
+{
+  GAMESSUSOutput format;
+  Molecule molecule;
+  ASSERT_TRUE(
+    format.readFile(AVOGADRO_DATA "/data/gamess/exam18.gamess", molecule));
+  auto* basis = dynamic_cast<GaussianSet*>(molecule.basisSet());
+  ASSERT_NE(basis, nullptr);
+  EXPECT_EQ(basis->electronCount(), 10u);
+  for (int mo = 0; mo < 5; ++mo)
+    EXPECT_NEAR(orbitalNorm(molecule, mo, 0.2f), 1.0, 0.02) << "MO " << mo + 1;
+}
+
+// CIS and CI output mention eigenvectors in other lines; only the title of
+// the block starts the orbitals.
+TEST(GAMESSUSTest, otherEigenvectorLinesAreIgnored)
+{
+  for (const char* file : { "exam34.gamess", "exam36.gamess" }) {
+    GAMESSUSOutput format;
+    Molecule molecule;
+    EXPECT_TRUE(format.readFile(
+      std::string(AVOGADRO_DATA "/data/gamess/") + file, molecule))
+      << file << ": " << format.error();
+  }
 }
