@@ -368,8 +368,10 @@ void MolecularModel::updateTable(unsigned int flags)
   const auto* basis = std::as_const(*m_molecule).basisSet();
   const GaussianSet* gaussianSet = dynamic_cast<const GaussianSet*>(basis);
   if (gaussianSet != nullptr && gaussianSet->scfType() == Core::Rhf) {
-    unsigned int homo = gaussianSet->homo();
-    unsigned int lumo = gaussianSet->lumo();
+    // homo() and lumo() count orbitals from one; the energies are indexed
+    // from zero.
+    unsigned int homo = gaussianSet->homo() > 0 ? gaussianSet->homo() - 1 : 0;
+    unsigned int lumo = gaussianSet->lumo() > 0 ? gaussianSet->lumo() - 1 : 0;
     const auto moEnergies = gaussianSet->moEnergy();
     if (moEnergies.size() > homo) {
       m_propertiesCache.setValue("homoEnergy",

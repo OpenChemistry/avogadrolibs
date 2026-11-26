@@ -108,11 +108,18 @@ public:
 
   /**
    * @return The molecular orbital number corresponding to the HOMO orbital.
+   * Orbitals are numbered from one, so this is the number of occupied
+   * orbitals of the given type (the 0-based index of the HOMO is one less).
    */
-  unsigned int homo(ElectronType type = Paired) const { return lumo(type) - 1; }
+  unsigned int homo(ElectronType type = Paired) const
+  {
+    const unsigned int l = lumo(type);
+    return l > 0 ? l - 1 : 0;
+  }
 
   /**
-   * @return The molecular orbital number corresponding to the LUMO orbital.
+   * @return The molecular orbital number corresponding to the LUMO orbital,
+   * numbered from one (always homo() + 1).
    */
   unsigned int lumo(ElectronType type = Paired) const;
 
@@ -244,31 +251,24 @@ protected:
 
 inline unsigned int BasisSet::lumo(ElectronType type) const
 {
-  if (type == Beta) {
-    // check if we have occupancy data
-    if (!m_moOccupancy[1].empty()) {
-      for (unsigned int i = 0; i < m_moOccupancy[1].size(); ++i) {
-        if (m_moOccupancy[1][i] == 0)
-          return i;
-      }
-    }
-  } else {
-    // alpha or paired
-    // check if we have occupancy data - more accurate
-    if (!m_moOccupancy[0].empty()) {
-      for (unsigned int i = 0; i < m_moOccupancy[0].size(); ++i) {
-        if (m_moOccupancy[0][i] == 0)
-          return i;
-      }
-    }
+  // Orbitals are numbered from one: the LUMO is the first orbital after the
+  // last occupied one, so with n occupied orbitals it is number n + 1.
+  const int spin = (type == Beta) ? 1 : 0;
+
+  // check if we have occupancy data - more accurate
+  const std::vector<unsigned char>& occupancy = m_moOccupancy[spin];
+  for (unsigned int i = 0; i < occupancy.size(); ++i) {
+    if (occupancy[i] == 0)
+      return i + 1;
   }
+
   // fall back to electron count
-  // (supports odd number of electrons))
-  if (type == Beta) {
-    return m_electrons[0] / 2 + 1;
-  } else {
+  if (type == Paired) {
+    // closed shell (supports odd number of electrons)
     return m_electrons[0] / 2 + (m_electrons[0] % 2) + 1;
   }
+  // open shell: separate alpha and beta counts, one electron per orbital
+  return m_electrons[spin] + 1;
 }
 
 inline void BasisSet::setElectronCount(unsigned int n, ElectronType type)

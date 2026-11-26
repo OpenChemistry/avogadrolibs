@@ -36,3 +36,59 @@ TEST(BasisSetTest, homo)
   // EXPECT_EQ(basis.lumo(), 2);
   // EXPECT_TRUE(basis.lumo(basis.lumo()));
 }
+
+// Orbitals are numbered from one: homo() is the number of occupied orbitals
+// and lumo() is homo() + 1, with or without occupation data.
+TEST(BasisSetTest, openShellHomoLumo)
+{
+  SlaterSet basis;
+
+  // no electrons: nothing underflows
+  EXPECT_EQ(basis.homo(), 0u);
+  EXPECT_EQ(basis.lumo(), 1u);
+  EXPECT_EQ(basis.homo(BasisSet::Beta), 0u);
+  EXPECT_EQ(basis.lumo(BasisSet::Beta), 1u);
+
+  // a doublet with 12 alpha and 11 beta electrons (e.g. NO2)
+  basis.setElectronCount(12, BasisSet::Alpha);
+  basis.setElectronCount(11, BasisSet::Beta);
+  EXPECT_EQ(basis.homo(BasisSet::Alpha), 12u);
+  EXPECT_EQ(basis.lumo(BasisSet::Alpha), 13u);
+  EXPECT_EQ(basis.homo(BasisSet::Beta), 11u);
+  EXPECT_EQ(basis.lumo(BasisSet::Beta), 12u);
+
+  // the beta fallback must not use the alpha count
+  basis.setElectronCount(3, BasisSet::Beta);
+  EXPECT_EQ(basis.homo(BasisSet::Beta), 3u);
+  EXPECT_EQ(basis.lumo(BasisSet::Beta), 4u);
+
+  // closed shell, including an odd number of electrons
+  basis = SlaterSet();
+  basis.setElectronCount(10, BasisSet::Paired);
+  EXPECT_EQ(basis.homo(), 5u);
+  EXPECT_EQ(basis.lumo(), 6u);
+  basis.setElectronCount(9, BasisSet::Paired);
+  EXPECT_EQ(basis.homo(), 5u);
+  EXPECT_EQ(basis.lumo(), 6u);
+}
+
+TEST(BasisSetTest, homoLumoFromOccupancy)
+{
+  SlaterSet basis;
+  // the occupation data agrees with the fallback numbering
+  basis.setMolecularOrbitalOccupancy({ 2, 2, 2, 0, 0 }, BasisSet::Paired);
+  EXPECT_EQ(basis.homo(), 3u);
+  EXPECT_EQ(basis.lumo(), 4u);
+
+  basis.setMolecularOrbitalOccupancy({ 1, 1, 1, 0, 0 }, BasisSet::Alpha);
+  basis.setMolecularOrbitalOccupancy({ 1, 1, 0, 0, 0 }, BasisSet::Beta);
+  EXPECT_EQ(basis.homo(BasisSet::Alpha), 3u);
+  EXPECT_EQ(basis.lumo(BasisSet::Alpha), 4u);
+  EXPECT_EQ(basis.homo(BasisSet::Beta), 2u);
+  EXPECT_EQ(basis.lumo(BasisSet::Beta), 3u);
+
+  // an empty first orbital: the number is still unsigned and defined
+  basis.setMolecularOrbitalOccupancy({ 0, 0 }, BasisSet::Beta);
+  EXPECT_EQ(basis.homo(BasisSet::Beta), 0u);
+  EXPECT_EQ(basis.lumo(BasisSet::Beta), 1u);
+}
