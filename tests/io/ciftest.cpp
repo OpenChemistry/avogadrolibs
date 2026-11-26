@@ -9,12 +9,14 @@
 
 #include <avogadro/io/cifformat.h>
 #include <avogadro/io/cifsymmetry.h>
+#include <avogadro/io/cjsonformat.h>
 #include <avogadro/io/fileformat.h>
 #include <avogadro/io/fileformatmanager.h>
 
 #include <avogadro/core/avogadrocore.h>
 #include <avogadro/core/elements.h>
 #include <avogadro/core/molecule.h>
+#include <avogadro/core/moleculeinfo.h>
 #include <avogadro/core/spacegroups.h>
 #include <avogadro/core/unitcell.h>
 #include <avogadro/core/vector.h>
@@ -979,9 +981,12 @@ TEST(CifTest, disorderRuleWithStoredOperations)
 
 namespace {
 
-// Reads text with the given options and returns the labels of the atoms.
-std::set<std::string> labelsOf(const std::string& text,
-                               const std::string& options = std::string())
+// Reads text with the given options (the major configuration only unless
+// told otherwise, which is what most tests of the major mask are about) and
+// returns the labels of the atoms.
+std::set<std::string> labelsOf(
+  const std::string& text,
+  const std::string& options = R"({"disorder": "major"})")
 {
   Molecule molecule;
   CifFormat format;
@@ -1036,6 +1041,7 @@ TEST(CifTest, majorDisorderGroupOfTheIssueFile)
   const std::string path = codFile("issue2437");
   Molecule major;
   CifFormat format;
+  format.setOptions(R"({"disorder": "major"})");
   ASSERT_TRUE(format.readFile(path, major)) << format.error();
   for (const char* label : { "Cl1A", "Cl2A", "Cl3A", "H4AA" }) {
     for (std::size_t i = 0; i < major.atomCount(); ++i)
@@ -1081,6 +1087,7 @@ TEST(CifTest, majorDisorderGroupOfCodFiles)
 
     Molecule molecule;
     CifFormat format;
+    format.setOptions(R"({"disorder": "major"})");
     ASSERT_TRUE(format.readFile(path, molecule)) << format.error();
     std::set<std::string> labels;
     for (std::size_t i = 0; i < molecule.atomCount(); ++i)
@@ -1197,8 +1204,10 @@ TEST(CifTest, disorderOptionAllKeepsEverything)
       labelsOf(text, std::string(R"({"disorder": ")") + value + R"("})");
     EXPECT_EQ(labels.size(), 2u) << value;
   }
-  // any other value means the default
-  EXPECT_EQ(labelsOf(text, R"({"disorder": "bogus"})").size(), 1u);
+  // any other value means the default, which is now to read every site
+  EXPECT_EQ(labelsOf(text, R"({"disorder": "bogus"})").size(), 2u);
+  EXPECT_EQ(labelsOf(text, "").size(), 2u);
+  EXPECT_EQ(labelsOf(text, R"({"disorder": "Major"})").size(), 1u);
 }
 
 TEST(CifTest, writeFillsTheCellWithStoredOperations)
@@ -1394,6 +1403,7 @@ TEST(CifTest, occupanciesInBothDisorderModes)
 
   Molecule major;
   CifFormat majorFormat;
+  majorFormat.setOptions(R"({"disorder": "major"})");
   ASSERT_TRUE(majorFormat.readString(text, major)) << majorFormat.error();
   ASSERT_EQ(major.atomCount(), 1);
   EXPECT_EQ(major.atomLabel(0), "C2");
@@ -1574,7 +1584,8 @@ TEST(CifTest, disorderLabelsAreStoredOnTheAtoms)
   ASSERT_GT(assemblies.size(), 2u); // A, B and C (and ".")
 
   std::size_t allCount = 0;
-  for (const char* options : { R"({"disorder": "all"})", "" }) {
+  for (const char* options :
+       { R"({"disorder": "all"})", R"({"disorder": "major"})" }) {
     SCOPED_TRACE(options);
     Molecule molecule;
     CifFormat format;
@@ -1679,4 +1690,212 @@ TEST(CifTest, disorderLabelsSurviveACellFillAndBondsStayOff)
   molecule.perceiveBondsSimple();
   EXPECT_FALSE(molecule.bond(0, 1).isValid());
   EXPECT_FALSE(molecule.bond(2, 3).isValid());
+}
+
+namespace {
+
+Molecule readCif(const std::string& text, const std::string& options = "")
+{
+  Molecule molecule;
+  CifFormat format;
+  if (!options.empty())
+    format.setOptions(options);
+  EXPECT_TRUE(format.readString(text, molecule)) << format.error();
+  return molecule;
+}
+
+std::size_t layerOfLabel(const Molecule& molecule, const std::string& label)
+{
+  for (std::size_t i = 0; i < molecule.atomCount(); ++i) {
+    if (molecule.atomLabel(i) == label)
+      return molecule.layer(i);
+  }
+  return Avogadro::MaxIndex;
+}
+
+// The labels of the atoms that are on a visible layer.
+std::set<std::string> visibleLabels(const Molecule& molecule)
+{
+  std::set<std::string> labels;
+  const auto info = molecule.layerInfo();
+  for (std::size_t i = 0; i < molecule.atomCount(); ++i) {
+    const std::size_t layer = molecule.layer(i);
+    if (layer < info->visible.size() && info->visible[layer])
+      labels.insert(molecule.atomLabel(i));
+  }
+  return labels;
+}
+
+} // namespace
+
+TEST(CifTest, disorderAllIsTheDefaultAndPutsGroupsOnLayers)
+{
+  const std::string path = codFile("2017715");
+  Molecule all;
+  CifFormat format;
+  ASSERT_TRUE(format.readFile(path, all)) << format.error();
+  Molecule major;
+  CifFormat majorFormat;
+  majorFormat.setOptions(R"({"disorder": "major"})");
+  ASSERT_TRUE(majorFormat.readFile(path, major)) << majorFormat.error();
+  Molecule explicitAll;
+  CifFormat allFormat;
+  allFormat.setOptions(R"({"disorder": "all"})");
+  ASSERT_TRUE(allFormat.readFile(path, explicitAll)) << allFormat.error();
+
+  // every site of the file is read, as with the "all" synonym
+  const auto disorder = disorderOf(path);
+  EXPECT_EQ(all.atomCount(), disorder.size());
+  EXPECT_EQ(explicitAll.atomCount(), all.atomCount());
+  EXPECT_GT(all.atomCount(), major.atomCount());
+
+  // ordered atoms on layer 0; groups 1 and 2 each get one layer shared by
+  // the assemblies, and group 2 is the minor one everywhere
+  const auto info = all.layerInfo();
+  ASSERT_EQ(all.layer().layerCount(), 3u);
+  EXPECT_EQ(info->names[0], "");
+  EXPECT_EQ(info->names[1], "Disorder group 1");
+  EXPECT_EQ(info->names[2], "Disorder group 2");
+  EXPECT_TRUE(info->visible[0]);
+  EXPECT_TRUE(info->visible[1]);
+  EXPECT_FALSE(info->visible[2]);
+  EXPECT_EQ(info->locked.size(), 3u);
+  EXPECT_EQ(all.layer().activeLayer(), 0u);
+  for (const auto& entry : disorder) {
+    const std::string& group = entry.second.second;
+    const std::size_t expected = group == "1" ? 1 : group == "2" ? 2 : 0;
+    EXPECT_EQ(layerOfLabel(all, entry.first), expected) << entry.first;
+  }
+
+  // what is shown on opening is what "major" reads
+  std::set<std::string> majorLabels;
+  for (std::size_t i = 0; i < major.atomCount(); ++i)
+    majorLabels.insert(major.atomLabel(i));
+  EXPECT_EQ(visibleLabels(all), majorLabels);
+  std::size_t visibleCount = 0;
+  for (std::size_t i = 0; i < all.atomCount(); ++i)
+    visibleCount += info->visible[all.layer(i)] ? 1 : 0;
+  EXPECT_EQ(visibleCount, major.atomCount());
+}
+
+TEST(CifTest, disorderMajorHasNoLayers)
+{
+  const Molecule major = readCif(disorderedCif("C1 C 0.1 0.1 0.1 . 1 0.3\n"
+                                               "C2 C 0.3 0.1 0.1 . 2 0.7\n"),
+                                 R"({"disorder": "major"})");
+  EXPECT_EQ(major.atomCount(), 1u);
+  EXPECT_EQ(major.layer().layerCount(), 1u);
+  EXPECT_EQ(major.layerInfo()->visible.size(), 1u);
+  EXPECT_EQ(major.layerInfo()->layerName(0), "");
+}
+
+TEST(CifTest, disorderLayersSplitALabelThatDisagreesBetweenAssemblies)
+{
+  // "1" is major in assembly A and minor in B, "2" the other way around
+  const Molecule molecule =
+    readCif(disorderedCif("O0 O 0.9 0.9 0.9 . . 1.0\n"
+                          "C1 C 0.1 0.1 0.1 A 1 0.9\n"
+                          "C2 C 0.3 0.1 0.1 A 2 0.1\n"
+                          "C3 C 0.5 0.5 0.5 B 1 0.2\n"
+                          "C4 C 0.7 0.5 0.5 B 2 0.8\n"));
+  const auto info = molecule.layerInfo();
+  ASSERT_EQ(molecule.layer().layerCount(), 5u);
+  EXPECT_EQ(layerOfLabel(molecule, "O0"), 0u);
+  EXPECT_EQ(layerOfLabel(molecule, "C1"), 1u);
+  EXPECT_EQ(layerOfLabel(molecule, "C2"), 2u);
+  EXPECT_EQ(layerOfLabel(molecule, "C3"), 3u);
+  EXPECT_EQ(layerOfLabel(molecule, "C4"), 4u);
+  EXPECT_EQ(info->names[1], "Disorder group 1");
+  EXPECT_EQ(info->names[2], "Disorder group 2, minor sites");
+  EXPECT_EQ(info->names[3], "Disorder group 1, minor sites");
+  EXPECT_EQ(info->names[4], "Disorder group 2");
+  EXPECT_TRUE(info->visible[1]);
+  EXPECT_FALSE(info->visible[2]);
+  EXPECT_FALSE(info->visible[3]);
+  EXPECT_TRUE(info->visible[4]);
+
+  // the shown atoms are exactly what "major" keeps
+  const auto majorLabels = labelsOf(
+    disorderedCif("O0 O 0.9 0.9 0.9 . . 1.0\n"
+                  "C1 C 0.1 0.1 0.1 A 1 0.9\nC2 C 0.3 0.1 0.1 A 2 0.1\n"
+                  "C3 C 0.5 0.5 0.5 B 1 0.2\nC4 C 0.7 0.5 0.5 B 2 0.8\n"),
+    R"({"disorder": "major"})");
+  EXPECT_EQ(visibleLabels(molecule), majorLabels);
+}
+
+TEST(CifTest, disorderLayersOfNegativeGroupsAreVisible)
+{
+  const Molecule molecule =
+    readCif(disorderedCif("C1 C 0.1 0.1 0.1 . -1 0.3\n"
+                          "C2 C 0.3 0.1 0.1 . 1 0.4\n"
+                          "C3 C 0.5 0.5 0.5 . 2 0.6\n"));
+  const auto info = molecule.layerInfo();
+  ASSERT_EQ(molecule.layer().layerCount(), 4u);
+  EXPECT_EQ(info->names[1], "Disorder group -1");
+  EXPECT_TRUE(info->visible[1]);
+  EXPECT_EQ(info->names[2], "Disorder group 1");
+  EXPECT_FALSE(info->visible[2]);
+  EXPECT_EQ(info->names[3], "Disorder group 2");
+  EXPECT_TRUE(info->visible[3]);
+  const std::set<std::string> expected = { "C1", "C3" };
+  EXPECT_EQ(visibleLabels(molecule), expected);
+}
+
+TEST(CifTest, disorderLayerNamesAreWhatTheGuiRecognizes)
+{
+  const Molecule molecule =
+    readCif(disorderedCif("C1 C 0.1 0.1 0.1 A 1 0.9\n"
+                          "C2 C 0.3 0.1 0.1 A 2 0.1\n"
+                          "C3 C 0.5 0.5 0.5 B 1 0.2\n"
+                          "C4 C 0.7 0.5 0.5 B 2 0.8\n"));
+  const auto info = molecule.layerInfo();
+  for (std::size_t layer = 1; layer < molecule.layer().layerCount(); ++layer) {
+    std::string label;
+    bool minor = false;
+    ASSERT_TRUE(
+      Avogadro::Core::parseDisorderLayerName(info->names[layer], label, minor))
+      << info->names[layer];
+    EXPECT_EQ(Avogadro::Core::disorderLayerName(label, minor),
+              info->names[layer]);
+  }
+}
+
+TEST(CifTest, disorderLayersSurviveACjsonRoundTrip)
+{
+  const Molecule molecule = [] {
+    Molecule m;
+    CifFormat format;
+    EXPECT_TRUE(format.readFile(codFile("2017715"), m)) << format.error();
+    return m;
+  }();
+  Avogadro::Io::CjsonFormat cjson;
+  std::string text;
+  ASSERT_TRUE(cjson.writeString(text, molecule)) << cjson.error();
+  Molecule restored;
+  ASSERT_TRUE(cjson.readString(text, restored)) << cjson.error();
+
+  ASSERT_EQ(restored.atomCount(), molecule.atomCount());
+  EXPECT_EQ(restored.layer().layerCount(), molecule.layer().layerCount());
+  EXPECT_EQ(restored.layerInfo()->names, molecule.layerInfo()->names);
+  EXPECT_EQ(restored.layerInfo()->visible, molecule.layerInfo()->visible);
+  for (std::size_t i = 0; i < molecule.atomCount(); ++i) {
+    EXPECT_EQ(restored.layer(i), molecule.layer(i)) << i;
+    EXPECT_EQ(restored.atomLabel(i), molecule.atomLabel(i)) << i;
+    EXPECT_EQ(restored.disorderGroup(i), molecule.disorderGroup(i)) << i;
+    EXPECT_EQ(restored.disorderAssembly(i), molecule.disorderAssembly(i)) << i;
+  }
+}
+
+TEST(CifTest, disorderImagesStayOnTheLayerOfTheirSource)
+{
+  Molecule molecule = readCif(
+    disorderedCif("C1 C 0.10 0.10 0.10 . 1 0.7\nC2 C 0.20 0.10 0.10 . 2 0.3\n"),
+    R"({"disorder": "all"})");
+  ASSERT_EQ(molecule.layer().layerCount(), 3u);
+  // P -1 images of every atom
+  SpaceGroups::fillUnitCell(molecule, 2);
+  ASSERT_EQ(molecule.atomCount(), 4u);
+  for (std::size_t i = 0; i < molecule.atomCount(); ++i)
+    EXPECT_EQ(molecule.layer(i), molecule.disorderGroup(i) == "1" ? 1u : 2u)
+      << i;
 }

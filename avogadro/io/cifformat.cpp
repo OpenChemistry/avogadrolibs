@@ -11,6 +11,7 @@
 #include <avogadro/core/avogadrocore.h>
 #include <avogadro/core/elements.h>
 #include <avogadro/core/molecule.h>
+#include <avogadro/core/moleculeinfo.h>
 #include <avogadro/core/spacegroups.h>
 #include <avogadro/core/unitcell.h>
 #include <avogadro/core/utilities.h>
@@ -470,6 +471,60 @@ std::vector<bool> majorDisorderMask(const std::vector<Site>& sites)
   return keep;
 }
 
+// The layers for a file read with every site: one per disorder group label,
+// shared by all assemblies (SHELX PART n is usually a whole configuration),
+// with ordered atoms on layer 0. A label that the major mask keeps in some
+// assemblies and drops in others is split into two layers, so that the layers
+// shown on opening are exactly the atoms of the major configuration. Layers
+// that hold only minor sites start hidden.
+struct DisorderLayers
+{
+  // Per site; 0 (the default layer) for an ordered atom
+  std::vector<std::size_t> layerOfSite;
+  // Per layer, including layer 0 (never named, never hidden)
+  std::vector<std::string> names;
+  std::vector<bool> visible;
+};
+
+DisorderLayers planDisorderLayers(const std::vector<Site>& sites,
+                                  const std::vector<bool>& kept)
+{
+  DisorderLayers plan;
+  plan.layerOfSite.assign(sites.size(), 0);
+  plan.names.emplace_back();
+  plan.visible.push_back(true);
+
+  // Which labels have both kept and minor sites, and so need two layers
+  std::map<std::string, std::pair<bool, bool>> seen; // label -> kept, minor
+  for (std::size_t i = 0; i < sites.size(); ++i) {
+    const std::string& label = sites[i].disorderGroup;
+    if (label.empty())
+      continue;
+    const bool minor = i < kept.size() && !kept[i];
+    auto& flags = seen[label];
+    (minor ? flags.second : flags.first) = true;
+  }
+
+  std::map<std::pair<std::string, bool>, std::size_t> layerOf;
+  for (std::size_t i = 0; i < sites.size(); ++i) {
+    const std::string& label = sites[i].disorderGroup;
+    if (label.empty())
+      continue;
+    const bool minor = i < kept.size() && !kept[i];
+    const auto key = std::make_pair(label, minor);
+    auto it = layerOf.find(key);
+    if (it == layerOf.end()) {
+      const auto& flags = seen[label];
+      plan.names.push_back(
+        Core::disorderLayerName(label, minor && flags.first));
+      plan.visible.push_back(!minor);
+      it = layerOf.emplace(key, plan.names.size() - 1).first;
+    }
+    plan.layerOfSite[i] = it->second;
+  }
+  return plan;
+}
+
 } // namespace
 
 std::vector<std::string> CifFormat::fileExtensions() const
@@ -566,16 +621,18 @@ bool CifFormat::read(std::istream& inStream, Core::Molecule& molecule)
     return false;
   }
 
-  std::string disorder = "major";
+  // Every site is read by default ("all"), the minor ones on hidden layers.
+  // "major" reads only the major configuration of each assembly, on one layer.
+  std::string disorder = "all";
   stringOption("disorder", disorder);
-  std::vector<bool> keepSite(data.sites.size(), true);
-  if (!Core::caseInsensitiveEquals(disorder, "all"))
-    keepSite = majorDisorderMask(data.sites);
+  const bool majorOnly = Core::caseInsensitiveEquals(disorder, "major");
+  const std::vector<bool> majorMask = majorDisorderMask(data.sites);
 
   std::vector<Site> sites;
   std::vector<Vector3> positions;
+  std::vector<bool> siteIsMajor;
   for (std::size_t i = 0; i < data.sites.size(); ++i) {
-    if (!keepSite[i])
+    if (majorOnly && !majorMask[i])
       continue;
     const Site& site = data.sites[i];
     const Vector3 position = cell->toCartesian(site.fractional);
@@ -583,6 +640,7 @@ bool CifFormat::read(std::istream& inStream, Core::Molecule& molecule)
       continue;
     sites.push_back(site);
     positions.push_back(position);
+    siteIsMajor.push_back(majorMask[i]);
   }
   if (sites.empty()) {
     appendError("This CIF file has no atoms with usable coordinates.");
@@ -623,6 +681,23 @@ bool CifFormat::read(std::istream& inStream, Core::Molecule& molecule)
   }
   if (anyDisorder)
     mol.setDisorders(disorderAssemblies, disorderGroups);
+  // With every site read, each disorder group gets a layer, and the layers of
+  // minor sites start hidden. The names are plain English data, saved with
+  // the file like the atom labels.
+  if (anyDisorder && !majorOnly) {
+    const DisorderLayers plan = planDisorderLayers(sites, siteIsMajor);
+    if (plan.names.size() > 1) {
+      auto info = mol.layerInfo();
+      if (info != nullptr) {
+        // Every atom is placed explicitly: the active layer is left alone
+        for (std::size_t i = 0; i < sites.size(); ++i)
+          info->layer.addAtom(plan.layerOfSite[i], i);
+        info->visible = plan.visible;
+        info->names = plan.names;
+        info->locked.assign(plan.names.size(), false);
+      }
+    }
+  }
   if (!data.name.empty())
     mol.setData("name", data.name);
 
