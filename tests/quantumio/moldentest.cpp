@@ -8,6 +8,9 @@
 #include <gtest/gtest.h>
 
 #include <avogadro/core/atom.h>
+#include <avogadro/core/avogadrocore.h>
+#include <avogadro/core/cube.h>
+#include <avogadro/core/gaussiansettools.h>
 #include <avogadro/core/gaussianset.h>
 #include <avogadro/core/molecule.h>
 #include <avogadro/core/vector.h>
@@ -1174,4 +1177,101 @@ TEST(MoldenTest, orbitalWithoutCoefficientsCountsOccupationOnce)
   ASSERT_TRUE(format.readString(text, molecule)) << format.error();
   EXPECT_EQ(dynamic_cast<GaussianSet*>(molecule.basisSet())->electronCount(),
             electrons + 2);
+}
+
+namespace {
+
+// One atom with a d, an f and a g shell, after the given directive lines.
+void readShellTypes(const std::string& directives, std::vector<int>& types)
+{
+  const std::string text = "[Molden Format]\n[Atoms] AU\nH 1 1 0.0 0.0 0.0\n" +
+                           directives +
+                           "[GTO]\n    1 0\n"
+                           " d   1 1.00\n   1.0   1.0\n"
+                           " f   1 1.00\n   1.0   1.0\n"
+                           " g   1 1.00\n   1.0   1.0\n\n";
+  MoldenFile format;
+  Molecule molecule;
+  EXPECT_TRUE(format.readString(text, molecule)) << format.error();
+  auto* basis = dynamic_cast<GaussianSet*>(molecule.basisSet());
+  ASSERT_NE(basis, nullptr);
+  types = basis->symmetry();
+}
+
+} // namespace
+
+// The Molden format: "[5D] ... 'spherical' D and F functions (5 D and 7 F)",
+// [5D7F] is the same, [5D10F] is spherical D with Cartesian F, [7F] is
+// spherical F and [9G] is spherical G.
+TEST(MoldenTest, sphericalFunctionDirectives)
+{
+  using O = GaussianSet;
+  struct Form
+  {
+    const char* header;
+    int d, f, g;
+  };
+  const Form forms[] = {
+    { "", O::D, O::F, O::G },
+    { "[5D]\n", O::D5, O::F7, O::G },
+    { "[5d]\n", O::D5, O::F7, O::G },
+    { "[5D7F]\n", O::D5, O::F7, O::G },
+    { "[5D10F]\n", O::D5, O::F, O::G },
+    { "[7F]\n", O::D, O::F7, O::G },
+    { "[9G]\n", O::D, O::F, O::G9 },
+    { "[5D]\n[7F]\n[9G]\n", O::D5, O::F7, O::G9 },
+    { "[5D10F]\n[9G]\n", O::D5, O::F, O::G9 },
+  };
+  for (const Form& form : forms) {
+    std::vector<int> types;
+    readShellTypes(form.header, types);
+    ASSERT_EQ(types.size(), static_cast<size_t>(3)) << form.header;
+    EXPECT_EQ(types[0], form.d) << form.header;
+    EXPECT_EQ(types[1], form.f) << form.header;
+    EXPECT_EQ(types[2], form.g) << form.header;
+  }
+}
+
+// ORCA H2O HF/cc-pVTZ writes [5D], [7F] and [9G]. With only [5D] the f
+// functions are still spherical, so the orbitals stay normalized.
+TEST(MoldenTest, bareFiveDMakesFSpherical)
+{
+  std::string text = readTextFile(
+    AVOGADRO_DATA "/data/qtaim/h2o-hf-ccpvtz/orca-hf-cc-pvtz/h2o.molden");
+  ASSERT_FALSE(text.empty());
+  const auto pos = text.find("[7F]");
+  ASSERT_NE(pos, std::string::npos);
+  text.erase(pos, 5);
+
+  MoldenFile format;
+  Molecule molecule;
+  ASSERT_TRUE(format.readString(text, molecule)) << format.error();
+  auto* basis = dynamic_cast<GaussianSet*>(molecule.basisSet());
+  ASSERT_NE(basis, nullptr);
+  bool sawF7 = false;
+  for (int type : basis->symmetry()) {
+    EXPECT_NE(type, GaussianSet::F);
+    sawF7 = sawF7 || type == GaussianSet::F7;
+  }
+  EXPECT_TRUE(sawF7);
+
+  // Occupied MOs integrate to one only with the right f functions.
+  const unsigned int occupied = basis->electronCount() / 2;
+  ASSERT_GT(occupied, 0u);
+  Avogadro::Core::GaussianSetTools tools(&molecule);
+  Avogadro::Core::Cube cube;
+  ASSERT_TRUE(cube.setLimits(molecule, 0.2f, 4.0f));
+  const double voxel = static_cast<double>(cube.spacing().x()) *
+                       static_cast<double>(cube.spacing().y()) *
+                       static_cast<double>(cube.spacing().z()) *
+                       std::pow(Avogadro::ANGSTROM_TO_BOHR, 3.0);
+  for (unsigned int mo = 0; mo < occupied; ++mo) {
+    ASSERT_TRUE(tools.calculateMolecularOrbital(cube, static_cast<int>(mo)));
+    double sum = 0.0;
+    for (float value : *cube.data())
+      sum += static_cast<double>(value) * value;
+    // the 1s core orbital is too sharp for this grid
+    if (mo > 0)
+      EXPECT_NEAR(sum * voxel, 1.0, 0.02) << "MO " << mo + 1;
+  }
 }

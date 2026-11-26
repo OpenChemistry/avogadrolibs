@@ -29,6 +29,15 @@ using Core::GaussianSet;
 
 namespace {
 
+// Whether a section header selects spherical functions: [5D], [5D7F],
+// [5D10F], [7F] or [9G].
+bool isFunctionDirective(const string& line)
+{
+  const string header = Core::toLower(Core::trimmed(line));
+  return Core::contains(header, "5d") || Core::contains(header, "7f") ||
+         Core::contains(header, "9g");
+}
+
 // Self-overlap of a contracted shell of angular momentum l whose coefficients
 // belong to normalized primitives. The overlap of two normalized primitives
 // is (2 sqrt(a b) / (a + b))^(l + 3/2).
@@ -205,23 +214,20 @@ void MoldenFile::processLine(std::istream& in)
     m_mode = VibrationalModes;
   } else if (Core::contains(line, "[INT]")) {
     m_mode = Intensities;
-  } else if (isSectionHeader &&
-             (Core::contains(line, "5D") || Core::contains(line, "5d"))) {
-    // Handles [5D], [5D7F], [5D7F11G], etc. (Dalton combined tokens)
-    m_cartesianD = false;
-    // Check for combined tokens like [5D7F] or [5D7F11G]
-    if (Core::contains(line, "7F") || Core::contains(line, "7f"))
+  } else if (isSectionHeader && isFunctionDirective(line)) {
+    // Molden format: "Use the keyword [5D] on a separate line to specify the
+    // use of 'spherical' D and F functions (5 D and 7 F functions)." [5D7F]
+    // is the same as [5D]. [5D10F] is spherical D with Cartesian F, [7F] is
+    // spherical F, and [9G] is spherical G (Cartesian by default).
+    const string header = Core::toLower(Core::trimmed(line));
+    if (Core::contains(header, "5d")) {
+      m_cartesianD = false;
+      m_cartesianF = Core::contains(header, "10f");
+    }
+    if (Core::contains(header, "7f"))
       m_cartesianF = false;
-    if (Core::contains(line, "9G") || Core::contains(line, "9g"))
+    if (Core::contains(header, "9g"))
       m_cartesianG = false;
-  } else if (isSectionHeader &&
-             (Core::contains(line, "7F") || Core::contains(line, "7f"))) {
-    m_cartesianF = false;
-    if (Core::contains(line, "9G") || Core::contains(line, "9g"))
-      m_cartesianG = false;
-  } else if (isSectionHeader &&
-             (Core::contains(line, "9G") || Core::contains(line, "9g"))) {
-    m_cartesianG = false;
   } else if (Core::contains(line, "[")) { // unknown section
     m_mode = Unrecognized;
   } else {
