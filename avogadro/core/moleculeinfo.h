@@ -47,6 +47,44 @@ protected:
   std::string m_save;
 };
 
+/**
+ * The plain English layer names a CIF reader gives to disorder groups. They are
+ * data saved with a file (so the file stays language-neutral); a GUI
+ * recognizes these two forms with parseDisorderLayerName() and shows them
+ * translated.
+ */
+inline std::string disorderLayerName(const std::string& label, bool minorSites)
+{
+  return "Disorder group " + label + (minorSites ? ", minor sites" : "");
+}
+
+/**
+ * @return true if @p name is exactly what disorderLayerName() produces, with
+ * the group label in @p label and whether it is the minor-sites layer in
+ * @p minorSites. Any other name returns false and leaves both unchanged.
+ */
+inline bool parseDisorderLayerName(const std::string& name, std::string& label,
+                                   bool& minorSites)
+{
+  static const std::string prefix = "Disorder group ";
+  static const std::string suffix = ", minor sites";
+  if (name.size() <= prefix.size() ||
+      name.compare(0, prefix.size(), prefix) != 0)
+    return false;
+  std::string rest = name.substr(prefix.size());
+  bool minor = false;
+  if (rest.size() > suffix.size() &&
+      rest.compare(rest.size() - suffix.size(), suffix.size(), suffix) == 0) {
+    rest.erase(rest.size() - suffix.size());
+    minor = true;
+  }
+  if (rest.empty() || rest == suffix)
+    return false;
+  label = rest;
+  minorSites = minor;
+  return true;
+}
+
 /** Owning handle to a layer's per-plugin data. */
 using LayerDataPtr = std::shared_ptr<LayerData>;
 
@@ -63,6 +101,11 @@ struct MoleculeInfo
 {
   std::vector<bool> visible;
   std::vector<bool> locked;
+  /** Optional layer names, parallel to @p visible. An empty string means the
+   * layer is unnamed (a GUI shows a numbered default). The vector may be
+   * shorter than the number of layers; a missing entry is unnamed. Names are
+   * data stored in files, like atom labels, not translated UI text. */
+  std::vector<std::string> names;
   std::map<std::string, std::vector<bool>> enable;
   std::map<std::string, Core::Array<LayerDataPtr>> settings;
   Layer layer;
@@ -72,6 +115,14 @@ struct MoleculeInfo
   {
     locked.push_back(false);
     visible.push_back(true);
+    names.emplace_back();
+  }
+
+  /** @return the name of layer @p layerId, or an empty string if it has none.
+   */
+  std::string layerName(size_t layerId) const
+  {
+    return layerId < names.size() ? names[layerId] : std::string();
   }
 
   /**
@@ -82,9 +133,9 @@ struct MoleculeInfo
    * into the molecule it was copied from.
    */
   MoleculeInfo(const MoleculeInfo& other)
-    : visible(other.visible), locked(other.locked), enable(other.enable),
-      settings(cloneSettings(other.settings)), layer(other.layer),
-      loaded(other.loaded)
+    : visible(other.visible), locked(other.locked), names(other.names),
+      enable(other.enable), settings(cloneSettings(other.settings)),
+      layer(other.layer), loaded(other.loaded)
   {
   }
 
@@ -93,6 +144,7 @@ struct MoleculeInfo
     if (this != &other) {
       visible = other.visible;
       locked = other.locked;
+      names = other.names;
       enable = other.enable;
       settings = cloneSettings(other.settings);
       layer = other.layer;
@@ -109,6 +161,7 @@ struct MoleculeInfo
   {
     visible.clear();
     locked.clear();
+    names.clear();
     enable.clear();
     settings.clear();
     layer.clear();

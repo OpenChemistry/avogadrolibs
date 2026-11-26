@@ -916,6 +916,14 @@ bool CrystalTools::buildSupercell(Molecule& molecule, const Vector3& rangeMin,
   const bool hasDisorder = !molecule.disorderGroups().empty();
   const Array<std::string> disorderAssemblies = molecule.disorderAssemblies();
   const Array<std::string> disorderGroups = molecule.disorderGroups();
+  // and the layers: a copy joins the layer of the atom it copies, which only
+  // matters once there are layers beyond the first (e.g. disorder groups)
+  std::vector<size_t> sourceLayers;
+  if (molecule.layer().maxLayer() > 0) {
+    sourceLayers.reserve(numAtoms);
+    for (Index i = 0; i < numAtoms; ++i)
+      sourceLayers.push_back(molecule.layer().getLayerID(i));
+  }
 
   // Fractional coordinates of the original atoms, used to decide which
   // translations of each atom land inside the requested range.
@@ -1004,6 +1012,8 @@ bool CrystalTools::buildSupercell(Molecule& molecule, const Vector3& rangeMin,
                 i < disorderAssemblies.size() ? disorderAssemblies[i]
                                               : std::string(),
                 i < disorderGroups.size() ? disorderGroups[i] : std::string());
+            if (i < sourceLayers.size() && sourceLayers[i] != MaxIndex)
+              molecule.layer().addAtom(sourceLayers[i], newAtom.index());
             copyMap[i] = newAtom.index();
             grid.insert(newPos, newAtom.index());
           }

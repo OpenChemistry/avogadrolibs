@@ -760,3 +760,107 @@ TEST_F(RWLayerManagerTest, AddLayerSettingsDoNotOutliveTheMolecule)
   for (const auto& data : created)
     EXPECT_TRUE(data.expired());
 }
+
+// Layer names are optional data parallel to visible and locked: a new layer
+// is unnamed, a removed layer takes its name with it, and undo and redo put
+// every name back at the right index.
+TEST_F(RWLayerManagerTest, LayerNamesStayAlignedThroughAddRemoveUndoRedo)
+{
+  Molecule molecule;
+  molecule.addAtom(1);
+  TestLayerManager manager;
+  manager.addMolecule(&molecule);
+  auto* rwmol = molecule.undoMolecule();
+  auto info = LayerManager::getMoleculeInfo(&molecule);
+  EXPECT_EQ(info->names.size(), 1u);
+
+  manager.addLayer(rwmol);
+  manager.addLayer(rwmol);
+  ASSERT_EQ(info->visible.size(), 3u);
+  EXPECT_EQ(info->names.size(), 3u);
+  info->names[1] = "one";
+  info->names[2] = "two";
+
+  // removing the middle layer takes "one" with it
+  manager.removeLayer(1, rwmol);
+  ASSERT_EQ(info->names.size(), 2u);
+  EXPECT_EQ(info->names[0], "");
+  EXPECT_EQ(info->names[1], "two");
+  EXPECT_EQ(info->visible.size(), info->names.size());
+
+  rwmol->undoStack().undo();
+  ASSERT_EQ(info->names.size(), 3u);
+  EXPECT_EQ(info->names[1], "one");
+  EXPECT_EQ(info->names[2], "two");
+
+  rwmol->undoStack().redo();
+  ASSERT_EQ(info->names.size(), 2u);
+  EXPECT_EQ(info->names[1], "two");
+
+  // undoing the add of a layer takes its (empty) name away again
+  rwmol->undoStack().undo();
+  rwmol->undoStack().undo(); // second add
+  EXPECT_EQ(info->visible.size(), 2u);
+  EXPECT_EQ(info->names.size(), 2u);
+  EXPECT_EQ(info->names[1], "one");
+  rwmol->undoStack().redo();
+  EXPECT_EQ(info->names.size(), 3u);
+  EXPECT_EQ(info->names[1], "one");
+  EXPECT_EQ(info->names[2], "");
+}
+
+// Names read from a file may be shorter than the layer list; adding and
+// removing layers pads them rather than misaligning.
+TEST_F(RWLayerManagerTest, ShortLayerNamesArePaddedByAddAndRemove)
+{
+  Molecule molecule;
+  molecule.addAtom(1);
+  TestLayerManager manager;
+  manager.addMolecule(&molecule);
+  auto* rwmol = molecule.undoMolecule();
+  manager.addLayer(rwmol);
+  auto info = LayerManager::getMoleculeInfo(&molecule);
+  info->names.clear();
+
+  manager.addLayer(rwmol);
+  ASSERT_EQ(info->names.size(), 3u);
+  info->names[2] = "last";
+  manager.removeLayer(0, rwmol);
+  ASSERT_EQ(info->names.size(), 2u);
+  EXPECT_EQ(info->names[1], "last");
+  rwmol->undoStack().undo();
+  ASSERT_EQ(info->names.size(), 3u);
+  EXPECT_EQ(info->names[2], "last");
+}
+
+// A copy of a molecule's layer info carries the names, and the appended atoms
+// of a molecule with layers keep their layer.
+TEST_F(RWLayerManagerTest, AppendMoleculeKeepsTheSourceLayers)
+{
+  Molecule target;
+  target.addAtom(6);
+  TestLayerManager manager;
+  manager.addMolecule(&target);
+  auto* rwTarget = target.undoMolecule();
+  manager.addLayer(rwTarget);
+  manager.addLayer(rwTarget);
+
+  Molecule source;
+  source.addAtom(1);
+  source.addAtom(1);
+  source.addAtom(1);
+  source.layer().addAtom(2, 0);
+  source.layer().addAtom(1, 1);
+  source.layer().addAtom(7, 2); // a layer the target does not have
+
+  rwTarget->appendMolecule(source, QStringLiteral("Append"));
+  ASSERT_EQ(target.atomCount(), 4u);
+  EXPECT_EQ(target.layer(0), 0u);
+  EXPECT_EQ(target.layer(1), 2u);
+  EXPECT_EQ(target.layer(2), 1u);
+  // falls back to the active layer
+  EXPECT_EQ(target.layer(3), target.layer().activeLayer());
+
+  rwTarget->undoStack().undo();
+  EXPECT_EQ(target.atomCount(), 1u);
+}

@@ -42,6 +42,8 @@ std::unique_ptr<QtGui::Molecule> selectionCopy(const QtGui::Molecule& mol)
   // only carry site occupancies if the source has them
   const bool hasOccupancies = !mol.occupancies().empty();
   const bool hasDisorder = !mol.disorderGroups().empty();
+  // keep each atom's layer (e.g. a disorder group) when there are several
+  const bool hasLayers = mol.layer().maxLayer() > 0;
 
   // MaxIndex marks an atom that was not copied
   std::vector<Index> atomIndex(mol.atomCount(), MaxIndex);
@@ -56,6 +58,8 @@ std::unique_ptr<QtGui::Molecule> selectionCopy(const QtGui::Molecule& mol)
       a.setOccupancy(mol.occupancy(i));
     if (hasDisorder)
       a.setDisorder(mol.disorderAssembly(i), mol.disorderGroup(i));
+    if (hasLayers && mol.layer(i) != MaxIndex)
+      copy->layer().addAtom(mol.layer(i), a.index());
     const std::string label = mol.atomLabel(i);
     if (!label.empty())
       copy->setAtomLabel(a.index(), label);

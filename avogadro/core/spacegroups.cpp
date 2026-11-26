@@ -1010,15 +1010,19 @@ void removeIdentity(std::vector<SymmetryOperation>& ops)
 // Add an atom of the given element at a cartesian position, with its isotope
 // (0 for the default), its site occupancy and its disorder assembly and group
 // (none if the molecule stores no occupancies or disorder, so that it does not
-// start to).
+// start to). The new atom joins @p layer, the layer of the atom it is an image
+// of, unless that is MaxIndex (the molecule has a single layer, or the source
+// is in none) and the atom stays in the active layer.
 using DisorderLabels = std::optional<std::pair<std::string, std::string>>;
 
 void addImage(Molecule& mol, unsigned char atomicNum, unsigned short isotope,
               std::optional<double> occupancy, const DisorderLabels& disorder,
-              const Vector3& position)
+              const Vector3& position, size_t layer)
 {
   Atom newAtom = mol.addAtom(atomicNum);
   newAtom.setPosition3d(position);
+  if (layer != MaxIndex)
+    mol.layer().addAtom(layer, newAtom.index());
   if (isotope != 0)
     newAtom.setIsotope(isotope);
   if (occupancy)
@@ -1094,6 +1098,9 @@ void fillWithTransforms(
   const bool hasDisorder = !mol.disorderGroups().empty();
   Array<Vector3> positions = mol.atomPositions3d();
   Index numAtoms = mol.atomCount();
+  // Images stay on the layer of their source atom, which only matters once
+  // the molecule has layers beyond the first (e.g. CIF disorder groups).
+  const bool hasLayers = mol.layer().maxLayer() > 0;
 
   // We are going to loop through the original atoms. That is why
   // we have numAtoms cached instead of using atomCount().
@@ -1106,6 +1113,7 @@ void fillWithTransforms(
     DisorderLabels disorder;
     if (hasDisorder)
       disorder = std::make_pair(mol.disorderAssembly(i), mol.disorderGroup(i));
+    const size_t sourceLayer = hasLayers ? mol.layer().getLayerID(i) : MaxIndex;
     Vector3 pos = uc->toFractional(positions[i]);
 
     Array<Vector3> newAtoms = transformsOf(pos);
@@ -1134,7 +1142,8 @@ void fillWithTransforms(
         continue;
 
       // If we got this far, add the atom!
-      addImage(mol, atomicNum, isotope, occupancy, disorder, newCandidate);
+      addImage(mol, atomicNum, isotope, occupancy, disorder, newCandidate,
+               sourceLayer);
     }
   }
 
@@ -1324,6 +1333,9 @@ void SpaceGroups::fillTranslationalCopies(Molecule& mol, double cartTol)
   const bool hasDisorder = !mol.disorderGroups().empty();
   Array<Vector3> positions = mol.atomPositions3d();
   Index numAtoms = mol.atomCount();
+  // Images stay on the layer of their source atom, which only matters once
+  // the molecule has layers beyond the first (e.g. CIF disorder groups).
+  const bool hasLayers = mol.layer().maxLayer() > 0;
   for (Index i = 0; i < numAtoms; ++i) {
     unsigned char atomicNum = atomicNumbers[i];
     unsigned short isotope = i < isotopes.size() ? isotopes[i] : 0;
@@ -1333,6 +1345,7 @@ void SpaceGroups::fillTranslationalCopies(Molecule& mol, double cartTol)
     DisorderLabels disorder;
     if (hasDisorder)
       disorder = std::make_pair(mol.disorderAssembly(i), mol.disorderGroup(i));
+    const size_t sourceLayer = hasLayers ? mol.layer().getLayerID(i) : MaxIndex;
     Vector3 pos = uc->toFractional(positions[i]);
 
     Array<Vector3> newAtoms;
@@ -1392,7 +1405,8 @@ void SpaceGroups::fillTranslationalCopies(Molecule& mol, double cartTol)
         continue;
 
       // If we got this far, add the atom!
-      addImage(mol, atomicNum, isotope, occupancy, disorder, newCandidate);
+      addImage(mol, atomicNum, isotope, occupancy, disorder, newCandidate,
+               sourceLayer);
     }
   }
 }

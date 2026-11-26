@@ -1765,6 +1765,22 @@ bool CjsonFormat::deserialize(std::istream& file, Molecule& molecule)
       }
     }
 
+    // Optional layer names. Anything that is not a string is an unnamed
+    // layer, and the list is cut or padded to the number of layers.
+    const json& layerNames = member(layerRoot, "names");
+    if (layerNames.is_array()) {
+      const size_t layerTotal =
+        std::max(names->layer.layerCount(), names->visible.size());
+      names->names.clear();
+      for (const auto& n : layerNames) {
+        if (names->names.size() >= layerTotal)
+          break;
+        names->names.push_back(n.is_string() ? n.get<std::string>()
+                                             : std::string());
+      }
+      names->names.resize(layerTotal);
+    }
+
     const json& enables = member(layerRoot, "enable");
     if (enables.is_object()) {
       for (const auto& enable : enables.items()) {
@@ -2559,6 +2575,15 @@ bool CjsonFormat::serialize(std::ostream& file, const Molecule& molecule)
     locked.push_back(l);
   }
   layer["locked"] = locked;
+  // Only write names when some layer has one, so files without named layers
+  // are unchanged.
+  if (std::any_of(names->names.begin(), names->names.end(),
+                  [](const std::string& n) { return !n.empty(); })) {
+    json layerNames = json::array();
+    for (const auto& n : names->names)
+      layerNames.push_back(n);
+    layer["names"] = layerNames;
+  }
   for (const auto& enables : names->enable) {
     json enable;
     for (const bool e : enables.second) {

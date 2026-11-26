@@ -1915,3 +1915,66 @@ TEST(CjsonTest, shortDisorderColumnsWriteFullLength)
   EXPECT_EQ(root["atoms"]["disorder"]["assemblies"][2], "");
   EXPECT_EQ(root["atoms"]["disorder"]["groups"][2], "");
 }
+
+TEST(CjsonTest, layerNamesRoundTripAndAreOnlyWrittenWhenSet)
+{
+  Molecule molecule;
+  for (int i = 0; i < 3; ++i)
+    molecule.addAtom(6);
+  molecule.layer().addAtom(1, 1);
+  molecule.layer().addAtom(2, 2);
+  auto info = molecule.layerInfo();
+  info->visible = { true, true, false };
+  info->locked.assign(3, false);
+
+  CjsonFormat cjson;
+  std::string plain;
+  ASSERT_TRUE(cjson.writeString(plain, molecule)) << cjson.error();
+  EXPECT_EQ(plain.find("\"names\""), std::string::npos);
+
+  info->names = { "", "Disorder group 1", "Disorder group 2, minor sites" };
+  std::string serialized;
+  ASSERT_TRUE(cjson.writeString(serialized, molecule)) << cjson.error();
+  Molecule restored;
+  ASSERT_TRUE(cjson.readString(serialized, restored)) << cjson.error();
+  auto restoredInfo = restored.layerInfo();
+  EXPECT_EQ(restoredInfo->names, info->names);
+  EXPECT_EQ(restoredInfo->visible, info->visible);
+  EXPECT_EQ(restored.layer().getLayerID(2), 2u);
+}
+
+TEST(CjsonTest, layerNamesAreReadLeniently)
+{
+  const auto text = [](const std::string& names) {
+    return std::string(
+             R"({"chemicalJson": 1, "atoms": {"elements": {"number": [6, 6, 6]},
+      "coords": {"3d": [0,0,0, 1,0,0, 2,0,0]}, "layer": [0, 1, 1]},
+      "layer": {"visible": [true, true], "locked": [false, false], "names": )") +
+           names + "}}";
+  };
+  CjsonFormat cjson;
+  {
+    // non-strings are unnamed, extra entries are cut
+    Molecule molecule;
+    ASSERT_TRUE(cjson.readString(text(R"(["a", 5, "c"])"), molecule))
+      << cjson.error();
+    const auto names = molecule.layerInfo()->names;
+    ASSERT_EQ(names.size(), 2u);
+    EXPECT_EQ(names[0], "a");
+    EXPECT_EQ(names[1], "");
+  }
+  {
+    // short lists are padded
+    Molecule molecule;
+    ASSERT_TRUE(cjson.readString(text(R"(["a"])"), molecule)) << cjson.error();
+    const auto names = molecule.layerInfo()->names;
+    ASSERT_EQ(names.size(), 2u);
+    EXPECT_EQ(names[1], "");
+  }
+  {
+    // not a list at all: ignored
+    Molecule molecule;
+    ASSERT_TRUE(cjson.readString(text("7"), molecule)) << cjson.error();
+    EXPECT_EQ(molecule.layerInfo()->layerName(1), "");
+  }
+}
