@@ -1118,8 +1118,9 @@ bool MdlFormat::write(std::ostream& out, const Core::Molecule& mol)
     signed int charge = atom.formalCharge();
     if (charge)
       chargeList.emplace_back(atom.index(), charge);
-    unsigned int chargeField = (charge < 0) ? ((charge >= -3) ? 4 - charge : 0)
-                                            : ((charge <= 3) ? charge : 0);
+    // CTfile: 1 = +3, 2 = +2, 3 = +1, 5 = -1, 6 = -2, 7 = -3, 0 = other
+    unsigned int chargeField =
+      (charge != 0 && charge >= -3 && charge <= 3) ? 4 - charge : 0;
     out << setw(10) << std::right << std::fixed << setprecision(4)
         << atom.position3d().x() << setw(10) << atom.position3d().y()
         << setw(10) << atom.position3d().z() << ' ' << setw(3) << std::left

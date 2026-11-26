@@ -1035,3 +1035,30 @@ TEST(MdlTest, radicalLinesAccumulate)
   ASSERT_TRUE(mdl.read(in2, mol2)) << mdl.error();
   EXPECT_EQ(mol2.totalSpinMultiplicity(), 4); // triplet + doublet
 }
+
+TEST(MdlTest, writesAtomBlockChargeField)
+{
+  // CTfile charge codes: 1 = +3, 2 = +2, 3 = +1, 0 = none, 5 = -1, 6 = -2
+  const int charges[6] = { 1, 2, 3, 0, -1, -2 };
+  const int expected[6] = { 3, 2, 1, 0, 5, 6 };
+  Molecule mol;
+  for (int i = 0; i < 6; ++i) {
+    Atom a = mol.addAtom(7);
+    a.setPosition3d(Avogadro::Vector3(1.5 * i, 0.0, 0.0));
+    mol.setFormalCharge(a.index(), charges[i]);
+  }
+  MdlFormat mdl;
+  std::ostringstream out;
+  ASSERT_TRUE(mdl.write(out, mol));
+
+  // Atom lines follow the 3 header lines and the counts line.
+  std::istringstream in(out.str());
+  std::string line;
+  for (int i = 0; i < 4; ++i)
+    ASSERT_TRUE(static_cast<bool>(std::getline(in, line)));
+  for (int i = 0; i < 6; ++i) {
+    ASSERT_TRUE(static_cast<bool>(std::getline(in, line)));
+    ASSERT_GE(line.size(), static_cast<size_t>(39));
+    EXPECT_EQ(std::stoi(line.substr(36, 3)), expected[i]) << line;
+  }
+}
