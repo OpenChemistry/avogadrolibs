@@ -179,6 +179,11 @@ void MoldenFile::processLine(std::istream& in)
   auto& list = m_tokens;
   Core::tokenize(line, list);
 
+  // The spherical-function directives are section headers like [5D7F]. A
+  // data line can contain the same characters, e.g. a Fortran exponent such
+  // as 1.5D-03 or a symmetry label.
+  const bool isSectionHeader = Core::trimmed(line)[0] == '[';
+
   // Big switch statement checking for various things we are interested in. The
   // Molden file format uses sections, each starts with a header line of the
   // form [Atoms], and the beginning of a new section denotes the end of the
@@ -200,7 +205,8 @@ void MoldenFile::processLine(std::istream& in)
     m_mode = VibrationalModes;
   } else if (Core::contains(line, "[INT]")) {
     m_mode = Intensities;
-  } else if (Core::contains(line, "5D") || Core::contains(line, "5d")) {
+  } else if (isSectionHeader &&
+             (Core::contains(line, "5D") || Core::contains(line, "5d"))) {
     // Handles [5D], [5D7F], [5D7F11G], etc. (Dalton combined tokens)
     m_cartesianD = false;
     // Check for combined tokens like [5D7F] or [5D7F11G]
@@ -208,11 +214,13 @@ void MoldenFile::processLine(std::istream& in)
       m_cartesianF = false;
     if (Core::contains(line, "9G") || Core::contains(line, "9g"))
       m_cartesianG = false;
-  } else if (Core::contains(line, "7F") || Core::contains(line, "7f")) {
+  } else if (isSectionHeader &&
+             (Core::contains(line, "7F") || Core::contains(line, "7f"))) {
     m_cartesianF = false;
     if (Core::contains(line, "9G") || Core::contains(line, "9g"))
       m_cartesianG = false;
-  } else if (Core::contains(line, "9G") || Core::contains(line, "9g")) {
+  } else if (isSectionHeader &&
+             (Core::contains(line, "9G") || Core::contains(line, "9g"))) {
     m_cartesianG = false;
   } else if (Core::contains(line, "[")) { // unknown section
     m_mode = Unrecognized;
@@ -330,6 +338,8 @@ void MoldenFile::processLine(std::istream& in)
             pendingSymmetry = string(list.back());
             havePendingSymmetry = true;
           }
+          // If no coefficients follow, this is the line to go back to.
+          currentPos = in.tellg();
           Core::getLine(in, line);
           line = Core::trimmed(line);
           Core::tokenize(line, list);
@@ -458,6 +468,7 @@ void MoldenFile::processLine(std::istream& in)
         while (!line.empty() && !Core::contains(line, "[")) {
           if (Core::contains(line, "vibration")) {
             m_vibDisplacements.push_back(Core::Array<Vector3>());
+            currentPos = in.tellg();
             Core::getLine(in, line);
             line = Core::trimmed(line);
             while (!line.empty() && !Core::contains(line, "[") &&
@@ -492,6 +503,9 @@ void MoldenFile::processLine(std::istream& in)
             break;
           }
         }
+        // Do not swallow the header of the next section.
+        if (Core::contains(line, "["))
+          in.seekg(currentPos);
         break;
 
       case Intensities:
@@ -515,6 +529,9 @@ void MoldenFile::processLine(std::istream& in)
           Core::getLine(in, line);
           line = Core::trimmed(line);
         }
+        // Do not swallow the header of the next section.
+        if (Core::contains(line, "["))
+          in.seekg(currentPos);
         break;
       default:
         break;

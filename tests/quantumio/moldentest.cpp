@@ -14,6 +14,7 @@
 
 #include <avogadro/quantumio/molden.h>
 
+#include <cctype>
 #include <cmath>
 #include <fstream>
 #include <sstream>
@@ -1036,4 +1037,141 @@ TEST(MoldenTest, tabSeparatedColumns)
   EXPECT_NEAR(moMatrix(1, 0), 0.25, 1e-9);
   ASSERT_EQ(basis->moEnergy().size(), 1u);
   EXPECT_NEAR(basis->moEnergy()[0], -0.5 * 27.211386, 1e-4);
+}
+
+namespace {
+
+std::string readTextFile(const std::string& path)
+{
+  std::ifstream file(path);
+  std::stringstream buffer;
+  buffer << file.rdbuf();
+  return buffer.str();
+}
+
+// Fortran writes double precision exponents as 1.5D-03 rather than 1.5E-03.
+std::string withFortranExponents(const std::string& text)
+{
+  std::string result = text;
+  for (size_t i = 1; i + 1 < result.size(); ++i) {
+    if (result[i] == 'E' &&
+        std::isdigit(static_cast<unsigned char>(result[i - 1])) &&
+        (result[i + 1] == '+' || result[i + 1] == '-'))
+      result[i] = 'D';
+  }
+  return result;
+}
+
+} // namespace
+
+// The characters 5D (or 7F, 9G) in the data are not a [5D] section header:
+// an exponent like 1.5D-03 was taken for one, and the line was dropped.
+TEST(MoldenTest, fortranExponentsAreNotSphericalDirectives)
+{
+  const std::string original =
+    readTextFile(AVOGADRO_DATA "/data/molden/H2O.molden");
+  ASSERT_FALSE(original.empty());
+  const std::string converted = withFortranExponents(original);
+  // The file must actually contain the trap, in the atom list.
+  ASSERT_NE(converted.find("5D-0"), std::string::npos);
+  ASSERT_NE(converted, original);
+
+  MoldenFile referenceFormat;
+  Molecule reference;
+  ASSERT_TRUE(referenceFormat.readString(original, reference));
+  MoldenFile format;
+  Molecule molecule;
+  ASSERT_TRUE(format.readString(converted, molecule)) << format.error();
+
+  ASSERT_EQ(molecule.atomCount(), reference.atomCount());
+  for (Avogadro::Index i = 0; i < reference.atomCount(); ++i) {
+    EXPECT_EQ(molecule.atom(i).atomicNumber(),
+              reference.atom(i).atomicNumber());
+    EXPECT_LT(
+      (molecule.atom(i).position3d() - reference.atom(i).position3d()).norm(),
+      1e-12);
+  }
+
+  auto* basis = dynamic_cast<GaussianSet*>(molecule.basisSet());
+  auto* referenceBasis = dynamic_cast<GaussianSet*>(reference.basisSet());
+  ASSERT_NE(basis, nullptr);
+  ASSERT_NE(referenceBasis, nullptr);
+  EXPECT_EQ(basis->symmetry(), referenceBasis->symmetry());
+  EXPECT_EQ(basis->atomIndices(), referenceBasis->atomIndices());
+  EXPECT_EQ(basis->gtoA(), referenceBasis->gtoA());
+  EXPECT_EQ(basis->gtoC(), referenceBasis->gtoC());
+  EXPECT_EQ(basis->electronCount(), referenceBasis->electronCount());
+  ASSERT_EQ(basis->molecularOrbitalCount(),
+            referenceBasis->molecularOrbitalCount());
+  EXPECT_TRUE(basis->moMatrix().isApprox(referenceBasis->moMatrix(), 1e-14));
+}
+
+namespace {
+
+// H2O.molden with the given text inserted before its [MO] section.
+std::string h2oWithSectionBeforeMO(const std::string& section)
+{
+  std::string text = readTextFile(AVOGADRO_DATA "/data/molden/H2O.molden");
+  const auto pos = text.find("[MO]");
+  EXPECT_NE(pos, std::string::npos);
+  text.insert(pos, section);
+  return text;
+}
+
+} // namespace
+
+// Reading [FR-NORM-COORD] or [INT] ends at the next section header, which
+// was consumed unless the counts matched the number of frequencies.
+TEST(MoldenTest, sectionAfterVibrationsIsKept)
+{
+  const unsigned int expectedMOs = [] {
+    MoldenFile format;
+    Molecule molecule;
+    EXPECT_TRUE(
+      format.readFile(AVOGADRO_DATA "/data/molden/H2O.molden", molecule));
+    return dynamic_cast<GaussianSet*>(molecule.basisSet())
+      ->molecularOrbitalCount();
+  }();
+  ASSERT_GT(expectedMOs, 0u);
+
+  // Three frequencies but two modes.
+  const std::string modes =
+    "[FREQ]\n 1000.0\n 2000.0\n 3000.0\n"
+    "[FR-NORM-COORD]\n"
+    " vibration 1\n 0.0 0.0 0.1\n 0.0 0.0 0.2\n 0.0 0.0 0.3\n"
+    " vibration 2\n 0.0 0.1 0.0\n 0.0 0.2 0.0\n 0.0 0.3 0.0\n";
+  // Three frequencies but two intensities.
+  const std::string intensities =
+    "[FREQ]\n 1000.0\n 2000.0\n 3000.0\n[INT]\n 1.0\n 2.0\n";
+
+  for (const std::string& section : { modes, intensities }) {
+    MoldenFile format;
+    Molecule molecule;
+    ASSERT_TRUE(format.readString(h2oWithSectionBeforeMO(section), molecule))
+      << format.error();
+    auto* basis = dynamic_cast<GaussianSet*>(molecule.basisSet());
+    ASSERT_NE(basis, nullptr);
+    EXPECT_EQ(basis->molecularOrbitalCount(), expectedMOs) << section;
+  }
+}
+
+// An orbital with a header and no coefficients was parsed again from its
+// second line, counting its occupation once per header line.
+TEST(MoldenTest, orbitalWithoutCoefficientsCountsOccupationOnce)
+{
+  const std::string original =
+    readTextFile(AVOGADRO_DATA "/data/molden/H2O.molden");
+  MoldenFile referenceFormat;
+  Molecule reference;
+  ASSERT_TRUE(referenceFormat.readString(original, reference));
+  const unsigned int electrons =
+    dynamic_cast<GaussianSet*>(reference.basisSet())->electronCount();
+
+  const std::string text = original + "\nSym= 9a\nEne= 1.0\nSpin= Alpha\n"
+                                      "Occup= 2.0\n[FREQ]\n 1000.0\n";
+  MoldenFile format;
+  Molecule molecule;
+  ASSERT_TRUE(format.readString(text, molecule)) << format.error();
+  EXPECT_EQ(dynamic_cast<GaussianSet*>(molecule.basisSet())->electronCount(),
+            electrons + 2);
 }
