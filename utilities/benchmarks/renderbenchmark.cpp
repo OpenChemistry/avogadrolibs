@@ -149,6 +149,7 @@ struct Options
   bool fogOff = false;
   // FXAA on the finished image; it applies only while an effect is active.
   bool fxaa = false;
+  bool orthographic = false;
   // The pipeline's own default (on) unless --edge-supersample says otherwise.
   bool edgeSupersampleSet = false;
   bool edgeSupersample = true;
@@ -269,6 +270,8 @@ void printUsage(const char* argv0)
     << "  --fog [STRENGTH]    Fog (on by default in the pipeline)\n"
     << "  --no-fog            Switch fog off\n"
     << "  --dof [STRENGTH]    Depth of field\n"
+    << "  --orthographic      Render with an orthographic camera (default:\n"
+    << "                      perspective)\n"
     << "  --fxaa              FXAA on the finished image (only while an "
        "effect is on)\n"
     << "  --edge-supersample on|off\n"
@@ -388,6 +391,8 @@ bool parseArguments(int argc, char** argv, Options& options)
       }
       options.edgeSupersampleSet = true;
       options.edgeSupersample = value == "on";
+    } else if (arg == "--orthographic") {
+      options.orthographic = true;
     } else if (arg == "--fxaa") {
       options.fxaa = true;
     } else if (arg == "--no-fog") {
@@ -1393,6 +1398,8 @@ int main(int argc, char** argv)
     const Clock::time_point start = Clock::now();
     const std::uint64_t before = BufferObject::totalBytesUploaded();
     buildScene(report.cold);
+    if (options.orthographic)
+      renderer.camera().setProjectionType(Avogadro::Rendering::Orthographic);
     renderer.resetCamera();
     renderFrame(report.cold);
     report.cold.add("frame total", elapsedMs(start, Clock::now()));
