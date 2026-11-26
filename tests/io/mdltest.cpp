@@ -20,6 +20,7 @@
 #include <cstdio>
 #include <sstream>
 #include <string>
+#include <vector>
 
 using Avogadro::Core::Atom;
 using Avogadro::Core::Bond;
@@ -902,4 +903,135 @@ TEST(MdlTest, readV3000StopsAtRecordDelimiter)
   ASSERT_TRUE(reader.read(in, b));
   EXPECT_EQ(b.atomCount(), static_cast<size_t>(2));
   EXPECT_EQ(b.data("ID").toString().substr(0, 1), "2");
+}
+
+namespace {
+// Build a V2000 record of n carbon atoms on a line. 'atomCharge' is the
+// charge field of each atom line (0-7); 'props' is the properties block.
+std::string makeV2000(int n, const std::vector<int>& atomCharge,
+                      const std::string& props)
+{
+  std::ostringstream s;
+  s << "test\n  hand\n\n";
+  char line[128];
+  std::snprintf(line, sizeof(line), "%3d%3d  0  0  0  0  0  0  0  0999 V2000\n",
+                n, n - 1);
+  s << line;
+  for (int i = 0; i < n; ++i) {
+    int c = i < static_cast<int>(atomCharge.size()) ? atomCharge[i] : 0;
+    std::snprintf(
+      line, sizeof(line),
+      "%10.4f%10.4f%10.4f %-3s 0%3d  0  0  0  0  0  0  0  0  0  0\n", 1.5 * i,
+      0.0, 0.0, "C", c);
+    s << line;
+  }
+  for (int i = 1; i < n; ++i) {
+    std::snprintf(line, sizeof(line), "%3d%3d  1  0  0  0  0\n", i, i + 1);
+    s << line;
+  }
+  s << props << "M  END\n";
+  return s.str();
+}
+} // namespace
+
+TEST(MdlTest, chargesSurviveRoundTrip)
+{
+  // Zwitterionic glycine: +1 on N, -1 on one O.
+  Molecule gly;
+  gly.addAtom(7).setPosition3d(Avogadro::Vector3(0.0, 0.0, 0.0));
+  gly.addAtom(6).setPosition3d(Avogadro::Vector3(1.5, 0.0, 0.0));
+  gly.addAtom(6).setPosition3d(Avogadro::Vector3(3.0, 0.0, 0.0));
+  gly.addAtom(8).setPosition3d(Avogadro::Vector3(3.7, 1.0, 0.0));
+  gly.addAtom(8).setPosition3d(Avogadro::Vector3(3.7, -1.0, 0.0));
+  gly.addBond(0, 1, 1);
+  gly.addBond(1, 2, 1);
+  gly.addBond(2, 3, 2);
+  gly.addBond(2, 4, 1);
+  gly.setFormalCharge(0, 1);
+  gly.setFormalCharge(4, -1);
+
+  MdlFormat mdl;
+  std::ostringstream out;
+  ASSERT_TRUE(mdl.write(out, gly));
+  std::istringstream in(out.str());
+  Molecule back;
+  ASSERT_TRUE(mdl.read(in, back)) << mdl.error();
+  ASSERT_EQ(back.atomCount(), static_cast<size_t>(5));
+  EXPECT_EQ(back.formalCharge(0), 1);
+  EXPECT_EQ(back.formalCharge(4), -1);
+  EXPECT_EQ(back.formalCharge(1), 0);
+}
+
+TEST(MdlTest, chargesSpanningMultipleLines)
+{
+  // Ten charged atoms: eight on the first M  CHG line, two on the second.
+  std::string props =
+    "M  CHG  8   1   1   2  -1   3   1   4  -1   5   1   6  -1   7   1   8  "
+    "-1\n"
+    "M  CHG  2   9   1  10   1\n";
+  std::istringstream in(makeV2000(10, {}, props));
+  MdlFormat mdl;
+  Molecule mol;
+  ASSERT_TRUE(mdl.read(in, mol)) << mdl.error();
+  ASSERT_EQ(mol.atomCount(), static_cast<size_t>(10));
+  const int expected[10] = { 1, -1, 1, -1, 1, -1, 1, -1, 1, 1 };
+  for (size_t i = 0; i < 10; ++i)
+    EXPECT_EQ(mol.formalCharge(i), expected[i]) << "atom " << i;
+}
+
+TEST(MdlTest, propertyLinesSupersedeAtomBlockCharges)
+{
+  // Atom-block charge field 3 (+1) on atoms 1 and 2, but M  CHG lines are
+  // present, so only they count. Atom 4 has a charge only on the second line.
+  std::string props = "M  CHG  1   3  -1\nM  CHG  1   4   1\n";
+  std::istringstream in(makeV2000(4, { 3, 3, 0, 0 }, props));
+  MdlFormat mdl;
+  Molecule mol;
+  ASSERT_TRUE(mdl.read(in, mol)) << mdl.error();
+  EXPECT_EQ(mol.formalCharge(0), 0);
+  EXPECT_EQ(mol.formalCharge(1), 0);
+  EXPECT_EQ(mol.formalCharge(2), -1);
+  EXPECT_EQ(mol.formalCharge(3), 1);
+
+  // Without M  CHG lines the atom block is still used.
+  std::istringstream in2(makeV2000(4, { 3, 3, 0, 0 }, ""));
+  Molecule mol2;
+  ASSERT_TRUE(mdl.read(in2, mol2)) << mdl.error();
+  EXPECT_EQ(mol2.formalCharge(0), 1);
+  EXPECT_EQ(mol2.formalCharge(1), 1);
+}
+
+TEST(MdlTest, chargesDoNotLeakBetweenSdfRecords)
+{
+  // The first record has M  CHG lines, the second only atom-block charges.
+  std::string text =
+    makeV2000(3, {}, "M  CHG  1   1   1\nM  CHG  1   2  -1\n") + "$$$$\n" +
+    makeV2000(2, { 3, 0 }, "");
+  std::istringstream in(text);
+  SdfFormat sdf;
+  Molecule a, b;
+  ASSERT_TRUE(sdf.read(in, a)) << sdf.error();
+  EXPECT_EQ(a.formalCharge(0), 1);
+  EXPECT_EQ(a.formalCharge(1), -1);
+  ASSERT_TRUE(sdf.read(in, b)) << sdf.error();
+  ASSERT_EQ(b.atomCount(), static_cast<size_t>(2));
+  EXPECT_EQ(b.formalCharge(0), 1);
+}
+
+TEST(MdlTest, radicalLinesAccumulate)
+{
+  // Two doublet radicals on separate M  RAD lines: multiplicity 3.
+  std::istringstream in(
+    makeV2000(3, {}, "M  RAD  1   1   2\nM  RAD  1   3   2\n"));
+  MdlFormat mdl;
+  Molecule mol;
+  ASSERT_TRUE(mdl.read(in, mol)) << mdl.error();
+  EXPECT_EQ(mol.totalSpinMultiplicity(), 3);
+
+  // Atom-block radicals (charge field 4) are superseded by M  RAD.
+  std::istringstream in2(
+    makeV2000(3, { 4, 4, 0 }, "M  RAD  1   3   3\nM  RAD  1   2   2\n"));
+  Molecule mol2;
+  ASSERT_TRUE(mdl.read(in2, mol2)) << mdl.error();
+  EXPECT_EQ(mol2.totalSpinMultiplicity(), 4); // triplet + doublet
 }
