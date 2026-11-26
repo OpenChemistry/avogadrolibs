@@ -1141,6 +1141,40 @@ void Molecule::swapAtom(Index a, Index b)
     basisSet()->swapAtomIndices(a, b);
 }
 
+Molecule::AtomArrayLengths Molecule::atomArrayLengths() const
+{
+  AtomArrayLengths lengths;
+  lengths.positions = m_positions3d.size();
+  lengths.forces = m_forceVectors.size();
+  lengths.coordinates.reserve(m_coordinates3d.size());
+  for (const auto& frame : m_coordinates3d)
+    lengths.coordinates.push_back(frame.size());
+  lengths.velocities.reserve(m_velocities.size());
+  for (const auto& frame : m_velocities)
+    lengths.velocities.push_back(frame.size());
+  return lengths;
+}
+
+void Molecule::trimAtomArrays(const AtomArrayLengths& lengths)
+{
+  if (m_positions3d.size() > lengths.positions)
+    m_positions3d.resize(lengths.positions);
+  if (m_forceVectors.size() > lengths.forces)
+    m_forceVectors.resize(lengths.forces);
+  const size_t sets =
+    std::min(m_coordinates3d.size(), lengths.coordinates.size());
+  for (size_t i = 0; i < sets; ++i) {
+    if (m_coordinates3d[i].size() > lengths.coordinates[i])
+      m_coordinates3d[i].resize(lengths.coordinates[i]);
+  }
+  const size_t velocities =
+    std::min(m_velocities.size(), lengths.velocities.size());
+  for (size_t i = 0; i < velocities; ++i) {
+    if (m_velocities[i].size() > lengths.velocities[i])
+      m_velocities[i].resize(lengths.velocities[i]);
+  }
+}
+
 bool Molecule::removeAtom(Index index)
 {
   if (index >= atomCount())

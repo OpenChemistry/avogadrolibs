@@ -1512,6 +1512,29 @@ public:
   void swapAtom(Index a, Index b);
 
   /**
+   * How many atoms each of the optional position arrays covers: the active
+   * positions, the forces, and every coordinate set and set of velocities.
+   * swapAtom() pads one that reaches only one of the two atoms out to the
+   * other, with zeros, and swapping back cannot take the padding off again.
+   */
+  struct AtomArrayLengths
+  {
+    size_t positions = 0;
+    size_t forces = 0;
+    std::vector<size_t> coordinates;
+    std::vector<size_t> velocities;
+  };
+
+  /** @return the lengths to give to trimAtomArrays() once swaps are undone. */
+  AtomArrayLengths atomArrayLengths() const;
+
+  /**
+   * Cut every array swapAtom() has padded back to @p lengths. An array that
+   * is no longer than that, or that is not in @p lengths, is left alone.
+   */
+  void trimAtomArrays(const AtomArrayLengths& lengths);
+
+  /**
    * Drop everything that was calculated from the structure -- partial
    * charges, forces, velocities, normal modes and spectra. Call this from
    * any edit that changes which atoms or bonds exist: those results describe
