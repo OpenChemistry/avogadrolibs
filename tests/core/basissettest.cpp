@@ -26,7 +26,8 @@ TEST(BasisSetTest, homo)
   basis.setElectronCount(2, BasisSet::Alpha);
   basis.setElectronCount(1, BasisSet::Beta);
 
-  EXPECT_EQ(basis.homo(), 1);
+  // the alpha HOMO (two alpha electrons)
+  EXPECT_EQ(basis.homo(), 2);
   //  EXPECT_TRUE(basis.homo(basis.homo()));
 
   // This is broken: the lumo could be either the
@@ -57,6 +58,10 @@ TEST(BasisSetTest, openShellHomoLumo)
   EXPECT_EQ(basis.homo(BasisSet::Beta), 11u);
   EXPECT_EQ(basis.lumo(BasisSet::Beta), 12u);
 
+  // the default type follows the alpha HOMO once spins are counted separately
+  EXPECT_EQ(basis.homo(), 12u);
+  EXPECT_EQ(basis.lumo(), 13u);
+
   // the beta fallback must not use the alpha count
   basis.setElectronCount(3, BasisSet::Beta);
   EXPECT_EQ(basis.homo(BasisSet::Beta), 3u);
@@ -68,6 +73,13 @@ TEST(BasisSetTest, openShellHomoLumo)
   EXPECT_EQ(basis.homo(), 5u);
   EXPECT_EQ(basis.lumo(), 6u);
   basis.setElectronCount(9, BasisSet::Paired);
+  EXPECT_EQ(basis.homo(), 5u);
+  EXPECT_EQ(basis.lumo(), 6u);
+
+  // closed shell given as separate, equal alpha and beta counts
+  basis = SlaterSet();
+  basis.setElectronCount(5, BasisSet::Alpha);
+  basis.setElectronCount(5, BasisSet::Beta);
   EXPECT_EQ(basis.homo(), 5u);
   EXPECT_EQ(basis.lumo(), 6u);
 }

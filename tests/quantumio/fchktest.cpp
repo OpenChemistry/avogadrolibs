@@ -243,6 +243,9 @@ TEST(GaussianFchkTest, unrestrictedElectronCounts)
   // MO numbers count from one
   EXPECT_EQ(basis->homo(BasisSet::Alpha), 12u);
   EXPECT_EQ(basis->lumo(BasisSet::Alpha), 13u);
+  // the default type is the highest occupied orbital of either spin
+  EXPECT_EQ(basis->homo(), 12u);
+  EXPECT_EQ(basis->lumo(), 13u);
   EXPECT_EQ(basis->homo(BasisSet::Beta), 11u);
   EXPECT_EQ(basis->lumo(BasisSet::Beta), 12u);
 }

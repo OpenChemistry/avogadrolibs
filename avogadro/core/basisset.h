@@ -263,6 +263,13 @@ inline unsigned int BasisSet::lumo(ElectronType type) const
   }
 
   // fall back to electron count
+  if (type == Paired && m_electrons[1] > 0) {
+    // Separate alpha and beta counts were set (open shell, or closed shell
+    // given as alpha = beta = N/2). m_electrons[0] is then the alpha count,
+    // not the total, and the highest occupied orbital of either spin is the
+    // alpha HOMO.
+    return m_electrons[0] + 1;
+  }
   if (type == Paired) {
     // closed shell (supports odd number of electrons)
     return m_electrons[0] / 2 + (m_electrons[0] % 2) + 1;
