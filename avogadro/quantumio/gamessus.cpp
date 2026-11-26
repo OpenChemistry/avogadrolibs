@@ -434,6 +434,14 @@ bool GAMESSUSOutput::readEigenvectors(std::istream& in)
 
   while (!Core::contains(buffer, "END OF") ||
          Core::contains(buffer, "--------")) {
+    // A UHF output follows its alpha orbitals with a BETA SET block, and GVB
+    // prints GI ORBITALS. Both would be read as more MOs of the same set.
+    const string heading = Core::trimmed(buffer);
+    if (heading == "----- BETA SET -----" || heading == "GI ORBITALS") {
+      appendError("Open-shell (UHF) or GVB orbitals from GAMESS are not "
+                  "supported yet.");
+      return false;
+    }
     // Any line with actual information in it will contain >= 5 parts.
     if (parts.size() > 5 && buffer.substr(0, 16) != "                ") {
       if (newBlock) {

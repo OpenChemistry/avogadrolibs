@@ -321,3 +321,28 @@ TEST(GAMESSUSTest, otherEigenvectorLinesAreIgnored)
       << file << ": " << format.error();
   }
 }
+
+// UHF prints the beta orbitals after the alpha ones, and GVB adds the GI
+// orbitals; neither is a single set of MOs. ROHF is one set and still reads.
+TEST(GAMESSUSTest, openShellAndGVBOrbitalsAreRefused)
+{
+  for (const char* file :
+       { "dvb_un_sp.gamess", "exam02.gamess", "exam22.gamess", "exam04.gamess",
+         "exam21.gamess" }) {
+    GAMESSUSOutput format;
+    Molecule molecule;
+    EXPECT_FALSE(format.readFile(
+      std::string(AVOGADRO_DATA "/data/gamess/") + file, molecule))
+      << file;
+    EXPECT_NE(format.error().find("Open-shell (UHF) or GVB"), std::string::npos)
+      << file << ": " << format.error();
+  }
+  for (const char* file :
+       { "dvb_sp.gamess", "exam26.gamess", "exam03.gamess", "exam42.gamess" }) {
+    GAMESSUSOutput format;
+    Molecule molecule;
+    EXPECT_TRUE(format.readFile(
+      std::string(AVOGADRO_DATA "/data/gamess/") + file, molecule))
+      << file << ": " << format.error();
+  }
+}
