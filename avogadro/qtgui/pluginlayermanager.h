@@ -53,6 +53,25 @@ public:
       return layer < m_enabled.size() && m_enabled[layer];
     }
 
+    /** @return if @p layer is visible, by the same definition atoms use: a
+     * layer past the visibility list, or MaxIndex (an atom in no layer), is
+     * not visible. */
+    bool layerVisible(size_t layer) const
+    {
+      return layer < m_visible.size() && m_visible[layer];
+    }
+
+    /** @return if a bond between atoms in @p layer1 and @p layer2 is drawn:
+     * neither end may be on a hidden layer, and at least one end's layer must
+     * have the plugin enabled. */
+    bool bondEnabled(size_t layer1, size_t layer2) const
+    {
+      if (!layerVisible(layer1) || !layerVisible(layer2))
+        return false;
+      return (layer1 < m_pluginEnabled.size() && m_pluginEnabled[layer1]) ||
+             (layer2 < m_pluginEnabled.size() && m_pluginEnabled[layer2]);
+    }
+
     /** @return same as PluginLayerManager::getLayerID(@p atom) */
     size_t getLayerID(Index atom) const
     {
@@ -86,6 +105,10 @@ public:
     std::shared_ptr<Core::MoleculeInfo> m_info;
     // m_enabled[layer]: enabled by the plugin and visible
     std::vector<char> m_enabled;
+    // m_pluginEnabled[layer]: enabled by the plugin, whatever the visibility
+    std::vector<char> m_pluginEnabled;
+    // m_visible[layer]: the layer is shown
+    std::vector<char> m_visible;
     size_t m_activeLayer = 0;
     // Lazily filled cache of getSetting<T>(layer) for every layer and the
     // active layer; nullptr means "not fetched yet".
@@ -103,12 +126,19 @@ public:
     if (!snap.m_info)
       return snap;
 
+    snap.m_visible.resize(snap.m_info->visible.size());
+    for (size_t i = 0; i < snap.m_visible.size(); ++i)
+      snap.m_visible[i] = snap.m_info->visible[i] ? 1 : 0;
+
     auto it = snap.m_info->enable.find(m_name);
     if (it != snap.m_info->enable.end()) {
       const auto& enable = it->second;
       snap.m_enabled.resize(enable.size());
-      for (size_t i = 0; i < enable.size(); ++i)
+      snap.m_pluginEnabled.resize(enable.size());
+      for (size_t i = 0; i < enable.size(); ++i) {
         snap.m_enabled[i] = enabledAndVisible(*snap.m_info, enable, i) ? 1 : 0;
+        snap.m_pluginEnabled[i] = enable[i] ? 1 : 0;
+      }
     }
 
     // The active layer can be one past the last layer, so cache it too.
