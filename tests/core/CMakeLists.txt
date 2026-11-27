@@ -32,6 +32,7 @@ set(tests
   GaussianSet
   GaussianShellNormalization
   Graph
+  HiddenAtoms
   InternalCoordinates
   Kekulize
   Layer

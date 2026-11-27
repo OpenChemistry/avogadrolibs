@@ -1,0 +1,76 @@
+/******************************************************************************
+  This source file is part of the Avogadro project.
+  This source code is released under the 3-Clause BSD License, (see "LICENSE").
+******************************************************************************/
+
+#ifndef AVOGADRO_CORE_HIDDENATOMS_H
+#define AVOGADRO_CORE_HIDDENATOMS_H
+
+#include "avogadrocoreexport.h"
+
+#include "avogadrocore.h"
+#include "vector.h"
+
+#include <vector>
+
+namespace Avogadro::Core {
+
+class Molecule;
+
+/**
+ * @file hiddenatoms.h
+ * @brief Helpers for atoms that sit on a hidden layer.
+ *
+ * An atom is hidden if and only if its layer id @c l satisfies
+ * <tt>l &lt; info.visible.size() &amp;&amp; !info.visible[l]</tt>. An atom that
+ * is in no layer, or on a layer past the end of the visibility list, is not
+ * hidden. (The renderer, PluginLayerManager::enabledAndVisible(), treats a
+ * layer past the end of the list as not visible. Calculations, selection and
+ * export are deliberately more conservative: they only skip atoms the user
+ * explicitly hid.)
+ *
+ * Calculations, selection and non-native file export skip hidden atoms. The
+ * native format (CJSON) keeps them, since it stores the layers.
+ */
+
+/** @return true if @p atom is on a hidden layer of @p molecule. */
+AVOGADROCORE_EXPORT bool isAtomHidden(const Molecule& molecule, Index atom);
+
+/** @return true if any atom of @p molecule is hidden. */
+AVOGADROCORE_EXPORT bool hasHiddenAtoms(const Molecule& molecule);
+
+/**
+ * @return one flag per atom of @p molecule, true where the atom is hidden. All
+ * false (and no layer lookups) when no layer is hidden.
+ */
+AVOGADROCORE_EXPORT std::vector<bool> hiddenAtomMask(const Molecule& molecule);
+
+/**
+ * @return The 3N coordinate mask to multiply gradients and velocities with:
+ * the molecule's frozen-atom mask (all ones if it is not set up for every
+ * atom) with the coordinates of hidden atoms zeroed.
+ */
+AVOGADROCORE_EXPORT Eigen::VectorXd activeCoordinateMask(
+  const Molecule& molecule);
+
+/**
+ * @brief Copy @p molecule without its hidden atoms.
+ *
+ * The copy keeps everything Molecule::removeAtom() keeps: the bonds among the
+ * remaining atoms, the unit cell, and the per-atom data. As removeAtom() does,
+ * it drops results calculated for the full molecule and any residue or
+ * constraint that named a removed atom. The remaining atoms keep their
+ * relative order.
+ *
+ * With no hidden atoms the result is a plain copy and the map is the identity,
+ * so callers that want to avoid the copy should test hasHiddenAtoms() first.
+ *
+ * @param indexMap Optional. Receives, for every atom of the returned molecule,
+ * the index of the atom it came from in @p molecule (new -> old).
+ */
+AVOGADROCORE_EXPORT Molecule moleculeWithoutHiddenAtoms(
+  const Molecule& molecule, std::vector<Index>* indexMap = nullptr);
+
+} // namespace Avogadro::Core
+
+#endif
