@@ -834,7 +834,8 @@ void RWMolecule::modifyMolecule(const Molecule& newMolecule,
   emitChanged(changes);
 }
 
-void RWMolecule::appendMolecule(const Molecule& mol, const QString& undoText)
+void RWMolecule::appendMolecule(const Molecule& mol, const QString& undoText,
+                                bool keepLayers)
 {
   // We add atoms and bonds, nothing else
   Molecule::MoleculeChanges changes =
@@ -845,9 +846,10 @@ void RWMolecule::appendMolecule(const Molecule& mol, const QString& undoText)
   Index offset = atomCount();
   const bool hasOccupancies = !mol.occupancies().empty();
   const bool hasDisorder = !mol.disorderGroups().empty();
-  // Atoms keep their layer when the source has several and this molecule has
-  // that layer; otherwise they go to the active layer, as before.
-  const bool hasLayers = mol.layer().maxLayer() > 0;
+  // Atoms keep their layer only when asked (the source is this molecule),
+  // the source has several, and this molecule has that layer; otherwise they
+  // go to the active layer.
+  const bool hasLayers = keepLayers && mol.layer().maxLayer() > 0;
   for (size_t i = 0; i < mol.atomCount(); ++i) {
     Core::Atom atom = mol.atom(i);
     AtomType new_atom = addAtom(atom.atomicNumber(), atom.position3d());

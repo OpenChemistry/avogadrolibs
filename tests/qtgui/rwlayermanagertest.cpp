@@ -835,7 +835,7 @@ TEST_F(RWLayerManagerTest, ShortLayerNamesArePaddedByAddAndRemove)
 
 // A copy of a molecule's layer info carries the names, and the appended atoms
 // of a molecule with layers keep their layer.
-TEST_F(RWLayerManagerTest, AppendMoleculeKeepsTheSourceLayers)
+TEST_F(RWLayerManagerTest, AppendMoleculeKeepsTheSourceLayersOnRequest)
 {
   Molecule target;
   target.addAtom(6);
@@ -853,7 +853,15 @@ TEST_F(RWLayerManagerTest, AppendMoleculeKeepsTheSourceLayers)
   source.layer().addAtom(1, 1);
   source.layer().addAtom(7, 2); // a layer the target does not have
 
+  // by default the layer ids of the source mean nothing here
   rwTarget->appendMolecule(source, QStringLiteral("Append"));
+  ASSERT_EQ(target.atomCount(), 4u);
+  for (Index i = 1; i < 4; ++i)
+    EXPECT_EQ(target.layer(i), target.layer().activeLayer()) << i;
+  rwTarget->undoStack().undo();
+  ASSERT_EQ(target.atomCount(), 1u);
+
+  rwTarget->appendMolecule(source, QStringLiteral("Append"), true);
   ASSERT_EQ(target.atomCount(), 4u);
   EXPECT_EQ(target.layer(0), 0u);
   EXPECT_EQ(target.layer(1), 2u);

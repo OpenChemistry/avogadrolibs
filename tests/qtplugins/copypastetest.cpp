@@ -209,3 +209,38 @@ TEST_F(CopyPasteCommandTest, failedPasteChangesNothing)
   EXPECT_EQ(toolSpy.count(), 0);
   EXPECT_TRUE(mol->atomSelected(1));
 }
+
+// Pasting a selection back into the molecule it was copied from keeps the
+// atoms' layers; pasting it into another molecule does not reuse the ids.
+TEST_F(CopyPasteCommandTest, pasteKeepsLayersOnlyInTheSameMolecule)
+{
+  Avogadro::QtGui::Molecule* mol = m_harness.molecule();
+  mol->layer().addAtom(2, 2);
+  mol->layer().addAtom(2, 3);
+  mol->setAtomSelected(2, true);
+  mol->setAtomSelected(3, true);
+
+  QAction* copy = findAction(m_plugin.actions(), "Copy");
+  ASSERT_NE(copy, nullptr);
+  copy->trigger();
+  QAction* paste = findAction(m_plugin.actions(), "&Paste");
+  ASSERT_NE(paste, nullptr);
+
+  const Avogadro::Index before = mol->atomCount();
+  paste->trigger();
+  ASSERT_EQ(mol->atomCount(), before + 2);
+  EXPECT_EQ(mol->layer(before), 2u);
+  EXPECT_EQ(mol->layer(before + 1), 2u);
+
+  // another molecule with its own layers: the ids are not carried over
+  Avogadro::QtGui::Molecule other;
+  other.addAtom(6);
+  other.layer().addLayer();
+  other.layer().addLayer();
+  other.layer().setActiveLayer(1);
+  m_plugin.setMolecule(&other);
+  paste->trigger();
+  ASSERT_EQ(other.atomCount(), 3u);
+  EXPECT_EQ(other.layer(1), 1u);
+  EXPECT_EQ(other.layer(2), 1u);
+}

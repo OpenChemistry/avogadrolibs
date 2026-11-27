@@ -194,6 +194,8 @@ QStringList CopyPaste::menuPath(QAction* action) const
 
 void CopyPaste::setMolecule(QtGui::Molecule* mol)
 {
+  if (mol != m_molecule)
+    m_copySource.clear();
   m_molecule = mol;
 }
 
@@ -308,6 +310,9 @@ bool CopyPaste::copy(Io::FileFormat* format)
   mimeData->setData("text/plain", outputBA);
   QApplication::clipboard()->setMimeData(mimeData);
 
+  m_copySource = m_molecule;
+  m_copiedData = outputBA;
+
   return true;
 }
 
@@ -421,7 +426,13 @@ void CopyPaste::paste()
     m_molecule->setAtomSelected(i, false);
 
   // insert mol into m_molecule
-  m_molecule->undoMolecule()->appendMolecule(mol, "Paste Molecule");
+  // Layer ids only mean something in the molecule they came from: keep them
+  // when pasting our own copy back into the same molecule.
+  const bool sameMolecule = !m_copySource.isNull() &&
+                            m_copySource.data() == m_molecule &&
+                            m_pastedData == m_copiedData;
+  m_molecule->undoMolecule()->appendMolecule(mol, "Paste Molecule",
+                                             sameMolecule);
   emit requestActiveTool("Manipulator");
 
   delete m_pastedFormat;
