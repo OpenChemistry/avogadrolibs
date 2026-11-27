@@ -165,8 +165,23 @@ public slots:
   void cancel();
 
 private:
+  // Hidden atoms take no part in a calculation. When the snapshot has any,
+  // the calculator is given a copy without them and every vector crossing the
+  // signal/slot boundary is full length (3 * the snapshot's atom count): it is
+  // gathered through m_indexMap on the way in, and positions and gradients are
+  // scattered back on the way out. Hidden atoms keep their input position and
+  // get a zero gradient.
+  Eigen::VectorXd gather(const Eigen::VectorXd& full) const;
+  Eigen::VectorXd scatterPositions(const Eigen::VectorXd& reduced,
+                                   const Eigen::VectorXd& full) const;
+  Eigen::VectorXd scatterGradient(const Eigen::VectorXd& reduced,
+                                  Eigen::Index fullSize) const;
+
   std::unique_ptr<Calc::EnergyCalculator> m_calc;
   Core::Molecule m_molSnapshot;
+  bool m_reduced = false;        // hidden atoms were dropped
+  std::vector<Index> m_indexMap; // reduced atom -> full atom
+  Eigen::Index m_fullSize = 0;   // 3 * full atom count when m_reduced
   std::atomic<bool> m_cancelled{ false };
   // Persistent across optimizeSteps chunks within one optimization run.
   // Reset by initCalculator. Carries FIRE integrator state, the L-BFGS

@@ -11,6 +11,7 @@
 #include <avogadro/calc/lennardjones.h>
 
 #include <avogadro/core/contrastcolor.h>
+#include <avogadro/core/hiddenatoms.h>
 #include <avogadro/core/vector.h>
 
 #include <avogadro/qtgui/calcworker.h>
@@ -147,9 +148,10 @@ void AutoOpt::startWorker()
   cleanupWorker();
 
   auto n = m_molecule->atomCount();
-  auto mask = m_molecule->molecule().frozenAtomMask();
-  if (mask.rows() != static_cast<Eigen::Index>(3 * n))
-    mask = Eigen::VectorXd::Ones(3 * n);
+  // Coordinates of hidden atoms are zeroed too. The worker leaves hidden atoms
+  // out of the calculation on its own; the mask keeps the integrator from
+  // moving them.
+  auto mask = Core::activeCoordinateMask(m_molecule->molecule());
 
   auto constraints = m_molecule->molecule().constraints();
 
@@ -458,16 +460,17 @@ void AutoOpt::start()
     m_thermostat->setTargetTemperature(m_temperature);
 
     // Count free coordinates from the frozen atom mask
-    auto mask = m_molecule->molecule().frozenAtomMask();
-    int freeDOF = 3 * m_molecule->atomCount();
-    if (mask.rows() == freeDOF)
-      freeDOF = static_cast<int>(mask.sum());
+    const auto mask = Core::activeCoordinateMask(m_molecule->molecule());
+    int freeDOF = static_cast<int>(mask.sum());
     // Subtract 3 for overall translation unless periodic (unit cell)
     if (m_molecule->molecule().unitCell() == nullptr)
       freeDOF -= 3;
     m_thermostat->setDegreesOfFreedom(std::max(freeDOF, 1));
 
     m_thermostat->initializeVelocities(m_velocities, m_masses);
+    // Frozen and hidden atoms do not move.
+    if (mask.rows() == m_velocities.rows())
+      m_velocities = m_velocities.array() * mask.array();
 
     // Start in pre-relaxation mode. dynamicsStep() will run optimize chunks
     // until the predicted post-step temperature is within s_preRelaxTempMargin
@@ -667,9 +670,7 @@ void AutoOpt::dynamicsStep()
   }
 
   // get the frozen atoms
-  auto mask = m_molecule->molecule().frozenAtomMask();
-  if (mask.rows() != 3 * n)
-    mask = Eigen::VectorXd::Ones(3 * n);
+  auto mask = Core::activeCoordinateMask(m_molecule->molecule());
 
   // check m_masses
   if (m_masses.rows() != 3 * n)
@@ -740,9 +741,7 @@ void AutoOpt::onGradientDone(Eigen::VectorXd gradient, double energy)
       m_velocities.size() != 3 * n || m_acceleration.size() != 3 * n)
     return;
 
-  auto mask = m_molecule->molecule().frozenAtomMask();
-  if (mask.rows() != 3 * n)
-    mask = Eigen::VectorXd::Ones(3 * n);
+  auto mask = Core::activeCoordinateMask(m_molecule->molecule());
 
   // update the thermostat settings
   int freeDOF = static_cast<int>(mask.sum());
