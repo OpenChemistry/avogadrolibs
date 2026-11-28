@@ -525,6 +525,111 @@ DisorderLayers planDisorderLayers(const std::vector<Site>& sites,
   return plan;
 }
 
+// Bond orders of the configuration made of the atoms flagged in `members`,
+// written back onto the bonds that touch an atom flagged in `assign`. The
+// sub-molecule has only those atoms, so an ordered atom bonded to two
+// alternative sites is not over-coordinated.
+void perceiveBondOrdersOf(Core::Molecule& mol, const std::vector<bool>& members,
+                          const std::vector<bool>& assign)
+{
+  Core::Molecule sub;
+  std::vector<Index> subIndex(mol.atomCount(), MaxIndex);
+  for (Index i = 0; i < mol.atomCount(); ++i) {
+    if (!members[i])
+      continue;
+    subIndex[i] = sub.atomCount();
+    sub.addAtom(mol.atomicNumber(i));
+    sub.setAtomPosition3d(subIndex[i], mol.atomPosition3d(i));
+    sub.setFormalCharge(subIndex[i], mol.formalCharge(i));
+  }
+  if (mol.unitCell() != nullptr)
+    sub.setUnitCell(new Core::UnitCell(*mol.unitCell()));
+
+  std::vector<Index> subToMol; // sub-molecule bond -> bond of mol
+  for (Index b = 0; b < mol.bondCount(); ++b) {
+    const auto pair = mol.bondPair(b);
+    if (pair.first >= mol.atomCount() || pair.second >= mol.atomCount())
+      continue;
+    if (subIndex[pair.first] == MaxIndex || subIndex[pair.second] == MaxIndex)
+      continue;
+    sub.addBond(subIndex[pair.first], subIndex[pair.second], mol.bondOrder(b));
+    subToMol.push_back(b);
+  }
+  if (subToMol.empty())
+    return;
+  sub.perceiveBondOrders();
+
+  for (Index b = 0; b < subToMol.size() && b < sub.bondCount(); ++b) {
+    const auto pair = mol.bondPair(subToMol[b]);
+    if (assign[pair.first] || assign[pair.second])
+      mol.setBondOrder(subToMol[b], sub.bondOrder(b));
+  }
+}
+
+// Bond orders of a molecule whose disorder sites are on layers. Each
+// configuration is perceived on its own: the visible one first, then each
+// hidden layer with the visible atoms that are not alternatives to it.
+// Bonds between two different hidden layers keep order 1.
+void perceiveDisorderedBondOrders(Core::Molecule& mol)
+{
+  const auto info = mol.layerInfo();
+  const Index count = mol.atomCount();
+  std::vector<bool> visible(count, false);
+  std::vector<std::size_t> layerOf(count, 0);
+  bool anyHidden = false;
+  if (info != nullptr) {
+    for (std::size_t i = 0; i < info->visible.size(); ++i)
+      anyHidden = anyHidden || !info->visible[i];
+    for (Index i = 0; i < count; ++i) {
+      layerOf[i] = mol.layer(i);
+      visible[i] =
+        layerOf[i] < info->visible.size() && info->visible[layerOf[i]];
+    }
+  }
+  if (!anyHidden) {
+    mol.perceiveBondOrders();
+    return;
+  }
+
+  perceiveBondOrdersOf(mol, visible, visible);
+
+  for (std::size_t layer = 0; layer < info->visible.size(); ++layer) {
+    if (info->visible[layer])
+      continue;
+    std::vector<bool> inLayer(count, false);
+    std::set<std::pair<std::string, std::string>> present;
+    bool any = false;
+    for (Index i = 0; i < count; ++i) {
+      if (layerOf[i] != layer)
+        continue;
+      inLayer[i] = true;
+      any = true;
+      present.emplace(mol.disorderAssembly(i), mol.disorderGroup(i));
+    }
+    if (!any)
+      continue;
+    std::vector<bool> members = inLayer;
+    for (Index i = 0; i < count; ++i) {
+      if (!visible[i])
+        continue;
+      const std::string group = mol.disorderGroup(i);
+      bool excluded = false;
+      if (!group.empty()) {
+        const std::string assembly = mol.disorderAssembly(i);
+        for (const auto& entry : present) {
+          if (entry.first == assembly && !entry.second.empty() &&
+              entry.second != group) {
+            excluded = true;
+            break;
+          }
+        }
+      }
+      members[i] = !excluded;
+    }
+    perceiveBondOrdersOf(mol, members, inLayer);
+  }
+}
+
 } // namespace
 
 std::vector<std::string> CifFormat::fileExtensions() const
@@ -729,7 +834,7 @@ bool CifFormat::read(std::istream& inStream, Core::Molecule& molecule)
   }
 
   if (perceiveBonds)
-    mol.perceiveBondOrders();
+    perceiveDisorderedBondOrders(mol);
 
   return true;
 }

@@ -1899,3 +1899,50 @@ TEST(CifTest, disorderImagesStayOnTheLayerOfTheirSource)
     EXPECT_EQ(molecule.layer(i), molecule.disorderGroup(i) == "1" ? 1u : 2u)
       << i;
 }
+
+namespace {
+
+unsigned char bondOrderBetween(const Molecule& molecule, const std::string& a,
+                               const std::string& b)
+{
+  std::size_t ia = molecule.atomCount();
+  std::size_t ib = molecule.atomCount();
+  for (std::size_t i = 0; i < molecule.atomCount(); ++i) {
+    if (molecule.atomLabel(i) == a)
+      ia = i;
+    if (molecule.atomLabel(i) == b)
+      ib = i;
+  }
+  if (ia == molecule.atomCount() || ib == molecule.atomCount())
+    return 0;
+  const auto bond = molecule.bond(ia, ib);
+  return bond.isValid() ? bond.order() : 0;
+}
+
+} // namespace
+
+TEST(CifTest, hiddenDisorderSitesDoNotChangeVisibleBondOrders)
+{
+  std::string text = std::string("data_test\n_cell_length_a 20.0\n"
+                                 "_cell_length_b 20.0\n_cell_length_c 20.0\n"
+                                 "_cell_angle_alpha 90\n_cell_angle_beta 90\n"
+                                 "_cell_angle_gamma 90\nloop_\n") +
+                     siteColumns +
+                     "_atom_site_disorder_assembly\n"
+                     "_atom_site_disorder_group\n_atom_site_occupancy\n"
+                     "C1 C 0.5 0.5 0.5 . . 1.0\n"
+                     "H1 H 0.5 0.547 0.473 . . 1.0\n"
+                     "H2 H 0.5 0.453 0.473 . . 1.0\n"
+                     "O1A O 0.5 0.5 0.5605 . 1 0.6\n"
+                     "O1B O 0.5605 0.5 0.5 . 2 0.4\n";
+  const Molecule all = readCif(text);
+  ASSERT_EQ(all.atomCount(), 5u);
+  EXPECT_EQ(bondOrderBetween(all, "C1", "O1A"), 2);
+  EXPECT_EQ(bondOrderBetween(all, "C1", "O1B"), 2);
+  EXPECT_EQ(bondOrderBetween(all, "C1", "H1"), 1);
+  EXPECT_EQ(bondOrderBetween(all, "C1", "H2"), 1);
+
+  const Molecule major = readCif(text, R"({"disorder": "major"})");
+  EXPECT_EQ(major.atomCount(), 4u);
+  EXPECT_EQ(bondOrderBetween(major, "C1", "O1A"), 2);
+}
