@@ -371,6 +371,24 @@ bool RWMolecule::setFormalCharge(Index atomId, signed char charge)
   return true;
 }
 
+namespace {
+// Replace the whole occupancy array, undoably.
+void pushOccupancyArray(RWMolecule& molecule, const Array<double>& before,
+                        const Array<double>& after)
+{
+  auto* comm = new SetArrayCommand<double>(
+    molecule,
+    [](Molecule& mol, const Array<double>& values) {
+      mol.occupancies() = values;
+      // as for the isotope: nothing else refreshes a view of the occupancy
+      mol.emitChanged(Molecule::Atoms | Molecule::Properties);
+    },
+    before, after);
+  comm->setText(RWMolecule::tr("Change Atom Occupancy"));
+  molecule.undoStack().push(comm);
+}
+} // namespace
+
 bool RWMolecule::setOccupancy(Index atomId, double occupancy)
 {
   if (atomId >= atomCount() || !std::isfinite(occupancy) || occupancy < 0.0)
@@ -385,16 +403,7 @@ bool RWMolecule::setOccupancy(Index atomId, double occupancy)
     Array<double> grown(current);
     grown.resize(atomCount(), 1.0);
     grown[atomId] = occupancy;
-    auto* comm = new SetArrayCommand<double>(
-      *this,
-      [](Molecule& mol, const Array<double>& values) {
-        mol.occupancies() = values;
-        // as for the isotope: nothing else refreshes a view of the occupancy
-        mol.emitChanged(Molecule::Atoms | Molecule::Properties);
-      },
-      current, grown);
-    comm->setText(tr("Change Atom Occupancy"));
-    m_undoStack.push(comm);
+    pushOccupancyArray(*this, current, grown);
     return true;
   }
 
@@ -444,6 +453,19 @@ private:
   Array<std::string> m_newAssemblies;
   Array<std::string> m_newGroups;
 };
+
+// Replace both disorder arrays, undoably.
+void pushDisorderArrays(RWMolecule& molecule,
+                        const Array<std::string>& oldAssemblies,
+                        const Array<std::string>& oldGroups,
+                        const Array<std::string>& newAssemblies,
+                        const Array<std::string>& newGroups)
+{
+  auto* comm = new SetDisorderArraysCommand(molecule, oldAssemblies, oldGroups,
+                                            newAssemblies, newGroups);
+  comm->setText(RWMolecule::tr("Change Atom Disorder"));
+  molecule.undoStack().push(comm);
+}
 } // namespace
 
 bool RWMolecule::setDisorder(Index atomId, const std::string& assembly,
@@ -481,10 +503,7 @@ bool RWMolecule::setDisorder(Index atomId, const std::string& assembly,
     grownGroups.resize(count);
   grownAssemblies[atomId] = assembly;
   grownGroups[atomId] = group;
-  auto* comm = new SetDisorderArraysCommand(*this, assemblies, groups,
-                                            grownAssemblies, grownGroups);
-  comm->setText(tr("Change Atom Disorder"));
-  m_undoStack.push(comm);
+  pushDisorderArrays(*this, assemblies, groups, grownAssemblies, grownGroups);
   return true;
 }
 
@@ -865,17 +884,8 @@ void RWMolecule::appendMolecule(const Molecule& mol, const QString& undoText)
       grown[offset + i] = value;
       changed = true;
     }
-    if (changed) {
-      auto* comm = new SetArrayCommand<double>(
-        *this,
-        [](Molecule& m, const Array<double>& values) {
-          m.occupancies() = values;
-          m.emitChanged(Molecule::Atoms | Molecule::Properties);
-        },
-        current, grown);
-      comm->setText(tr("Change Atom Occupancy"));
-      m_undoStack.push(comm);
-    }
+    if (changed)
+      pushOccupancyArray(*this, current, grown);
   }
   if (mol.hasDisorder()) {
     const Array<std::string>& currentAssemblies =
@@ -889,10 +899,8 @@ void RWMolecule::appendMolecule(const Molecule& mol, const QString& undoText)
       grownAssemblies[offset + i] = mol.disorderAssembly(i);
       grownGroups[offset + i] = mol.disorderGroup(i);
     }
-    auto* comm = new SetDisorderArraysCommand(
-      *this, currentAssemblies, currentGroups, grownAssemblies, grownGroups);
-    comm->setText(tr("Change Atom Disorder"));
-    m_undoStack.push(comm);
+    pushDisorderArrays(*this, currentAssemblies, currentGroups, grownAssemblies,
+                       grownGroups);
   }
   // now loop through and add the bonds
   for (size_t i = 0; i < mol.bondCount(); ++i) {
