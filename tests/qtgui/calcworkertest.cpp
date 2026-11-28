@@ -372,11 +372,30 @@ Eigen::VectorXd positionsOf(const Molecule& mol)
   return x;
 }
 
+struct WorkerRun;
+void stop(WorkerRun& run);
+
+// Owns the readiness spy and shuts the thread down when it goes out of scope,
+// so a test that returns early on a failed ASSERT_* does not leak a running
+// thread. The thread and the worker delete themselves once it has finished.
 struct WorkerRun
 {
   QSignalSpy* ready = nullptr;
   CalcWorker* worker = nullptr;
   QThread* thread = nullptr;
+
+  WorkerRun() = default;
+  WorkerRun(const WorkerRun&) = delete;
+  WorkerRun& operator=(const WorkerRun&) = delete;
+  WorkerRun(WorkerRun&& other) noexcept
+    : ready(other.ready), worker(other.worker), thread(other.thread)
+  {
+    other.ready = nullptr;
+    other.worker = nullptr;
+    other.thread = nullptr;
+  }
+  WorkerRun& operator=(WorkerRun&&) = delete;
+  ~WorkerRun() { stop(*this); }
 };
 
 // Start a worker with a fresh UFF calculator for @p mol.
@@ -401,10 +420,15 @@ WorkerRun startUff(const Molecule& mol, const Eigen::VectorXd& mask,
   return run;
 }
 
+// Safe to call more than once.
 void stop(WorkerRun& run)
 {
-  run.thread->quit();
-  run.thread->wait(2000);
+  if (run.thread != nullptr) {
+    run.thread->quit();
+    run.thread->wait(2000);
+    run.thread = nullptr;
+    run.worker = nullptr;
+  }
   delete run.ready;
   run.ready = nullptr;
 }
@@ -525,4 +549,39 @@ TEST(CalcWorkerTest, constraintsFollowTheVisibleAtoms)
   EXPECT_EQ(gradient.segment<3>(15).norm(), 0.0);
   EXPECT_GT(gradient.segment<3>(9).norm(), 0.0); // atom 3 took part
   stop(run);
+
+  // Reference: the visible atoms 0, 2, 3, 4 on their own, with the surviving
+  // constraint renumbered to reduced indices 0 and 2.
+  Molecule visible;
+  const std::vector<Avogadro::Index> kept = { 0, 2, 3, 4 };
+  for (Avogadro::Index i : kept) {
+    visible.addAtom(hidden.atomicNumber(i));
+    visible.setAtomPosition3d(visible.atomCount() - 1,
+                              hidden.atomPosition3d(i));
+  }
+  for (Avogadro::Index i = 1; i < 4; ++i)
+    visible.addBond(0, i, 1);
+  std::vector<Avogadro::Core::Constraint> reduced;
+  reduced.emplace_back(0, 2, Avogadro::MaxIndex, Avogadro::MaxIndex, 1.0);
+
+  auto reference =
+    startUff(visible, Eigen::VectorXd::Ones(3 * visible.atomCount()), reduced);
+  ASSERT_TRUE(waitForSignal(*reference.ready));
+  QSignalSpy referenceSpy(reference.worker, &CalcWorker::evaluateFinished);
+  QMetaObject::invokeMethod(
+    reference.worker, "runEvaluate", Qt::QueuedConnection,
+    Q_ARG(Eigen::VectorXd, positionsOf(visible)), Q_ARG(bool, true));
+  ASSERT_TRUE(waitForSignal(referenceSpy));
+  auto referenceArgs = referenceSpy.takeFirst();
+  const auto referenceGradient = referenceArgs.at(0).value<Eigen::VectorXd>();
+  ASSERT_EQ(referenceGradient.size(), 12);
+  EXPECT_NEAR(args.at(1).toDouble(), referenceArgs.at(1).toDouble(), 1e-9);
+  for (size_t i = 0; i < kept.size(); ++i) {
+    const Eigen::Index r = static_cast<Eigen::Index>(3 * i);
+    const Eigen::Index f = static_cast<Eigen::Index>(3 * kept[i]);
+    EXPECT_NEAR(
+      (gradient.segment<3>(f) - referenceGradient.segment<3>(r)).norm(), 0.0,
+      1e-9);
+  }
+  stop(reference);
 }
