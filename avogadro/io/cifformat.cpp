@@ -10,6 +10,7 @@
 
 #include <avogadro/core/avogadrocore.h>
 #include <avogadro/core/elements.h>
+#include <avogadro/core/layer.h>
 #include <avogadro/core/molecule.h>
 #include <avogadro/core/moleculeinfo.h>
 #include <avogadro/core/spacegroups.h>
@@ -791,7 +792,10 @@ bool CifFormat::read(std::istream& inStream, Core::Molecule& molecule)
   // the file like the atom labels.
   if (anyDisorder && !majorOnly) {
     const DisorderLayers plan = planDisorderLayers(sites, siteIsMajor);
-    if (plan.names.size() > 1) {
+    // Too many groups for layers: leave every atom on layer 0, visible. The
+    // sites and the disorder labels are still loaded.
+    if (plan.names.size() > 1 &&
+        plan.names.size() <= Core::Layer::MaxLayerCount) {
       auto info = mol.layerInfo();
       if (info != nullptr) {
         // Every atom is placed explicitly: the active layer is left alone

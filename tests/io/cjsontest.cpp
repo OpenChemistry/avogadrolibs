@@ -11,6 +11,7 @@
 #include <avogadro/core/cube.h>
 #include <avogadro/core/gaussianset.h>
 #include <avogadro/core/matrix.h>
+#include <avogadro/core/layer.h>
 #include <avogadro/core/layermanager.h>
 #include <avogadro/core/molecule.h>
 #include <avogadro/core/residue.h>
@@ -2063,4 +2064,35 @@ TEST(CjsonTest, residueLabelsRoundTrip)
   EXPECT_EQ(readMol.residueLabel(1), "");
   EXPECT_EQ(readMol.residueLabel(2), "third");
   EXPECT_EQ(readMol.residue(0).residueId(), static_cast<Index>(10));
+}
+
+// Layer ids 0..MaxLayerCount-1 are valid; the last one used to be dropped.
+TEST(CjsonTest, topLayerIdRoundTripsAndOneBeyondIsSkipped)
+{
+  using Avogadro::Core::Layer;
+  Molecule molecule;
+  molecule.addAtom(6);
+  molecule.addAtom(6);
+  molecule.layer().addAtom(Layer::MaxLayerCount - 1, 1);
+  ASSERT_EQ(molecule.layer().layerCount(), Layer::MaxLayerCount);
+  auto info = molecule.layerInfo();
+  info->visible.assign(Layer::MaxLayerCount, true);
+  info->locked.assign(Layer::MaxLayerCount, false);
+
+  CjsonFormat cjson;
+  std::string serialized;
+  ASSERT_TRUE(cjson.writeString(serialized, molecule)) << cjson.error();
+  Molecule restored;
+  ASSERT_TRUE(cjson.readString(serialized, restored)) << cjson.error();
+  EXPECT_EQ(restored.layer().getLayerID(0), 0u);
+  EXPECT_EQ(restored.layer().getLayerID(1), Layer::MaxLayerCount - 1);
+
+  // one past the limit is a hand-edited file: the atom stays on layer 0
+  auto document = nlohmann::json::parse(serialized);
+  ASSERT_TRUE(document["atoms"]["layer"].is_array());
+  document["atoms"]["layer"][1] = Layer::MaxLayerCount;
+  const std::string edited = document.dump();
+  Molecule skipped;
+  ASSERT_TRUE(cjson.readString(edited, skipped)) << cjson.error();
+  EXPECT_EQ(skipped.layer().getLayerID(1), 0u);
 }

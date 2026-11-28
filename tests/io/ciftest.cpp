@@ -1946,3 +1946,22 @@ TEST(CifTest, hiddenDisorderSitesDoNotChangeVisibleBondOrders)
   EXPECT_EQ(major.atomCount(), 4u);
   EXPECT_EQ(bondOrderBetween(major, "C1", "O1A"), 2);
 }
+
+TEST(CifTest, tooManyDisorderGroupsLeaveEverythingOnLayerZero)
+{
+  std::string rows;
+  const std::size_t groups = 256; // layers 1..256 would be needed
+  for (std::size_t i = 0; i < groups; ++i) {
+    // spread the sites so that nothing bonds; occupancy 1 keeps them all
+    const double x = 0.05 + 0.9 * static_cast<double>(i % 16) / 16.0;
+    const double y = 0.05 + 0.9 * static_cast<double>(i / 16) / 16.0;
+    rows += "C" + std::to_string(i) + " C " + std::to_string(x) + " " +
+            std::to_string(y) + " 0.5 . " + std::to_string(i + 1) + " 1.0\n";
+  }
+  const Molecule molecule = readCif(disorderedCif(rows));
+  ASSERT_EQ(molecule.atomCount(), groups);
+  EXPECT_EQ(molecule.layer().layerCount(), 1u);
+  for (std::size_t i = 0; i < molecule.atomCount(); ++i)
+    EXPECT_EQ(molecule.layer(i), 0u) << i;
+  EXPECT_EQ(molecule.disorderGroup(5), "6");
+}

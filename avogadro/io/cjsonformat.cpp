@@ -9,6 +9,7 @@
 #include <avogadro/core/cube.h>
 #include <avogadro/core/elements.h>
 #include <avogadro/core/gaussianset.h>
+#include <avogadro/core/layer.h>
 #include <avogadro/core/layermanager.h>
 #include <avogadro/core/molecule.h>
 #include <avogadro/core/propertymap.h>
@@ -119,9 +120,8 @@ const json& member(const json& parent, const char* key)
 
 // Layer ids index per-layer state, and the label and cartoon plugins loop
 // `for (layer < layerCount())` when rendering, so an unbounded id read from a
-// file would just move the hang out of the reader and into the GUI. 255 is
-// far beyond any real use.
-constexpr size_t kMaxLayers = 255;
+// file would just move the hang out of the reader and into the GUI. 256 is
+// far beyond any real use. See Core::Layer::MaxLayerCount.
 
 // A checked json-to-integer conversion. nlohmann's own numeric conversion is
 // a bare static_cast: a double outside the target type's range is undefined
@@ -815,7 +815,7 @@ bool CjsonFormat::deserialize(std::istream& file, Molecule& molecule)
           // through preserves the round trip -- a file Avogadro itself wrote
           // could previously hang here, in the while() loop this replaced.
           layer.addAtom(MaxIndex, i);
-        } else if (*id >= kMaxLayers) {
+        } else if (*id >= Core::Layer::MaxLayerCount) {
           continue; // absurd id from a hand-edited file; skip it
         } else {
           // Layer::addAtom() grows the layer range itself, so no
