@@ -90,6 +90,15 @@ TEST(HiddenAtomsTest, AtomInNoLayerIsNotHidden)
   mol.layer().removeAtom(4); // atom 4 now past the layer list
   EXPECT_TRUE(Core::isAtomHidden(mol, 0));
   EXPECT_FALSE(Core::isAtomHidden(mol, 4));
+
+  std::vector<Index> map;
+  Molecule copy = Core::moleculeWithoutHiddenAtoms(mol, &map);
+  ASSERT_EQ(copy.atomCount(), 1u);
+  ASSERT_EQ(map.size(), 1u);
+  EXPECT_EQ(map[0], 4u);
+  EXPECT_EQ(copy.atomicNumber(0), 9);
+  EXPECT_FALSE(Core::hasHiddenAtoms(copy));
+  EXPECT_FALSE(Core::isAtomHidden(copy, 0));
 }
 
 TEST(HiddenAtomsTest, CopyWithoutHiddenKeepsOrderBondsAndData)
@@ -116,6 +125,8 @@ TEST(HiddenAtomsTest, CopyWithoutHiddenKeepsOrderBondsAndData)
   // Every bond of the chain touched a hidden atom.
   EXPECT_EQ(copy.bondCount(), 0u);
   EXPECT_NE(copy.unitCell(), nullptr);
+
+  EXPECT_FALSE(Core::hasHiddenAtoms(copy));
 
   // The original is untouched.
   EXPECT_EQ(mol.atomCount(), 5u);
@@ -264,4 +275,59 @@ TEST(HiddenAtomsTest, ScatterAndGatherCoordinatesAreBoundsChecked)
   // Empty inputs.
   EXPECT_EQ(Core::gatherCoordinates(full, {}).size(), 0);
   EXPECT_EQ(Core::scatterCoordinates(Eigen::VectorXd(), full, map), full);
+}
+
+// Chain atoms 1 and 3 (N, S) hidden; the copy is C, O, F.
+TEST(HiddenAtomsTest, StoredChargeLosesHiddenFormalCharges)
+{
+  Molecule mol = makeChain();
+  setLayers(mol, { 1, 3 }, { true, false });
+  mol.setFormalCharge(1, 1);
+  mol.setFormalCharge(3, -2);
+  mol.setFormalCharge(0, 1);
+  mol.setData("totalCharge", 2);
+  // The user's charge of +2 minus the hidden -1 leaves +3 on the visible part.
+  Molecule copy = Core::moleculeWithoutHiddenAtoms(mol);
+  EXPECT_EQ(copy.totalCharge(), 3);
+  EXPECT_EQ(mol.totalCharge(), 2);
+}
+
+TEST(HiddenAtomsTest, StoredChargeWithoutFormalChargesIsKept)
+{
+  Molecule mol = makeChain();
+  setLayers(mol, { 1, 3 }, { true, false });
+  mol.setData("totalCharge", -1);
+  Molecule copy = Core::moleculeWithoutHiddenAtoms(mol);
+  EXPECT_EQ(copy.totalCharge(), -1);
+}
+
+TEST(HiddenAtomsTest, NoStoredChargeSumsVisibleFormalCharges)
+{
+  Molecule mol = makeChain();
+  setLayers(mol, { 1, 3 }, { true, false });
+  mol.setFormalCharge(1, 1);
+  mol.setFormalCharge(2, -1);
+  mol.setFormalCharge(4, -1);
+  Molecule copy = Core::moleculeWithoutHiddenAtoms(mol);
+  EXPECT_FALSE(copy.hasData("totalCharge"));
+  EXPECT_EQ(copy.totalCharge(), -2);
+}
+
+TEST(HiddenAtomsTest, SpinParityMismatchDropsStoredMultiplicity)
+{
+  // Visible C, O, F: 6 + 8 + 9 = 23 electrons, so the multiplicity must be
+  // even. Charge 0 is stored.
+  Molecule mol = makeChain();
+  setLayers(mol, { 1, 3 }, { true, false });
+  mol.setData("totalSpinMultiplicity", 1);
+  Molecule copy = Core::moleculeWithoutHiddenAtoms(mol);
+  EXPECT_FALSE(copy.hasData("totalSpinMultiplicity"));
+  EXPECT_EQ(copy.totalSpinMultiplicity(), 2);
+
+  Molecule fits = makeChain();
+  setLayers(fits, { 1, 3 }, { true, false });
+  fits.setData("totalSpinMultiplicity", 4);
+  Molecule kept = Core::moleculeWithoutHiddenAtoms(fits);
+  EXPECT_TRUE(kept.hasData("totalSpinMultiplicity"));
+  EXPECT_EQ(kept.totalSpinMultiplicity(), 4);
 }

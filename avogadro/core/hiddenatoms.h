@@ -66,6 +66,14 @@ AVOGADROCORE_EXPORT Eigen::VectorXd activeCoordinateMask(
  * constraint that named a removed atom. The remaining atoms keep their
  * relative order.
  *
+ * An atom that is in no layer stays in no layer. If the molecule stores a
+ * total charge, the copy stores that charge minus the formal charges of the
+ * hidden atoms: hidden atoms are assumed to carry their formal charges (so
+ * they are neutral if none are set), and the user's total charge applies to
+ * the visible part. With no stored total charge the copy has none either, and
+ * sums its own formal charges as usual. A stored spin multiplicity whose parity
+ * does not fit the copy's electron count is dropped, so the default applies.
+ *
  * With no hidden atoms the result is a plain copy and the map is the identity,
  * so callers that want to avoid the copy should test hasHiddenAtoms() first.
  *

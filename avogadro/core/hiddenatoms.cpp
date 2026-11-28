@@ -33,6 +33,36 @@ bool layerHidden(const MoleculeInfo& info, size_t layer)
   return layer < info.visible.size() && !info.visible[layer];
 }
 
+// The copy still carries the data entries of the whole molecule. Charge and
+// spin are the ones that describe the atoms, so they have to follow them.
+void adjustChargeAndSpin(const Molecule& full, const std::vector<bool>& hidden,
+                         Molecule* copy)
+{
+  if (full.hasData("totalCharge")) {
+    long hiddenCharge = 0;
+    for (Index i = 0; i < hidden.size(); ++i) {
+      if (hidden[i])
+        hiddenCharge += full.formalCharge(i);
+    }
+    const long charge =
+      static_cast<long>(full.data("totalCharge").toInt()) - hiddenCharge;
+    copy->setData("totalCharge", static_cast<int>(charge));
+  }
+
+  if (copy->hasData("totalSpinMultiplicity")) {
+    long electrons = 0;
+    for (Index i = 0; i < copy->atomCount(); ++i)
+      electrons += copy->atomicNumber(i);
+    electrons -= copy->totalCharge();
+    const long multiplicity = copy->data("totalSpinMultiplicity").toInt();
+    // An even number of electrons needs an odd multiplicity and vice versa.
+    const bool fits =
+      multiplicity >= 1 && (multiplicity - 1) % 2 == ((electrons % 2) + 2) % 2;
+    if (!fits)
+      copy->dataMap().remove("totalSpinMultiplicity");
+  }
+}
+
 } // namespace
 
 bool isAtomHidden(const Molecule& molecule, Index atom)
@@ -172,6 +202,18 @@ Molecule moleculeWithoutHiddenAtoms(const Molecule& molecule,
       position[origin[j]] = i;
       std::swap(origin[i], origin[j]);
     }
+  }
+
+  if (origin.size() != count) {
+    // Molecule's copy constructor puts every atom into the active layer when
+    // there is only one layer, and removeAtom() swap-and-pops a layer list that
+    // can be shorter than the atom list. Either way an atom that was in no
+    // layer can come out on a hidden one, so give each survivor the layer it
+    // had.
+    for (Index i = 0; i < origin.size(); ++i)
+      result.layer().addAtom(molecule.layer().getLayerID(origin[i]), i);
+
+    adjustChargeAndSpin(molecule, hidden, &result);
   }
 
   if (indexMap != nullptr)
