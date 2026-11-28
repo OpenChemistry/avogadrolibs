@@ -1766,20 +1766,18 @@ bool CjsonFormat::deserialize(std::istream& file, Molecule& molecule)
     }
 
     // Optional layer names. Anything that is not a string is an unnamed
-    // layer, and the list is cut or padded to the number of layers.
+    // layer. The names have one entry per visible entry.
     const json& layerNames = member(layerRoot, "names");
     if (layerNames.is_array()) {
-      const size_t layerTotal =
-        std::max(names->layer.layerCount(), names->visible.size());
       names->names.clear();
       for (const auto& n : layerNames) {
-        if (names->names.size() >= layerTotal)
+        if (names->names.size() >= names->visible.size())
           break;
         names->names.push_back(n.is_string() ? n.get<std::string>()
                                              : std::string());
       }
-      names->names.resize(layerTotal);
     }
+    names->names.resize(names->visible.size());
 
     const json& enables = member(layerRoot, "enable");
     if (enables.is_object()) {

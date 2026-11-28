@@ -810,6 +810,7 @@ TEST(CjsonTest, layerRoundTrip)
   auto info = molecule.layerInfo();
   info->visible.assign(2, true);
   info->locked.assign(2, false);
+  info->names.assign(2, std::string());
   info->enable["TestPlugin"] = std::vector<bool>{ true, false };
   info->settings["TestPlugin"] =
     Avogadro::Core::Array<Avogadro::Core::LayerDataPtr>();
@@ -1926,6 +1927,7 @@ TEST(CjsonTest, layerNamesRoundTripAndAreOnlyWrittenWhenSet)
   auto info = molecule.layerInfo();
   info->visible = { true, true, false };
   info->locked.assign(3, false);
+  info->names.assign(3, std::string());
 
   CjsonFormat cjson;
   std::string plain;
@@ -1976,5 +1978,6 @@ TEST(CjsonTest, layerNamesAreReadLeniently)
     Molecule molecule;
     ASSERT_TRUE(cjson.readString(text("7"), molecule)) << cjson.error();
     EXPECT_EQ(molecule.layerInfo()->layerName(1), "");
+    EXPECT_EQ(molecule.layerInfo()->names.size(), 2u);
   }
 }

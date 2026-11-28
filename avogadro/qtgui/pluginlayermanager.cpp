@@ -119,15 +119,9 @@ bool PluginLayerManager::bondEnabled(Index atom1, Index atom2) const
     return false;
   const size_t layer1 = molecule->layer.getLayerID(atom1);
   const size_t layer2 = molecule->layer.getLayerID(atom2);
-  auto visibleLayer = [&](size_t layer) {
-    return layer < molecule->visible.size() && molecule->visible[layer];
-  };
-  auto pluginEnabled = [&](size_t layer) {
-    return layer < it->second.size() && it->second[layer];
-  };
-  if (!visibleLayer(layer1) || !visibleLayer(layer2))
-    return false;
-  return pluginEnabled(layer1) || pluginEnabled(layer2);
+  return bondDrawn(
+    layerVisible(*molecule, layer1), layerVisible(*molecule, layer2),
+    layerEnabled(it->second, layer1), layerEnabled(it->second, layer2));
 }
 
 bool PluginLayerManager::activeLayerLocked() const

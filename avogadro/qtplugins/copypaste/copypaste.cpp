@@ -305,7 +305,8 @@ bool CopyPaste::copy(Io::FileFormat* format)
   QApplication::clipboard()->setMimeData(mimeData);
 
   m_copySource = m_molecule;
-  m_copiedData = outputBA;
+  m_copiedSize = outputBA.size();
+  m_copiedHash = qHash(outputBA);
 
   return true;
 }
@@ -422,9 +423,9 @@ void CopyPaste::paste()
   // insert mol into m_molecule
   // Layer ids only mean something in the molecule they came from: keep them
   // when pasting our own copy back into the same molecule.
-  const bool sameMolecule = !m_copySource.isNull() &&
-                            m_copySource.data() == m_molecule &&
-                            m_pastedData == m_copiedData;
+  const bool sameMolecule =
+    !m_copySource.isNull() && m_copySource.data() == m_molecule &&
+    m_pastedData.size() == m_copiedSize && qHash(m_pastedData) == m_copiedHash;
   m_molecule->undoMolecule()->appendMolecule(mol, "Paste Molecule",
                                              sameMolecule);
   emit requestActiveTool("Manipulator");

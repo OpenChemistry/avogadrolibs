@@ -93,6 +93,7 @@ TEST_F(PluginLayerManagerTest, AtomEnabledAndBondEnabledTrackLayer)
   info->layer.setActiveLayer(1);
   info->visible.push_back(true);
   info->locked.push_back(false);
+  info->names.emplace_back();
   molecule.addAtom(1);
   molecule.addAtom(1); // atoms 2,3 -> layer 1
 

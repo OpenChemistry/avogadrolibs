@@ -715,8 +715,6 @@ bool CifFormat::read(std::istream& inStream, Core::Molecule& molecule)
     makeCifSymmetry(data.operations, data.hallSymbol, data.hermannMauguin),
     mol);
 
-  // Atoms of different disorder groups are never bonded (the molecule
-  // knows which they are).
   if (perceiveBonds)
     mol.perceiveBondsSimple();
 

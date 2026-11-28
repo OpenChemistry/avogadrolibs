@@ -809,30 +809,6 @@ TEST_F(RWLayerManagerTest, LayerNamesStayAlignedThroughAddRemoveUndoRedo)
   EXPECT_EQ(info->names[2], "");
 }
 
-// Names read from a file may be shorter than the layer list; adding and
-// removing layers pads them rather than misaligning.
-TEST_F(RWLayerManagerTest, ShortLayerNamesArePaddedByAddAndRemove)
-{
-  Molecule molecule;
-  molecule.addAtom(1);
-  TestLayerManager manager;
-  manager.addMolecule(&molecule);
-  auto* rwmol = molecule.undoMolecule();
-  manager.addLayer(rwmol);
-  auto info = LayerManager::getMoleculeInfo(&molecule);
-  info->names.clear();
-
-  manager.addLayer(rwmol);
-  ASSERT_EQ(info->names.size(), 3u);
-  info->names[2] = "last";
-  manager.removeLayer(0, rwmol);
-  ASSERT_EQ(info->names.size(), 2u);
-  EXPECT_EQ(info->names[1], "last");
-  rwmol->undoStack().undo();
-  ASSERT_EQ(info->names.size(), 3u);
-  EXPECT_EQ(info->names[2], "last");
-}
-
 // A copy of a molecule's layer info carries the names, and the appended atoms
 // of a molecule with layers keep their layer.
 TEST_F(RWLayerManagerTest, AppendMoleculeKeepsTheSourceLayersOnRequest)

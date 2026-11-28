@@ -53,9 +53,6 @@ public:
 
   void redo() override
   {
-    // Names are optional and may be shorter than the layer list: pad them so
-    // the new layer's entry lands at its own index. The new layer is unnamed.
-    m_moleculeInfo->names.resize(m_moleculeInfo->visible.size());
     m_moleculeInfo->visible.push_back(m_visible);
     m_moleculeInfo->locked.push_back(m_locked);
     m_moleculeInfo->names.emplace_back();
@@ -119,8 +116,7 @@ public:
 
     m_moleculeInfo->visible.pop_back();
     m_moleculeInfo->locked.pop_back();
-    if (m_moleculeInfo->names.size() > m_moleculeInfo->visible.size())
-      m_moleculeInfo->names.resize(m_moleculeInfo->visible.size());
+    m_moleculeInfo->names.pop_back();
 
     // Take out only what redo() put in, from the slot it used: an array that
     // was already long enough gets its old entry back, and one that redo()
@@ -240,8 +236,6 @@ public:
         m_moleculeInfo->layer.maxLayer() == 0)
       return;
 
-    // Keep the names parallel to the other per-layer vectors before erasing.
-    m_moleculeInfo->names.resize(m_moleculeInfo->visible.size());
     m_name = m_moleculeInfo->names[m_layer];
     m_moleculeInfo->names.erase(
       std::next(m_moleculeInfo->names.begin(), m_layer));
@@ -296,10 +290,6 @@ public:
     m_moleculeInfo->visible.insert(itVisible, m_visible);
     auto itLocked = m_moleculeInfo->locked.begin() + m_layer;
     m_moleculeInfo->locked.insert(itLocked, m_locked);
-    // redo() made the names parallel to visible before erasing, so the slot
-    // is there; pad anyway in case something shortened them since.
-    if (m_moleculeInfo->names.size() < m_layer)
-      m_moleculeInfo->names.resize(m_layer);
     m_moleculeInfo->names.insert(
       std::next(m_moleculeInfo->names.begin(), m_layer), m_name);
     // The per-plugin arrays are not kept the same length as the layer count,

@@ -66,10 +66,10 @@ public:
      * have the plugin enabled. */
     bool bondEnabled(size_t layer1, size_t layer2) const
     {
-      if (!layerVisible(layer1) || !layerVisible(layer2))
-        return false;
-      return (layer1 < m_pluginEnabled.size() && m_pluginEnabled[layer1]) ||
-             (layer2 < m_pluginEnabled.size() && m_pluginEnabled[layer2]);
+      // m_enabled is the plugin's flag and visible, which is the same as the
+      // plugin's flag once both ends are known to be visible
+      return bondDrawn(layerVisible(layer1), layerVisible(layer2),
+                       layerEnabled(layer1), layerEnabled(layer2));
     }
 
     /** @return same as PluginLayerManager::getLayerID(@p atom) */
@@ -105,8 +105,6 @@ public:
     std::shared_ptr<Core::MoleculeInfo> m_info;
     // m_enabled[layer]: enabled by the plugin and visible
     std::vector<char> m_enabled;
-    // m_pluginEnabled[layer]: enabled by the plugin, whatever the visibility
-    std::vector<char> m_pluginEnabled;
     // m_visible[layer]: the layer is shown
     std::vector<char> m_visible;
     size_t m_activeLayer = 0;
@@ -134,11 +132,8 @@ public:
     if (it != snap.m_info->enable.end()) {
       const auto& enable = it->second;
       snap.m_enabled.resize(enable.size());
-      snap.m_pluginEnabled.resize(enable.size());
-      for (size_t i = 0; i < enable.size(); ++i) {
+      for (size_t i = 0; i < enable.size(); ++i)
         snap.m_enabled[i] = enabledAndVisible(*snap.m_info, enable, i) ? 1 : 0;
-        snap.m_pluginEnabled[i] = enable[i] ? 1 : 0;
-      }
     }
 
     // The active layer can be one past the last layer, so cache it too.
@@ -237,12 +232,31 @@ public:
 
 private:
   // visible is sized per layer independently of Layer itself, so bounds check
-  // it separately rather than assuming the two agree.
+  // it separately rather than assuming the two agree. A layer past the list
+  // (or MaxIndex, an atom in no layer) is not visible or enabled.
+  static bool layerVisible(const Core::MoleculeInfo& info, size_t layer)
+  {
+    return layer < info.visible.size() && info.visible[layer];
+  }
+
+  static bool layerEnabled(const std::vector<bool>& enable, size_t layer)
+  {
+    return layer < enable.size() && enable[layer];
+  }
+
   static bool enabledAndVisible(const Core::MoleculeInfo& info,
                                 const std::vector<bool>& enable, size_t layer)
   {
-    return layer < enable.size() && enable[layer] &&
-           layer < info.visible.size() && info.visible[layer];
+    return layerEnabled(enable, layer) && layerVisible(info, layer);
+  }
+
+  // The bond rule, for both the manager and its Snapshot: a bond is never
+  // drawn to an atom on a hidden layer, whichever plugin draws it; otherwise
+  // one end's layer having the plugin enabled is enough.
+  static bool bondDrawn(bool visible1, bool visible2, bool enabled1,
+                        bool enabled2)
+  {
+    return visible1 && visible2 && (enabled1 || enabled2);
   }
 
   // layer key identifier

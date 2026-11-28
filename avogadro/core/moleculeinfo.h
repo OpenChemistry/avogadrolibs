@@ -78,7 +78,7 @@ inline bool parseDisorderLayerName(const std::string& name, std::string& label,
     rest.erase(rest.size() - suffix.size());
     minor = true;
   }
-  if (rest.empty() || rest == suffix)
+  if (rest == suffix)
     return false;
   label = rest;
   minorSites = minor;
@@ -101,10 +101,9 @@ struct MoleculeInfo
 {
   std::vector<bool> visible;
   std::vector<bool> locked;
-  /** Optional layer names, parallel to @p visible. An empty string means the
-   * layer is unnamed (a GUI shows a numbered default). The vector may be
-   * shorter than the number of layers; a missing entry is unnamed. Names are
-   * data stored in files, like atom labels, not translated UI text. */
+  /** Layer names, parallel to @p visible like @p locked. An empty string means
+   * the layer is unnamed (a GUI shows a numbered default). Names are data
+   * stored in files, like atom labels, not translated UI text. */
   std::vector<std::string> names;
   std::map<std::string, std::vector<bool>> enable;
   std::map<std::string, Core::Array<LayerDataPtr>> settings;
