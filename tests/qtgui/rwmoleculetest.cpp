@@ -4666,6 +4666,33 @@ TEST(RWMoleculeTest, appendMoleculeCarriesDisorder)
   EXPECT_TRUE(m.disorderGroups().empty());
 }
 
+TEST(RWMoleculeTest, appendMoleculeKeepLayersCoversLayerZero)
+{
+  Molecule m;
+  RWMolecule mol(m);
+  mol.addAtom(6);
+  m.layer().addLayer();
+  m.layer().setActiveLayer(1);
+  ASSERT_EQ(1u, m.layer().activeLayer());
+  mol.undoStack().clear();
+
+  // every source atom is on layer 0, so the source has a single layer
+  Molecule source;
+  source.addAtom(8);
+  source.addAtom(8);
+  ASSERT_EQ(0u, source.layer().maxLayer());
+
+  mol.appendMolecule(source, "Append", true);
+  ASSERT_EQ(3u, mol.atomCount());
+  EXPECT_EQ(0u, m.layer(1));
+  EXPECT_EQ(0u, m.layer(2));
+
+  mol.appendMolecule(source, "Append", false);
+  ASSERT_EQ(5u, mol.atomCount());
+  EXPECT_EQ(1u, m.layer(3));
+  EXPECT_EQ(1u, m.layer(4));
+}
+
 TEST(RWMoleculeTest, setAtomPosition2dUndoRestoresEmptyArray)
 {
   Molecule m;

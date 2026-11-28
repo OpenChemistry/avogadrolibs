@@ -655,8 +655,8 @@ public:
    * emitted.
    * @param addMolecule The new molecule to be set.
    * @param undoText The text description for the undo command.
-   * @param keepLayers If true, and @p addMolecule has several layers, atoms
-   * keep their layer id when this molecule has that layer. Layer ids are only
+   * @param keepLayers If true, atoms keep their layer id (layer 0
+   * included) when this molecule has that layer. Layer ids are only
    * meaningful within one molecule, so pass true only when @p addMolecule came
    * from this molecule. By default every new atom goes to the active layer.
    */

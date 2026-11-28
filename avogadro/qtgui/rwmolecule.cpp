@@ -863,10 +863,10 @@ void RWMolecule::appendMolecule(const Molecule& mol, const QString& undoText,
   beginMergeMode(undoText);
   // loop through and add the atoms
   Index offset = atomCount();
-  // Atoms keep their layer only when asked (the source is this molecule),
-  // the source has several, and this molecule has that layer; otherwise they
-  // go to the active layer.
-  const bool hasLayers = keepLayers && mol.layer().maxLayer() > 0;
+  // Atoms keep their layer only when asked (the source is this molecule) and
+  // this molecule has that layer, layer 0 included; otherwise they go to the
+  // active layer.
+  const bool hasLayers = keepLayers;
   for (size_t i = 0; i < mol.atomCount(); ++i) {
     Core::Atom atom = mol.atom(i);
     AtomType new_atom = addAtom(atom.atomicNumber(), atom.position3d());
