@@ -348,7 +348,7 @@ bool InterfaceScript::applyVisiblePositions(const Core::Molecule& returned,
     Core::scatterPositions(returned.atomPositions3d(),
                            guiMol->atomPositions3d(), m_visibleMap),
     m_displayName);
-  guiMol->emitChanged(Molecule::Atoms | Molecule::Modified);
+  guiMol->emitChanged(Molecule::Atoms | Molecule::Moved);
   return true;
 }
 
