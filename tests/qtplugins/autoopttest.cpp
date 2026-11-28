@@ -4,6 +4,7 @@
 ******************************************************************************/
 
 #include "autoopt.h"
+#include "csvrthermostat.h"
 
 #include <avogadro/calc/energymanager.h>
 #include <avogadro/calc/lennardjones.h>
@@ -105,4 +106,49 @@ TEST_F(AutoOptCommandTest, immediateStopReleasesCalculator)
   EXPECT_TRUE(
     Avogadro::Calc::EnergyManager::unregisterModel("AutoOptLifetimeTest"));
   EXPECT_EQ(liveCalculators.load(), 0);
+}
+
+TEST(AutoOptVelocityTest, MaskedCoordinatesAreExactlyZero)
+{
+  using Avogadro::QtPlugins::CSVRThermostat;
+  constexpr int atoms = 40;
+  Eigen::VectorXd masses = Eigen::VectorXd::Constant(3 * atoms, 12.0);
+  Eigen::VectorXd mask = Eigen::VectorXd::Ones(3 * atoms);
+  int active = 0;
+  for (int i = 0; i < atoms; ++i) {
+    if (i % 4 == 0)
+      mask.segment<3>(3 * i).setZero();
+    else
+      ++active;
+  }
+  CSVRThermostat thermostat(300.0);
+  thermostat.setDegreesOfFreedom(3 * active - 3);
+
+  Eigen::VectorXd velocities;
+  Avogadro::QtPlugins::initializeActiveVelocities(thermostat, mask, masses,
+                                                  velocities);
+  ASSERT_EQ(velocities.size(), 3 * atoms);
+  for (int i = 0; i < atoms; ++i) {
+    if (i % 4 == 0)
+      EXPECT_EQ(velocities.segment<3>(3 * i).squaredNorm(), 0.0);
+  }
+  // The masked atoms are zero, so the whole vector holds the active kinetic
+  // energy and sits at the target.
+  EXPECT_NEAR(thermostat.compute_temperature(velocities, masses), 300.0, 1e-6);
+}
+
+TEST(AutoOptVelocityTest, EmptyAndFullyMaskedGiveZeroVelocities)
+{
+  using Avogadro::QtPlugins::CSVRThermostat;
+  CSVRThermostat thermostat(300.0);
+  Eigen::VectorXd velocities = Eigen::VectorXd::Ones(3);
+  Avogadro::QtPlugins::initializeActiveVelocities(
+    thermostat, Eigen::VectorXd(), Eigen::VectorXd(), velocities);
+  EXPECT_EQ(velocities.size(), 0);
+
+  Eigen::VectorXd masses = Eigen::VectorXd::Constant(6, 12.0);
+  Avogadro::QtPlugins::initializeActiveVelocities(
+    thermostat, Eigen::VectorXd::Zero(6), masses, velocities);
+  EXPECT_EQ(velocities.size(), 6);
+  EXPECT_EQ(velocities.squaredNorm(), 0.0);
 }

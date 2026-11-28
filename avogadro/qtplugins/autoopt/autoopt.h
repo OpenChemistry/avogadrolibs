@@ -18,6 +18,8 @@
 #include <QtCore/QTimer>
 #include <QtWidgets/QAbstractButton>
 
+#include <vector>
+
 class QThread;
 
 namespace Avogadro {
@@ -172,6 +174,10 @@ private:
   // over between timer ticks.
   Calc::OptimizationOptions m_optOptions;
   QElapsedTimer m_chunkTimer;
+  // Which atoms were hidden when the worker started. Hiding a layer emits no
+  // change, so the step callback compares against this.
+  std::vector<bool> m_startHidden;
+  bool m_startHadHidden = false;
   void startWorker();
   void cleanupWorker();
 };
