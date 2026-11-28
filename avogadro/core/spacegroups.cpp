@@ -1026,16 +1026,15 @@ void addImage(Molecule& mol, Index source, const Vector3& position)
   mol.copySiteProperties(newAtom.index(), mol, source);
 }
 
-// True if atom @p index carries the disorder labels @p disorder. A molecule
-// without disorder labels (@p disorder empty) matches everything, so
-// coincident atoms there still count as duplicates.
-bool hasSameDisorder(const Molecule& mol, Index index,
-                     const DisorderLabels& disorder)
+// True if atom @p index carries the disorder labels of atom @p source. A
+// molecule without disorder labels matches everything, so coincident atoms
+// are merged as before.
+bool hasSameDisorder(const Molecule& mol, Index index, Index source)
 {
-  if (!disorder)
+  if (mol.disorderGroups().empty())
     return true;
-  return mol.disorderAssembly(index) == disorder->first &&
-         mol.disorderGroup(index) == disorder->second;
+  return mol.disorderAssembly(index) == mol.disorderAssembly(source) &&
+         mol.disorderGroup(index) == mol.disorderGroup(source);
 }
 
 // Remove every atom that is the image of an earlier atom of the same element
@@ -1122,7 +1121,7 @@ void fillWithTransforms(
       bool atomAlreadyPresent = false;
       for (Index k = 0; k < mol.atomCount(); k++) {
         Real distance = uc->distance(mol.atomPosition3d(k), newCandidate);
-        if (distance <= cartTol && hasSameDisorder(mol, k, disorder)) {
+        if (distance <= cartTol && hasSameDisorder(mol, k, i)) {
           atomAlreadyPresent = true;
           break; // no need to keep looking
         }
@@ -1368,7 +1367,7 @@ void SpaceGroups::fillTranslationalCopies(Molecule& mol, double cartTol)
       for (Index k = 0; k < mol.atomCount(); k++) {
         Real distSq = (mol.atomPosition3d(k) - newCandidate).squaredNorm();
 
-        if (distSq <= cartTolSq && hasSameDisorder(mol, k, disorder)) {
+        if (distSq <= cartTolSq && hasSameDisorder(mol, k, i)) {
           atomAlreadyPresent = true;
           break;
         }

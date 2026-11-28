@@ -915,6 +915,7 @@ bool CrystalTools::buildSupercell(Molecule& molecule, const Vector3& rangeMin,
   const Index numAtoms = molecule.atomCount();
   const Array<Vector3> atoms = molecule.atomPositions3d();
   const Array<unsigned char> atomicNums = molecule.atomicNumbers();
+  const bool hasDisorder = !molecule.disorderGroups().empty();
   // A copy joins the layer of the atom it copies, which only
   // matters once there are layers beyond the first (e.g. disorder groups)
   std::vector<size_t> sourceLayers;
@@ -1000,12 +1001,8 @@ bool CrystalTools::buildSupercell(Molecule& molecule, const Vector3& rangeMin,
           Index existingIdx = MaxIndex;
           // Coincident atoms with different disorder labels are different
           // sites (substitutional disorder), so only merge matching labels.
-          const std::string assembly =
-            hasDisorder && i < disorderAssemblies.size() ? disorderAssemblies[i]
-                                                         : std::string();
-          const std::string group = hasDisorder && i < disorderGroups.size()
-                                      ? disorderGroups[i]
-                                      : std::string();
+          const std::string assembly = molecule.disorderAssembly(i);
+          const std::string group = molecule.disorderGroup(i);
           auto sameLabels = [&](Index idx) {
             return !hasDisorder ||
                    (molecule.disorderAssembly(idx) == assembly &&
