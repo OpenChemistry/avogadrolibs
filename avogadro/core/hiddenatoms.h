@@ -29,8 +29,11 @@ class Molecule;
  * export are deliberately more conservative: they only skip atoms the user
  * explicitly hid.)
  *
- * Calculations, selection and non-native file export skip hidden atoms. The
- * native format (CJSON) keeps them, since it stores the layers.
+ * Calculations, selection, non-native file export, and Python command and
+ * input generator scripts skip hidden atoms. A script can opt in to receiving
+ * them with <tt>"hiddenAtoms": "include"</tt>. Python charge models
+ * deliberately do not skip them: they always receive every atom. The native
+ * format (CJSON) keeps hidden atoms, since it stores the layers.
  */
 
 /** @return true if @p atom is on a hidden layer of @p molecule. */

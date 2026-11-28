@@ -542,3 +542,320 @@ TEST(InterfaceScriptTest, GeneratorMoleculeOnlyWhenRequested)
   EXPECT_EQ(requested.fileContents(QStringLiteral("job.inp")),
             QStringLiteral("cjson=True cube=False"));
 }
+
+namespace {
+
+// Atoms 0..4 (C, N, O, S, F) in a chain along x, atom i at (i, 0, 0).
+// Atoms 1 and 3 are put on a hidden layer, so a script sees C, O and F.
+void makeChainWithHiddenAtoms(Avogadro::Core::Molecule& molecule)
+{
+  const unsigned char numbers[] = { 6, 7, 8, 16, 9 };
+  for (int i = 0; i < 5; ++i)
+    molecule.addAtom(numbers[i]).setPosition3d(Avogadro::Vector3(i, 0, 0));
+  for (Avogadro::Index i = 0; i + 1 < 5; ++i)
+    molecule.addBond(i, i + 1, 1);
+  molecule.setLayer(1, 1);
+  molecule.setLayer(3, 1);
+  molecule.layerInfo()->visible = { true, false };
+}
+
+// A command script that writes what it was sent to @p dumpPath and answers
+// with @p reply, a JSON object.
+QString writeEchoScript(const QTemporaryDir& directory, const QString& dumpPath,
+                        const QByteArray& reply)
+{
+  QFile script(directory.filePath("echo.py"));
+  if (!script.open(QIODevice::WriteOnly | QIODevice::Text))
+    return QString();
+  const QByteArray source("import ast, json, sys\n"
+                          "data = sys.stdin.read()\n"
+                          "with open(r'" +
+                          dumpPath.toUtf8() +
+                          "', 'w') as f:\n"
+                          "    f.write(data)\n"
+                          "print(json.dumps(ast.literal_eval('''" +
+                          reply + "''')))\n");
+  if (script.write(source) != source.size())
+    return QString();
+  script.close();
+  return script.fileName();
+}
+
+QJsonObject readDump(const QString& dumpPath)
+{
+  QFile dump(dumpPath);
+  if (!dump.open(QIODevice::ReadOnly))
+    return QJsonObject();
+  return QJsonDocument::fromJson(dump.readAll()).object();
+}
+
+QJsonObject hiddenTestOptions(const char* hiddenAtoms = nullptr)
+{
+  QJsonObject settings;
+  settings.insert(QStringLiteral("inputMoleculeFormat"),
+                  QStringLiteral("cjson"));
+  if (hiddenAtoms != nullptr)
+    settings.insert(QStringLiteral("hiddenAtoms"),
+                    QString::fromLatin1(hiddenAtoms));
+  return settings;
+}
+
+// Run the echo script over @p molecule and process its reply. Returns the
+// result of processCommand(); the script's input is left in @p sent.
+bool runEchoCommand(const QByteArray& reply,
+                    Avogadro::QtGui::Molecule& molecule, QJsonObject& sent,
+                    QStringList* errors = nullptr,
+                    const char* hiddenAtoms = nullptr)
+{
+  QTemporaryDir directory;
+  if (!directory.isValid())
+    return false;
+  const QString dumpPath = directory.filePath("sent.json");
+  InterfaceScript interface(writeEchoScript(directory, dumpPath, reply));
+  interface.setOptionsJson(hiddenTestOptions(hiddenAtoms));
+
+  QSignalSpy finishedSpy(&interface, &InterfaceScript::finished);
+  if (!interface.runCommand(QJsonObject(), &molecule))
+    return false;
+  if (!finishedSpy.wait(30000))
+    return false;
+  const bool ok = interface.processCommand(&molecule);
+  sent = readDump(dumpPath);
+  if (errors != nullptr)
+    *errors = interface.errorList();
+  return ok;
+}
+
+QJsonArray atomicNumbers(const QJsonObject& cjson)
+{
+  return cjson.value(QStringLiteral("atoms"))
+    .toObject()
+    .value(QStringLiteral("elements"))
+    .toObject()
+    .value(QStringLiteral("number"))
+    .toArray();
+}
+
+const QByteArray threeAtomsXyz("'xyz': '3\\\\n\\\\nC 10.0 0.0 0.0\\\\nO 12.0 "
+                               "0.0 0.0\\\\nF 14.0 0.0 0.0\\\\n'");
+
+} // namespace
+
+// The script sees C, O and F only, and the selection is renumbered to match.
+TEST(InterfaceScriptTest, CommandIsSentOnlyVisibleAtoms)
+{
+  Avogadro::QtGui::Molecule molecule;
+  makeChainWithHiddenAtoms(molecule);
+  molecule.setAtomSelected(2, true);
+  molecule.setAtomSelected(4, true);
+
+  QJsonObject sent;
+  ASSERT_TRUE(runEchoCommand("{}", molecule, sent));
+
+  const QJsonArray numbers = atomicNumbers(sent.value("cjson").toObject());
+  ASSERT_EQ(numbers.size(), 3);
+  EXPECT_EQ(numbers[0].toInt(), 6);
+  EXPECT_EQ(numbers[1].toInt(), 8);
+  EXPECT_EQ(numbers[2].toInt(), 9);
+  const QJsonArray selected = sent.value("selectedAtoms").toArray();
+  ASSERT_EQ(selected.size(), 2);
+  EXPECT_EQ(selected[0].toInt(), 1);
+  EXPECT_EQ(selected[1].toInt(), 2);
+  EXPECT_EQ(molecule.atomCount(), 5u);
+}
+
+TEST(InterfaceScriptTest, CommandCanOptInToHiddenAtoms)
+{
+  Avogadro::QtGui::Molecule molecule;
+  makeChainWithHiddenAtoms(molecule);
+  molecule.setAtomSelected(4, true);
+
+  QJsonObject sent;
+  ASSERT_TRUE(runEchoCommand("{}", molecule, sent, nullptr, "include"));
+  EXPECT_EQ(atomicNumbers(sent.value("cjson").toObject()).size(), 5);
+  const QJsonArray selected = sent.value("selectedAtoms").toArray();
+  ASSERT_EQ(selected.size(), 1);
+  EXPECT_EQ(selected[0].toInt(), 4);
+
+  // Any other value is not an opt-in
+  Avogadro::QtGui::Molecule other;
+  makeChainWithHiddenAtoms(other);
+  ASSERT_TRUE(runEchoCommand("{}", other, sent, nullptr, "yes"));
+  EXPECT_EQ(atomicNumbers(sent.value("cjson").toObject()).size(), 3);
+}
+
+TEST(InterfaceScriptTest, CommandWithNothingVisibleIsNotRun)
+{
+  Avogadro::QtGui::Molecule molecule;
+  makeChainWithHiddenAtoms(molecule);
+  molecule.layerInfo()->visible = { true, false };
+  for (Avogadro::Index i = 0; i < molecule.atomCount(); ++i)
+    molecule.setLayer(i, 1);
+
+  QTemporaryDir directory;
+  ASSERT_TRUE(directory.isValid());
+  const QString dumpPath = directory.filePath("sent.json");
+  InterfaceScript interface(writeEchoScript(directory, dumpPath, "{}"));
+  interface.setOptionsJson(hiddenTestOptions());
+  EXPECT_FALSE(interface.runCommand(QJsonObject(), &molecule));
+  EXPECT_TRUE(interface.hasErrors());
+  EXPECT_FALSE(QFile::exists(dumpPath));
+}
+
+// A script that moves the visible atoms gets the new positions on the right
+// atoms, and the hidden atoms stay where they were.
+TEST(InterfaceScriptTest, ReplaceKeepsHiddenAtoms)
+{
+  Avogadro::QtGui::Molecule molecule;
+  makeChainWithHiddenAtoms(molecule);
+
+  QJsonObject sent;
+  QStringList errors;
+  ASSERT_TRUE(runEchoCommand("{'moleculeFormat': 'xyz', " + threeAtomsXyz + "}",
+                             molecule, sent, &errors))
+    << errors.join(QLatin1Char('\n')).toStdString();
+
+  ASSERT_EQ(molecule.atomCount(), 5u);
+  EXPECT_DOUBLE_EQ(molecule.atomPosition3d(0).x(), 10.0);
+  EXPECT_DOUBLE_EQ(molecule.atomPosition3d(1).x(), 1.0);
+  EXPECT_DOUBLE_EQ(molecule.atomPosition3d(2).x(), 12.0);
+  EXPECT_DOUBLE_EQ(molecule.atomPosition3d(3).x(), 3.0);
+  EXPECT_DOUBLE_EQ(molecule.atomPosition3d(4).x(), 14.0);
+  EXPECT_EQ(molecule.atom(1).atomicNumber(), 7);
+  EXPECT_EQ(molecule.atom(3).atomicNumber(), 16);
+  EXPECT_EQ(molecule.bondCount(), 4u);
+}
+
+TEST(InterfaceScriptTest, ReplaceWithChangedAtomCountIsRefused)
+{
+  Avogadro::QtGui::Molecule molecule;
+  makeChainWithHiddenAtoms(molecule);
+
+  QJsonObject sent;
+  QStringList errors;
+  EXPECT_FALSE(
+    runEchoCommand("{'moleculeFormat': 'xyz', 'xyz': "
+                   "'2\\\\n\\\\nC 10.0 0.0 0.0\\\\nO 12.0 0.0 0.0\\\\n'}",
+                   molecule, sent, &errors));
+  EXPECT_FALSE(errors.isEmpty());
+
+  ASSERT_EQ(molecule.atomCount(), 5u);
+  for (Avogadro::Index i = 0; i < 5; ++i)
+    EXPECT_DOUBLE_EQ(molecule.atomPosition3d(i).x(), static_cast<double>(i));
+
+  // Same count, different elements: also refused
+  EXPECT_FALSE(runEchoCommand(
+    "{'moleculeFormat': 'xyz', 'xyz': "
+    "'3\\\\n\\\\nC 10.0 0.0 0.0\\\\nF 12.0 0.0 0.0\\\\nO 14.0 0.0 0.0\\\\n'}",
+    molecule, sent, &errors));
+  EXPECT_DOUBLE_EQ(molecule.atomPosition3d(2).x(), 2.0);
+}
+
+TEST(InterfaceScriptTest, ReadPropertiesIsRefusedWhenAtomsWereHidden)
+{
+  Avogadro::QtGui::Molecule molecule;
+  makeChainWithHiddenAtoms(molecule);
+
+  QJsonObject sent;
+  QStringList errors;
+  EXPECT_FALSE(runEchoCommand("{'moleculeFormat': 'xyz', " + threeAtomsXyz +
+                                ", 'readProperties': True}",
+                              molecule, sent, &errors));
+  EXPECT_FALSE(errors.isEmpty());
+  EXPECT_DOUBLE_EQ(molecule.atomPosition3d(0).x(), 0.0);
+}
+
+// With no hidden atoms the reply is handled as it always was: a different
+// number of atoms replaces the molecule.
+TEST(InterfaceScriptTest, ReplaceWithoutHiddenAtomsIsUnchanged)
+{
+  Avogadro::QtGui::Molecule molecule;
+  makeChainWithHiddenAtoms(molecule);
+  molecule.layerInfo()->visible = { true, true };
+
+  QJsonObject sent;
+  ASSERT_TRUE(runEchoCommand("{'moleculeFormat': 'xyz', " + threeAtomsXyz + "}",
+                             molecule, sent));
+  EXPECT_EQ(molecule.atomCount(), 3u);
+}
+
+TEST(InterfaceScriptTest, ReplySelectionIsMappedToTheFullMolecule)
+{
+  Avogadro::QtGui::Molecule molecule;
+  makeChainWithHiddenAtoms(molecule);
+
+  QJsonObject sent;
+  ASSERT_TRUE(
+    runEchoCommand("{'selectedAtoms': [0, 2, 3, -1, 99]}", molecule, sent));
+  // Visible 0 and 2 are atoms 0 and 4; 3, -1 and 99 name no visible atom
+  EXPECT_TRUE(molecule.atomSelected(0));
+  EXPECT_FALSE(molecule.atomSelected(1));
+  EXPECT_FALSE(molecule.atomSelected(2));
+  EXPECT_FALSE(molecule.atomSelected(3));
+  EXPECT_TRUE(molecule.atomSelected(4));
+}
+
+// The coordinate keywords describe the visible atoms only.
+TEST(InterfaceScriptTest, GeneratorKeywordsLeaveOutHiddenAtoms)
+{
+  QTemporaryDir directory;
+  ASSERT_TRUE(directory.isValid());
+  const QString scriptFile =
+    writeGeneratorScript(directory, "'$$atomCount$$\\n$$coords:Sxyz$$\\n'");
+  ASSERT_FALSE(scriptFile.isEmpty());
+
+  Avogadro::Core::Molecule molecule;
+  makeChainWithHiddenAtoms(molecule);
+
+  InterfaceScript interface(scriptFile);
+  QJsonObject settings;
+  settings.insert(QStringLiteral("inputMoleculeFormat"),
+                  QStringLiteral("None"));
+  interface.setOptionsJson(settings);
+  ASSERT_TRUE(interface.generateInput(QJsonObject(), molecule))
+    << interface.errorList().join(QLatin1Char('\n')).toStdString();
+  const QStringList lines = interface.fileContents(QStringLiteral("job.inp"))
+                              .split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+  ASSERT_EQ(lines.size(), 4);
+  EXPECT_EQ(lines[0], QStringLiteral("3"));
+  EXPECT_TRUE(lines[1].startsWith(QLatin1String("C")));
+  EXPECT_TRUE(lines[2].startsWith(QLatin1String("O")));
+  EXPECT_TRUE(lines[3].startsWith(QLatin1String("F")));
+
+  InterfaceScript opted(scriptFile);
+  settings.insert(QStringLiteral("hiddenAtoms"), QStringLiteral("include"));
+  opted.setOptionsJson(settings);
+  ASSERT_TRUE(opted.generateInput(QJsonObject(), molecule));
+  EXPECT_EQ(opted.fileContents(QStringLiteral("job.inp"))
+              .split(QLatin1Char('\n'), Qt::SkipEmptyParts)
+              .size(),
+            6);
+}
+
+// The CJSON a generator asks for omits the hidden atoms too.
+TEST(InterfaceScriptTest, GeneratorMoleculeLeavesOutHiddenAtoms)
+{
+  QTemporaryDir temporaryDirectory;
+  ASSERT_TRUE(temporaryDirectory.isValid());
+  QFile script(temporaryDirectory.filePath("count.py"));
+  ASSERT_TRUE(script.open(QIODevice::WriteOnly | QIODevice::Text));
+  const QByteArray source(
+    "import json, sys\n"
+    "opts = json.load(sys.stdin)\n"
+    "n = len(opts['cjson']['atoms']['elements']['number'])\n"
+    "print(json.dumps({'files': [{'filename': 'job.inp',"
+    " 'contents': '%d %s' % (n, opts['selectedAtoms'])}]}))\n");
+  ASSERT_EQ(script.write(source), source.size());
+  script.close();
+
+  Avogadro::Core::Molecule molecule;
+  makeChainWithHiddenAtoms(molecule);
+  molecule.setAtomSelected(4, true);
+
+  InterfaceScript interface(script.fileName());
+  interface.setOptionsJson(hiddenTestOptions());
+  ASSERT_TRUE(interface.generateInput(QJsonObject(), molecule))
+    << interface.errorList().join(QLatin1Char('\n')).toStdString();
+  EXPECT_EQ(interface.fileContents(QStringLiteral("job.inp")),
+            QStringLiteral("3 [2]"));
+}

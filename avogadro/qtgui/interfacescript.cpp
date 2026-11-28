@@ -6,6 +6,7 @@
 #include "interfacescript.h"
 
 #include <avogadro/core/coordinateblockgenerator.h>
+#include <avogadro/core/hiddenatoms.h>
 #include <avogadro/core/molecule.h>
 
 #include <avogadro/io/fileformat.h>
@@ -273,6 +274,87 @@ void InterfaceScript::insertCamera(QJsonObject& cjson) const
   cjson.insert(QStringLiteral("properties"), properties);
 }
 
+bool InterfaceScript::includesHiddenAtoms() const
+{
+  return m_options.value(QStringLiteral("hiddenAtoms")).toString() ==
+         QLatin1String("include");
+}
+
+const Core::Molecule* InterfaceScript::visibleMolecule(
+  const Core::Molecule& mol, Core::Molecule& copy, bool skipIfNoMolecule)
+{
+  m_hiddenLeftOut = false;
+  m_visibleMap.clear();
+  m_visibleElements.clear();
+  m_fullAtomCount = 0;
+
+  if (skipIfNoMolecule || includesHiddenAtoms() || !Core::hasHiddenAtoms(mol))
+    return &mol;
+
+  copy = Core::moleculeWithoutHiddenAtoms(mol, &m_visibleMap);
+  if (copy.atomCount() == 0) {
+    m_visibleMap.clear();
+    m_errors << tr("Every atom is on a hidden layer, so there is nothing to "
+                   "send to the script. Show a layer and try again.");
+    return nullptr;
+  }
+  m_hiddenLeftOut = true;
+  m_fullAtomCount = mol.atomCount();
+  m_visibleElements.reserve(copy.atomCount());
+  for (Index i = 0; i < copy.atomCount(); ++i)
+    m_visibleElements.push_back(copy.atomicNumber(i));
+  return &copy;
+}
+
+bool InterfaceScript::originalAtomIndex(double visibleIndex, Index fullCount,
+                                        Index& original) const
+{
+  // Rejects negatives, NaN and anything beyond the range of an Index
+  if (!(visibleIndex >= 0.0) || visibleIndex >= 4294967296.0)
+    return false;
+  auto index = static_cast<Index>(visibleIndex);
+  if (m_hiddenLeftOut) {
+    if (index >= m_visibleMap.size())
+      return false;
+    index = m_visibleMap[index];
+  }
+  if (index >= fullCount)
+    return false;
+  original = index;
+  return true;
+}
+
+bool InterfaceScript::applyVisiblePositions(const Core::Molecule& returned,
+                                            QtGui::Molecule* guiMol)
+{
+  if (guiMol == nullptr || guiMol->atomCount() != m_fullAtomCount) {
+    m_errors << tr("The molecule changed while the script was running, so "
+                   "its result was not applied.");
+    return false;
+  }
+  bool matches = returned.atomCount() == m_visibleElements.size();
+  for (Index i = 0; matches && i < returned.atomCount(); ++i)
+    matches = returned.atomicNumber(i) == m_visibleElements[i];
+  if (!matches) {
+    m_errors << tr("The script changed the number of atoms while some atoms "
+                   "were hidden, so its result was not applied. Show all "
+                   "layers and run the command again.");
+    return false;
+  }
+
+  // Same atoms in the same order: take the new positions, and leave the
+  // hidden atoms where they were.
+  Core::Array<Vector3> positions(guiMol->atomPositions3d());
+  const Core::Array<Vector3>& newPositions = returned.atomPositions3d();
+  for (size_t i = 0; i < m_visibleMap.size() && i < newPositions.size(); ++i) {
+    if (m_visibleMap[i] < positions.size())
+      positions[m_visibleMap[i]] = newPositions[i];
+  }
+  guiMol->undoMolecule()->setAtomPositions3d(positions, m_displayName);
+  guiMol->emitChanged(Molecule::Atoms | Molecule::Modified);
+  return true;
+}
+
 bool InterfaceScript::runCommand(const QJsonObject& options_,
                                  Core::Molecule* mol)
 {
@@ -284,9 +366,23 @@ bool InterfaceScript::runCommand(const QJsonObject& options_,
   m_mainFileName.clear();
   m_files.clear();
 
+  // The options say whether the script wants the hidden atoms; read them
+  // before anything is sent.
+  if (!m_optionsLoaded)
+    options();
+
+  // A script that is sent no molecule at all has nothing to leave out
+  Core::Molecule visibleCopy;
+  const Core::Molecule* toSend = visibleMolecule(
+    *mol, visibleCopy, m_moleculeExtension == QLatin1String("None"));
+  if (toSend == nullptr) {
+    qWarning() << "InterfaceScript::runCommand:" << m_errors.join("\n");
+    return false;
+  }
+
   // Add the molecule file to the options
   QJsonObject allOptions(options_);
-  if (!insertMolecule(allOptions, *mol)) {
+  if (!insertMolecule(allOptions, *toSend)) {
     // No process will be started, so commandFinished() will never run to drain
     // m_errors. Report here or the failure is invisible.
     qWarning() << "InterfaceScript::runCommand: could not supply the molecule "
@@ -436,8 +532,24 @@ bool InterfaceScript::processCommand(Core::Molecule* mol)
         newMol.perceiveBondOrders();
       }
 
+      // Atoms were left out of what the script saw, so a result that
+      // describes the whole molecule cannot be applied to the whole molecule.
+      if (m_hiddenLeftOut && obj["readProperties"].toBool()) {
+        m_errors << tr("The script returned properties, but some atoms were "
+                       "hidden, so they describe only part of the molecule. "
+                       "Show all layers and run the command again.");
+        return false;
+      }
+      const bool replaceVisible = m_hiddenLeftOut &&
+                                  !obj["readProperties"].toBool() &&
+                                  !obj["append"].toBool();
+      if (replaceVisible && !applyVisiblePositions(newMol, guiMol))
+        return false;
+
       // how do we handle this result?
-      if (obj["readProperties"].toBool()) {
+      if (replaceVisible) {
+        // Positions were applied above; the hidden atoms are untouched.
+      } else if (obj["readProperties"].toBool()) {
         // readProperties() frees the basis set it replaces, which a
         // background orbital or surface calculation may still be reading.
         if (newMol.basisSet() != nullptr) {
@@ -460,11 +572,10 @@ bool InterfaceScript::processCommand(Core::Molecule* mol)
     if (obj.contains("selectedAtoms") && obj["selectedAtoms"].isArray()) {
       QJsonArray selectedList = obj["selectedAtoms"].toArray();
       for (auto&& i : selectedList) {
-        if (i.isDouble()) {
-          auto index = static_cast<Index>(i.toDouble());
-          if (index < guiMol->atomCount())
-            guiMol->undoMolecule()->setAtomSelected(index, true);
-        }
+        Index index = 0;
+        if (i.isDouble() &&
+            originalAtomIndex(i.toDouble(), guiMol->atomCount(), index))
+          guiMol->undoMolecule()->setAtomSelected(index, true);
       }
       // Only the selection changed. Atoms alone would count as a structural
       // edit and discard the vibrations or orbitals the script just returned.
@@ -528,6 +639,15 @@ bool InterfaceScript::generateInput(const QJsonObject& options_,
   const QJsonObject scriptOptions(
     options_.value(QStringLiteral("options")).toObject());
 
+  // Everything the script gets, geometry keywords included, leaves out the
+  // atoms on hidden layers unless it asked for them.
+  if (!m_optionsLoaded)
+    options();
+  Core::Molecule visibleCopy;
+  const Core::Molecule* source = visibleMolecule(mol, visibleCopy, false);
+  if (source == nullptr)
+    return false;
+
   // Input generators get no molecule unless they ask for one with
   // inputMoleculeFormat, as with MoleQueue::InputGenerator; the geometry
   // keywords below are filled in from @p mol either way.
@@ -535,7 +655,7 @@ bool InterfaceScript::generateInput(const QJsonObject& options_,
     options();
   QJsonObject allOptions(options_);
   if (m_options.value(QStringLiteral("inputMoleculeFormat")).isString() &&
-      !insertMolecule(allOptions, mol, false))
+      !insertMolecule(allOptions, *source, false))
     return false;
 
   // Package-mode generators take no command-line flag; JSON arrives on stdin
@@ -614,7 +734,7 @@ bool InterfaceScript::generateInput(const QJsonObject& options_,
                 contents = m_errors.back();
                 result = false;
               }
-              replaceKeywords(contents, mol, scriptOptions);
+              replaceKeywords(contents, *source, scriptOptions);
               m_filenames << fileName;
               m_files.insert(fileObj[QStringLiteral("filename")].toString(),
                              contents);
