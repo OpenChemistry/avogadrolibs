@@ -21,6 +21,13 @@ bool anyLayerHidden(const MoleculeInfo& info)
          info.visible.end();
 }
 
+// True if the molecule has layers and any of them is flagged invisible.
+bool hasHiddenLayer(const Molecule& molecule)
+{
+  const auto info = molecule.layerInfo();
+  return info && anyLayerHidden(*info);
+}
+
 bool layerHidden(const MoleculeInfo& info, size_t layer)
 {
   return layer < info.visible.size() && !info.visible[layer];
@@ -68,12 +75,55 @@ Eigen::VectorXd activeCoordinateMask(const Molecule& molecule)
   Eigen::VectorXd mask = molecule.frozenAtomMask();
   if (mask.rows() != size)
     mask = Eigen::VectorXd::Ones(size);
+  if (!hasHiddenLayer(molecule))
+    return mask;
   const std::vector<bool> hidden = hiddenAtomMask(molecule);
   for (Index i = 0; i < count; ++i) {
     if (hidden[i])
       mask.segment<3>(static_cast<Eigen::Index>(3 * i)).setZero();
   }
   return mask;
+}
+
+Array<Vector3> scatterPositions(const Array<Vector3>& visible,
+                                Array<Vector3> full,
+                                const std::vector<Index>& indexMap)
+{
+  for (size_t i = 0; i < indexMap.size() && i < visible.size(); ++i) {
+    if (indexMap[i] < full.size())
+      full[indexMap[i]] = visible[i];
+  }
+  return full;
+}
+
+Eigen::VectorXd scatterCoordinates(const Eigen::VectorXd& reduced,
+                                   Eigen::VectorXd full,
+                                   const std::vector<Index>& indexMap)
+{
+  const auto reducedAtoms = static_cast<size_t>(reduced.size() / 3);
+  const auto fullAtoms = static_cast<size_t>(full.size() / 3);
+  for (size_t i = 0; i < indexMap.size() && i < reducedAtoms; ++i) {
+    if (indexMap[i] < fullAtoms) {
+      full.segment<3>(static_cast<Eigen::Index>(3 * indexMap[i])) =
+        reduced.segment<3>(static_cast<Eigen::Index>(3 * i));
+    }
+  }
+  return full;
+}
+
+Eigen::VectorXd gatherCoordinates(const Eigen::VectorXd& full,
+                                  const std::vector<Index>& indexMap)
+{
+  const auto fullAtoms = static_cast<size_t>(full.size() / 3);
+  Eigen::VectorXd reduced =
+    Eigen::VectorXd::Zero(static_cast<Eigen::Index>(3 * indexMap.size()));
+  for (size_t i = 0; i < indexMap.size(); ++i) {
+    if (indexMap[i] < fullAtoms) {
+      reduced.segment<3>(static_cast<Eigen::Index>(3 * i)) =
+        full.segment<3>(static_cast<Eigen::Index>(3 * indexMap[i]));
+    }
+  }
+  return reduced;
 }
 
 Molecule moleculeWithoutHiddenAtoms(const Molecule& molecule,
@@ -91,12 +141,10 @@ Molecule moleculeWithoutHiddenAtoms(const Molecule& molecule,
 
   // removeAtom() swaps the last atom into the hole, so go from the back: the
   // atom swapped in has already been judged and is visible.
-  bool any = false;
   for (Index i = count; i > 0; --i) {
     const Index index = i - 1;
     if (!hidden[index])
       continue;
-    any = true;
     if (index >= result.atomCount() || index >= origin.size())
       continue;
     if (!result.removeAtom(index))
@@ -105,7 +153,7 @@ Molecule moleculeWithoutHiddenAtoms(const Molecule& molecule,
     origin.pop_back();
   }
 
-  if (any) {
+  if (origin.size() != count) {
     // Put the survivors back into their original order, one swap per atom that
     // was displaced.
     std::vector<Index> sorted(origin);

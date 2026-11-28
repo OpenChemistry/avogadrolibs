@@ -151,7 +151,7 @@ bool Select::evalSelect(bool input, Index index) const
   // Atoms on a hidden layer cannot be picked up by a selection command. One
   // that was already selected when its layer was hidden stays as it is.
   if (m_molecule != nullptr && Core::isAtomHidden(*m_molecule, index))
-    return index < m_molecule->atomCount() && m_molecule->atomSelected(index);
+    return m_molecule->atomSelected(index);
 
   return input;
 }

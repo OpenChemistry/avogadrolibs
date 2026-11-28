@@ -422,16 +422,13 @@ void OpenBabel::onConfigureConformerSearch()
 const Core::Molecule* OpenBabel::prepareMoleculeToSend(Core::Molecule& toWrite,
                                                        const QString& message)
 {
-  m_hiddenSkipped = false;
   m_visibleMap.clear();
   if (m_molecule == nullptr)
     return nullptr;
   if (!Core::hasHiddenAtoms(*m_molecule))
     return m_molecule;
   toWrite = Core::moleculeWithoutHiddenAtoms(*m_molecule, &m_visibleMap);
-  m_hiddenSkipped = true;
   if (toWrite.atomCount() == 0) {
-    m_hiddenSkipped = false;
     m_visibleMap.clear();
     QMessageBox::critical(qobject_cast<QWidget*>(parent()), tr("Error"),
                           message, QMessageBox::Ok);
@@ -444,20 +441,15 @@ size_t OpenBabel::expectedAtomCount() const
 {
   if (m_molecule == nullptr)
     return 0;
-  return m_hiddenSkipped ? m_visibleMap.size() : m_molecule->atomCount();
+  return !m_visibleMap.empty() ? m_visibleMap.size() : m_molecule->atomCount();
 }
 
 Core::Array<Vector3> OpenBabel::expandPositions(
   const Core::Array<Vector3>& visible, const Core::Array<Vector3>& base) const
 {
-  if (!m_hiddenSkipped)
+  if (m_visibleMap.empty())
     return visible;
-  Core::Array<Vector3> result(base);
-  for (size_t i = 0; i < m_visibleMap.size() && i < visible.size(); ++i) {
-    if (m_visibleMap[i] < result.size())
-      result[m_visibleMap[i]] = visible[i];
-  }
-  return result;
+  return Core::scatterPositions(visible, base, m_visibleMap);
 }
 
 void OpenBabel::onOptimizeGeometry()
@@ -855,14 +847,14 @@ void OpenBabel::onPerceiveBondsFinished(const QByteArray& output)
   /// verify that we're still operating on the same molecule.
 
   // Check that the atom count hasn't changed:
-  if (mol.atomCount() != expectedAtomCount()) {
+  if (mol.atomCount() != m_molecule->atomCount()) {
     m_progress->reset();
     QMessageBox::critical(qobject_cast<QWidget*>(parent()), tr("Error"),
                           tr("Number of atoms in obabel output (%1) does not "
                              "match the number of atoms in the original "
                              "molecule (%2).")
                             .arg(mol.atomCount())
-                            .arg(expectedAtomCount()),
+                            .arg(m_molecule->atomCount()),
                           QMessageBox::Ok);
     return;
   }

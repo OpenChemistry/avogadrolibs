@@ -8,6 +8,7 @@
 
 #include "avogadrocoreexport.h"
 
+#include "array.h"
 #include "avogadrocore.h"
 #include "vector.h"
 
@@ -73,6 +74,45 @@ AVOGADROCORE_EXPORT Eigen::VectorXd activeCoordinateMask(
  */
 AVOGADROCORE_EXPORT Molecule moleculeWithoutHiddenAtoms(
   const Molecule& molecule, std::vector<Index>* indexMap = nullptr);
+
+/**
+ * @brief Write the positions of a molecule without its hidden atoms back into
+ * the full molecule's positions.
+ *
+ * @param visible Positions of the visible atoms.
+ * @param full Positions of every atom; hidden atoms keep theirs.
+ * @param indexMap For each visible atom, its index in the full molecule (the
+ * map moleculeWithoutHiddenAtoms() returns).
+ * @return @p full with <tt>full[indexMap[i]] = visible[i]</tt>. Entries where
+ * @p i is past @p visible, or @c indexMap[i] is past @p full, are skipped.
+ */
+AVOGADROCORE_EXPORT Array<Vector3> scatterPositions(
+  const Array<Vector3>& visible, Array<Vector3> full,
+  const std::vector<Index>& indexMap);
+
+/**
+ * @brief As scatterPositions(), for flat coordinate vectors with three doubles
+ * per atom (x, y, z, x, y, z, ...), such as gradients.
+ *
+ * @param reduced Three doubles for each visible atom.
+ * @param full Three doubles for every atom; it is the result's starting
+ * point, so pass zeros for a gradient.
+ * @param indexMap Visible atom to full atom, as for scatterPositions().
+ * Entries that do not fit in @p reduced or @p full are skipped.
+ */
+AVOGADROCORE_EXPORT Eigen::VectorXd scatterCoordinates(
+  const Eigen::VectorXd& reduced, Eigen::VectorXd full,
+  const std::vector<Index>& indexMap);
+
+/**
+ * @brief The inverse of scatterCoordinates(): pick the visible atoms out of a
+ * full coordinate vector.
+ *
+ * @return Three doubles for each entry of @p indexMap, in map order. An atom
+ * that lies outside @p full gets zeros.
+ */
+AVOGADROCORE_EXPORT Eigen::VectorXd gatherCoordinates(
+  const Eigen::VectorXd& full, const std::vector<Index>& indexMap);
 
 } // namespace Avogadro::Core
 

@@ -870,8 +870,8 @@ private:
    *
    * @param copy Receives the molecule without its hidden atoms when there are
    * any, and the script has not opted out.
-   * @param skipIfNoMolecule true if the script is sent no molecule at all, in
-   * which case nothing is left out.
+   * @param skipIfNoMolecule true if nothing is left out when the script is
+   * sent no molecule at all (inputMoleculeFormat "None").
    * @return The molecule to send (@p mol itself, or @p copy), or nullptr, with
    * an error set, if nothing visible is left.
    */
@@ -901,12 +901,11 @@ private:
   mutable QStringList m_warnings;
   mutable QStringList m_errors;
 
-  // Set by runCommand() when atoms on hidden layers were not sent. The map
-  // gives, for each visible atom, its index in the full molecule; the
-  // elements and the full atom count are what the reply must match.
-  bool m_hiddenLeftOut = false;
+  // Filled in when atoms on hidden layers were not sent. The map gives, for
+  // each visible atom, its index in the full molecule; it and the full atom
+  // count are what the reply must match.
+  // (Empty when nothing was left out.)
   std::vector<Index> m_visibleMap;
-  std::vector<unsigned char> m_visibleElements;
   Index m_fullAtomCount = 0;
 
   QStringList m_filenames;

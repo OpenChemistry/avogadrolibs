@@ -120,7 +120,6 @@ private:
                                        const Core::Array<Vector3>& base) const;
 
   QtGui::Molecule* m_molecule;
-  bool m_hiddenSkipped = false;
   std::vector<Index> m_visibleMap; // sent atom -> molecule atom
   OBProcess* m_process;
   QList<QAction*> m_actions;

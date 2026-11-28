@@ -173,15 +173,17 @@ private:
   // get a zero gradient.
   Eigen::VectorXd gather(const Eigen::VectorXd& full) const;
   Eigen::VectorXd scatterPositions(const Eigen::VectorXd& reduced,
-                                   const Eigen::VectorXd& full) const;
+                                   Eigen::VectorXd full) const;
   Eigen::VectorXd scatterGradient(const Eigen::VectorXd& reduced,
                                   Eigen::Index fullSize) const;
 
+  // True if hidden atoms were dropped (m_fullSize is only set then).
+  bool reduced() const { return m_fullSize != 0; }
+
   std::unique_ptr<Calc::EnergyCalculator> m_calc;
   Core::Molecule m_molSnapshot;
-  bool m_reduced = false;        // hidden atoms were dropped
   std::vector<Index> m_indexMap; // reduced atom -> full atom
-  Eigen::Index m_fullSize = 0;   // 3 * full atom count when m_reduced
+  Eigen::Index m_fullSize = 0;   // 3 * full atom count when reduced
   std::atomic<bool> m_cancelled{ false };
   // Persistent across optimizeSteps chunks within one optimization run.
   // Reset by initCalculator. Carries FIRE integrator state, the L-BFGS

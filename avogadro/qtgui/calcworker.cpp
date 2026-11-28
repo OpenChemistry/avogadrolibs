@@ -43,15 +43,15 @@ void CalcWorker::initCalculator(Calc::EnergyCalculator* calculator,
   // Hidden atoms are left out entirely: no energy terms, no forces, and no
   // movement. (Frozen would not do -- a frozen minor disorder site would
   // still clash with its alternative.)
-  m_reduced = false;
   m_indexMap.clear();
   m_fullSize = 0;
-  std::vector<Core::Constraint> activeConstraints = constraints;
-  Eigen::VectorXd activeMask = mask;
+  const Eigen::VectorXd* activeMask = &mask;
+  const std::vector<Core::Constraint>* activeConstraints = &constraints;
+  Eigen::VectorXd reducedMask;
+  std::vector<Core::Constraint> reducedConstraints;
   if (Core::hasHiddenAtoms(molSnapshot)) {
     const Index fullCount = molSnapshot.atomCount();
     m_molSnapshot = Core::moleculeWithoutHiddenAtoms(molSnapshot, &m_indexMap);
-    m_reduced = true;
     m_fullSize = static_cast<Eigen::Index>(3 * fullCount);
 
     std::vector<Index> newIndex(fullCount, MaxIndex);
@@ -62,14 +62,14 @@ void CalcWorker::initCalculator(Calc::EnergyCalculator* calculator,
 
     // The mask follows the atoms that stay.
     if (mask.size() == m_fullSize)
-      activeMask = gather(mask);
+      reducedMask = gather(mask);
     else
-      activeMask =
+      reducedMask =
         Eigen::VectorXd::Ones(static_cast<Eigen::Index>(3 * m_indexMap.size()));
+    activeMask = &reducedMask;
 
     // A constraint that names a hidden atom is dropped for this run; the
     // others are renumbered.
-    activeConstraints.clear();
     auto remap = [&newIndex](Index atom, Index& out) {
       if (atom == MaxIndex) {
         out = MaxIndex;
@@ -87,60 +87,50 @@ void CalcWorker::initCalculator(Calc::EnergyCalculator* calculator,
         continue;
       Core::Constraint renumbered(constraint);
       renumbered.set(a, b, c, d, constraint.value());
-      activeConstraints.push_back(renumbered);
+      reducedConstraints.push_back(renumbered);
     }
+    activeConstraints = &reducedConstraints;
   } else {
+    // Copy, not move: molSnapshot arrived over a queued connection still
+    // sharing containers with a molecule on the sending thread. A move would
+    // hand those shared containers to this long-lived snapshot; copy
+    // assignment deep-copies the data, giving it its own containers.
+    // NOLINTNEXTLINE(performance-unnecessary-value-param)
     m_molSnapshot = molSnapshot;
   }
 
+  // setMolecule on this thread so QProcess gets correct affinity
   m_calc->setMolecule(&m_molSnapshot);
-  m_calc->setMask(activeMask);
-  m_calc->setConstraints(activeConstraints);
+  m_calc->setMask(*activeMask);
+  m_calc->setConstraints(*activeConstraints);
 
   emit calculatorReady();
 }
 
 Eigen::VectorXd CalcWorker::gather(const Eigen::VectorXd& full) const
 {
-  if (!m_reduced || full.size() != m_fullSize)
+  if (full.size() != m_fullSize)
     return full;
-  Eigen::VectorXd reduced(static_cast<Eigen::Index>(3 * m_indexMap.size()));
-  for (std::size_t i = 0; i < m_indexMap.size(); ++i) {
-    const auto from = static_cast<Eigen::Index>(3 * m_indexMap[i]);
-    if (from + 3 > full.size())
-      return full;
-    reduced.segment<3>(static_cast<Eigen::Index>(3 * i)) =
-      full.segment<3>(from);
-  }
-  return reduced;
+  return Core::gatherCoordinates(full, m_indexMap);
 }
 
 Eigen::VectorXd CalcWorker::scatterPositions(const Eigen::VectorXd& reduced,
-                                             const Eigen::VectorXd& full) const
+                                             Eigen::VectorXd full) const
 {
-  if (!m_reduced || full.size() != m_fullSize ||
+  if (full.size() != m_fullSize ||
       reduced.size() != static_cast<Eigen::Index>(3 * m_indexMap.size()))
     return reduced;
-  Eigen::VectorXd result = full;
-  for (std::size_t i = 0; i < m_indexMap.size(); ++i) {
-    result.segment<3>(static_cast<Eigen::Index>(3 * m_indexMap[i])) =
-      reduced.segment<3>(static_cast<Eigen::Index>(3 * i));
-  }
-  return result;
+  return Core::scatterCoordinates(reduced, std::move(full), m_indexMap);
 }
 
 Eigen::VectorXd CalcWorker::scatterGradient(const Eigen::VectorXd& reduced,
                                             Eigen::Index fullSize) const
 {
-  if (!m_reduced || fullSize != m_fullSize || reduced.size() == 0 ||
+  if (fullSize != m_fullSize || reduced.size() == 0 ||
       reduced.size() != static_cast<Eigen::Index>(3 * m_indexMap.size()))
     return reduced;
-  Eigen::VectorXd result = Eigen::VectorXd::Zero(fullSize);
-  for (std::size_t i = 0; i < m_indexMap.size(); ++i) {
-    result.segment<3>(static_cast<Eigen::Index>(3 * m_indexMap[i])) =
-      reduced.segment<3>(static_cast<Eigen::Index>(3 * i));
-  }
-  return result;
+  return Core::scatterCoordinates(reduced, Eigen::VectorXd::Zero(fullSize),
+                                  m_indexMap);
 }
 
 void CalcWorker::runOptimizeChunk(Eigen::VectorXd positions,
@@ -152,27 +142,39 @@ void CalcWorker::runOptimizeChunk(Eigen::VectorXd positions,
   }
 
   // Every atom is hidden: nothing to optimize, nothing moves.
-  if (m_reduced && m_indexMap.empty()) {
+  if (reduced() && m_indexMap.empty()) {
     emit optimizeFinished(positions, Eigen::VectorXd::Zero(positions.size()),
                           0.0, true, 0, false);
     return;
   }
 
-  const Eigen::VectorXd fullPositions = positions;
-  positions = gather(positions);
+  // Only a reduced run needs the full vector back to scatter into.
+  const bool reduce = reduced();
+  Eigen::VectorXd fullPositions;
+  if (reduce) {
+    fullPositions = positions;
+    positions = gather(positions);
+  }
 
   bool ok = Calc::optimizeSteps(*m_calc, positions, options, &m_optState);
 
   if (m_cancelled) {
+    // The iterations did run before the cancellation arrived.
     const int ran = ok ? static_cast<int>(m_optState.iterationsRun) : 0;
-    emit optimizeFinished(scatterPositions(positions, fullPositions),
+    emit optimizeFinished(reduce ? scatterPositions(positions, fullPositions)
+                                 : positions,
                           Eigen::VectorXd(), 0.0, true, ran, false);
     return;
   }
 
+  // Read (energy, gradient) from optimizer state. The optimizer already
+  // computed them at the final positions of this chunk; no extra
+  // evaluate() needed.
   Eigen::VectorXd gradient = m_optState.gradient;
   double energy = m_optState.energy;
   if (gradient.size() != positions.size()) {
+    // Fallback for algorithms that don't populate state (shouldn't happen
+    // with the current dispatch; defensive only).
     gradient = Eigen::VectorXd::Zero(positions.size());
     energy = m_calc->evaluate(positions, &gradient);
   }
@@ -180,9 +182,14 @@ void CalcWorker::runOptimizeChunk(Eigen::VectorXd positions,
   const int iterationsRun = ok ? static_cast<int>(m_optState.iterationsRun) : 0;
   const bool stalled =
     ok && m_optState.stopReason == Calc::OptimizerStopReason::Stalled;
-  emit optimizeFinished(scatterPositions(positions, fullPositions),
-                        scatterGradient(gradient, fullPositions.size()), energy,
-                        !ok, iterationsRun, stalled);
+  if (reduce) {
+    emit optimizeFinished(scatterPositions(positions, fullPositions),
+                          scatterGradient(gradient, fullPositions.size()),
+                          energy, !ok, iterationsRun, stalled);
+    return;
+  }
+  emit optimizeFinished(positions, gradient, energy, !ok, iterationsRun,
+                        stalled);
 }
 
 void CalcWorker::runEvaluate(Eigen::VectorXd positions, bool computeGradient)
@@ -192,7 +199,7 @@ void CalcWorker::runEvaluate(Eigen::VectorXd positions, bool computeGradient)
     return;
   }
 
-  if (m_reduced && m_indexMap.empty()) {
+  if (reduced() && m_indexMap.empty()) {
     emit evaluateFinished(computeGradient
                             ? Eigen::VectorXd::Zero(positions.size())
                             : Eigen::VectorXd(),
@@ -201,7 +208,8 @@ void CalcWorker::runEvaluate(Eigen::VectorXd positions, bool computeGradient)
   }
 
   const Eigen::Index fullSize = positions.size();
-  positions = gather(positions);
+  if (reduced())
+    positions = gather(positions);
 
   Eigen::VectorXd gradient;
   Eigen::VectorXd* gradPtr = nullptr;
@@ -212,7 +220,8 @@ void CalcWorker::runEvaluate(Eigen::VectorXd positions, bool computeGradient)
 
   double energy = m_calc->evaluate(positions, gradPtr);
 
-  emit evaluateFinished(scatterGradient(gradient, fullSize), energy);
+  emit evaluateFinished(
+    reduced() ? scatterGradient(gradient, fullSize) : gradient, energy);
 }
 
 void CalcWorker::runGradient(Eigen::VectorXd positions)
@@ -222,17 +231,19 @@ void CalcWorker::runGradient(Eigen::VectorXd positions)
     return;
   }
 
-  if (m_reduced && m_indexMap.empty()) {
+  if (reduced() && m_indexMap.empty()) {
     emit evaluateFinished(Eigen::VectorXd::Zero(positions.size()), 0.0);
     return;
   }
 
   const Eigen::Index fullSize = positions.size();
-  positions = gather(positions);
+  if (reduced())
+    positions = gather(positions);
 
   Eigen::VectorXd gradient = Eigen::VectorXd::Zero(positions.size());
   double energy = m_calc->evaluate(positions, &gradient);
-  emit evaluateFinished(scatterGradient(gradient, fullSize), energy);
+  emit evaluateFinished(
+    reduced() ? scatterGradient(gradient, fullSize) : gradient, energy);
 }
 
 void CalcWorker::runEvaluateBatch(std::vector<Eigen::VectorXd> coordsList,
@@ -249,7 +260,7 @@ void CalcWorker::runEvaluateBatch(std::vector<Eigen::VectorXd> coordsList,
   const int total = static_cast<int>(coordsList.size());
 
   // Every atom is hidden: zero energy and zero gradient for each frame.
-  if (m_reduced && m_indexMap.empty()) {
+  if (reduced() && m_indexMap.empty()) {
     energies.assign(coordsList.size(), 0.0);
     if (computeGradient) {
       for (const auto& coords : coordsList)
@@ -261,7 +272,7 @@ void CalcWorker::runEvaluateBatch(std::vector<Eigen::VectorXd> coordsList,
 
   // Frames arrive full length; the calculator only sees the visible atoms.
   std::vector<Eigen::Index> fullSizes;
-  if (m_reduced) {
+  if (reduced()) {
     fullSizes.reserve(coordsList.size());
     for (auto& coords : coordsList) {
       fullSizes.push_back(coords.size());
@@ -306,7 +317,7 @@ void CalcWorker::runEvaluateBatch(std::vector<Eigen::VectorXd> coordsList,
                       chunkEnergies.end());
       for (std::size_t g = 0; g < chunkGrads.size(); ++g) {
         const std::size_t frame = start + g;
-        gradients.push_back(m_reduced && frame < fullSizes.size()
+        gradients.push_back(reduced() && frame < fullSizes.size()
                               ? scatterGradient(chunkGrads[g], fullSizes[frame])
                               : std::move(chunkGrads[g]));
       }

@@ -283,12 +283,16 @@ bool InterfaceScript::includesHiddenAtoms() const
 const Core::Molecule* InterfaceScript::visibleMolecule(
   const Core::Molecule& mol, Core::Molecule& copy, bool skipIfNoMolecule)
 {
-  m_hiddenLeftOut = false;
   m_visibleMap.clear();
-  m_visibleElements.clear();
   m_fullAtomCount = 0;
 
-  if (skipIfNoMolecule || includesHiddenAtoms() || !Core::hasHiddenAtoms(mol))
+  // The options say whether the script wants the hidden atoms, and whether it
+  // is sent a molecule at all.
+  if (!m_optionsLoaded)
+    options();
+
+  if ((skipIfNoMolecule && m_moleculeExtension == QLatin1String("None")) ||
+      includesHiddenAtoms() || !Core::hasHiddenAtoms(mol))
     return &mol;
 
   copy = Core::moleculeWithoutHiddenAtoms(mol, &m_visibleMap);
@@ -298,11 +302,7 @@ const Core::Molecule* InterfaceScript::visibleMolecule(
                    "send to the script. Show a layer and try again.");
     return nullptr;
   }
-  m_hiddenLeftOut = true;
   m_fullAtomCount = mol.atomCount();
-  m_visibleElements.reserve(copy.atomCount());
-  for (Index i = 0; i < copy.atomCount(); ++i)
-    m_visibleElements.push_back(copy.atomicNumber(i));
   return &copy;
 }
 
@@ -313,7 +313,7 @@ bool InterfaceScript::originalAtomIndex(double visibleIndex, Index fullCount,
   if (!(visibleIndex >= 0.0) || visibleIndex >= 4294967296.0)
     return false;
   auto index = static_cast<Index>(visibleIndex);
-  if (m_hiddenLeftOut) {
+  if (!m_visibleMap.empty()) {
     if (index >= m_visibleMap.size())
       return false;
     index = m_visibleMap[index];
@@ -332,9 +332,9 @@ bool InterfaceScript::applyVisiblePositions(const Core::Molecule& returned,
                    "its result was not applied.");
     return false;
   }
-  bool matches = returned.atomCount() == m_visibleElements.size();
+  bool matches = returned.atomCount() == m_visibleMap.size();
   for (Index i = 0; matches && i < returned.atomCount(); ++i)
-    matches = returned.atomicNumber(i) == m_visibleElements[i];
+    matches = returned.atomicNumber(i) == guiMol->atomicNumber(m_visibleMap[i]);
   if (!matches) {
     m_errors << tr("The script changed the number of atoms while some atoms "
                    "were hidden, so its result was not applied. Show all "
@@ -344,13 +344,10 @@ bool InterfaceScript::applyVisiblePositions(const Core::Molecule& returned,
 
   // Same atoms in the same order: take the new positions, and leave the
   // hidden atoms where they were.
-  Core::Array<Vector3> positions(guiMol->atomPositions3d());
-  const Core::Array<Vector3>& newPositions = returned.atomPositions3d();
-  for (size_t i = 0; i < m_visibleMap.size() && i < newPositions.size(); ++i) {
-    if (m_visibleMap[i] < positions.size())
-      positions[m_visibleMap[i]] = newPositions[i];
-  }
-  guiMol->undoMolecule()->setAtomPositions3d(positions, m_displayName);
+  guiMol->undoMolecule()->setAtomPositions3d(
+    Core::scatterPositions(returned.atomPositions3d(),
+                           guiMol->atomPositions3d(), m_visibleMap),
+    m_displayName);
   guiMol->emitChanged(Molecule::Atoms | Molecule::Modified);
   return true;
 }
@@ -366,15 +363,9 @@ bool InterfaceScript::runCommand(const QJsonObject& options_,
   m_mainFileName.clear();
   m_files.clear();
 
-  // The options say whether the script wants the hidden atoms; read them
-  // before anything is sent.
-  if (!m_optionsLoaded)
-    options();
-
   // A script that is sent no molecule at all has nothing to leave out
   Core::Molecule visibleCopy;
-  const Core::Molecule* toSend = visibleMolecule(
-    *mol, visibleCopy, m_moleculeExtension == QLatin1String("None"));
+  const Core::Molecule* toSend = visibleMolecule(*mol, visibleCopy, true);
   if (toSend == nullptr) {
     qWarning() << "InterfaceScript::runCommand:" << m_errors.join("\n");
     return false;
@@ -532,24 +523,23 @@ bool InterfaceScript::processCommand(Core::Molecule* mol)
         newMol.perceiveBondOrders();
       }
 
+      const bool readProperties = obj["readProperties"].toBool();
+      const bool hiddenLeftOut = !m_visibleMap.empty();
+
       // Atoms were left out of what the script saw, so a result that
       // describes the whole molecule cannot be applied to the whole molecule.
-      if (m_hiddenLeftOut && obj["readProperties"].toBool()) {
+      if (hiddenLeftOut && readProperties) {
         m_errors << tr("The script returned properties, but some atoms were "
                        "hidden, so they describe only part of the molecule. "
                        "Show all layers and run the command again.");
         return false;
       }
-      const bool replaceVisible = m_hiddenLeftOut &&
-                                  !obj["readProperties"].toBool() &&
-                                  !obj["append"].toBool();
-      if (replaceVisible && !applyVisiblePositions(newMol, guiMol))
-        return false;
-
-      // how do we handle this result?
-      if (replaceVisible) {
-        // Positions were applied above; the hidden atoms are untouched.
-      } else if (obj["readProperties"].toBool()) {
+      const bool append = obj["append"].toBool();
+      if (hiddenLeftOut && !readProperties && !append) {
+        // Same atoms back: take the new positions, leave the hidden atoms.
+        if (!applyVisiblePositions(newMol, guiMol))
+          return false;
+      } else if (readProperties) {
         // readProperties() frees the basis set it replaces, which a
         // background orbital or surface calculation may still be reading.
         if (newMol.basisSet() != nullptr) {
@@ -558,7 +548,7 @@ bool InterfaceScript::processCommand(Core::Molecule* mol)
         }
         guiMol->readProperties(newMol);
         guiMol->emitChanged(Molecule::Properties | Molecule::Added);
-      } else if (obj["append"].toBool()) {
+      } else if (append) {
         guiMol->undoMolecule()->appendMolecule(newMol, m_displayName);
       } else { // replace the whole molecule
         Molecule::MoleculeChanges changes =
@@ -641,8 +631,6 @@ bool InterfaceScript::generateInput(const QJsonObject& options_,
 
   // Everything the script gets, geometry keywords included, leaves out the
   // atoms on hidden layers unless it asked for them.
-  if (!m_optionsLoaded)
-    options();
   Core::Molecule visibleCopy;
   const Core::Molecule* source = visibleMolecule(mol, visibleCopy, false);
   if (source == nullptr)
@@ -651,8 +639,6 @@ bool InterfaceScript::generateInput(const QJsonObject& options_,
   // Input generators get no molecule unless they ask for one with
   // inputMoleculeFormat, as with MoleQueue::InputGenerator; the geometry
   // keywords below are filled in from @p mol either way.
-  if (m_moleculeExtension == QLatin1String("Unknown"))
-    options();
   QJsonObject allOptions(options_);
   if (m_options.value(QStringLiteral("inputMoleculeFormat")).isString() &&
       !insertMolecule(allOptions, *source, false))

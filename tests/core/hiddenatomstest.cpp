@@ -157,3 +157,111 @@ TEST(HiddenAtomsTest, ActiveMaskZeroesHiddenAndFrozen)
   EXPECT_EQ(mask.segment<3>(6).sum(), 0.0);  // hidden
   EXPECT_EQ(mask.segment<3>(12).sum(), 3.0); // free
 }
+
+TEST(HiddenAtomsTest, ScatterPositions)
+{
+  Core::Array<Vector3> full;
+  for (int i = 0; i < 5; ++i)
+    full.push_back(Vector3(i, 0, 0));
+  Core::Array<Vector3> visible;
+  visible.push_back(Vector3(10, 0, 0));
+  visible.push_back(Vector3(30, 0, 0));
+  visible.push_back(Vector3(40, 0, 0));
+  const std::vector<Index> map = { 0, 2, 4 };
+
+  Core::Array<Vector3> result = Core::scatterPositions(visible, full, map);
+  ASSERT_EQ(result.size(), 5u);
+  EXPECT_EQ(result[0].x(), 10.0);
+  EXPECT_EQ(result[1].x(), 1.0); // untouched
+  EXPECT_EQ(result[2].x(), 30.0);
+  EXPECT_EQ(result[3].x(), 3.0); // untouched
+  EXPECT_EQ(result[4].x(), 40.0);
+  EXPECT_EQ(full[0].x(), 0.0); // the input is not changed
+
+  // Map entries past the full array, and a map longer than the visible
+  // positions, are skipped.
+  const std::vector<Index> badMap = { 1, 99, 3, 4 };
+  result = Core::scatterPositions(visible, full, badMap);
+  ASSERT_EQ(result.size(), 5u);
+  EXPECT_EQ(result[1].x(), 10.0);
+  EXPECT_EQ(result[3].x(), 40.0);
+  EXPECT_EQ(result[4].x(), 4.0);
+  EXPECT_EQ(result[0].x(), 0.0);
+
+  // Nothing to scatter.
+  result = Core::scatterPositions(Core::Array<Vector3>(), full, map);
+  EXPECT_EQ(result.size(), 5u);
+  EXPECT_EQ(result[0].x(), 0.0);
+  EXPECT_EQ(Core::scatterPositions(visible, full, {}).size(), 5u);
+}
+
+TEST(HiddenAtomsTest, ScatterAndGatherCoordinates)
+{
+  Eigen::VectorXd full(15);
+  for (int i = 0; i < 15; ++i)
+    full[i] = i;
+  const std::vector<Index> map = { 1, 3 };
+
+  Eigen::VectorXd reduced = Core::gatherCoordinates(full, map);
+  ASSERT_EQ(reduced.size(), 6);
+  EXPECT_EQ(reduced[0], 3.0);
+  EXPECT_EQ(reduced[2], 5.0);
+  EXPECT_EQ(reduced[3], 9.0);
+  EXPECT_EQ(reduced[5], 11.0);
+
+  // Scatter into zeros, as for a gradient: hidden atoms stay zero.
+  Eigen::VectorXd scattered =
+    Core::scatterCoordinates(reduced, Eigen::VectorXd::Zero(15), map);
+  ASSERT_EQ(scattered.size(), 15);
+  EXPECT_EQ(scattered.segment<3>(3), full.segment<3>(3));
+  EXPECT_EQ(scattered.segment<3>(9), full.segment<3>(9));
+  EXPECT_EQ(scattered.segment<3>(0).norm(), 0.0);
+  EXPECT_EQ(scattered.segment<3>(6).norm(), 0.0);
+  EXPECT_EQ(scattered.segment<3>(12).norm(), 0.0);
+
+  // Scatter into the full vector, as for positions: hidden atoms keep theirs.
+  Eigen::VectorXd moved = Eigen::VectorXd::Constant(6, -1.0);
+  Eigen::VectorXd result = Core::scatterCoordinates(moved, full, map);
+  EXPECT_EQ(result.segment<3>(3), Eigen::Vector3d::Constant(-1.0));
+  EXPECT_EQ(result.segment<3>(6), full.segment<3>(6));
+}
+
+TEST(HiddenAtomsTest, ScatterAndGatherCoordinatesAreBoundsChecked)
+{
+  Eigen::VectorXd full(9); // three atoms
+  for (int i = 0; i < 9; ++i)
+    full[i] = i + 1;
+
+  // Map entry past the end: the atom gets zeros on gather, and is skipped on
+  // scatter.
+  const std::vector<Index> map = { 2, 7, 0 };
+  Eigen::VectorXd reduced = Core::gatherCoordinates(full, map);
+  ASSERT_EQ(reduced.size(), 9);
+  EXPECT_EQ(reduced.segment<3>(0), full.segment<3>(6));
+  EXPECT_EQ(reduced.segment<3>(3).norm(), 0.0);
+  EXPECT_EQ(reduced.segment<3>(6), full.segment<3>(0));
+
+  Eigen::VectorXd result = Core::scatterCoordinates(
+    Eigen::VectorXd::Constant(9, -1.0), Eigen::VectorXd::Zero(9), map);
+  ASSERT_EQ(result.size(), 9);
+  EXPECT_EQ(result.segment<3>(0), Eigen::Vector3d::Constant(-1.0));
+  EXPECT_EQ(result.segment<3>(3).norm(), 0.0);
+  EXPECT_EQ(result.segment<3>(6), Eigen::Vector3d::Constant(-1.0));
+
+  // A reduced vector shorter than the map: the extra entries are skipped.
+  result = Core::scatterCoordinates(Eigen::VectorXd::Constant(3, -1.0),
+                                    Eigen::VectorXd::Zero(9), map);
+  EXPECT_EQ(result.segment<3>(6), Eigen::Vector3d::Constant(-1.0));
+  EXPECT_EQ(result.segment<3>(0).norm(), 0.0);
+
+  // A full vector too short for the atom: gather gives zeros.
+  Eigen::VectorXd shortFull = Eigen::VectorXd::Ones(4);
+  reduced = Core::gatherCoordinates(shortFull, { 0, 1 });
+  ASSERT_EQ(reduced.size(), 6);
+  EXPECT_EQ(reduced.segment<3>(0), Eigen::Vector3d::Ones());
+  EXPECT_EQ(reduced.segment<3>(3).norm(), 0.0);
+
+  // Empty inputs.
+  EXPECT_EQ(Core::gatherCoordinates(full, {}).size(), 0);
+  EXPECT_EQ(Core::scatterCoordinates(Eigen::VectorXd(), full, map), full);
+}
