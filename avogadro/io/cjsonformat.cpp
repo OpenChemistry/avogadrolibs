@@ -2386,9 +2386,10 @@ bool CjsonFormat::serialize(std::ostream& file, const Molecule& molecule)
 
     // crystallographic disorder labels, only if some atom is in a group
     {
-      bool anyDisorder = false;
-      for (Index i = 0; i < molecule.atomCount() && !anyDisorder; ++i)
-        anyDisorder = !molecule.disorderGroup(i).empty();
+      const auto& disorderGroups = molecule.disorderGroups();
+      const bool anyDisorder =
+        std::any_of(disorderGroups.begin(), disorderGroups.end(),
+                    [](const std::string& group) { return !group.empty(); });
       if (anyDisorder) {
         json assemblies = json::array();
         json groups = json::array();
