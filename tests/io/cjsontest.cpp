@@ -855,6 +855,33 @@ TEST(CjsonTest, layerRoundTrip)
   EXPECT_EQ(restoredInfo->settings["TestPlugin"][0]->getSave(), "first");
 }
 
+// Settings read from a file are base LayerData objects that the plugin must
+// convert again, so a stale "loaded" mark for that plugin has to be dropped.
+TEST(CjsonTest, readingLayerSettingsClearsLoaded)
+{
+  Molecule molecule;
+  molecule.addAtom(6);
+  auto info = molecule.layerInfo();
+  info->settings["TestPlugin"] =
+    Avogadro::Core::Array<Avogadro::Core::LayerDataPtr>();
+  info->settings["TestPlugin"].push_back(
+    std::make_shared<TestLayerData>("first"));
+
+  CjsonFormat cjson;
+  std::string serialized;
+  ASSERT_TRUE(cjson.writeString(serialized, molecule)) << cjson.error();
+
+  Molecule restored;
+  restored.layerInfo()->loaded.insert("TestPlugin");
+  restored.layerInfo()->loaded.insert("Unrelated");
+  ASSERT_TRUE(cjson.readString(serialized, restored)) << cjson.error();
+
+  auto restoredInfo = restored.layerInfo();
+  ASSERT_EQ(restoredInfo->settings["TestPlugin"].size(), 1u);
+  EXPECT_EQ(restoredInfo->loaded.count("TestPlugin"), 0u);
+  EXPECT_EQ(restoredInfo->loaded.count("Unrelated"), 1u);
+}
+
 // A fuzzer found that "cube": "caffeine" (a string where the reader expects
 // an object) made cubeObj["origin"] throw type_error.305. The rest of the
 // file is otherwise valid and must still load, just without the cube.
@@ -1980,4 +2007,60 @@ TEST(CjsonTest, layerNamesAreReadLeniently)
     EXPECT_EQ(molecule.layerInfo()->layerName(1), "");
     EXPECT_EQ(molecule.layerInfo()->names.size(), 2u);
   }
+}
+
+TEST(CjsonTest, integerPropertiesRoundTrip)
+{
+  Molecule molecule;
+  molecule.addAtom(6);
+  molecule.setData("answer", 42);
+  molecule.setData("minusThree", -3);
+  molecule.setData("zero", 0);
+
+  CjsonFormat cjson;
+  std::string output;
+  ASSERT_TRUE(cjson.writeString(output, molecule));
+
+  Molecule readMol;
+  ASSERT_TRUE(cjson.readString(output, readMol));
+  // nlohmann parses non-negative integers as unsigned; they must not be lost
+  ASSERT_TRUE(readMol.hasData("answer"));
+  EXPECT_EQ(readMol.data("answer").type(), Variant::Int);
+  EXPECT_EQ(readMol.data("answer").toInt(), 42);
+  ASSERT_TRUE(readMol.hasData("minusThree"));
+  EXPECT_EQ(readMol.data("minusThree").type(), Variant::Int);
+  EXPECT_EQ(readMol.data("minusThree").toInt(), -3);
+  ASSERT_TRUE(readMol.hasData("zero"));
+  EXPECT_EQ(readMol.data("zero").toInt(), 0);
+}
+
+TEST(CjsonTest, residueLabelsRoundTrip)
+{
+  // Residue ids deliberately do not match the residue indices (PDB numbering
+  // starting at 10), and only some residues have a custom label.
+  Molecule molecule;
+  const char* names[3] = { "ALA", "GLY", "SER" };
+  for (Index i = 0; i < 3; ++i) {
+    Atom a = molecule.addAtom(6);
+    std::string name = names[i];
+    Index id = 10 + i;
+    char chain = 'A';
+    Residue r(name, id, chain);
+    r.addResidueAtom("CA", a);
+    molecule.addResidue(r);
+  }
+  ASSERT_TRUE(molecule.setResidueLabel(0, "first"));
+  ASSERT_TRUE(molecule.setResidueLabel(2, "third"));
+
+  CjsonFormat cjson;
+  std::string output;
+  ASSERT_TRUE(cjson.writeString(output, molecule));
+
+  Molecule readMol;
+  ASSERT_TRUE(cjson.readString(output, readMol));
+  ASSERT_EQ(readMol.residueCount(), static_cast<size_t>(3));
+  EXPECT_EQ(readMol.residueLabel(0), "first");
+  EXPECT_EQ(readMol.residueLabel(1), "");
+  EXPECT_EQ(readMol.residueLabel(2), "third");
+  EXPECT_EQ(readMol.residue(0).residueId(), static_cast<Index>(10));
 }

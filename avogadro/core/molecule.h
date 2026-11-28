@@ -928,7 +928,9 @@ public:
 
   /**
    * @return The center of mass of the molecule obtained by summing the
-   * coordinates of the atoms weighted by mass.
+   * coordinates of the atoms weighted by mass. If the total mass is not
+   * positive (no atoms, or only dummy atoms), the center of geometry is
+   * returned instead.
    */
   Vector3 centerOfMass() const;
 
@@ -1880,8 +1882,12 @@ inline bool Molecule::setDisorders(const Core::Array<std::string>& assemblies,
   if ((!assemblies.empty() && assemblies.size() != count) ||
       (!groups.empty() && groups.size() != count))
     return false;
-  m_atomState.disorderAssemblies.setAll(assemblies, count, true);
-  m_atomState.disorderGroups.setAll(groups, count, true);
+  // Copy first: the arguments may be this molecule's own columns, which the
+  // first setAll() would overwrite before the second one reads them.
+  const Core::Array<std::string> assemblyCopy = assemblies;
+  const Core::Array<std::string> groupCopy = groups;
+  m_atomState.disorderAssemblies.setAll(assemblyCopy, count, true);
+  m_atomState.disorderGroups.setAll(groupCopy, count, true);
   return true;
 }
 
