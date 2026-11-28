@@ -2588,7 +2588,7 @@ void Molecule::perceiveBondsSimple(const double tolerance, const double min)
   Array<Index> neighbors;
   // atoms in different disorder groups are alternatives and are never bonded;
   // nothing is checked unless the molecule has some disorder
-  const bool hasDisorder = !m_atomState.disorderGroups.empty();
+  const bool hasDisorder = this->hasDisorder();
   for (Index i = 0; i < atomCount(); i++) {
     // Don't automatically bond nobel gases to anything
     const unsigned char iNumber = atomicNumber(i);

@@ -818,9 +818,10 @@ bool CifFormat::write(std::ostream& outStream, const Core::Molecule& molecule)
     if (writeOccupancy)
       siteTags.push_back("occupancy");
     // and the disorder columns only for one with disorder groups
-    bool writeDisorder = false;
-    for (std::size_t i = 0; i < source->atomCount() && !writeDisorder; ++i)
-      writeDisorder = !source->disorderGroup(i).empty();
+    const Core::Array<std::string>& disorderGroups = source->disorderGroups();
+    const bool writeDisorder =
+      std::any_of(disorderGroups.begin(), disorderGroups.end(),
+                  [](const std::string& group) { return !group.empty(); });
     if (writeDisorder) {
       siteTags.push_back("disorder_assembly");
       siteTags.push_back("disorder_group");
