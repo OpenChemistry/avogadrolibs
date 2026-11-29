@@ -6,9 +6,9 @@
 #include "packagemodel.h"
 
 #include <avogadro/core/version.h>
+#include <avogadro/qtgui/colortheme.h>
 #include <avogadro/qtgui/packagemanager.h>
 #include <avogadro/qtgui/tomlparse.h>
-#include <avogadro/qtgui/colortheme.h>
 
 #include <QtCore/QDateTime>
 #include <QtCore/QFile>
@@ -99,12 +99,11 @@ QVariant PackageModel::data(const QModelIndex& index, int role) const
 
   // Theme aware red foreground for version-incompatible packages
   if (role == Qt::ForegroundRole && !versionCompatible(e)) {
-    if(Avogadro::QtGui::colorTheme() == Avogadro::QtGui::ColorTheme::Dark)
+    if (Avogadro::QtGui::colorTheme() == Avogadro::QtGui::ColorTheme::Dark)
       return QColor("#F99FB0");
     else
       return QColor("#9C0723");
   }
-    
 
   // Bold font for version-incompatible packages
   if (role == Qt::FontRole && !versionCompatible(e)) {
@@ -114,10 +113,11 @@ QVariant PackageModel::data(const QModelIndex& index, int role) const
   }
 
   // Warning icon next to the name for version-incompatible packages
-  if(role == Qt::DecorationRole && index.column() == NameColumn && !versionCompatible(e)) {
+  if (role == Qt::DecorationRole && index.column() == NameColumn &&
+      !versionCompatible(e)) {
     return QApplication::style()->standardIcon(QStyle::SP_MessageBoxWarning);
   }
-    
+
   if (role == Qt::DisplayRole) {
     switch (index.column()) {
       case StatusColumn:
