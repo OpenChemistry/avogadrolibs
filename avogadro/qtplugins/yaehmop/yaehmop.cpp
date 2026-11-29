@@ -122,7 +122,7 @@ void Yaehmop::setMolecule(QtGui::Molecule* mol)
 
   if (m_molecule)
     connect(m_molecule, &QtGui::Molecule::changed, this,
-            &ClassName::moleculeChanged);
+            &Yaehmop::moleculeChanged);
 
   updateActions();
 }

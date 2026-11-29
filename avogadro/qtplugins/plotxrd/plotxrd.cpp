@@ -65,7 +65,7 @@ void PlotXrd::setMolecule(QtGui::Molecule* mol)
 
   if (m_molecule)
     connect(m_molecule, &QtGui::Molecule::changed, this,
-            &ClassName::moleculeChanged);
+            &PlotXrd::moleculeChanged);
 
   updateActions();
 }

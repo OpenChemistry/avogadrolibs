@@ -65,7 +65,7 @@ void PlotPdf::setMolecule(QtGui::Molecule* mol)
 
   if (m_molecule)
     connect(m_molecule, &QtGui::Molecule::changed, this,
-            &ClassName::moleculeChanged);
+            &PlotPdf::moleculeChanged);
 
   updateActions();
 }
