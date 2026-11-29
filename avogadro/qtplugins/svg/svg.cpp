@@ -30,7 +30,7 @@ SVG::SVG(QObject* parent_)
     m_scene(nullptr), m_camera(nullptr),
     m_action(new QAction(tr("&SVG…"), this))
 {
-  connect(m_action, SIGNAL(triggered()), SLOT(render()));
+  connect(m_action, &QAction::triggered, this, &PLY::render);
 }
 
 SVG::~SVG() {}
