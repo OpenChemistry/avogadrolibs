@@ -78,10 +78,10 @@ QWidget* SelectionTool::toolWidget() const
     // Stay hidden until the tool dock takes the panel: a child of a GLWidget
     // that is not yet shown would otherwise appear inside the view.
     m_toolWidget->hide();
-    connect(m_toolWidget, SIGNAL(colorApplied(Vector3ub)), this,
-            SLOT(applyColor(Vector3ub)));
-    connect(m_toolWidget, SIGNAL(changeLayer(int)), this,
-            SLOT(applyLayer(int)));
+    connect(m_toolWidget, &SelectionToolWidget::colorApplied, this,
+            &SelectionTool::applyColor);
+    connect(m_toolWidget, &SelectionToolWidget::changeLayer, this,
+            &SelectionTool::applyLayer);
   }
   return m_toolWidget;
 }
