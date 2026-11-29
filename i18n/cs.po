@@ -15,7 +15,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: avogadro\n"
 "Report-Msgid-Bugs-To: avogadro-devel@lists.sourceforge.net\n"
-"POT-Creation-Date: 2026-11-22 08:02+0000\n"
+"POT-Creation-Date: 2026-11-29 08:50+0000\n"
 "PO-Revision-Date: 2026-11-25 22:33+0000\n"
 "Last-Translator: Michal Várady <majkl82@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Czech <https://hosted.weblate.org/projects/avogadro/"
@@ -37,7 +37,7 @@ msgstr "Dávková úloha č. %L1 (%2)"
 msgid "No message specified."
 msgstr "Nebyla zadána žádná zpráva."
 
-#: molequeue/inputgenerator.cpp:71 qtgui/interfacescript.cpp:128
+#: molequeue/inputgenerator.cpp:72 qtgui/interfacescript.cpp:129
 #, qt-format
 msgid ""
 "script --print-options output must be an JSON object at top level. "
@@ -48,27 +48,27 @@ msgstr ""
 "Přijato:\n"
 "%1"
 
-#: molequeue/inputgenerator.cpp:208 qtgui/interfacescript.cpp:379
-#: qtgui/interfacescript.cpp:581
+#: molequeue/inputgenerator.cpp:209 qtgui/interfacescript.cpp:380
+#: qtgui/interfacescript.cpp:582
 msgid "Non-string warning returned."
 msgstr "Bylo vráceno varování, které není řetězcem."
 
-#: molequeue/inputgenerator.cpp:211 qtgui/interfacescript.cpp:382
-#: qtgui/interfacescript.cpp:584
+#: molequeue/inputgenerator.cpp:212 qtgui/interfacescript.cpp:383
+#: qtgui/interfacescript.cpp:585
 msgid "'warnings' member is not an array."
 msgstr "Člen 'warnings' není pole."
 
-#: molequeue/inputgenerator.cpp:231 qtgui/interfacescript.cpp:604
+#: molequeue/inputgenerator.cpp:232 qtgui/interfacescript.cpp:605
 #, qt-format
 msgid "Reference file '%1' does not exist."
 msgstr "Referenční soubor „%1“ neexistuje."
 
-#: molequeue/inputgenerator.cpp:233 qtgui/interfacescript.cpp:606
+#: molequeue/inputgenerator.cpp:234 qtgui/interfacescript.cpp:607
 #, qt-format
 msgid "Error populating file %1: %2"
 msgstr "Chyba při naplňování souboru %1: %2"
 
-#: molequeue/inputgenerator.cpp:237 qtgui/interfacescript.cpp:610
+#: molequeue/inputgenerator.cpp:238 qtgui/interfacescript.cpp:611
 #, qt-format
 msgid ""
 "File '%1' poorly formed. Missing string 'contents' or 'filePath' members."
@@ -76,7 +76,7 @@ msgstr ""
 "Soubor '%1' nemá správnou strukturu. Chybí řetězcový člen 'contents' nebo "
 "'filePath'."
 
-#: molequeue/inputgenerator.cpp:276 qtgui/interfacescript.cpp:651
+#: molequeue/inputgenerator.cpp:277 qtgui/interfacescript.cpp:652
 #, qt-format
 msgid ""
 "Malformed file entry: filename/contents missing or not strings:\n"
@@ -86,32 +86,32 @@ msgstr ""
 "řetězce:\n"
 "%1"
 
-#: molequeue/inputgenerator.cpp:282 qtgui/interfacescript.cpp:657
+#: molequeue/inputgenerator.cpp:283 qtgui/interfacescript.cpp:658
 #, qt-format
 msgid "Malformed file entry at index %1: Not an object."
 msgstr "Nesprávně vytvořená položka souboru s indexem %1: nejde o objekt."
 
-#: molequeue/inputgenerator.cpp:288 qtgui/interfacescript.cpp:663
+#: molequeue/inputgenerator.cpp:289 qtgui/interfacescript.cpp:664
 msgid "'files' member not an array."
 msgstr "Člen 'files' není pole."
 
-#: molequeue/inputgenerator.cpp:292 qtgui/interfacescript.cpp:667
+#: molequeue/inputgenerator.cpp:293 qtgui/interfacescript.cpp:668
 msgid "'files' member missing."
 msgstr "Člen 'files' chybí."
 
-#: molequeue/inputgenerator.cpp:303 qtgui/interfacescript.cpp:678
+#: molequeue/inputgenerator.cpp:304 qtgui/interfacescript.cpp:679
 msgid "'mainFile' member does not refer to an entry in 'files'."
 msgstr "Člen 'mainFile' neodkazuje na položku v 'files'."
 
-#: molequeue/inputgenerator.cpp:308 qtgui/interfacescript.cpp:683
+#: molequeue/inputgenerator.cpp:309 qtgui/interfacescript.cpp:684
 msgid "'mainFile' member must be a string."
 msgstr "Člen 'mainFile' musí být řetězec."
 
-#: molequeue/inputgenerator.cpp:319 qtgui/interfacescript.cpp:694
+#: molequeue/inputgenerator.cpp:320 qtgui/interfacescript.cpp:695
 msgid "Response must be a JSON object at top-level."
 msgstr "Odpověď musí být objekt JSON na nejvyšší úrovni."
 
-#: molequeue/inputgenerator.cpp:323 qtgui/interfacescript.cpp:698
+#: molequeue/inputgenerator.cpp:324 qtgui/interfacescript.cpp:699
 #, qt-format
 msgid ""
 "Script output:\n"
@@ -120,7 +120,7 @@ msgstr ""
 "Výstup skriptu:\n"
 "%1"
 
-#: molequeue/inputgenerator.cpp:366 qtgui/interfacescript.cpp:742
+#: molequeue/inputgenerator.cpp:367 qtgui/interfacescript.cpp:743
 #, qt-format
 msgid ""
 "Parse error at offset %L1: '%2'\n"
@@ -133,7 +133,7 @@ msgstr ""
 "\n"
 "%3"
 
-#: molequeue/inputgenerator.cpp:390
+#: molequeue/inputgenerator.cpp:391
 #, qt-format
 msgid ""
 "Error saving molecule representation to string: Unrecognized file format: %1"
@@ -141,13 +141,13 @@ msgstr ""
 "Chyba při ukládání reprezentace molekuly do řetězce: nerozpoznaný formát "
 "souboru: %1"
 
-#: molequeue/inputgenerator.cpp:398
+#: molequeue/inputgenerator.cpp:399
 #, qt-format
 msgctxt "%1 = error message"
 msgid "Error saving molecule representation to string: %1"
 msgstr "Chyba při ukládání reprezentace molekuly do řetězce: %1"
 
-#: molequeue/inputgenerator.cpp:411 qtgui/interfacescript.cpp:821
+#: molequeue/inputgenerator.cpp:412 qtgui/interfacescript.cpp:822
 #, qt-format
 msgid ""
 "Error generating cjson object: Parse error at offset %1: %2\n"
@@ -160,7 +160,7 @@ msgstr ""
 "\n"
 "%3"
 
-#: molequeue/inputgenerator.cpp:420 qtgui/interfacescript.cpp:830
+#: molequeue/inputgenerator.cpp:421 qtgui/interfacescript.cpp:831
 #, qt-format
 msgid ""
 "Error generator cjson object: Parsed JSON is not an object:\n"
@@ -169,7 +169,7 @@ msgstr ""
 "Chyba při vytváření objektu cjson: zpracovaný JSON není objekt:\n"
 "%1"
 
-#: molequeue/inputgenerator.cpp:464 qtgui/interfacescript.cpp:875
+#: molequeue/inputgenerator.cpp:465 qtgui/interfacescript.cpp:876
 msgid ""
 "The z-matrix lists the atoms in a different order from the molecule, so atom "
 "numbers in this file do not match the ones shown in Avogadro."
@@ -177,7 +177,7 @@ msgstr ""
 "Z-matice uvádí atomy v jiném pořadí než molekula, takže čísla atomů v tomto "
 "souboru neodpovídají číslům zobrazeným v Avogadru."
 
-#: molequeue/inputgenerator.cpp:477 qtgui/interfacescript.cpp:888
+#: molequeue/inputgenerator.cpp:478 qtgui/interfacescript.cpp:889
 #, qt-format, qt-plural-format
 msgctxt ""
 msgid ""
@@ -221,11 +221,11 @@ msgstr "Generátor vstupů (chyba)"
 msgid "%1 Input Generator"
 msgstr "Generátor vstupů pro %1"
 
-#: molequeue/inputgeneratorwidget.cpp:165
+#: molequeue/inputgeneratorwidget.cpp:184
 msgid "Continue"
 msgstr "Pokračovat"
 
-#. i18n: file: molequeue/inputgeneratorwidget.ui:130
+#. i18n: file: molequeue/inputgeneratorwidget.ui:204
 #. i18n: ectx: property (text), widget (QPushButton, closeButton)
 #. i18n: file: qtplugins/3dmol/3dmoldialog.ui:44
 #. i18n: ectx: property (text), widget (QPushButton, closeButton)
@@ -239,18 +239,18 @@ msgstr "Pokračovat"
 #. i18n: ectx: property (text), widget (QPushButton, closeButton)
 #. i18n: file: qtplugins/openmminput/openmminputdialog.ui:1109
 #. i18n: ectx: property (text), widget (QPushButton, closeButton)
-#: molequeue/inputgeneratorwidget.cpp:165 qtgui/containerwidget.cpp:35
+#: molequeue/inputgeneratorwidget.cpp:184 qtgui/containerwidget.cpp:37
 msgid "Close"
 msgstr "Zavřít"
 
-#: molequeue/inputgeneratorwidget.cpp:222 qtgui/elementtranslator.cpp:372
+#: molequeue/inputgeneratorwidget.cpp:252 qtgui/elementtranslator.cpp:372
 #: qtplugins/configurepython/configurepythondialog.cpp:188
 #: qtplugins/configurepython/configurepythondialog.cpp:191
-#: qtplugins/spacegroup/spacegroup.cpp:795
+#: qtplugins/spacegroup/spacegroup.cpp:798
 msgid "Unknown"
 msgstr "Neznámo"
 
-#: molequeue/inputgeneratorwidget.cpp:223
+#: molequeue/inputgeneratorwidget.cpp:253
 #, qt-format, qt-plural-format
 msgctxt ""
 msgid ""
@@ -289,31 +289,31 @@ msgstr[2] ""
 "Chcete přepsat své změny tak, aby odpovídaly nové geometrii nebo novým "
 "možnostem úlohy?"
 
-#: molequeue/inputgeneratorwidget.cpp:232
-#: qtplugins/lammpsinput/lammpsinputdialog.cpp:151
+#: molequeue/inputgeneratorwidget.cpp:262
+#: qtplugins/lammpsinput/lammpsinputdialog.cpp:158
 #: qtplugins/openmminput/openmminputdialog.cpp:208
 msgid "Overwrite modified input files?"
 msgstr "Přepsat změněné vstupní soubory?"
 
-#: molequeue/inputgeneratorwidget.cpp:259
+#: molequeue/inputgeneratorwidget.cpp:289
 msgid "Problems occurred during input generation:"
 msgstr "Při generování vstupu došlo k problémům:"
 
-#: molequeue/inputgeneratorwidget.cpp:354
+#: molequeue/inputgeneratorwidget.cpp:391
 msgid "No input files to save!"
 msgstr "Nejsou žádné vstupní soubory k uložení!"
 
-#: molequeue/inputgeneratorwidget.cpp:362
-#: molequeue/inputgeneratorwidget.cpp:670 molequeue/molequeuewidget.cpp:69
+#: molequeue/inputgeneratorwidget.cpp:399
+#: molequeue/inputgeneratorwidget.cpp:708 molequeue/molequeuewidget.cpp:69
 #: qtplugins/cp2kinput/cp2kinputdialog.cpp:985
-#: qtplugins/gamessinput/gamessinputdialog.cpp:922
+#: qtplugins/gamessinput/gamessinputdialog.cpp:929
 msgid "Cannot connect to MoleQueue"
 msgstr "Nelze se připojit k MoleQueue"
 
-#: molequeue/inputgeneratorwidget.cpp:363
-#: molequeue/inputgeneratorwidget.cpp:671 molequeue/molequeuewidget.cpp:70
+#: molequeue/inputgeneratorwidget.cpp:400
+#: molequeue/inputgeneratorwidget.cpp:709 molequeue/molequeuewidget.cpp:70
 #: qtplugins/cp2kinput/cp2kinputdialog.cpp:986
-#: qtplugins/gamessinput/gamessinputdialog.cpp:923
+#: qtplugins/gamessinput/gamessinputdialog.cpp:930
 msgid ""
 "Cannot connect to MoleQueue server. Please ensure that it is running and try "
 "again."
@@ -321,122 +321,122 @@ msgstr ""
 "Nelze se připojit k serveru MoleQueue. Ujistěte se, že je spuštěný, a zkuste "
 "to znovu."
 
-#: molequeue/inputgeneratorwidget.cpp:394
+#: molequeue/inputgeneratorwidget.cpp:431
 #, qt-format
 msgid "Submit %1 Calculation"
 msgstr "Odeslat výpočet %1"
 
-#: molequeue/inputgeneratorwidget.cpp:410
+#: molequeue/inputgeneratorwidget.cpp:447
 #: qtplugins/cp2kinput/cp2kinputdialog.cpp:1022
-#: qtplugins/gamessinput/gamessinputdialog.cpp:959
+#: qtplugins/gamessinput/gamessinputdialog.cpp:966
 msgid "Job Failed"
 msgstr "Úloha selhala"
 
-#: molequeue/inputgeneratorwidget.cpp:411
+#: molequeue/inputgeneratorwidget.cpp:448
 #: qtplugins/cp2kinput/cp2kinputdialog.cpp:1023
-#: qtplugins/gamessinput/gamessinputdialog.cpp:960
+#: qtplugins/gamessinput/gamessinputdialog.cpp:967
 msgid "The job did not complete successfully."
 msgstr "Úloha nebyla úspěšně dokončena."
 
-#: molequeue/inputgeneratorwidget.cpp:428 qtgui/interfacewidget.cpp:50
+#: molequeue/inputgeneratorwidget.cpp:465 qtgui/interfacewidget.cpp:50
 msgid "Script returns warnings:\n"
 msgstr "Skript vrací varování:\n"
 
-#: molequeue/inputgeneratorwidget.cpp:445
+#: molequeue/inputgeneratorwidget.cpp:482
 msgid "Hide &Warnings"
 msgstr "Skrýt &varování"
 
-#: molequeue/inputgeneratorwidget.cpp:451
+#: molequeue/inputgeneratorwidget.cpp:488
 msgid "Show &Warnings"
 msgstr "Zobrazit &varování"
 
-#: molequeue/inputgeneratorwidget.cpp:468 qtgui/interfacewidget.cpp:66
+#: molequeue/inputgeneratorwidget.cpp:505 qtgui/interfacewidget.cpp:66
 msgid "An error has occurred:"
 msgstr "Došlo k chybě:"
 
-#: molequeue/inputgeneratorwidget.cpp:519
+#: molequeue/inputgeneratorwidget.cpp:556
 msgid "Select output filename"
 msgstr "Vyberte název výstupního souboru"
 
-#: molequeue/inputgeneratorwidget.cpp:531
+#: molequeue/inputgeneratorwidget.cpp:568
 #, qt-format
 msgid "Internal error: could not find text widget for filename '%1'"
 msgstr ""
 "Interní chyba: nepodařilo se najít textový ovládací prvek pro název souboru "
 "„%1“"
 
-#: molequeue/inputgeneratorwidget.cpp:547
-#: molequeue/inputgeneratorwidget.cpp:658
+#: molequeue/inputgeneratorwidget.cpp:584
+#: molequeue/inputgeneratorwidget.cpp:696
 #: qtplugins/cp2kinput/cp2kinputdialog.cpp:975
-#: qtplugins/gamessinput/gamessinputdialog.cpp:912
-#: qtplugins/lammpsinput/lammpsinputdialog.cpp:329
-#: qtplugins/lammpsinput/lammpsinputdialog.cpp:359
-#: qtplugins/lammpsinput/lammpsinputdialog.cpp:373
-#: qtplugins/openmminput/openmminputdialog.cpp:427
-#: qtplugins/openmminput/openmminputdialog.cpp:457
-#: qtplugins/openmminput/openmminputdialog.cpp:471
+#: qtplugins/gamessinput/gamessinputdialog.cpp:919
+#: qtplugins/lammpsinput/lammpsinputdialog.cpp:339
+#: qtplugins/lammpsinput/lammpsinputdialog.cpp:369
+#: qtplugins/lammpsinput/lammpsinputdialog.cpp:383
+#: qtplugins/openmminput/openmminputdialog.cpp:429
+#: qtplugins/openmminput/openmminputdialog.cpp:459
+#: qtplugins/openmminput/openmminputdialog.cpp:473
 msgid "Output Error"
 msgstr "Chyba výstupu"
 
-#: molequeue/inputgeneratorwidget.cpp:548
-#: molequeue/inputgeneratorwidget.cpp:659
+#: molequeue/inputgeneratorwidget.cpp:585
+#: molequeue/inputgeneratorwidget.cpp:697
 #: qtplugins/cp2kinput/cp2kinputdialog.cpp:976
-#: qtplugins/gamessinput/gamessinputdialog.cpp:913
-#: qtplugins/lammpsinput/lammpsinputdialog.cpp:360
-#: qtplugins/lammpsinput/lammpsinputdialog.cpp:374
-#: qtplugins/openmminput/openmminputdialog.cpp:458
-#: qtplugins/openmminput/openmminputdialog.cpp:472
+#: qtplugins/gamessinput/gamessinputdialog.cpp:920
+#: qtplugins/lammpsinput/lammpsinputdialog.cpp:370
+#: qtplugins/lammpsinput/lammpsinputdialog.cpp:384
+#: qtplugins/openmminput/openmminputdialog.cpp:460
+#: qtplugins/openmminput/openmminputdialog.cpp:474
 #, qt-format
 msgid "Failed to write to file %1."
 msgstr "Do souboru %1 se nepodařilo zapsat."
 
-#: molequeue/inputgeneratorwidget.cpp:559
-#: qtplugins/lammpsinput/lammpsinputdialog.cpp:248
+#: molequeue/inputgeneratorwidget.cpp:596
+#: qtplugins/lammpsinput/lammpsinputdialog.cpp:256
 #: qtplugins/openmminput/openmminputdialog.cpp:346
 msgid "Select output directory"
 msgstr "Vyberte výstupní adresář"
 
-#: molequeue/inputgeneratorwidget.cpp:576
-#: qtplugins/lammpsinput/lammpsinputdialog.cpp:263
+#: molequeue/inputgeneratorwidget.cpp:613
+#: qtplugins/lammpsinput/lammpsinputdialog.cpp:271
 #: qtplugins/openmminput/openmminputdialog.cpp:361
 #, qt-format
 msgid "%1: Directory does not exist!"
 msgstr "%1: Adresář neexistuje!"
 
-#: molequeue/inputgeneratorwidget.cpp:582
-#: qtplugins/lammpsinput/lammpsinputdialog.cpp:269
+#: molequeue/inputgeneratorwidget.cpp:619
+#: qtplugins/lammpsinput/lammpsinputdialog.cpp:277
 #: qtplugins/openmminput/openmminputdialog.cpp:367
 #, qt-format
 msgid "%1: Directory cannot be read!"
 msgstr "%1: Adresář nelze číst!"
 
-#: molequeue/inputgeneratorwidget.cpp:592
-#: qtplugins/lammpsinput/lammpsinputdialog.cpp:277
-#: qtplugins/lammpsinput/lammpsinputdialog.cpp:292
+#: molequeue/inputgeneratorwidget.cpp:629
+#: qtplugins/lammpsinput/lammpsinputdialog.cpp:285
+#: qtplugins/lammpsinput/lammpsinputdialog.cpp:301
 #: qtplugins/openmminput/openmminputdialog.cpp:375
-#: qtplugins/openmminput/openmminputdialog.cpp:390
+#: qtplugins/openmminput/openmminputdialog.cpp:391
 #, qt-format
 msgid "%1: File will be overwritten."
 msgstr "%1: Soubor bude přepsán."
 
-#: molequeue/inputgeneratorwidget.cpp:597
-#: qtplugins/lammpsinput/lammpsinputdialog.cpp:284
-#: qtplugins/lammpsinput/lammpsinputdialog.cpp:299
-#: qtplugins/openmminput/openmminputdialog.cpp:382
-#: qtplugins/openmminput/openmminputdialog.cpp:397
+#: molequeue/inputgeneratorwidget.cpp:635
+#: qtplugins/lammpsinput/lammpsinputdialog.cpp:293
+#: qtplugins/lammpsinput/lammpsinputdialog.cpp:309
+#: qtplugins/openmminput/openmminputdialog.cpp:383
+#: qtplugins/openmminput/openmminputdialog.cpp:399
 #, qt-format
 msgid "%1: File is not writable."
 msgstr "%1: Do souboru nelze zapisovat."
 
-#: molequeue/inputgeneratorwidget.cpp:610
-#: qtplugins/lammpsinput/lammpsinputdialog.cpp:311
-#: qtplugins/openmminput/openmminputdialog.cpp:409
+#: molequeue/inputgeneratorwidget.cpp:648
+#: qtplugins/lammpsinput/lammpsinputdialog.cpp:321
+#: qtplugins/openmminput/openmminputdialog.cpp:411
 msgid "The input files cannot be written due to an unknown error."
 msgstr "Vstupní soubory nelze zapsat kvůli neznámé chybě."
 
-#: molequeue/inputgeneratorwidget.cpp:614
-#: qtplugins/lammpsinput/lammpsinputdialog.cpp:315
-#: qtplugins/openmminput/openmminputdialog.cpp:413
+#: molequeue/inputgeneratorwidget.cpp:652
+#: qtplugins/lammpsinput/lammpsinputdialog.cpp:325
+#: qtplugins/openmminput/openmminputdialog.cpp:415
 #, qt-format
 msgid ""
 "The input files cannot be written:\n"
@@ -447,9 +447,9 @@ msgstr ""
 "\n"
 "%1"
 
-#: molequeue/inputgeneratorwidget.cpp:623
-#: qtplugins/lammpsinput/lammpsinputdialog.cpp:324
-#: qtplugins/openmminput/openmminputdialog.cpp:422
+#: molequeue/inputgeneratorwidget.cpp:661
+#: qtplugins/lammpsinput/lammpsinputdialog.cpp:334
+#: qtplugins/openmminput/openmminputdialog.cpp:424
 #, qt-format
 msgid ""
 "The input files cannot be written:\n"
@@ -468,9 +468,9 @@ msgstr ""
 "\n"
 "%2"
 
-#: molequeue/inputgeneratorwidget.cpp:634
-#: qtplugins/lammpsinput/lammpsinputdialog.cpp:335
-#: qtplugins/openmminput/openmminputdialog.cpp:433
+#: molequeue/inputgeneratorwidget.cpp:672
+#: qtplugins/lammpsinput/lammpsinputdialog.cpp:345
+#: qtplugins/openmminput/openmminputdialog.cpp:435
 #, qt-format
 msgid ""
 "Warning:\n"
@@ -485,15 +485,23 @@ msgstr ""
 "\n"
 "Chcete pokračovat?"
 
-#: molequeue/inputgeneratorwidget.cpp:638
-#: qtplugins/lammpsinput/lammpsinputdialog.cpp:339
-#: qtplugins/openmminput/openmminputdialog.cpp:437
+#: molequeue/inputgeneratorwidget.cpp:676
+#: qtplugins/lammpsinput/lammpsinputdialog.cpp:349
+#: qtplugins/openmminput/openmminputdialog.cpp:439
 msgid "Write input files"
 msgstr "Zapsat vstupní soubory"
 
-#: molequeue/inputgeneratorwidget.cpp:685
+#: molequeue/inputgeneratorwidget.cpp:723
 msgid "Configure Job"
 msgstr "Nastavit úlohu"
+
+#: molequeue/inputgeneratorwidget.cpp:772
+msgid "Hide &Preview"
+msgstr ""
+
+#: molequeue/inputgeneratorwidget.cpp:773
+msgid "Show &Preview"
+msgstr ""
 
 #: molequeue/molequeuedialog.cpp:57
 msgid "Submitting job to MoleQueue…"
@@ -573,13 +581,13 @@ msgstr "V BackgroundFileFormat není nastaven Io::FileFormat!"
 msgid "No file name set in BackgroundFileFormat!"
 msgstr "V BackgroundFileFormat není nastaven název souboru!"
 
-#: qtgui/commandregistry.cpp:65 qtplugins/applycolors/applycolors.cpp:806
+#: qtgui/commandregistry.cpp:65 qtplugins/applycolors/applycolors.cpp:811
 #: qtplugins/centroid/centroid.cpp:67 qtplugins/centroid/centroid.cpp:110
-#: qtplugins/centroid/centroid.cpp:161 qtplugins/editor/editor.cpp:1161
+#: qtplugins/centroid/centroid.cpp:161 qtplugins/editor/editor.cpp:1164
 #: qtplugins/molecularproperties/molecularproperties.cpp:236
 #: qtplugins/plotpdf/plotpdf.cpp:220 qtplugins/plotxrd/plotxrd.cpp:321
-#: qtplugins/resetview/resetview.cpp:63 qtplugins/spacegroup/spacegroup.cpp:225
-#: qtplugins/spectra/spectra.cpp:173 qtplugins/vibrations/vibrations.cpp:162
+#: qtplugins/spacegroup/spacegroup.cpp:227 qtplugins/spectra/spectra.cpp:173
+#: qtplugins/vibrations/vibrations.cpp:216
 msgid "No molecule"
 msgstr "Žádná molekula"
 
@@ -707,12 +715,12 @@ msgstr "%1 musí být seznam indexů atomů číslovaných od nuly."
 msgid "atom index %1 is repeated in %2; each atom must be different."
 msgstr "Index atomu %1 se v %2 opakuje; každý atom musí být jiný."
 
-#: qtgui/commandregistry.cpp:1048 qtplugins/editor/editor.cpp:1202
+#: qtgui/commandregistry.cpp:1048 qtplugins/editor/editor.cpp:1205
 #, qt-format
 msgid "Unknown element \"%1\"."
 msgstr "Neznámý prvek „%1“."
 
-#: qtgui/commandregistry.cpp:1077 qtplugins/editor/editor.cpp:1206
+#: qtgui/commandregistry.cpp:1077 qtplugins/editor/editor.cpp:1209
 #, qt-format
 msgid "Atomic number %1 is out of range (1 to %2)."
 msgstr "Protonové číslo %1 je mimo rozsah (1 až %2)."
@@ -785,7 +793,7 @@ msgstr "%1 (%2)"
 msgid "Split Horizontal"
 msgstr "Rozdělit vodorovně"
 
-#: qtgui/containerwidget.cpp:31
+#: qtgui/containerwidget.cpp:32
 msgid "Split Vertical"
 msgstr "Rozdělit svisle"
 
@@ -1296,11 +1304,11 @@ msgstr "na"
 msgid "Browse"
 msgstr "Procházet"
 
-#: qtgui/filebrowsewidget.cpp:97
+#: qtgui/filebrowsewidget.cpp:98
 msgid "Select file:"
 msgstr "Vybrat soubor:"
 
-#: qtgui/filebrowsewidget.cpp:100
+#: qtgui/filebrowsewidget.cpp:101
 msgid "Select executable:"
 msgstr "Vybrat spustitelný soubor:"
 
@@ -1378,7 +1386,7 @@ msgstr "Upravit úhel"
 msgid "Adjust Torsion"
 msgstr "Upravit torzní úhel"
 
-#: qtgui/interfacescript.cpp:363
+#: qtgui/interfacescript.cpp:364
 #, qt-format
 msgid ""
 "Script standard error:\n"
@@ -1387,32 +1395,32 @@ msgstr ""
 "Standardní chybový výstup skriptu:\n"
 "%1"
 
-#: qtgui/interfacescript.cpp:415
+#: qtgui/interfacescript.cpp:416
 #, qt-format
 msgid "Error reading molecule representation: Unrecognized file format: %1"
 msgstr "Chyba při čtení reprezentace molekuly: nerozpoznaný formát souboru: %1"
 
-#: qtgui/interfacescript.cpp:427
+#: qtgui/interfacescript.cpp:428
 #, qt-format
 msgid "Error reading molecule representation: %1"
 msgstr "Chyba při čtení reprezentace molekuly: %1"
 
-#: qtgui/interfacescript.cpp:493
+#: qtgui/interfacescript.cpp:494
 #, qt-format
 msgid "%1 Message"
 msgstr "%1 – zpráva"
 
-#: qtgui/interfacescript.cpp:500
+#: qtgui/interfacescript.cpp:501
 #, qt-format
 msgid "%1 Warning"
 msgstr "%1 – varování"
 
-#: qtgui/interfacescript.cpp:507
+#: qtgui/interfacescript.cpp:508
 #, qt-format
 msgid "%1 Error"
 msgstr "%1 – chyba"
 
-#: qtgui/interfacescript.cpp:785
+#: qtgui/interfacescript.cpp:786
 #, qt-format
 msgid ""
 "Error writing molecule representation to string: Unrecognized file format: %1"
@@ -1420,7 +1428,7 @@ msgstr ""
 "Chyba při zápisu reprezentace molekuly do řetězce: nerozpoznaný formát "
 "souboru: %1"
 
-#: qtgui/interfacescript.cpp:801
+#: qtgui/interfacescript.cpp:802
 #, qt-format
 msgid "Error writing molecule representation to string: %1"
 msgstr "Chyba při zápisu reprezentace molekuly do řetězce: %1"
@@ -1498,30 +1506,30 @@ msgstr "Uživatelské jméno"
 msgid "Password"
 msgstr "Heslo"
 
-#: qtgui/jsonwidget.cpp:871
+#: qtgui/jsonwidget.cpp:873
 #, qt-format
 msgid "Unrecognized option type '%1' for option '%2'."
 msgstr "Nerozpoznaný typ '%1' u možnosti '%2'."
 
-#: qtgui/jsonwidget.cpp:879 qtgui/jsonwidget.cpp:920 qtgui/jsonwidget.cpp:941
-#: qtgui/jsonwidget.cpp:962 qtgui/jsonwidget.cpp:1018 qtgui/jsonwidget.cpp:1039
-#: qtgui/jsonwidget.cpp:1061 qtgui/jsonwidget.cpp:1082
+#: qtgui/jsonwidget.cpp:881 qtgui/jsonwidget.cpp:922 qtgui/jsonwidget.cpp:943
+#: qtgui/jsonwidget.cpp:964 qtgui/jsonwidget.cpp:1020 qtgui/jsonwidget.cpp:1041
+#: qtgui/jsonwidget.cpp:1063 qtgui/jsonwidget.cpp:1084
 #, qt-format
 msgid "Error setting default for option '%1'. Bad widget type."
 msgstr ""
 "Chyba při nastavování výchozí hodnoty možnosti '%1'. Nesprávný typ "
 "ovládacího prvku."
 
-#: qtgui/jsonwidget.cpp:886 qtgui/jsonwidget.cpp:927 qtgui/jsonwidget.cpp:948
-#: qtgui/jsonwidget.cpp:969 qtgui/jsonwidget.cpp:1025 qtgui/jsonwidget.cpp:1046
-#: qtgui/jsonwidget.cpp:1068 qtgui/jsonwidget.cpp:1089
+#: qtgui/jsonwidget.cpp:888 qtgui/jsonwidget.cpp:929 qtgui/jsonwidget.cpp:950
+#: qtgui/jsonwidget.cpp:971 qtgui/jsonwidget.cpp:1027 qtgui/jsonwidget.cpp:1048
+#: qtgui/jsonwidget.cpp:1070 qtgui/jsonwidget.cpp:1091
 #, qt-format
 msgid "Error setting default for option '%1'. Bad default value:"
 msgstr ""
 "Chyba při nastavování výchozí hodnoty možnosti '%1'. Nesprávná výchozí "
 "hodnota:"
 
-#: qtgui/jsonwidget.cpp:906
+#: qtgui/jsonwidget.cpp:908
 #, qt-format
 msgid ""
 "Error setting default for option '%1'. Could not find valid combo entry "
@@ -1530,13 +1538,13 @@ msgstr ""
 "Chyba při nastavování výchozí hodnoty možnosti '%1'. Z hodnoty se nepodařilo "
 "určit platný index položky rozbalovacího seznamu:"
 
-#: qtgui/jsonwidget.cpp:1171
+#: qtgui/jsonwidget.cpp:1173
 #, qt-format
 msgid "Unhandled widget in collectOptions for option '%1'."
 msgstr "Neošetřený ovládací prvek ve funkci collectOptions u možnosti '%1'."
 
-#: qtgui/jsonwidget.cpp:1216 qtplugins/cp2kinput/cp2kinputdialog.cpp:451
-#: qtplugins/gamessinput/gamessinputdialog.cpp:524
+#: qtgui/jsonwidget.cpp:1218 qtplugins/cp2kinput/cp2kinputdialog.cpp:451
+#: qtplugins/gamessinput/gamessinputdialog.cpp:531
 msgid "[no molecule]"
 msgstr "[žádná molekula]"
 
@@ -1577,7 +1585,7 @@ msgid "Licorice"
 msgstr "Tyčinky"
 
 #: qtgui/layermodel.cpp:190 qtplugins/surfacerender/surfacerender.h:28
-#: qtplugins/surfaces/orbitals.cpp:629 qtplugins/surfaces/orbitals.cpp:714
+#: qtplugins/surfaces/orbitals.cpp:614 qtplugins/surfaces/orbitals.cpp:699
 #: qtplugins/surfaces/surfaces.cpp:1370 qtplugins/surfaces/surfaces.h:77
 msgid "Surfaces"
 msgstr "Povrchy"
@@ -1610,7 +1618,7 @@ msgctxt "volumetric clouds"
 msgid "Volumes"
 msgstr "Objemy"
 
-#: qtgui/layermodel.cpp:204 qtplugins/surfacerender/surfacerender.cpp:273
+#: qtgui/layermodel.cpp:204 qtplugins/surfacerender/surfacerender.cpp:314
 #: qtplugins/wireframe/wireframe.h:27
 msgid "Wireframe"
 msgstr "Drátkový model"
@@ -1631,19 +1639,19 @@ msgstr "Upravit molekulu"
 msgid "Not saved"
 msgstr "Neuloženo"
 
-#: qtgui/multiviewwidget.cpp:187
+#: qtgui/multiviewwidget.cpp:190
 msgid "Create a new view"
 msgstr "Vytvořit nový pohled"
 
-#: qtgui/packagemanager.cpp:674
+#: qtgui/packagemanager.cpp:692
 msgid "pixi: the package declares no pixi workspace"
 msgstr "pixi: balíček nedeklaruje pracovní prostor pixi"
 
-#: qtgui/packagemanager.cpp:694
+#: qtgui/packagemanager.cpp:712
 msgid "pixi install timed out"
 msgstr "Vypršel časový limit příkazu pixi install"
 
-#: qtgui/packagemanager.cpp:702
+#: qtgui/packagemanager.cpp:720
 #, qt-format
 msgid ""
 "pixi install failed:\n"
@@ -1652,16 +1660,16 @@ msgstr ""
 "Příkaz pixi install se nezdařil:\n"
 "%1"
 
-#: qtgui/packagemanager.cpp:714
+#: qtgui/packagemanager.cpp:732
 #, qt-format
 msgid "pixi install did not provide %1"
 msgstr "Příkaz pixi install neposkytl %1"
 
-#: qtgui/packagemanager.cpp:743
+#: qtgui/packagemanager.cpp:761
 msgid "pip: creating the virtual environment timed out"
 msgstr "pip: vypršel časový limit pro vytvoření virtuálního prostředí"
 
-#: qtgui/packagemanager.cpp:752
+#: qtgui/packagemanager.cpp:770
 #, qt-format
 msgid ""
 "pip: creating the virtual environment failed:\n"
@@ -1670,11 +1678,11 @@ msgstr ""
 "pip: vytvoření virtuálního prostředí se nezdařilo:\n"
 "%1"
 
-#: qtgui/packagemanager.cpp:770
+#: qtgui/packagemanager.cpp:788
 msgid "pip install timed out"
 msgstr "Vypršel časový limit příkazu pip install"
 
-#: qtgui/packagemanager.cpp:778
+#: qtgui/packagemanager.cpp:796
 #, qt-format
 msgid ""
 "pip install failed:\n"
@@ -1683,12 +1691,12 @@ msgstr ""
 "Příkaz pip install se nezdařil:\n"
 "%1`"
 
-#: qtgui/packagemanager.cpp:790
+#: qtgui/packagemanager.cpp:808
 #, qt-format
 msgid "pip install did not provide %1"
 msgstr "Příkaz pip install neposkytl %1"
 
-#: qtgui/packagemanager.cpp:853
+#: qtgui/packagemanager.cpp:871
 msgid "neither pixi nor Python was found"
 msgstr "Nebyl nalezen pixi ani Python"
 
@@ -1696,7 +1704,7 @@ msgstr "Nebyl nalezen pixi ani Python"
 msgid "Periodic Table"
 msgstr "Periodická tabulka"
 
-#: qtgui/pythonscript.cpp:177
+#: qtgui/pythonscript.cpp:187
 #, qt-format
 msgid ""
 "The package '%1' has no installed Python environment, so '%2' cannot be run. "
@@ -1705,14 +1713,14 @@ msgstr ""
 "Balíček „%1“ nemá nainstalované prostředí Pythonu, takže „%2“ nelze spustit. "
 "Zkuste balíček nainstalovat znovu."
 
-#: qtgui/pythonscript.cpp:276 qtgui/pythonscript.cpp:398
+#: qtgui/pythonscript.cpp:286 qtgui/pythonscript.cpp:408
 #, qt-format
 msgid "Error running script '%1 %2': Timed out waiting for start (%3)."
 msgstr ""
 "Chyba při spouštění skriptu '%1 %2': při čekání na spuštění vypršel časový "
 "limit (%3)."
 
-#: qtgui/pythonscript.cpp:285 qtgui/pythonscript.cpp:408
+#: qtgui/pythonscript.cpp:295 qtgui/pythonscript.cpp:418
 #, qt-format
 msgid ""
 "Error running script '%1 %2': failed to write to stdin (len=%3, wrote %4 "
@@ -1721,14 +1729,14 @@ msgstr ""
 "Chyba při spouštění skriptu '%1 %2': nepodařilo se zapsat na stdin "
 "(délka=%3, zapsáno bajtů: %4, chyba QProcess: %5)."
 
-#: qtgui/pythonscript.cpp:299
+#: qtgui/pythonscript.cpp:309
 #, qt-format
 msgid "Error running script '%1 %2': Timed out waiting for finish (%3)."
 msgstr ""
 "Chyba při spouštění skriptu '%1 %2': při čekání na dokončení vypršel časový "
 "limit (%3)."
 
-#: qtgui/pythonscript.cpp:309
+#: qtgui/pythonscript.cpp:319
 #, qt-format
 msgid ""
 "Error running script '%1 %2': Abnormal exit status %3 (%4: %5)\n"
@@ -1741,12 +1749,12 @@ msgstr ""
 "Výstup:\n"
 "%6"
 
-#: qtgui/pythonscript.cpp:319
+#: qtgui/pythonscript.cpp:329
 #, qt-format
 msgid "Warning '%1'"
 msgstr "Varování „%1“"
 
-#: qtgui/pythonscript.cpp:380
+#: qtgui/pythonscript.cpp:390
 #, qt-format
 msgid ""
 "Error running script '%1': could not resolve a command to run it (no python "
@@ -1755,16 +1763,16 @@ msgstr ""
 "Chyba při spouštění skriptu „%1“: nepodařilo se určit příkaz pro jeho "
 "spuštění (není k dispozici interpret Pythonu ani prostředí pixi)."
 
-#: qtgui/pythonscript.cpp:456
+#: qtgui/pythonscript.cpp:465
 #, qt-format
 msgid "The script exited with error code %1."
 msgstr "Skript skončil s chybovým kódem %1."
 
-#: qtgui/pythonscript.cpp:457
+#: qtgui/pythonscript.cpp:466
 msgid "The script crashed."
 msgstr "Skript havaroval."
 
-#: qtgui/pythonscript.cpp:466
+#: qtgui/pythonscript.cpp:475
 #, qt-format
 msgid ""
 "\n"
@@ -1777,7 +1785,7 @@ msgstr ""
 "Standardní chybový výstup skriptu:\n"
 "%1"
 
-#: qtgui/pythonscript.cpp:575
+#: qtgui/pythonscript.cpp:586
 #, qt-format
 msgid ""
 "Error writing raw request to script stdin (len=%1, wrote %2 bytes, QProcess "
@@ -1786,27 +1794,27 @@ msgstr ""
 "Chyba při zápisu nezpracovaného požadavku na stdin skriptu (délka=%1, "
 "zapsáno bajtů: %2, chyba QProcess: %3)."
 
-#: qtgui/pythonscript.cpp:619
+#: qtgui/pythonscript.cpp:657
 msgid "Script failed to start."
 msgstr "Skript se nepodařilo spustit."
 
-#: qtgui/pythonscript.cpp:622
+#: qtgui/pythonscript.cpp:660
 msgid "Script crashed."
 msgstr "Skript havaroval."
 
-#: qtgui/pythonscript.cpp:625
+#: qtgui/pythonscript.cpp:663
 msgid "Script timed out."
 msgstr "Skriptu vypršel časový limit."
 
-#: qtgui/pythonscript.cpp:628
+#: qtgui/pythonscript.cpp:666
 msgid "Read error."
 msgstr "Chyba při čtení."
 
-#: qtgui/pythonscript.cpp:631
+#: qtgui/pythonscript.cpp:669
 msgid "Write error."
 msgstr "Chyba při zápisu."
 
-#: qtgui/pythonscript.cpp:635
+#: qtgui/pythonscript.cpp:673
 msgid "Unknown error."
 msgstr "Neznámá chyba."
 
@@ -1834,144 +1842,164 @@ msgstr "Přidat informace o vrstvě"
 #. i18n: file: qtplugins/selectiontool/selectiontoolwidget.ui:42
 #. i18n: ectx: property (text), widget (QLabel, label)
 #: qtgui/rwlayermanager.cpp:376 qtgui/rwlayermanager.cpp:383
-#: qtplugins/select/select.cpp:576
-#: qtplugins/selectiontool/selectiontool.cpp:273:1885
+#: qtplugins/select/select.cpp:577
+#: qtplugins/selectiontool/selectiontool.cpp:276:1885
 msgid "Change Layer"
 msgstr "Změnit vrstvu"
 
-#: qtgui/rwmolecule.cpp:48 qtgui/rwmolecule.cpp:64
+#: qtgui/rwmolecule.cpp:49 qtgui/rwmolecule.cpp:65
 msgid "Add Atom"
 msgstr "Přidat atom"
 
-#: qtgui/rwmolecule.cpp:84 qtgui/rwmolecule.cpp:98
-#: qtplugins/editor/editor.cpp:364 qtplugins/editor/editor.cpp:1341
+#: qtgui/rwmolecule.cpp:85 qtgui/rwmolecule.cpp:99
+#: qtplugins/editor/editor.cpp:367 qtplugins/editor/editor.cpp:1344
 msgid "Remove Atom"
 msgstr "Odstranit atom"
 
-#: qtgui/rwmolecule.cpp:108
+#: qtgui/rwmolecule.cpp:109
 msgid "Clear Atoms"
 msgstr "Vymazat atomy"
 
-#: qtgui/rwmolecule.cpp:160 qtplugins/zmatrixeditor/zmatrixeditor.cpp:56
+#: qtgui/rwmolecule.cpp:161 qtplugins/zmatrixeditor/zmatrixeditor.cpp:56
 msgid "Reorder Atoms"
 msgstr "Přeuspořádat atomy"
 
 #. i18n: file: qtplugins/editor/editortoolwidget.ui:49
 #. i18n: ectx: property (text), widget (QCheckBox, adjustHydrogens)
-#: qtgui/rwmolecule.cpp:174 qtgui/rwmolecule.cpp:182:506
+#: qtgui/rwmolecule.cpp:175 qtgui/rwmolecule.cpp:183:506
 msgid "Adjust Hydrogens"
 msgstr "Upravit vodíkové atomy"
 
-#: qtgui/rwmolecule.cpp:210 qtplugins/alchemy/alchemy.cpp:74
+#: qtgui/rwmolecule.cpp:215 qtplugins/alchemy/alchemy.cpp:74
 msgid "Change Elements"
 msgstr "Změnit prvky"
 
-#: qtgui/rwmolecule.cpp:222
+#: qtgui/rwmolecule.cpp:227
 msgid "Change Element"
 msgstr "Změnit prvek"
 
-#: qtgui/rwmolecule.cpp:315
+#: qtgui/rwmolecule.cpp:353
 msgid "Change Atom Hybridization"
 msgstr "Změnit hybridizaci atomu"
 
-#: qtgui/rwmolecule.cpp:327
+#: qtgui/rwmolecule.cpp:369
 msgid "Change Atom Formal Charge"
 msgstr "Změnit formální náboj atomu"
 
-#: qtgui/rwmolecule.cpp:349
+#: qtgui/rwmolecule.cpp:396 qtgui/rwmolecule.cpp:408
+msgid "Change Atom Occupancy"
+msgstr ""
+
+#: qtgui/rwmolecule.cpp:472 qtgui/rwmolecule.cpp:486
+msgid "Change Atom Disorder"
+msgstr ""
+
+#: qtgui/rwmolecule.cpp:502
+msgid "Change Force Vector"
+msgstr ""
+
+#: qtgui/rwmolecule.cpp:521
+msgid "Change Atom Isotope"
+msgstr ""
+
+#: qtgui/rwmolecule.cpp:548 qtgui/rwmolecule.cpp:559
+msgid "Change 2D Position"
+msgstr ""
+
+#: qtgui/rwmolecule.cpp:575
 msgid "Change Atom Color"
 msgstr "Změnit barvu atomu"
 
-#: qtgui/rwmolecule.cpp:361
+#: qtgui/rwmolecule.cpp:591
 msgid "Change Residue Color"
 msgstr "Změnit barvu rezidua"
 
-#: qtgui/rwmolecule.cpp:373
+#: qtgui/rwmolecule.cpp:607
 msgid "Change Atom Layer"
 msgstr "Změnit vrstvu atomu"
 
-#: qtgui/rwmolecule.cpp:401
+#: qtgui/rwmolecule.cpp:635
 msgid "Add Bond"
 msgstr "Přidat vazbu"
 
-#: qtgui/rwmolecule.cpp:425
+#: qtgui/rwmolecule.cpp:659
 msgid "Removed Bond"
 msgstr "Odstraněná vazba"
 
-#: qtgui/rwmolecule.cpp:432
+#: qtgui/rwmolecule.cpp:666
 msgid "Clear Bonds"
 msgstr "Vymazat vazby"
 
-#: qtgui/rwmolecule.cpp:446
+#: qtgui/rwmolecule.cpp:685
 msgid "Set Bond Orders"
 msgstr "Nastavit řády vazeb"
 
-#: qtgui/rwmolecule.cpp:458
+#: qtgui/rwmolecule.cpp:701
 msgid "Change Bond Order"
 msgstr "Změnit řád vazby"
 
-#: qtgui/rwmolecule.cpp:486
+#: qtgui/rwmolecule.cpp:734
 msgid "Update Bonds"
 msgstr "Aktualizovat vazby"
 
-#: qtgui/rwmolecule.cpp:509
+#: qtgui/rwmolecule.cpp:762
 msgid "Update Bond"
 msgstr "Aktualizovat vazbu"
 
-#: qtgui/rwmolecule.cpp:528
+#: qtgui/rwmolecule.cpp:781
 msgid "Add Unit Cell…"
 msgstr "Přidat základní buňku…"
 
-#: qtgui/rwmolecule.cpp:540
+#: qtgui/rwmolecule.cpp:793
 msgid "Remove Unit Cell"
 msgstr "Odstranit základní buňku"
 
-#: qtgui/rwmolecule.cpp:661
+#: qtgui/rwmolecule.cpp:920
 msgid "Edit Unit Cell"
 msgstr "Upravit základní buňku"
 
-#: qtgui/rwmolecule.cpp:687
+#: qtgui/rwmolecule.cpp:946
 msgid "Wrap Atoms to Cell"
 msgstr "Převést atomy do základní buňky"
 
-#: qtgui/rwmolecule.cpp:709
+#: qtgui/rwmolecule.cpp:968
 msgid "Scale Cell Volume"
 msgstr "Změnit objem základní buňky"
 
-#: qtgui/rwmolecule.cpp:730 qtgui/rwmolecule.cpp:755
+#: qtgui/rwmolecule.cpp:989 qtgui/rwmolecule.cpp:1014
 msgid "Build Super Cell"
 msgstr "Vytvořit superbuňku"
 
-#: qtgui/rwmolecule.cpp:780
+#: qtgui/rwmolecule.cpp:1039
 msgid "Niggli Reduction"
 msgstr "Niggliho redukce"
 
-#: qtgui/rwmolecule.cpp:803
+#: qtgui/rwmolecule.cpp:1062
 msgid "Rotate to Standard Orientation"
 msgstr "Otočit do standardní orientace"
 
-#: qtgui/rwmolecule.cpp:833 qtplugins/spacegroup/spacegroup.cpp:146
+#: qtgui/rwmolecule.cpp:1092 qtplugins/spacegroup/spacegroup.cpp:145
 msgid "Reduce to Primitive"
 msgstr "Redukovat na primitivní buňku"
 
-#: qtgui/rwmolecule.cpp:868 qtplugins/spacegroup/spacegroup.cpp:152
-#: qtplugins/spacegroup/spacegroup.cpp:560
+#: qtgui/rwmolecule.cpp:1127 qtplugins/spacegroup/spacegroup.cpp:151
+#: qtplugins/spacegroup/spacegroup.cpp:563
 msgid "Conventionalize Cell"
 msgstr "Převést na konvenční buňku"
 
-#: qtgui/rwmolecule.cpp:903 qtplugins/spacegroup/spacegroup.cpp:588
+#: qtgui/rwmolecule.cpp:1162 qtplugins/spacegroup/spacegroup.cpp:591
 msgid "Symmetrize Cell"
 msgstr "Symetrizovat základní buňku"
 
-#: qtgui/rwmolecule.cpp:950 qtgui/rwmolecule.cpp:965
+#: qtgui/rwmolecule.cpp:1209 qtgui/rwmolecule.cpp:1224
 msgid "Fill Unit Cell"
 msgstr "Vyplnit základní buňku"
 
-#: qtgui/rwmolecule.cpp:979
+#: qtgui/rwmolecule.cpp:1238
 msgid "Fill Translational Copies"
 msgstr "Doplnit translační kopie"
 
-#: qtgui/rwmolecule.cpp:993 qtgui/rwmolecule.cpp:1009
+#: qtgui/rwmolecule.cpp:1252 qtgui/rwmolecule.cpp:1268
 msgid "Reduce Cell to Asymmetric Unit"
 msgstr "Redukovat buňku na asymetrickou jednotku"
 
@@ -1995,7 +2023,7 @@ msgstr "Změnit popisek vazby"
 msgid "Change Selection"
 msgstr "Změnit výběr"
 
-#: qtgui/rwmolecule_undo.h:31
+#: qtgui/rwmolecule_undo.h:35
 msgid "Modify Molecule"
 msgstr "Upravit molekulu"
 
@@ -2047,24 +2075,24 @@ msgstr[0] "Zbývá %n hodina"
 msgstr[1] "Zbývají %n hodiny"
 msgstr[2] "Zbývá %n hodin"
 
-#: qtopengl/glwidget.cpp:920
+#: qtopengl/glwidget.cpp:957
 msgid "The image size must be positive."
 msgstr "Velikost obrázku musí být kladná."
 
-#: qtopengl/glwidget.cpp:923
+#: qtopengl/glwidget.cpp:960
 msgid "Supersampling must be between 1 and 4."
 msgstr "Supersampling musí být v rozmezí 1 až 4."
 
-#: qtopengl/glwidget.cpp:925
+#: qtopengl/glwidget.cpp:962
 msgid "The scene is being rebuilt; try again in a moment."
 msgstr "Scéna se znovu sestavuje; zkuste to za chvíli znovu."
 
-#: qtopengl/glwidget.cpp:927
+#: qtopengl/glwidget.cpp:964
 #, qt-format
 msgid "The renderer is not valid: %1"
 msgstr "Vykreslovač není platný: %1"
 
-#: qtopengl/glwidget.cpp:935
+#: qtopengl/glwidget.cpp:972
 #, qt-format
 msgid ""
 "The image is too large: %1 x %2 pixels (including supersampling) exceeds the "
@@ -2073,14 +2101,14 @@ msgstr ""
 "Obrázek je příliš velký: %1 x %2 pixelů (včetně supersamplingu) překračuje "
 "maximum %3."
 
-#: qtopengl/glwidget.cpp:945
+#: qtopengl/glwidget.cpp:982
 msgid ""
 "There is no OpenGL context. The view must have been shown at least once."
 msgstr ""
 "Není k dispozici kontext OpenGL. Pohled musí být předtím alespoň jednou "
 "zobrazen."
 
-#: qtopengl/glwidget.cpp:994
+#: qtopengl/glwidget.cpp:1031
 #, qt-format
 msgid ""
 "The image is too large for this graphics driver: %1 x %2 pixels exceeds its "
@@ -2089,7 +2117,7 @@ msgstr ""
 "Obrázek je pro tento grafický ovladač příliš velký: %1 x %2 pixelů "
 "překračuje jeho limit %3."
 
-#: qtopengl/glwidget.cpp:1037
+#: qtopengl/glwidget.cpp:1074
 msgid ""
 "The offscreen framebuffer could not be created. The image may be too large "
 "for the available memory."
@@ -2097,11 +2125,11 @@ msgstr ""
 "Nepodařilo se vytvořit framebuffer pro vykreslování mimo obrazovku. Obrázek "
 "může být příliš velký pro dostupnou paměť."
 
-#: qtopengl/glwidget.cpp:1059
+#: qtopengl/glwidget.cpp:1096
 msgid "The offscreen framebuffer could not be bound."
 msgstr "Framebuffer pro vykreslování mimo obrazovku se nepodařilo navázat."
 
-#: qtopengl/glwidget.cpp:1065
+#: qtopengl/glwidget.cpp:1102
 msgid "Reading back the rendered image failed."
 msgstr "Zpětné načtení vykresleného obrázku se nezdařilo."
 
@@ -2360,25 +2388,25 @@ msgstr "APBS"
 msgid "Interact with APBS utilities."
 msgstr "Pracovat s nástroji APBS."
 
-#: qtplugins/apbs/apbsdialog.cpp:79
+#: qtplugins/apbs/apbsdialog.cpp:81
 msgid "Open PDB File"
 msgstr "Otevřít soubor PDB"
 
-#: qtplugins/apbs/apbsdialog.cpp:80
+#: qtplugins/apbs/apbsdialog.cpp:82
 msgid "PDB Files (*.pdb)"
 msgstr "Soubory PDB (*.pdb)"
 
-#: qtplugins/apbs/apbsdialog.cpp:90
+#: qtplugins/apbs/apbsdialog.cpp:92
 msgid "Open PQR File"
 msgstr "Otevřít soubor PQR"
 
-#: qtplugins/apbs/apbsdialog.cpp:91
+#: qtplugins/apbs/apbsdialog.cpp:93
 msgid "PQR Files (*.pqr)"
 msgstr "Soubory PQR (*.pqr)"
 
-#: qtplugins/apbs/apbsdialog.cpp:131 qtplugins/apbs/apbsdialog.cpp:141
-#: qtplugins/apbs/apbsdialog.cpp:166 qtplugins/apbs/apbsdialog.cpp:189
-#: qtplugins/commandscripts/command.cpp:228
+#: qtplugins/apbs/apbsdialog.cpp:133 qtplugins/apbs/apbsdialog.cpp:143
+#: qtplugins/apbs/apbsdialog.cpp:168 qtplugins/apbs/apbsdialog.cpp:191
+#: qtplugins/commandscripts/command.cpp:236
 #: qtplugins/cp2kinput/cp2kinput.cpp:85 qtplugins/fetchpdb/fetchpdb.cpp:299
 #: qtplugins/gamessinput/gamessinput.cpp:91
 #: qtplugins/insertfragment/insertfragment.cpp:111
@@ -2390,21 +2418,21 @@ msgstr "Soubory PQR (*.pqr)"
 #: qtplugins/lammpsinput/lammpsinput.cpp:62
 #: qtplugins/molecularproperties/molecularview.cpp:150
 #: qtplugins/molecularproperties/molecularview.cpp:184
-#: qtplugins/openbabel/openbabel.cpp:213 qtplugins/openbabel/openbabel.cpp:222
-#: qtplugins/openbabel/openbabel.cpp:232 qtplugins/openbabel/openbabel.cpp:369
-#: qtplugins/openbabel/openbabel.cpp:397 qtplugins/openbabel/openbabel.cpp:424
-#: qtplugins/openbabel/openbabel.cpp:433 qtplugins/openbabel/openbabel.cpp:487
-#: qtplugins/openbabel/openbabel.cpp:537 qtplugins/openbabel/openbabel.cpp:550
-#: qtplugins/openbabel/openbabel.cpp:569 qtplugins/openbabel/openbabel.cpp:578
-#: qtplugins/openbabel/openbabel.cpp:638 qtplugins/openbabel/openbabel.cpp:688
-#: qtplugins/openbabel/openbabel.cpp:701 qtplugins/openbabel/openbabel.cpp:744
-#: qtplugins/openbabel/openbabel.cpp:758 qtplugins/openbabel/openbabel.cpp:787
-#: qtplugins/openbabel/openbabel.cpp:799 qtplugins/openbabel/openbabel.cpp:846
-#: qtplugins/openbabel/openbabel.cpp:896 qtplugins/openbabel/openbabel.cpp:938
-#: qtplugins/openbabel/openbabel.cpp:970
+#: qtplugins/openbabel/openbabel.cpp:215 qtplugins/openbabel/openbabel.cpp:224
+#: qtplugins/openbabel/openbabel.cpp:234 qtplugins/openbabel/openbabel.cpp:371
+#: qtplugins/openbabel/openbabel.cpp:399 qtplugins/openbabel/openbabel.cpp:426
+#: qtplugins/openbabel/openbabel.cpp:435 qtplugins/openbabel/openbabel.cpp:488
+#: qtplugins/openbabel/openbabel.cpp:538 qtplugins/openbabel/openbabel.cpp:551
+#: qtplugins/openbabel/openbabel.cpp:570 qtplugins/openbabel/openbabel.cpp:579
+#: qtplugins/openbabel/openbabel.cpp:639 qtplugins/openbabel/openbabel.cpp:689
+#: qtplugins/openbabel/openbabel.cpp:702 qtplugins/openbabel/openbabel.cpp:745
+#: qtplugins/openbabel/openbabel.cpp:759 qtplugins/openbabel/openbabel.cpp:788
+#: qtplugins/openbabel/openbabel.cpp:800 qtplugins/openbabel/openbabel.cpp:847
+#: qtplugins/openbabel/openbabel.cpp:897 qtplugins/openbabel/openbabel.cpp:939
+#: qtplugins/openbabel/openbabel.cpp:971
 #: qtplugins/openmminput/openmminput.cpp:62
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:560
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:806
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:582
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:835
 #: qtplugins/propertytables/propertyview.cpp:816
 #: qtplugins/propertytables/propertyview.cpp:849
 #: qtplugins/qtaim/qtaimcriticalpointlocator.cpp:162
@@ -2412,57 +2440,57 @@ msgstr "Soubory PQR (*.pqr)"
 #: qtplugins/qtaim/qtaimwavefunction.h:48
 #: qtplugins/qtaim/qtaimwavefunction.h:81
 #: qtplugins/quantuminput/quantuminput.cpp:150
-#: qtplugins/spacegroup/spacegroup.cpp:843
+#: qtplugins/spacegroup/spacegroup.cpp:846
 msgid "Error"
 msgstr "Chyba"
 
-#: qtplugins/apbs/apbsdialog.cpp:132
+#: qtplugins/apbs/apbsdialog.cpp:134
 #, qt-format
 msgid "Error running APBS: %1"
 msgstr "Chyba při spouštění APBS: %1"
 
-#: qtplugins/apbs/apbsdialog.cpp:141
+#: qtplugins/apbs/apbsdialog.cpp:143
 msgid "Please specify PDB file"
 msgstr "Zadejte soubor PDB"
 
 #. i18n: file: qtplugins/apbs/apbsoutputdialog.ui:14
 #. i18n: ectx: property (windowTitle), widget (QDialog, ApbsOutputDialog)
-#: qtplugins/apbs/apbsdialog.cpp:161 qtplugins/apbs/apbsdialog.cpp:178
+#: qtplugins/apbs/apbsdialog.cpp:163 qtplugins/apbs/apbsdialog.cpp:180
 msgid "Success"
 msgstr "Úspěch"
 
-#: qtplugins/apbs/apbsdialog.cpp:162
+#: qtplugins/apbs/apbsdialog.cpp:164
 #, qt-format
 msgid "Generated %1"
 msgstr "Vygenerováno %1"
 
-#: qtplugins/apbs/apbsdialog.cpp:166
+#: qtplugins/apbs/apbsdialog.cpp:168
 msgid "Error running PDB2PQR"
 msgstr "Chyba při spouštění PDB2PQR"
 
-#: qtplugins/apbs/apbsdialog.cpp:174
+#: qtplugins/apbs/apbsdialog.cpp:176
 msgid "Save APBS Input File"
 msgstr "Uložit vstupní soubor APBS"
 
-#: qtplugins/apbs/apbsdialog.cpp:174
+#: qtplugins/apbs/apbsdialog.cpp:176
 msgid "APBS Input (*.in)"
 msgstr "Vstup APBS (*.in)"
 
-#: qtplugins/apbs/apbsdialog.cpp:179
+#: qtplugins/apbs/apbsdialog.cpp:181
 #, qt-format
 msgid "Input file written to '%1'"
 msgstr "Vstupní soubor byl zapsán do „%1“"
 
-#: qtplugins/apbs/apbsdialog.cpp:190 qtplugins/fetchpdb/fetchpdb.cpp:299
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:561
-#: qtplugins/playertool/playertool.cpp:554
+#: qtplugins/apbs/apbsdialog.cpp:192 qtplugins/fetchpdb/fetchpdb.cpp:299
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:583
+#: qtplugins/playertool/playertool.cpp:925
 #: qtplugins/qtaim/qtaimwavefunction.h:49 qtplugins/surfaces/surfaces.cpp:1536
 #, qt-format
 msgid "Cannot save file %1."
 msgstr "Soubor %1 nelze uložit."
 
 #: qtplugins/applycolors/applycolors.cpp:49
-#: qtplugins/applycolors/applycolors.cpp:70
+#: qtplugins/applycolors/applycolors.cpp:72
 msgid "By Custom Color…"
 msgstr "Podle vlastní barvy…"
 
@@ -2470,89 +2498,89 @@ msgstr "Podle vlastní barvy…"
 msgid "By Atomic Index…"
 msgstr "Podle indexu atomu…"
 
-#: qtplugins/applycolors/applycolors.cpp:59
+#: qtplugins/applycolors/applycolors.cpp:60
 msgid "By Distance…"
 msgstr "Podle vzdálenosti…"
 
-#: qtplugins/applycolors/applycolors.cpp:64
+#: qtplugins/applycolors/applycolors.cpp:66
 msgid "By Element"
 msgstr "Podle prvku"
 
-#: qtplugins/applycolors/applycolors.cpp:75
+#: qtplugins/applycolors/applycolors.cpp:78
 msgid "By Chain"
 msgstr "Podle řetězce"
 
-#: qtplugins/applycolors/applycolors.cpp:80
+#: qtplugins/applycolors/applycolors.cpp:83
 msgid "By Partial Charge…"
 msgstr "Podle parciálního náboje…"
 
-#: qtplugins/applycolors/applycolors.cpp:85
+#: qtplugins/applycolors/applycolors.cpp:89
 msgid "By Secondary Structure"
 msgstr "Podle sekundární struktury"
 
-#: qtplugins/applycolors/applycolors.cpp:90
+#: qtplugins/applycolors/applycolors.cpp:95
 msgid "By Amino Acid"
 msgstr "Podle aminokyseliny"
 
-#: qtplugins/applycolors/applycolors.cpp:95
+#: qtplugins/applycolors/applycolors.cpp:100
 msgid "By Shapely Scheme"
 msgstr "Podle schématu Shapely"
 
-#: qtplugins/applycolors/applycolors.cpp:233
+#: qtplugins/applycolors/applycolors.cpp:238
 msgid "Apply color schemes to atoms and residues."
 msgstr "Použít barevná schémata pro atomy a rezidua."
 
-#: qtplugins/applycolors/applycolors.cpp:244
-#: qtplugins/applycolors/applycolors.cpp:246 qtplugins/focus/focus.cpp:43
-#: qtplugins/resetview/resetview.cpp:87
+#: qtplugins/applycolors/applycolors.cpp:249
+#: qtplugins/applycolors/applycolors.cpp:251 qtplugins/focus/focus.cpp:43
+#: qtplugins/resetview/resetview.cpp:99
 msgid "&View"
 msgstr "&Zobrazení"
 
-#: qtplugins/applycolors/applycolors.cpp:244
+#: qtplugins/applycolors/applycolors.cpp:249
 msgid "Color Atoms"
 msgstr "Obarvit atomy"
 
-#: qtplugins/applycolors/applycolors.cpp:246
+#: qtplugins/applycolors/applycolors.cpp:251
 msgid "Color Residues"
 msgstr "Obarvit rezidua"
 
-#: qtplugins/applycolors/applycolors.cpp:304
-#: qtplugins/applycolors/applycolors.cpp:447
+#: qtplugins/applycolors/applycolors.cpp:309
+#: qtplugins/applycolors/applycolors.cpp:452
 #: qtplugins/surfaces/surfaces.cpp:1182
 msgctxt "colormap"
 msgid "Parula"
 msgstr "Parula"
 
-#: qtplugins/applycolors/applycolors.cpp:304
-#: qtplugins/applycolors/applycolors.cpp:447
+#: qtplugins/applycolors/applycolors.cpp:309
+#: qtplugins/applycolors/applycolors.cpp:452
 #: qtplugins/surfaces/surfaces.cpp:1190
 msgctxt "colormap"
 msgid "Magma"
 msgstr "Magma"
 
-#: qtplugins/applycolors/applycolors.cpp:305
-#: qtplugins/applycolors/applycolors.cpp:448
+#: qtplugins/applycolors/applycolors.cpp:310
+#: qtplugins/applycolors/applycolors.cpp:453
 #: qtplugins/surfaces/surfaces.cpp:1192
 msgctxt "colormap"
 msgid "Inferno"
 msgstr "Inferno"
 
-#: qtplugins/applycolors/applycolors.cpp:305
-#: qtplugins/applycolors/applycolors.cpp:448
+#: qtplugins/applycolors/applycolors.cpp:310
+#: qtplugins/applycolors/applycolors.cpp:453
 #: qtplugins/surfaces/surfaces.cpp:1194
 msgctxt "colormap"
 msgid "Plasma"
 msgstr "Plasma"
 
-#: qtplugins/applycolors/applycolors.cpp:306
-#: qtplugins/applycolors/applycolors.cpp:449
+#: qtplugins/applycolors/applycolors.cpp:311
+#: qtplugins/applycolors/applycolors.cpp:454
 #: qtplugins/surfaces/surfaces.cpp:1196
 msgctxt "colormap"
 msgid "Viridis"
 msgstr "Viridis"
 
-#: qtplugins/applycolors/applycolors.cpp:306
-#: qtplugins/applycolors/applycolors.cpp:449
+#: qtplugins/applycolors/applycolors.cpp:311
+#: qtplugins/applycolors/applycolors.cpp:454
 #: qtplugins/surfaces/surfaces.cpp:1198
 msgctxt "colormap"
 msgid "Cividis"
@@ -2562,8 +2590,8 @@ msgstr "Cividis"
 #. i18n: ectx: property (text), item, widget (QComboBox, colorMapCombo)
 #. i18n: file: qtplugins/surfaces/surfacedialog.ui:183
 #. i18n: ectx: property (text), item, widget (QComboBox, colormapCombo)
-#: qtplugins/applycolors/applycolors.cpp:307
-#: qtplugins/applycolors/applycolors.cpp:450
+#: qtplugins/applycolors/applycolors.cpp:312
+#: qtplugins/applycolors/applycolors.cpp:455
 #: qtplugins/surfaces/surfaces.cpp:1200:183 rc.cpp:2075
 msgctxt "colormap"
 msgid "Spectral"
@@ -2573,15 +2601,15 @@ msgstr "Spectral"
 #. i18n: ectx: property (text), item, widget (QComboBox, colorMapCombo)
 #. i18n: file: qtplugins/surfaces/surfacedialog.ui:188
 #. i18n: ectx: property (text), item, widget (QComboBox, colormapCombo)
-#: qtplugins/applycolors/applycolors.cpp:307
-#: qtplugins/applycolors/applycolors.cpp:450
+#: qtplugins/applycolors/applycolors.cpp:312
+#: qtplugins/applycolors/applycolors.cpp:455
 #: qtplugins/surfaces/surfaces.cpp:1208:186 rc.cpp:2078
 msgctxt "colormap"
 msgid "Turbo"
 msgstr "Turbo"
 
-#: qtplugins/applycolors/applycolors.cpp:310
-#: qtplugins/applycolors/applycolors.cpp:453
+#: qtplugins/applycolors/applycolors.cpp:315
+#: qtplugins/applycolors/applycolors.cpp:458
 msgid "Select Colormap"
 msgstr "Vybrat barevnou mapu"
 
@@ -2589,96 +2617,96 @@ msgstr "Vybrat barevnou mapu"
 #. i18n: ectx: property (text), widget (QLabel, colormapLabel)
 #. i18n: file: qtplugins/surfaces/surfacedialog.ui:149
 #. i18n: ectx: property (text), widget (QLabel, label_7)
-#: qtplugins/applycolors/applycolors.cpp:310
-#: qtplugins/applycolors/applycolors.cpp:453:171 rc.cpp:2063
+#: qtplugins/applycolors/applycolors.cpp:315
+#: qtplugins/applycolors/applycolors.cpp:458:171 rc.cpp:2063
 msgid "Colormap:"
 msgstr "Barevná mapa:"
 
-#: qtplugins/applycolors/applycolors.cpp:327
+#: qtplugins/applycolors/applycolors.cpp:332
 msgid "Apply Index Colors"
 msgstr "Použít barvy podle indexu"
 
-#: qtplugins/applycolors/applycolors.cpp:382
+#: qtplugins/applycolors/applycolors.cpp:387
 msgid "No molecule available."
 msgstr "Není dostupná žádná molekula."
 
-#: qtplugins/applycolors/applycolors.cpp:388
-#: qtplugins/applycolors/applycolors.cpp:877
-#: qtplugins/applycolors/applycolors.cpp:904
-#: qtplugins/applycolors/applycolors.cpp:936
+#: qtplugins/applycolors/applycolors.cpp:393
+#: qtplugins/applycolors/applycolors.cpp:882
+#: qtplugins/applycolors/applycolors.cpp:909
+#: qtplugins/applycolors/applycolors.cpp:941
 msgid "Molecule has no atoms."
 msgstr "Molekula nemá žádné atomy."
 
-#: qtplugins/applycolors/applycolors.cpp:402
+#: qtplugins/applycolors/applycolors.cpp:407
 #, qt-format
 msgid "Failed to compute partial charges for model \"%1\"."
 msgstr "Nepodařilo se vypočítat parciální náboje pro model \"%1\"."
 
-#: qtplugins/applycolors/applycolors.cpp:423
+#: qtplugins/applycolors/applycolors.cpp:428
 msgid "Apply Charge Colors"
 msgstr "Použít barvy podle náboje"
 
-#: qtplugins/applycolors/applycolors.cpp:477
+#: qtplugins/applycolors/applycolors.cpp:482
 msgid "Apply Distance Colors"
 msgstr "Použít barvy podle vzdálenosti"
 
-#: qtplugins/applycolors/applycolors.cpp:503
+#: qtplugins/applycolors/applycolors.cpp:508
 msgid "Reset Atom Colors"
 msgstr "Obnovit barvy atomů"
 
-#: qtplugins/applycolors/applycolors.cpp:529
+#: qtplugins/applycolors/applycolors.cpp:534
 msgid "Apply Custom Color"
 msgstr "Použít vlastní barvu"
 
-#: qtplugins/applycolors/applycolors.cpp:566
+#: qtplugins/applycolors/applycolors.cpp:571
 msgid "Apply Custom Residue Color"
 msgstr "Použít vlastní barvu reziduí"
 
-#: qtplugins/applycolors/applycolors.cpp:590
+#: qtplugins/applycolors/applycolors.cpp:595
 msgid "Reset Residue Colors"
 msgstr "Obnovit barvy reziduí"
 
-#: qtplugins/applycolors/applycolors.cpp:624
+#: qtplugins/applycolors/applycolors.cpp:629
 msgid "Apply Secondary Structure Colors"
 msgstr "Použít barvy podle sekundární struktury"
 
-#: qtplugins/applycolors/applycolors.cpp:712
+#: qtplugins/applycolors/applycolors.cpp:717
 msgid "Apply Amino Acid Colors"
 msgstr "Použít barvy podle aminokyseliny"
 
-#: qtplugins/applycolors/applycolors.cpp:739
+#: qtplugins/applycolors/applycolors.cpp:744
 msgid "Apply Shapely Colors"
 msgstr "Použít barvy schématu Shapely"
 
-#: qtplugins/applycolors/applycolors.cpp:761
+#: qtplugins/applycolors/applycolors.cpp:766
 msgid "Apply a custom color to atoms."
 msgstr "Použít vlastní barvu pro atomy."
 
-#: qtplugins/applycolors/applycolors.cpp:764
+#: qtplugins/applycolors/applycolors.cpp:769
 msgid "Reset atom colors to their default element colors."
 msgstr "Obnovit barvy atomů na výchozí barvy jejich prvků."
 
-#: qtplugins/applycolors/applycolors.cpp:766
+#: qtplugins/applycolors/applycolors.cpp:771
 msgid "Apply a custom color to residues."
 msgstr "Použít vlastní barvu pro rezidua."
 
-#: qtplugins/applycolors/applycolors.cpp:768
+#: qtplugins/applycolors/applycolors.cpp:773
 msgid "Color residues by their amino acid type."
 msgstr "Obarvit rezidua podle typu aminokyseliny."
 
-#: qtplugins/applycolors/applycolors.cpp:770
+#: qtplugins/applycolors/applycolors.cpp:775
 msgid "Color residues using the Shapely color scheme."
 msgstr "Obarvit rezidua pomocí barevného schématu Shapely."
 
-#: qtplugins/applycolors/applycolors.cpp:772
+#: qtplugins/applycolors/applycolors.cpp:777
 msgid "Color residues by secondary structure."
 msgstr "Obarvit rezidua podle sekundární struktury."
 
-#: qtplugins/applycolors/applycolors.cpp:774
+#: qtplugins/applycolors/applycolors.cpp:779
 msgid "Reset residue colors to default chain colors."
 msgstr "Obnovit barvy reziduí na výchozí barvy řetězců."
 
-#: qtplugins/applycolors/applycolors.cpp:778
+#: qtplugins/applycolors/applycolors.cpp:783
 msgid ""
 "Color atoms along a colormap gradient by atomic index. Options: optional "
 "\"colormap\" (e.g. \"Turbo\", \"Viridis\", \"Magma\")."
@@ -2686,7 +2714,7 @@ msgstr ""
 "Obarvit atomy podle indexu atomu s použitím přechodu barevné mapy. Možnosti: "
 "volitelná \"colormap\" (např. \"Turbo\", \"Viridis\", \"Magma\")."
 
-#: qtplugins/applycolors/applycolors.cpp:782
+#: qtplugins/applycolors/applycolors.cpp:787
 msgid ""
 "Color atoms along a colormap gradient by distance from the first atom. "
 "Options: optional \"colormap\" (e.g. \"Turbo\", \"Viridis\")."
@@ -2694,7 +2722,7 @@ msgstr ""
 "Obarvit atomy podle vzdálenosti od prvního atomu s použitím přechodu barevné "
 "mapy. Možnosti: volitelná \"colormap\" (např. \"Turbo\", \"Viridis\")."
 
-#: qtplugins/applycolors/applycolors.cpp:786
+#: qtplugins/applycolors/applycolors.cpp:791
 msgid ""
 "Color atoms along a colormap gradient by partial charge. Options: optional "
 "\"colormap\" (e.g. \"Coolwarm\"), optional \"model\" (e.g. \"MMFF94\", "
@@ -2704,7 +2732,7 @@ msgstr ""
 "Možnosti: volitelná \"colormap\" (např. \"Coolwarm\"), volitelný \"model\" "
 "(např. \"MMFF94\", \"Gasteiger\")."
 
-#: qtplugins/applycolors/applycolors.cpp:812
+#: qtplugins/applycolors/applycolors.cpp:817
 msgid ""
 "colorAtomsCustom requires a \"color\" option (a color name or \"#rrggbb\" "
 "value)."
@@ -2712,13 +2740,13 @@ msgstr ""
 "colorAtomsCustom vyžaduje volbu \"color\" (název barvy nebo hodnotu "
 "\"#rrggbb\")."
 
-#: qtplugins/applycolors/applycolors.cpp:819
-#: qtplugins/applycolors/applycolors.cpp:842
+#: qtplugins/applycolors/applycolors.cpp:824
+#: qtplugins/applycolors/applycolors.cpp:847
 #, qt-format
 msgid "Unknown color \"%1\"."
 msgstr "Neznámá barva \"%1\"."
 
-#: qtplugins/applycolors/applycolors.cpp:835
+#: qtplugins/applycolors/applycolors.cpp:840
 msgid ""
 "colorResiduesCustom requires a \"color\" option (a color name or \"#rrggbb\" "
 "value)."
@@ -2726,30 +2754,30 @@ msgstr ""
 "colorResiduesCustom vyžaduje volbu \"color\" (název barvy nebo hodnotu "
 "\"#rrggbb\")."
 
-#: qtplugins/applycolors/applycolors.cpp:887
-#: qtplugins/applycolors/applycolors.cpp:919
-#: qtplugins/applycolors/applycolors.cpp:946
+#: qtplugins/applycolors/applycolors.cpp:892
+#: qtplugins/applycolors/applycolors.cpp:924
+#: qtplugins/applycolors/applycolors.cpp:951
 #, qt-format
 msgid "Unknown colormap \"%1\". Did you mean \"%2\"?"
 msgstr "Neznámá barevná mapa \"%1\". Měli jste na mysli \"%2\"?"
 
-#: qtplugins/applycolors/applycolors.cpp:890
-#: qtplugins/applycolors/applycolors.cpp:922
-#: qtplugins/applycolors/applycolors.cpp:949
+#: qtplugins/applycolors/applycolors.cpp:895
+#: qtplugins/applycolors/applycolors.cpp:927
+#: qtplugins/applycolors/applycolors.cpp:954
 #, qt-format
 msgid "Unknown colormap \"%1\"."
 msgstr "Neznámá barevná mapa \"%1\"."
 
-#: qtplugins/applycolors/applycolors.cpp:909
+#: qtplugins/applycolors/applycolors.cpp:914
 msgid "Molecule does not have 3D coordinates."
 msgstr "Molekula nemá 3D souřadnice."
 
-#: qtplugins/applycolors/applycolors.cpp:980
+#: qtplugins/applycolors/applycolors.cpp:985
 #, qt-format
 msgid "Unknown or unavailable charge model \"%1\"."
 msgstr "Neznámý nebo nedostupný model náboje \"%1\"."
 
-#: qtplugins/applycolors/applycolors.cpp:989
+#: qtplugins/applycolors/applycolors.cpp:994
 msgid "No charge models available for this molecule."
 msgstr "Pro tuto molekulu nejsou dostupné žádné modely náboje."
 
@@ -2762,7 +2790,8 @@ msgctxt "control-key 7"
 msgid "Ctrl+7"
 msgstr "Ctrl+7"
 
-#: qtplugins/autoopt/autoopt.cpp:70
+#: qtplugins/autoopt/autoopt.cpp:70 qtplugins/autoopt/autoopt.cpp:300
+#: qtplugins/autoopt/autoopt.cpp:440
 msgid "Auto Optimize"
 msgstr "Automatická optimalizace"
 
@@ -2792,10 +2821,6 @@ msgstr ""
 "Když je spuštěn:\n"
 "Levé tlačítko myši:\tKliknutím a tažením přesunete atomy.\n"
 "Pravé tlačítko myši:\tKliknutím a tažením atomy otočíte."
-
-#: qtplugins/autoopt/autoopt.cpp:300
-msgid "AutoOptimization"
-msgstr "Automatická optimalizace"
 
 #: qtplugins/autoopt/autoopt.cpp:307
 msgid "Optimize"
@@ -2842,7 +2867,7 @@ msgstr "Relaxace pro dynamiku"
 #: qtplugins/autoopt/autoopt.cpp:604 qtplugins/forcefield/forcefield.cpp:77
 #: qtplugins/forcefield/forcefield.cpp:1006
 #: qtplugins/forcefield/forcefield.cpp:1105
-#: qtplugins/openbabel/openbabel.cpp:50 qtplugins/openbabel/openbabel.cpp:561
+#: qtplugins/openbabel/openbabel.cpp:50 qtplugins/openbabel/openbabel.cpp:562
 msgid "Optimize Geometry"
 msgstr "Optimalizovat geometrii"
 
@@ -2968,7 +2993,7 @@ msgid "Bond Selected Atoms"
 msgstr "Vytvořit vazby mezi vybranými atomy"
 
 #: qtplugins/bonding/bonding.cpp:69
-#: qtplugins/propertytables/propertymodel.cpp:827
+#: qtplugins/propertytables/propertymodel.cpp:1012
 msgid "Bond"
 msgstr "Vazba"
 
@@ -3100,7 +3125,7 @@ msgstr "Maximální vzdálenost:"
 #: qtplugins/closecontacts/closecontacts.cpp:253
 #: qtplugins/crystal/crystalscene.cpp:147
 #: qtplugins/noncovalent/noncovalent.cpp:403
-#: qtplugins/surfacerender/surfacerender.cpp:297
+#: qtplugins/surfacerender/surfacerender.cpp:341
 #: qtplugins/wireframe/wireframe.cpp:129
 msgid "Line width:"
 msgstr "Tloušťka čáry:"
@@ -3121,26 +3146,26 @@ msgstr "Odpudivé"
 msgid "Render close contacts between atoms."
 msgstr "Vykreslovat blízké kontakty mezi atomy."
 
-#: qtplugins/commandscripts/command.cpp:108
-#: qtplugins/commandscripts/command.cpp:127
-#: qtplugins/commandscripts/command.cpp:712
+#: qtplugins/commandscripts/command.cpp:116
+#: qtplugins/commandscripts/command.cpp:135
+#: qtplugins/commandscripts/command.cpp:814
 #: qtplugins/configurepython/configurepython.cpp:117
 #: qtplugins/constraints/constraintsextension.cpp:105
 #: qtplugins/forcefield/forcefield.cpp:269
 #: qtplugins/forcefield/forcefield.cpp:271
-#: qtplugins/openbabel/openbabel.cpp:115
+#: qtplugins/openbabel/openbabel.cpp:117
 #: qtplugins/packageinstaller/packageinstaller.cpp:35
 #: qtplugins/yaehmop/yaehmop.cpp:110
 msgid "&Extensions"
 msgstr "&Rozšíření"
 
-#: qtplugins/commandscripts/command.cpp:108
-#: qtplugins/commandscripts/command.cpp:127
-#: qtplugins/commandscripts/command.cpp:713
+#: qtplugins/commandscripts/command.cpp:116
+#: qtplugins/commandscripts/command.cpp:135
+#: qtplugins/commandscripts/command.cpp:815
 msgid "Scripts"
 msgstr "Skripty"
 
-#: qtplugins/commandscripts/command.cpp:229
+#: qtplugins/commandscripts/command.cpp:237
 #: qtplugins/cp2kinput/cp2kinput.cpp:86
 #: qtplugins/gamessinput/gamessinput.cpp:92
 #: qtplugins/lammpsinput/lammpsinput.cpp:63
@@ -3154,40 +3179,40 @@ msgstr ""
 "Chyba při čtení výstupního souboru „%1“:\n"
 "%2"
 
-#: qtplugins/commandscripts/command.cpp:286
+#: qtplugins/commandscripts/command.cpp:300
 msgid "Command In Progress"
 msgstr "Probíhá zpracování příkazu"
 
-#: qtplugins/commandscripts/command.cpp:287
+#: qtplugins/commandscripts/command.cpp:301
 msgid ""
 "A command script is already running. Please wait for it to finish before "
 "starting another."
 msgstr ""
 "Již běží příkazový skript. Před spuštěním dalšího počkejte na jeho dokončení."
 
-#: qtplugins/commandscripts/command.cpp:437
+#: qtplugins/commandscripts/command.cpp:505
 #, qt-format
 msgid "Processing %1"
 msgstr "Zpracovává se %1"
 
-#: qtplugins/commandscripts/command.cpp:438
+#: qtplugins/commandscripts/command.cpp:506
 msgid "Cancel"
 msgstr "Zrušit"
 
-#: qtplugins/commandscripts/command.cpp:531
+#: qtplugins/commandscripts/command.cpp:631
 msgid "The script could not be started."
 msgstr "Skript se nepodařilo spustit."
 
-#: qtplugins/commandscripts/command.cpp:541
-#: qtplugins/commandscripts/command.cpp:594
+#: qtplugins/commandscripts/command.cpp:642
+#: qtplugins/commandscripts/command.cpp:696
 msgid "Error Running Script"
 msgstr "Chyba při spouštění skriptu"
 
-#: qtplugins/commandscripts/command.cpp:626
+#: qtplugins/commandscripts/command.cpp:728
 msgid "Set path to Python interpreter:"
 msgstr "Nastavit cestu k interpretu Pythonu:"
 
-#: qtplugins/commandscripts/command.cpp:628
+#: qtplugins/commandscripts/command.cpp:730
 msgid ""
 "Select the python interpreter to run external scripts.\n"
 "Avogadro must be restarted for any changes to take effect."
@@ -3195,11 +3220,11 @@ msgstr ""
 "Vyberte interpret Pythonu pro spouštění externích skriptů.\n"
 "Aby se změny projevily, je nutné Avogadro restartovat."
 
-#: qtplugins/commandscripts/command.h:51
+#: qtplugins/commandscripts/command.h:55
 msgid "Command scripts"
 msgstr "Příkazové skripty"
 
-#: qtplugins/commandscripts/command.h:55
+#: qtplugins/commandscripts/command.h:59
 msgid "Run external script commands"
 msgstr "Spouštět externí skriptové příkazy"
 
@@ -3381,9 +3406,9 @@ msgid "Freeze Z Axis"
 msgstr "Zmrazit osu Z"
 
 #: qtplugins/constraints/constraintsmodel.cpp:126
-#: qtplugins/propertytables/propertymodel.cpp:813
-#: qtplugins/propertytables/propertymodel.cpp:856
-#: qtplugins/propertytables/propertymodel.cpp:873
+#: qtplugins/propertytables/propertymodel.cpp:998
+#: qtplugins/propertytables/propertymodel.cpp:1041
+#: qtplugins/propertytables/propertymodel.cpp:1058
 #: qtplugins/symmetry/operationstablemodel.cpp:57
 msgid "Type"
 msgstr "Typ"
@@ -3393,24 +3418,24 @@ msgid "Value"
 msgstr "Hodnota"
 
 #: qtplugins/constraints/constraintsmodel.cpp:132
-#: qtplugins/propertytables/propertymodel.cpp:858
-#: qtplugins/propertytables/propertymodel.cpp:875
+#: qtplugins/propertytables/propertymodel.cpp:1043
+#: qtplugins/propertytables/propertymodel.cpp:1060
 msgid "Atom 1"
 msgstr "Atom 1"
 
 #: qtplugins/constraints/constraintsmodel.cpp:135
-#: qtplugins/propertytables/propertymodel.cpp:877
+#: qtplugins/propertytables/propertymodel.cpp:1062
 msgid "Atom 2"
 msgstr "Atom 2"
 
 #: qtplugins/constraints/constraintsmodel.cpp:138
-#: qtplugins/propertytables/propertymodel.cpp:862
-#: qtplugins/propertytables/propertymodel.cpp:879
+#: qtplugins/propertytables/propertymodel.cpp:1047
+#: qtplugins/propertytables/propertymodel.cpp:1064
 msgid "Atom 3"
 msgstr "Atom 3"
 
 #: qtplugins/constraints/constraintsmodel.cpp:141
-#: qtplugins/propertytables/propertymodel.cpp:881
+#: qtplugins/propertytables/propertymodel.cpp:1066
 msgid "Atom 4"
 msgstr "Atom 4"
 
@@ -3426,11 +3451,11 @@ msgstr "Editor souřadnic"
 msgid "Text editing of atomic coordinates."
 msgstr "Textová úprava atomových souřadnic."
 
-#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:228
+#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:238
 msgid "Overwrite changes?"
 msgstr "Přepsat změny?"
 
-#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:229
+#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:239
 msgid ""
 "The text document has been modified. Would you like to discard your changes "
 "and revert to the current molecule?"
@@ -3438,86 +3463,86 @@ msgstr ""
 "Textový dokument byl změněn. Chcete změny zahodit a vrátit se k aktuální "
 "molekule?"
 
-#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:356
+#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:366
 msgid "Too few entries on line."
 msgstr "Na řádku je příliš málo položek."
 
-#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:372
+#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:382
 msgid "Invalid element name."
 msgstr "Neplatný název prvku."
 
-#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:374
+#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:384
 msgid "Element name."
 msgstr "Název prvku."
 
-#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:386
-#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:409
+#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:396
+#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:419
 msgid "Invalid element symbol."
 msgstr "Neplatná značka prvku."
 
-#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:388
-#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:411
+#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:398
+#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:421
 msgid "Element symbol."
 msgstr "Značka prvku."
 
-#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:402
+#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:412
 msgid "Invalid atom label."
 msgstr "Neplatné označení atomu."
 
-#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:420
+#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:430
 msgid "Invalid atomic index."
 msgstr "Neplatný index atomu."
 
-#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:422
+#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:432
 msgid "Atomic index."
 msgstr "Index atomu."
 
-#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:432
+#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:442
 msgid "Invalid atomic number."
 msgstr "Neplatné protonové číslo."
 
-#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:434
+#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:444
 msgid "Atomic number."
 msgstr "Protonové číslo."
 
-#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:443
-#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:454
-#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:465
-#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:476
-#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:487
-#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:498
+#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:453
+#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:464
+#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:475
+#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:486
+#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:497
+#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:508
 msgid "Invalid coordinate."
 msgstr "Neplatná souřadnice."
 
-#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:445
+#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:455
 msgid "X coordinate."
 msgstr "Souřadnice x."
 
-#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:456
+#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:466
 msgid "Y coordinate."
 msgstr "Souřadnice y."
 
-#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:467
+#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:477
 msgid "Z coordinate."
 msgstr "Souřadnice z."
 
-#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:478
+#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:488
 msgid "'a' lattice coordinate."
 msgstr "Mřížková souřadnice „a“."
 
-#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:489
+#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:499
 msgid "'b' lattice coordinate."
 msgstr "Mřížková souřadnice „b“."
 
-#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:500
+#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:510
 msgid "'c' lattice coordinate."
 msgstr "Mřížková souřadnice „c“."
 
-#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:584
+#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:595
 msgid "Error applying geometry"
 msgstr "Chyba při použití geometrie"
 
-#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:585
+#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:596
 msgid ""
 "Could not parse geometry specification. Fix the highlighted errors and try "
 "again.\n"
@@ -3529,7 +3554,7 @@ msgstr ""
 "\n"
 "(Tip: Umístěním ukazatele myši nad červený text zobrazíte popis chyby.)"
 
-#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:621
+#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:632
 msgid "Edit Atomic Coordinates"
 msgstr "Upravit atomové souřadnice"
 
@@ -3537,50 +3562,50 @@ msgstr "Upravit atomové souřadnice"
 #. i18n: ectx: property (text), item, widget (QComboBox, resolutionCombo)
 #. i18n: file: qtplugins/surfaces/surfacedialog.ui:408
 #. i18n: ectx: property (text), item, widget (QComboBox, smoothingCombo)
-#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:639
+#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:650
 #: qtplugins/label/label.cpp:275 qtplugins/label/label.cpp:298
 #: qtplugins/label/label.cpp:313:2105 rc.cpp:2130
 msgid "Custom"
 msgstr "Vlastní"
 
-#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:640
+#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:651
 msgid "XYZ format (symbols)"
 msgstr "Formát XYZ (značky)"
 
-#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:641
+#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:652
 msgid "XYZ format (names)"
 msgstr "Formát XYZ (názvy)"
 
-#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:642
+#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:653
 msgid "XYZ format (atomic numbers)"
 msgstr "Formát XYZ (protonová čísla)"
 
-#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:643
+#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:654
 msgid "Lattice coordinates (symbols)"
 msgstr "Mřížkové souřadnice (značky)"
 
-#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:644
+#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:655
 msgid "Lattice coordinates (names)"
 msgstr "Mřížkové souřadnice (názvy)"
 
-#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:645
+#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:656
 msgid "Lattice coordinates (atomic numbers)"
 msgstr "Mřížkové souřadnice (protonová čísla)"
 
-#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:647
+#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:658
 msgid "GAMESS format (symbols)"
 msgstr "Formát GAMESS (značky)"
 
-#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:648
+#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:659
 msgid "GAMESS format (names)"
 msgstr "Formát GAMESS (názvy)"
 
-#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:649
+#: qtplugins/coordinateeditor/coordinateeditordialog.cpp:660
 msgid "Turbomole format"
 msgstr "Formát Turbomole"
 
 #: qtplugins/copypaste/copyasdialog.cpp:27
-#: qtplugins/copypaste/copypaste.cpp:123
+#: qtplugins/copypaste/copypaste.cpp:131
 msgid "Copy As"
 msgstr "Kopírovat jako"
 
@@ -3598,47 +3623,47 @@ msgstr "Formát schránky"
 
 #. i18n: file: qtplugins/coordinateeditor/coordinateeditordialog.ui:108
 #. i18n: ectx: property (text), widget (QToolButton, copy)
-#: qtplugins/copypaste/copypaste.cpp:102
+#: qtplugins/copypaste/copypaste.cpp:110
 #: qtplugins/molecularproperties/molecularview.cpp:191
 #: qtplugins/propertytables/propertyview.cpp:948:296
 msgid "Copy"
 msgstr "Kopírovat"
 
-#: qtplugins/copypaste/copypaste.cpp:105
+#: qtplugins/copypaste/copypaste.cpp:113
 msgid "Atom Mapped SMILES"
 msgstr "SMILES s mapováním atomů"
 
-#: qtplugins/copypaste/copypaste.cpp:108
+#: qtplugins/copypaste/copypaste.cpp:116
 msgid "Other Format…"
 msgstr "Jiný formát…"
 
 #. i18n: file: qtplugins/coordinateeditor/coordinateeditordialog.ui:101
 #. i18n: ectx: property (text), widget (QToolButton, cut)
-#: qtplugins/copypaste/copypaste.cpp:109:293
+#: qtplugins/copypaste/copypaste.cpp:117:293
 msgid "Cut"
 msgstr "Vyjmout"
 
-#: qtplugins/copypaste/copypaste.cpp:110
+#: qtplugins/copypaste/copypaste.cpp:118
 msgid "Delete"
 msgstr "Odstranit"
 
-#: qtplugins/copypaste/copypaste.cpp:111
+#: qtplugins/copypaste/copypaste.cpp:119
 msgid "&Paste"
 msgstr "&Vložit"
 
-#: qtplugins/copypaste/copypaste.cpp:177 qtplugins/copypaste/copypaste.cpp:179
+#: qtplugins/copypaste/copypaste.cpp:186 qtplugins/copypaste/copypaste.cpp:188
 msgid "&Edit"
 msgstr "Ú&pravy"
 
-#: qtplugins/copypaste/copypaste.cpp:277
+#: qtplugins/copypaste/copypaste.cpp:286
 msgid "Error Clipping Molecule"
 msgstr "Chyba při kopírování molekuly"
 
-#: qtplugins/copypaste/copypaste.cpp:278
+#: qtplugins/copypaste/copypaste.cpp:287
 msgid "Error generating clipboard data."
 msgstr "Chyba při vytváření dat pro schránku."
 
-#: qtplugins/copypaste/copypaste.cpp:279
+#: qtplugins/copypaste/copypaste.cpp:288
 #, qt-format
 msgctxt "file format"
 msgid ""
@@ -3648,7 +3673,7 @@ msgstr ""
 "Výstupní formát: %1\n"
 "%2"
 
-#: qtplugins/copypaste/copypaste.cpp:283
+#: qtplugins/copypaste/copypaste.cpp:292
 #, qt-format
 msgid ""
 "Writer error:\n"
@@ -3657,19 +3682,19 @@ msgstr ""
 "Chyba zapisovače:\n"
 "%1"
 
-#: qtplugins/copypaste/copypaste.cpp:361 qtplugins/copypaste/copypaste.cpp:394
+#: qtplugins/copypaste/copypaste.cpp:366 qtplugins/copypaste/copypaste.cpp:399
 msgid "Error Pasting Molecule"
 msgstr "Chyba při vkládání molekuly"
 
-#: qtplugins/copypaste/copypaste.cpp:362
+#: qtplugins/copypaste/copypaste.cpp:367
 msgid "Cannot paste molecule: Clipboard empty!"
 msgstr "Molekulu nelze vložit: schránka je prázdná!"
 
-#: qtplugins/copypaste/copypaste.cpp:395
+#: qtplugins/copypaste/copypaste.cpp:400
 msgid "Error reading clipboard data."
 msgstr "Chyba při čtení dat ze schránky."
 
-#: qtplugins/copypaste/copypaste.cpp:396
+#: qtplugins/copypaste/copypaste.cpp:401
 #, qt-format
 msgctxt "file format description"
 msgid ""
@@ -3679,7 +3704,7 @@ msgstr ""
 "Rozpoznaný formát: %1\n"
 "%2"
 
-#: qtplugins/copypaste/copypaste.cpp:400
+#: qtplugins/copypaste/copypaste.cpp:405
 #, qt-format
 msgid ""
 "Reader error:\n"
@@ -3805,7 +3830,7 @@ msgid "Steepest descent"
 msgstr "Metoda největšího spádu"
 
 #: qtplugins/cp2kinput/cp2kinputdialog.cpp:539
-#: qtplugins/gamessinput/gamessinputdialog.cpp:547
+#: qtplugins/gamessinput/gamessinputdialog.cpp:554
 msgid ""
 "The input file has been modified. Would you like to overwrite your changes "
 "to reflect the new geometry or job options?"
@@ -3814,7 +3839,7 @@ msgstr ""
 "nové geometrii nebo volbám úlohy?"
 
 #: qtplugins/cp2kinput/cp2kinputdialog.cpp:547
-#: qtplugins/gamessinput/gamessinputdialog.cpp:555
+#: qtplugins/gamessinput/gamessinputdialog.cpp:562
 msgid "Overwrite modified input file?"
 msgstr "Přepsat upravený vstupní soubor?"
 
@@ -3859,42 +3884,42 @@ msgid "Reduce Cell (&Niggli)"
 msgstr "Niggliho &redukce buňky"
 
 #: qtplugins/crystal/crystal.cpp:106 qtplugins/plotpdf/plotpdf.cpp:53
-#: qtplugins/plotxrd/plotxrd.cpp:53 qtplugins/spacegroup/spacegroup.cpp:204
-#: qtplugins/spacegroup/spacegroup.cpp:206
+#: qtplugins/plotxrd/plotxrd.cpp:53 qtplugins/spacegroup/spacegroup.cpp:206
+#: qtplugins/spacegroup/spacegroup.cpp:208
 msgid "&Crystal"
 msgstr "&Krystal"
 
-#: qtplugins/crystal/crystal.cpp:152
+#: qtplugins/crystal/crystal.cpp:153
 msgid "Remove &Unit Cell"
 msgstr "Odstranit základní &buňku"
 
-#: qtplugins/crystal/crystal.cpp:159
+#: qtplugins/crystal/crystal.cpp:160
 msgid "Add &Unit Cell"
 msgstr "Přidat základní &buňku"
 
-#: qtplugins/crystal/crystal.cpp:172
+#: qtplugins/crystal/crystal.cpp:173
 msgid "Import Crystal from Clipboard"
 msgstr "Importovat krystal ze schránky"
 
-#: qtplugins/crystal/crystal.cpp:181
+#: qtplugins/crystal/crystal.cpp:182
 msgid "Wrap atoms into the unit cell."
 msgstr "Převést atomy do základní buňky."
 
-#: qtplugins/crystal/crystal.cpp:185 qtplugins/crystal/crystal.cpp:200
+#: qtplugins/crystal/crystal.cpp:186 qtplugins/crystal/crystal.cpp:201
 #: qtplugins/plotpdf/plotpdf.cpp:225 qtplugins/plotxrd/plotxrd.cpp:326
-#: qtplugins/spacegroup/spacegroup.cpp:619
+#: qtplugins/spacegroup/spacegroup.cpp:622
 msgid "The molecule has no unit cell."
 msgstr "Molekula nemá základní buňku."
 
-#: qtplugins/crystal/crystal.cpp:196
+#: qtplugins/crystal/crystal.cpp:197
 msgid "Rotate the unit cell to the standard orientation."
 msgstr "Otočit základní buňku do standardní orientace."
 
-#: qtplugins/crystal/crystal.cpp:236
+#: qtplugins/crystal/crystal.cpp:237
 msgid "Niggli Reduce Crystal"
 msgstr "Niggliho redukce krystalu"
 
-#: qtplugins/crystal/crystal.cpp:237
+#: qtplugins/crystal/crystal.cpp:238
 msgid "The unit cell is already reduced."
 msgstr "Základní buňka je již redukovaná."
 
@@ -3935,25 +3960,25 @@ msgstr ""
 "Tento rozsah by vytvořil přibližně %L1 atomů, což překračuje limit %L2 "
 "atomů. Chcete-li pokračovat, rozsah zúžte."
 
-#: qtplugins/crystal/unitcelldialog.cpp:251
-#: qtplugins/crystal/unitcelldialog.cpp:264
+#: qtplugins/crystal/unitcelldialog.cpp:259
+#: qtplugins/crystal/unitcelldialog.cpp:272
 msgid "No unit cell present."
 msgstr "Základní buňka není přítomna."
 
 #. i18n: file: qtplugins/crystal/unitcelldialog.ui:14
 #. i18n: ectx: property (windowTitle), widget (QDialog, Avogadro::QtPlugins::UnitCellDialog)
-#: qtplugins/crystal/unitcelldialog.cpp:281
-#: qtplugins/crystal/unitcelldialog.cpp:292
-#: qtplugins/crystal/unitcelldialog.cpp:303:434
+#: qtplugins/crystal/unitcelldialog.cpp:289
+#: qtplugins/crystal/unitcelldialog.cpp:300
+#: qtplugins/crystal/unitcelldialog.cpp:311:434
 msgid "Unit Cell Editor"
 msgstr "Editor základní buňky"
 
-#: qtplugins/crystal/unitcelldialog.cpp:282
-#: qtplugins/crystal/unitcelldialog.cpp:293
+#: qtplugins/crystal/unitcelldialog.cpp:290
+#: qtplugins/crystal/unitcelldialog.cpp:301
 msgid "Ignoring singular cell matrix"
 msgstr "Singulární matice buňky bude ignorována"
 
-#: qtplugins/crystal/unitcelldialog.cpp:304
+#: qtplugins/crystal/unitcelldialog.cpp:312
 msgid "Ignoring singular fractional cell matrix"
 msgstr "Singulární frakční matice buňky bude ignorována"
 
@@ -3999,8 +4024,8 @@ msgctxt "control-key 2"
 msgid "Ctrl+2"
 msgstr "Ctrl+2"
 
-#: qtplugins/editor/editor.cpp:153 qtplugins/editor/editor.cpp:284
-#: qtplugins/editor/editor.cpp:1308
+#: qtplugins/editor/editor.cpp:153 qtplugins/editor/editor.cpp:287
+#: qtplugins/editor/editor.cpp:1311
 msgid "Draw"
 msgstr "Nakreslit"
 
@@ -4017,24 +4042,24 @@ msgstr ""
 "Levé tlačítko myši:\tKliknutím a tažením vytvoříte atomy a vazbu\n"
 "Pravé tlačítko myši:\tOdstraníte atom"
 
-#: qtplugins/editor/editor.cpp:269 qtplugins/editor/editor.cpp:1254
+#: qtplugins/editor/editor.cpp:272 qtplugins/editor/editor.cpp:1257
 msgid "Draw Atom"
 msgstr "Nakreslit atom"
 
-#: qtplugins/editor/editor.cpp:293
+#: qtplugins/editor/editor.cpp:296
 msgid "Change Bond Type"
 msgstr "Změnit typ vazby"
 
-#: qtplugins/editor/editor.cpp:369 qtplugins/editor/editor.cpp:1289
+#: qtplugins/editor/editor.cpp:372 qtplugins/editor/editor.cpp:1292
 msgid "Remove Bond"
 msgstr "Odstranit vazbu"
 
-#: qtplugins/editor/editor.cpp:458 qtplugins/measuretool/measuretool.cpp:427
+#: qtplugins/editor/editor.cpp:461 qtplugins/measuretool/measuretool.cpp:427
 #: qtplugins/measuretool/measuretool.cpp:448
 msgid "Distance:"
 msgstr "Vzdálenost:"
 
-#: qtplugins/editor/editor.cpp:1091
+#: qtplugins/editor/editor.cpp:1094
 msgid ""
 "Set drawing options: element (symbol or atomic number), bondOrder, "
 "adjustHydrogens, and adjustBondLengths."
@@ -4042,7 +4067,7 @@ msgstr ""
 "Nastavit možnosti kreslení: element (značka nebo protonové číslo), "
 "bondOrder, adjustHydrogens a adjustBondLengths."
 
-#: qtplugins/editor/editor.cpp:1094
+#: qtplugins/editor/editor.cpp:1097
 msgid ""
 "Add an atom. Options: \"element\" (symbol or atomic number), \"position\" "
 "([x, y, z] in Angstroms), optional \"bondTo\" (atom index) and \"bondOrder\" "
@@ -4052,7 +4077,7 @@ msgstr ""
 "\"position\" ([x, y, z] v ångströmech), volitelné \"bondTo\" (index atomu) a "
 "\"bondOrder\" (1-3). Vrací \"index\" nového atomu."
 
-#: qtplugins/editor/editor.cpp:1099
+#: qtplugins/editor/editor.cpp:1102
 msgid ""
 "Add a bond between two unbonded atoms. Options: \"atoms\" ([i, j]) and "
 "optional \"order\" (1-3). Returns the bond \"index\"."
@@ -4060,51 +4085,51 @@ msgstr ""
 "Přidat vazbu mezi dvěma atomy, které nejsou spojeny vazbou. Možnosti: "
 "\"atoms\" ([i, j]) a volitelná \"order\" (1-3). Vrací \"index\" vazby."
 
-#: qtplugins/editor/editor.cpp:1102
+#: qtplugins/editor/editor.cpp:1105
 msgid "Remove the bond between two atoms. Options: \"atoms\" ([i, j])."
 msgstr "Odstranit vazbu mezi dvěma atomy. Možnosti: \"atoms\" ([i, j])."
 
-#: qtplugins/editor/editor.cpp:1106
+#: qtplugins/editor/editor.cpp:1109
 msgid ""
 "Remove the selected atoms and their bonds. Returns the number \"removed\"."
 msgstr "Odstranit vybrané atomy a jejich vazby. Vrací počet \"removed\"."
 
-#: qtplugins/editor/editor.cpp:1169
+#: qtplugins/editor/editor.cpp:1172
 msgid "The active layer is locked; unlock it to edit."
 msgstr "Aktivní vrstva je zamčená; pro úpravy ji odemkněte."
 
-#: qtplugins/editor/editor.cpp:1177
+#: qtplugins/editor/editor.cpp:1180
 #, qt-format
 msgid "Atom %1 is in a locked layer; unlock it to edit."
 msgstr "Atom %1 je v zamčené vrstvě; pro úpravy ji odemkněte."
 
-#: qtplugins/editor/editor.cpp:1188
+#: qtplugins/editor/editor.cpp:1191
 msgid ""
 "addAtom requires an \"element\" option (an element symbol or atomic number)."
 msgstr ""
 "addAtom vyžaduje volbu \"element\" (značku prvku nebo protonové číslo)."
 
-#: qtplugins/editor/editor.cpp:1218
+#: qtplugins/editor/editor.cpp:1221
 msgid "position must be a list of 3 numbers [x, y, z] in Angstroms."
 msgstr "position musí být seznam 3 čísel [x, y, z] v ångströmech."
 
-#: qtplugins/editor/editor.cpp:1226
+#: qtplugins/editor/editor.cpp:1229
 msgid "position must be a list of 3 finite numbers [x, y, z]."
 msgstr "position musí být seznam 3 konečných čísel [x, y, z]."
 
-#: qtplugins/editor/editor.cpp:1239
+#: qtplugins/editor/editor.cpp:1242
 msgid "bondTo must be the index of an atom in the molecule."
 msgstr "bondTo musí být index atomu v molekule."
 
-#: qtplugins/editor/editor.cpp:1286
+#: qtplugins/editor/editor.cpp:1289
 msgid "There is no bond between those atoms."
 msgstr "Mezi těmito atomy není vazba."
 
-#: qtplugins/editor/editor.cpp:1305
+#: qtplugins/editor/editor.cpp:1308
 msgid "Those atoms are already bonded."
 msgstr "Tyto atomy již jsou spojeny vazbou."
 
-#: qtplugins/editor/editor.cpp:1334
+#: qtplugins/editor/editor.cpp:1337
 #, qt-format
 msgid "Atom %1 or a bonded atom is in a locked layer; unlock it to edit."
 msgstr ""
@@ -4265,7 +4290,7 @@ msgid "Render the force field visualizations for the atoms of the molecule."
 msgstr "Vykreslovat znázornění silového pole pro atomy molekuly."
 
 #: qtplugins/forcefield/forcefield.cpp:94
-#: qtplugins/gamessinput/gamessinputdialog.cpp:269
+#: qtplugins/gamessinput/gamessinputdialog.cpp:276
 msgid "Forces"
 msgstr "Síly"
 
@@ -4449,11 +4474,12 @@ msgstr "Neznámé silové pole „%1“."
 #: qtplugins/forcefield/forcefield.cpp:1324
 #: qtplugins/forcefield/forcefield.cpp:1445
 #: qtplugins/forcefield/forcefield.cpp:1494
-#: qtplugins/playertool/playertool.cpp:480
-#: qtplugins/playertool/playertool.cpp:518
-#: qtplugins/playertool/playertool.cpp:535
-#: qtplugins/playertool/playertool.cpp:553
-#: qtplugins/playertool/playertool.cpp:571 qtplugins/surfaces/surfaces.cpp:1482
+#: qtplugins/playertool/playertool.cpp:832
+#: qtplugins/playertool/playertool.cpp:851
+#: qtplugins/playertool/playertool.cpp:889
+#: qtplugins/playertool/playertool.cpp:906
+#: qtplugins/playertool/playertool.cpp:924
+#: qtplugins/playertool/playertool.cpp:943 qtplugins/surfaces/surfaces.cpp:1482
 #: qtplugins/surfaces/surfaces.cpp:1494 qtplugins/surfaces/surfaces.cpp:1523
 #: qtplugins/surfaces/surfaces.cpp:1535 qtplugins/surfaces/surfaces.cpp:1566
 #: qtplugins/yaehmop/yaehmop.cpp:533
@@ -4575,27 +4601,27 @@ msgstr "Vstup GAMESS"
 msgid "Generate input for GAMESS."
 msgstr "Generovat vstup pro GAMESS."
 
-#: qtplugins/gamessinput/gamessinputdialog.cpp:263
+#: qtplugins/gamessinput/gamessinputdialog.cpp:270
 msgid "Single Point"
 msgstr "Jednobodový výpočet"
 
-#: qtplugins/gamessinput/gamessinputdialog.cpp:266
+#: qtplugins/gamessinput/gamessinputdialog.cpp:273
 msgid "Equilibrium Geometry"
 msgstr "Rovnovážná geometrie"
 
-#: qtplugins/gamessinput/gamessinputdialog.cpp:272
+#: qtplugins/gamessinput/gamessinputdialog.cpp:279
 msgid "Transition State"
 msgstr "Přechodový stav"
 
-#: qtplugins/gamessinput/gamessinputdialog.cpp:275
+#: qtplugins/gamessinput/gamessinputdialog.cpp:282
 msgid "Frequencies"
 msgstr "Frekvence"
 
-#: qtplugins/gamessinput/gamessinputdialog.cpp:278
+#: qtplugins/gamessinput/gamessinputdialog.cpp:285
 msgid "Make EFP"
 msgstr "Vytvořit EFP"
 
-#: qtplugins/gamessinput/gamessinputdialog.cpp:404
+#: qtplugins/gamessinput/gamessinputdialog.cpp:411
 msgid "Core Potential"
 msgstr "Jaderný potenciál"
 
@@ -4607,73 +4633,73 @@ msgstr "Jaderný potenciál"
 #. i18n: ectx: property (text), item, widget (QComboBox, propertyCombo)
 #. i18n: file: qtplugins/surfaces/surfacedialog.ui:388
 #. i18n: ectx: property (text), item, widget (QComboBox, smoothingCombo)
-#: qtplugins/gamessinput/gamessinputdialog.cpp:419
+#: qtplugins/gamessinput/gamessinputdialog.cpp:426
 #: qtplugins/label/label.cpp:265 qtplugins/label/label.cpp:295
 #: qtplugins/label/label.cpp:308:1620 rc.cpp:1703 rc.cpp:2057
 msgid "None"
 msgstr "Nic"
 
-#: qtplugins/gamessinput/gamessinputdialog.cpp:422
+#: qtplugins/gamessinput/gamessinputdialog.cpp:429
 msgid "D1"
 msgstr "D1"
 
-#: qtplugins/gamessinput/gamessinputdialog.cpp:425
+#: qtplugins/gamessinput/gamessinputdialog.cpp:432
 msgid "D2"
 msgstr "D2"
 
-#: qtplugins/gamessinput/gamessinputdialog.cpp:428
+#: qtplugins/gamessinput/gamessinputdialog.cpp:435
 msgid "D3"
 msgstr "D3"
 
-#: qtplugins/gamessinput/gamessinputdialog.cpp:431
+#: qtplugins/gamessinput/gamessinputdialog.cpp:438
 msgid "D4"
 msgstr "D4"
 
-#: qtplugins/gamessinput/gamessinputdialog.cpp:446
+#: qtplugins/gamessinput/gamessinputdialog.cpp:453
 msgid "Gas"
 msgstr "Plyn"
 
-#: qtplugins/gamessinput/gamessinputdialog.cpp:449
+#: qtplugins/gamessinput/gamessinputdialog.cpp:456
 msgid "Water"
 msgstr "Voda"
 
-#: qtplugins/gamessinput/gamessinputdialog.cpp:464
+#: qtplugins/gamessinput/gamessinputdialog.cpp:471
 msgid "Singlet"
 msgstr "Singlet"
 
-#: qtplugins/gamessinput/gamessinputdialog.cpp:467
+#: qtplugins/gamessinput/gamessinputdialog.cpp:474
 msgid "Doublet"
 msgstr "Dublet"
 
-#: qtplugins/gamessinput/gamessinputdialog.cpp:470
+#: qtplugins/gamessinput/gamessinputdialog.cpp:477
 msgid "Triplet"
 msgstr "Triplet"
 
-#: qtplugins/gamessinput/gamessinputdialog.cpp:485
+#: qtplugins/gamessinput/gamessinputdialog.cpp:492
 msgid "Dication"
 msgstr "Dikationt"
 
-#: qtplugins/gamessinput/gamessinputdialog.cpp:488
+#: qtplugins/gamessinput/gamessinputdialog.cpp:495
 msgid "Cation"
 msgstr "Kationt"
 
-#: qtplugins/gamessinput/gamessinputdialog.cpp:491
+#: qtplugins/gamessinput/gamessinputdialog.cpp:498
 msgid "Neutral"
 msgstr "Neutrální částice"
 
-#: qtplugins/gamessinput/gamessinputdialog.cpp:494
+#: qtplugins/gamessinput/gamessinputdialog.cpp:501
 msgid "Anion"
 msgstr "Aniont"
 
-#: qtplugins/gamessinput/gamessinputdialog.cpp:497
+#: qtplugins/gamessinput/gamessinputdialog.cpp:504
 msgid "Dianion"
 msgstr "Dianion"
 
-#: qtplugins/gamessinput/gamessinputdialog.cpp:893
+#: qtplugins/gamessinput/gamessinputdialog.cpp:900
 msgid "Save GAMESS input file"
 msgstr "Uložit vstupní soubor GAMESS"
 
-#: qtplugins/gamessinput/gamessinputdialog.cpp:943
+#: qtplugins/gamessinput/gamessinputdialog.cpp:950
 msgid "Submit GAMESS Calculation"
 msgstr "Odeslat výpočet GAMESS"
 
@@ -4765,7 +4791,7 @@ msgstr "Exportovat scénu jako binární soubor glTF (.glb)."
 msgid "&Adjust Hydrogens"
 msgstr "&Upravit vodíkové atomy"
 
-#: qtplugins/hydrogens/hydrogens.cpp:29 qtplugins/openbabel/openbabel.cpp:74
+#: qtplugins/hydrogens/hydrogens.cpp:29 qtplugins/openbabel/openbabel.cpp:76
 msgid "Add Hydrogens"
 msgstr "Přidat vodíkové atomy"
 
@@ -4828,7 +4854,7 @@ msgstr "Stahovat molekulu z PQR."
 
 #: qtplugins/importpqr/pqrwidget.cpp:16 qtplugins/label/label.cpp:310
 #: qtplugins/packageinstaller/packagemodel.cpp:175
-#: qtplugins/propertytables/propertymodel.cpp:834
+#: qtplugins/propertytables/propertymodel.cpp:1019
 msgid "Name"
 msgstr "Název"
 
@@ -5012,8 +5038,8 @@ msgstr "Nebyl zadán žádný monomer. Vyberte alespoň monomer A."
 msgid "Working"
 msgstr "Pracuje se"
 
-#: qtplugins/label/label.cpp:239 qtplugins/surfacerender/surfacerender.cpp:313
-#: qtplugins/surfacerender/surfacerender.cpp:319
+#: qtplugins/label/label.cpp:239 qtplugins/surfacerender/surfacerender.cpp:357
+#: qtplugins/surfacerender/surfacerender.cpp:363
 msgid "Color:"
 msgstr "Barva:"
 
@@ -5033,7 +5059,7 @@ msgstr "Index"
 msgid "Unique ID"
 msgstr "Jedinečné ID"
 
-#: qtplugins/label/label.cpp:268 qtplugins/propertytables/propertymodel.cpp:779
+#: qtplugins/label/label.cpp:268 qtplugins/propertytables/propertymodel.cpp:964
 #: qtplugins/symmetry/operationstablemodel.cpp:61
 #: qtplugins/zmatrixeditor/zmatrixmodel.cpp:119
 msgid "Element"
@@ -5064,7 +5090,8 @@ msgstr "Délka"
 msgid "Bond Label:"
 msgstr "Popisek vazby:"
 
-#: qtplugins/label/label.cpp:309 qtplugins/propertytables/propertymodel.cpp:836
+#: qtplugins/label/label.cpp:309
+#: qtplugins/propertytables/propertymodel.cpp:1021
 msgid "ID"
 msgstr "ID"
 
@@ -5114,7 +5141,7 @@ msgstr "Vstup LAMMPS"
 msgid "Generate input for LAMMPS."
 msgstr "Generovat vstup pro LAMMPS."
 
-#: qtplugins/lammpsinput/lammpsinputdialog.cpp:144
+#: qtplugins/lammpsinput/lammpsinputdialog.cpp:151
 msgid ""
 "Would you like to update the preview text, losing all changes made in the "
 "Lammps input deck preview pane?"
@@ -5125,7 +5152,7 @@ msgstr ""
 #. i18n: file: qtplugins/qtaim/qtaimsettingswidget.ui:157
 #. i18n: ectx: property (text), widget (QLabel, opacitySliderLabel)
 #: qtplugins/licorice/licorice.cpp:111
-#: qtplugins/surfacerender/surfacerender.cpp:286
+#: qtplugins/surfacerender/surfacerender.cpp:330
 #: qtplugins/vanderwaals/vanderwaals.cpp:108:1876
 msgid "Opacity:"
 msgstr "Krytí:"
@@ -5610,13 +5637,13 @@ msgstr "Zobrazovat obecné vlastnosti molekuly."
 #: qtplugins/propertytables/propertytables.cpp:86
 #: qtplugins/qtaim/qtaimextension.cpp:68 qtplugins/spectra/spectra.cpp:43
 #: qtplugins/surfaces/orbitals.cpp:117 qtplugins/surfaces/surfaces.cpp:530
-#: qtplugins/symmetry/symmetry.cpp:81 qtplugins/vibrations/vibrations.cpp:44
+#: qtplugins/symmetry/symmetry.cpp:84 qtplugins/vibrations/vibrations.cpp:47
 msgid "&Analyze"
 msgstr "&Analýza"
 
 #: qtplugins/molecularproperties/molecularproperties.cpp:60
 #: qtplugins/propertytables/propertytables.cpp:86
-#: qtplugins/symmetry/symmetry.cpp:81
+#: qtplugins/symmetry/symmetry.cpp:84
 msgid "&Properties"
 msgstr "&Vlastnosti"
 
@@ -5658,16 +5685,16 @@ msgstr "Chyba při zápisu do souboru."
 msgid "Export…"
 msgstr "Exportovat…"
 
-#: qtplugins/navigator/navigator.cpp:47
+#: qtplugins/navigator/navigator.cpp:48
 msgctxt "control-key 1"
 msgid "Ctrl+1"
 msgstr "Ctrl+1"
 
-#: qtplugins/navigator/navigator.cpp:48
+#: qtplugins/navigator/navigator.cpp:49
 msgid "Navigate"
 msgstr "Navigace"
 
-#: qtplugins/navigator/navigator.cpp:50
+#: qtplugins/navigator/navigator.cpp:51
 #, qt-format
 msgid ""
 "Navigation Tool\t(%1)\n"
@@ -5691,34 +5718,68 @@ msgstr ""
 "Alt(Option)+tažení:\tOtáčení/přibližování/posouvání z libovolného nástroje.\n"
 "Alt(Option)+levé tlačítko:\tPoužívá virtuální trackball."
 
-#: qtplugins/navigator/navigator.cpp:74
-msgid "Rotate the scene along the x, y, or z axes."
-msgstr "Otočit scénu kolem os x, y nebo z."
-
-#: qtplugins/navigator/navigator.cpp:77
-#, c-format
+#: qtplugins/navigator/navigator.cpp:79
 msgid ""
-"Zoom the scene. Positive delta moves toward the molecule, negative away. One "
-"unit of delta is roughly a 2% change in the camera's distance to the focal "
-"point."
+"Rotate the scene along the x, y, or z axes around the camera focus. At least "
+"one of 'x', 'y', or 'z' must be specified in degrees."
 msgstr ""
-"Přiblížit nebo oddálit scénu. Kladná hodnota delta znamená pohyb směrem k "
-"molekule, záporná směrem od ní. Jednotková hodnota delta odpovídá přibližně "
-"2% změně vzdálenosti kamery od bodu zaměření."
 
-#: qtplugins/navigator/navigator.cpp:80
-msgid "Translate the scene."
-msgstr "Posunout scénu."
+#: qtplugins/navigator/navigator.cpp:84
+msgid "Rotation angle around the X axis in degrees."
+msgstr ""
 
-#: qtplugins/navigator/navigator.cpp:93 qtplugins/resetview/resetview.cpp:68
+#: qtplugins/navigator/navigator.cpp:87
+msgid "Rotation angle around the Y axis in degrees."
+msgstr ""
+
+#: qtplugins/navigator/navigator.cpp:90
+msgid "Rotation angle around the Z axis in degrees."
+msgstr ""
+
+#: qtplugins/navigator/navigator.cpp:95 qtplugins/navigator/navigator.cpp:128
+#: qtplugins/navigator/navigator.cpp:158 qtplugins/resetview/resetview.cpp:72
 msgid "No camera"
 msgstr "Žádná kamera"
 
-#: qtplugins/navigator/navigator.cpp:131
+#: qtplugins/navigator/navigator.cpp:100
+msgid "At least one rotation angle ('x', 'y', or 'z') must be provided."
+msgstr ""
+
+#: qtplugins/navigator/navigator.cpp:116
+#, c-format
+msgid ""
+"Zoom the scene toward or away from the camera focus. Positive delta moves "
+"toward the molecule, negative away. One unit of delta is roughly a 2% change "
+"in distance to the focal point."
+msgstr ""
+
+#: qtplugins/navigator/navigator.cpp:123
+msgid "Zoom delta (positive moves toward the molecule, negative away)."
+msgstr ""
+
+#: qtplugins/navigator/navigator.cpp:147
+msgid ""
+"Translate the scene horizontally or vertically in screen pixels. At least "
+"one of 'x' or 'y' must be specified."
+msgstr ""
+
+#: qtplugins/navigator/navigator.cpp:152
+msgid "Horizontal translation in screen pixels."
+msgstr ""
+
+#: qtplugins/navigator/navigator.cpp:154
+msgid "Vertical translation in screen pixels."
+msgstr ""
+
+#: qtplugins/navigator/navigator.cpp:163
+msgid "At least one translation offset ('x' or 'y') must be provided."
+msgstr ""
+
+#: qtplugins/navigator/navigator.cpp:193
 msgid "Reverse Direction of Zoom on Scroll"
 msgstr "Obrátit směr přiblížení při posouvání"
 
-#: qtplugins/navigator/navigator.cpp:133
+#: qtplugins/navigator/navigator.cpp:195
 msgid ""
 "Default:\tScroll down to shrink, scroll up to zoom\n"
 "Reversed:\tScroll up to shrink, scroll down to zoom"
@@ -5779,40 +5840,40 @@ msgstr "Vykreslovat několik nekovalentních interakcí."
 msgid "Configure Force Field…"
 msgstr "Nastavit silové pole…"
 
-#: qtplugins/openbabel/openbabel.cpp:62
+#: qtplugins/openbabel/openbabel.cpp:63
 msgid "Conformer Search…"
 msgstr "Vyhledávání konformerů…"
 
-#: qtplugins/openbabel/openbabel.cpp:68
+#: qtplugins/openbabel/openbabel.cpp:70
 msgid "Perceive Bonds"
 msgstr "Určit vazby"
 
-#: qtplugins/openbabel/openbabel.cpp:80
+#: qtplugins/openbabel/openbabel.cpp:82
 msgid "Add Hydrogens for pH…"
 msgstr "Přidat vodíkové atomy pro pH…"
 
-#: qtplugins/openbabel/openbabel.cpp:86
+#: qtplugins/openbabel/openbabel.cpp:88
 msgid "Remove Hydrogens"
 msgstr "Odstranit vodíkové atomy"
 
-#: qtplugins/openbabel/openbabel.cpp:97
+#: qtplugins/openbabel/openbabel.cpp:99
 #, qt-format
 msgid "%1 not found! Disabling Open Babel plugin actions."
 msgstr "Nelze nalézt %1! Akce pluginu Open Babel budou zakázány."
 
-#: qtplugins/openbabel/openbabel.cpp:115
+#: qtplugins/openbabel/openbabel.cpp:117
 msgid "&Open Babel"
 msgstr "&Open Babel"
 
-#: qtplugins/openbabel/openbabel.cpp:122
+#: qtplugins/openbabel/openbabel.cpp:124
 msgid "The Open Babel file formats are not ready to be added."
 msgstr "Formáty souborů Open Babelu nejsou připraveny k přidání."
 
-#: qtplugins/openbabel/openbabel.cpp:208
+#: qtplugins/openbabel/openbabel.cpp:210
 msgid "Loading molecule from Open Babel…"
 msgstr "Načítání molekuly z Open Babelu…"
 
-#: qtplugins/openbabel/openbabel.cpp:214
+#: qtplugins/openbabel/openbabel.cpp:216
 msgid ""
 "An internal error occurred: OpenBabel::readMolecule called, but no obabel "
 "output is available to parse!"
@@ -5820,17 +5881,17 @@ msgstr ""
 "Došlo k interní chybě: byla volána metoda OpenBabel::readMolecule, ale není "
 "k dispozici žádný výstup obabel, který by bylo možné parsovat!"
 
-#: qtplugins/openbabel/openbabel.cpp:223
+#: qtplugins/openbabel/openbabel.cpp:225
 #, qt-format
 msgid "An error occurred while running Open Babel (%1)."
 msgstr "Při spouštění Open Babelu (%1) došlo k chybě."
 
-#: qtplugins/openbabel/openbabel.cpp:233
+#: qtplugins/openbabel/openbabel.cpp:235
 msgid "Error parsing openbabel output."
 msgstr "Chyba při parsování výstupu openbabel."
 
-#: qtplugins/openbabel/openbabel.cpp:370 qtplugins/openbabel/openbabel.cpp:398
-#: qtplugins/openbabel/openbabel.cpp:434 qtplugins/openbabel/openbabel.cpp:579
+#: qtplugins/openbabel/openbabel.cpp:372 qtplugins/openbabel/openbabel.cpp:400
+#: qtplugins/openbabel/openbabel.cpp:436 qtplugins/openbabel/openbabel.cpp:580
 #, qt-format
 msgid ""
 "An error occurred while retrieving the list of supported forcefields. (using "
@@ -5839,23 +5900,23 @@ msgstr ""
 "Při načítání seznamu podporovaných silových polí došlo k chybě (při použití "
 "„%1“)."
 
-#: qtplugins/openbabel/openbabel.cpp:425
+#: qtplugins/openbabel/openbabel.cpp:427
 msgid "Molecule invalid. Cannot optimize geometry."
 msgstr "Molekula je neplatná. Geometrii nelze optimalizovat."
 
-#: qtplugins/openbabel/openbabel.cpp:443
+#: qtplugins/openbabel/openbabel.cpp:445
 msgid "Cannot optimize geometry with Open Babel."
 msgstr "Geometrii nelze optimalizovat pomocí Open Babelu."
 
-#: qtplugins/openbabel/openbabel.cpp:468
+#: qtplugins/openbabel/openbabel.cpp:470
 msgid "Optimizing Geometry (Open Babel)"
 msgstr "Optimalizace geometrie (Open Babel)"
 
-#: qtplugins/openbabel/openbabel.cpp:469 qtplugins/openbabel/openbabel.cpp:622
+#: qtplugins/openbabel/openbabel.cpp:471 qtplugins/openbabel/openbabel.cpp:623
 msgid "Generating…"
 msgstr "Generování…"
 
-#: qtplugins/openbabel/openbabel.cpp:488 qtplugins/openbabel/openbabel.cpp:639
+#: qtplugins/openbabel/openbabel.cpp:489 qtplugins/openbabel/openbabel.cpp:640
 msgid ""
 "An internal error occurred while generating an Open Babel representation of "
 "the current molecule."
@@ -5863,14 +5924,14 @@ msgstr ""
 "Při vytváření reprezentace aktuální molekuly pro Open Babel došlo k interní "
 "chybě."
 
-#: qtplugins/openbabel/openbabel.cpp:494 qtplugins/openbabel/openbabel.cpp:645
+#: qtplugins/openbabel/openbabel.cpp:495 qtplugins/openbabel/openbabel.cpp:646
 #, qt-format
 msgctxt "arg is an executable file."
 msgid "Starting %1…"
 msgstr "Spouštění %1…"
 
-#: qtplugins/openbabel/openbabel.cpp:508 qtplugins/openbabel/openbabel.cpp:516
-#: qtplugins/openbabel/openbabel.cpp:659 qtplugins/openbabel/openbabel.cpp:667
+#: qtplugins/openbabel/openbabel.cpp:509 qtplugins/openbabel/openbabel.cpp:517
+#: qtplugins/openbabel/openbabel.cpp:660 qtplugins/openbabel/openbabel.cpp:668
 #, qt-format
 msgid ""
 "Step %1 of %2\n"
@@ -5881,17 +5942,17 @@ msgstr ""
 "Aktuální energie: %3\n"
 "dE: %4"
 
-#: qtplugins/openbabel/openbabel.cpp:530 qtplugins/openbabel/openbabel.cpp:681
+#: qtplugins/openbabel/openbabel.cpp:531 qtplugins/openbabel/openbabel.cpp:682
 msgid "Updating molecule…"
 msgstr "Aktualizace molekuly…"
 
-#: qtplugins/openbabel/openbabel.cpp:538 qtplugins/openbabel/openbabel.cpp:689
-#: qtplugins/openbabel/openbabel.cpp:788 qtplugins/openbabel/openbabel.cpp:971
+#: qtplugins/openbabel/openbabel.cpp:539 qtplugins/openbabel/openbabel.cpp:690
+#: qtplugins/openbabel/openbabel.cpp:789 qtplugins/openbabel/openbabel.cpp:972
 msgid "Error interpreting Open Babel output."
 msgstr "Chyba při interpretaci výstupu Open Babelu."
 
-#: qtplugins/openbabel/openbabel.cpp:551 qtplugins/openbabel/openbabel.cpp:702
-#: qtplugins/openbabel/openbabel.cpp:800
+#: qtplugins/openbabel/openbabel.cpp:552 qtplugins/openbabel/openbabel.cpp:703
+#: qtplugins/openbabel/openbabel.cpp:801
 #, qt-format
 msgid ""
 "Number of atoms in obabel output (%1) does not match the number of atoms in "
@@ -5900,102 +5961,102 @@ msgstr ""
 "Počet atomů ve výstupu obabel (%1) neodpovídá počtu atomů v původní molekule "
 "(%2)."
 
-#: qtplugins/openbabel/openbabel.cpp:570
+#: qtplugins/openbabel/openbabel.cpp:571
 msgid "Molecule invalid. Cannot generate conformers."
 msgstr "Molekula je neplatná. Konformery nelze vygenerovat."
 
-#: qtplugins/openbabel/openbabel.cpp:588
+#: qtplugins/openbabel/openbabel.cpp:589
 msgid "Cannot generate conformers with Open Babel."
 msgstr "Konformery nelze vygenerovat pomocí Open Babelu."
 
-#: qtplugins/openbabel/openbabel.cpp:621
+#: qtplugins/openbabel/openbabel.cpp:622
 msgid "Generating Conformers (Open Babel)"
 msgstr "Generování konformerů (Open Babel)"
 
-#: qtplugins/openbabel/openbabel.cpp:712
+#: qtplugins/openbabel/openbabel.cpp:713
 msgid "Generate Conformers"
 msgstr "Vygenerovat konformery"
 
-#: qtplugins/openbabel/openbabel.cpp:739
+#: qtplugins/openbabel/openbabel.cpp:740
 msgid "Cannot open file with Open Babel."
 msgstr "Soubor nelze otevřít pomocí Open Babelu."
 
-#: qtplugins/openbabel/openbabel.cpp:745
+#: qtplugins/openbabel/openbabel.cpp:746
 msgid "Invalid molecule: Cannot perceive bonds."
 msgstr "Neplatná molekula: vazby nelze určit."
 
-#: qtplugins/openbabel/openbabel.cpp:751
+#: qtplugins/openbabel/openbabel.cpp:752
 msgid "Perceiving Bonds (Open Babel)"
 msgstr "Určování vazeb (Open Babel)"
 
-#: qtplugins/openbabel/openbabel.cpp:752
+#: qtplugins/openbabel/openbabel.cpp:753
 msgid "Generating XYZ representation…"
 msgstr "Vytváření reprezentace XYZ…"
 
-#: qtplugins/openbabel/openbabel.cpp:759
+#: qtplugins/openbabel/openbabel.cpp:760
 msgid "Error generating XYZ string."
 msgstr "Chyba při vytváření řetězce XYZ."
 
-#: qtplugins/openbabel/openbabel.cpp:770
+#: qtplugins/openbabel/openbabel.cpp:771
 #, qt-format
 msgid "Converting XYZ to Open Babel with %1…"
 msgstr "Převod XYZ do Open Babelu pomocí %1…"
 
-#: qtplugins/openbabel/openbabel.cpp:780
+#: qtplugins/openbabel/openbabel.cpp:781
 msgid "Updating molecule from Open Babel…"
 msgstr "Aktualizace molekuly z Open Babelu…"
 
-#: qtplugins/openbabel/openbabel.cpp:833 qtplugins/openbabel/openbabel.cpp:875
+#: qtplugins/openbabel/openbabel.cpp:834 qtplugins/openbabel/openbabel.cpp:876
 msgid "Cannot add hydrogens with Open Babel."
 msgstr "Vodíkové atomy nelze přidat pomocí Open Babelu."
 
-#: qtplugins/openbabel/openbabel.cpp:838 qtplugins/openbabel/openbabel.cpp:888
+#: qtplugins/openbabel/openbabel.cpp:839 qtplugins/openbabel/openbabel.cpp:889
 msgid "Adding Hydrogens (Open Babel)"
 msgstr "Přidávání vodíkových atomů (Open Babel)"
 
-#: qtplugins/openbabel/openbabel.cpp:839
+#: qtplugins/openbabel/openbabel.cpp:840
 msgid "Generating Open Babel input…"
 msgstr "Vytváření vstupu pro Open Babel…"
 
-#: qtplugins/openbabel/openbabel.cpp:847 qtplugins/openbabel/openbabel.cpp:897
+#: qtplugins/openbabel/openbabel.cpp:848 qtplugins/openbabel/openbabel.cpp:898
 msgid "Error generating Open Babel input."
 msgstr "Chyba při vytváření vstupu pro Open Babel."
 
-#: qtplugins/openbabel/openbabel.cpp:860 qtplugins/openbabel/openbabel.cpp:910
-#: qtplugins/openbabel/openbabel.cpp:952
+#: qtplugins/openbabel/openbabel.cpp:861 qtplugins/openbabel/openbabel.cpp:911
+#: qtplugins/openbabel/openbabel.cpp:953
 #, qt-format
 msgid "Running %1…"
 msgstr "Běží %1…"
 
-#: qtplugins/openbabel/openbabel.cpp:882
+#: qtplugins/openbabel/openbabel.cpp:883
 msgid "Add hydrogens for pH"
 msgstr "Přidat vodíkové atomy pro pH"
 
-#: qtplugins/openbabel/openbabel.cpp:882
+#: qtplugins/openbabel/openbabel.cpp:883
 msgid "pH:"
 msgstr "pH:"
 
-#: qtplugins/openbabel/openbabel.cpp:889 qtplugins/openbabel/openbabel.cpp:931
+#: qtplugins/openbabel/openbabel.cpp:890 qtplugins/openbabel/openbabel.cpp:932
 msgid "Generating obabel input…"
 msgstr "Vytváření vstupu pro obabel…"
 
-#: qtplugins/openbabel/openbabel.cpp:925
+#: qtplugins/openbabel/openbabel.cpp:926
 msgid "Cannot remove hydrogens with Open Babel."
 msgstr "Vodíkové atomy nelze odstranit pomocí Open Babelu."
 
-#: qtplugins/openbabel/openbabel.cpp:930
+#: qtplugins/openbabel/openbabel.cpp:931
 msgid "Removing Hydrogens (Open Babel)"
 msgstr "Odstraňování vodíkových atomů (Open Babel)"
 
-#: qtplugins/openbabel/openbabel.cpp:939
+#: qtplugins/openbabel/openbabel.cpp:940
 msgid "Error generating Open Babel data."
 msgstr "Chyba při vytváření dat Open Babelu."
 
-#: qtplugins/openbabel/openbabel.cpp:962
+#: qtplugins/openbabel/openbabel.cpp:963
 msgid "Reading obabel output…"
 msgstr "Čtení výstupu obabel…"
 
-#: qtplugins/openbabel/openbabel.cpp:1025
+#: qtplugins/openbabel/openbabel.cpp:1026
 msgid ""
 "Already running Open Babel. Wait for the other operation to complete and try "
 "again."
@@ -6031,44 +6092,44 @@ msgstr ""
 "Chcete aktualizovat text náhledu, čímž ztratíte všechny změny provedené v "
 "podokně náhledu vstupu OpenMM?"
 
-#: qtplugins/openmminput/openmminputdialog.cpp:498
-#: qtplugins/openmminput/openmminputdialog.cpp:501
-#: qtplugins/openmminput/openmminputdialog.cpp:527
-#: qtplugins/openmminput/openmminputdialog.cpp:938
-#: qtplugins/openmminput/openmminputdialog.cpp:1057
+#: qtplugins/openmminput/openmminputdialog.cpp:500
+#: qtplugins/openmminput/openmminputdialog.cpp:503
+#: qtplugins/openmminput/openmminputdialog.cpp:529
+#: qtplugins/openmminput/openmminputdialog.cpp:940
+#: qtplugins/openmminput/openmminputdialog.cpp:1059
 msgid "inpcrd"
 msgstr "inpcrd"
 
-#: qtplugins/openmminput/openmminputdialog.cpp:498
-#: qtplugins/openmminput/openmminputdialog.cpp:503
-#: qtplugins/openmminput/openmminputdialog.cpp:531
-#: qtplugins/openmminput/openmminputdialog.cpp:947
-#: qtplugins/openmminput/openmminputdialog.cpp:1059
+#: qtplugins/openmminput/openmminputdialog.cpp:500
+#: qtplugins/openmminput/openmminputdialog.cpp:505
+#: qtplugins/openmminput/openmminputdialog.cpp:533
+#: qtplugins/openmminput/openmminputdialog.cpp:949
+#: qtplugins/openmminput/openmminputdialog.cpp:1061
 msgid "gro"
 msgstr "gro"
 
 #. i18n: file: qtplugins/openmminput/openmminputdialog.ui:93
 #. i18n: ectx: property (placeholderText), widget (QLineEdit, inputTopEdit)
-#: qtplugins/openmminput/openmminputdialog.cpp:502:1521
+#: qtplugins/openmminput/openmminputdialog.cpp:504:1521
 msgid "input.prmtop"
 msgstr "input.prmtop"
 
-#: qtplugins/openmminput/openmminputdialog.cpp:504
+#: qtplugins/openmminput/openmminputdialog.cpp:506
 msgid "input.top"
 msgstr "input.top"
 
-#: qtplugins/openmminput/openmminputdialog.cpp:507
-#: qtplugins/openmminput/openmminputdialog.cpp:931
-#: qtplugins/openmminput/openmminputdialog.cpp:1048
-#: qtplugins/openmminput/openmminputdialog.cpp:1055
+#: qtplugins/openmminput/openmminputdialog.cpp:509
+#: qtplugins/openmminput/openmminputdialog.cpp:933
+#: qtplugins/openmminput/openmminputdialog.cpp:1050
+#: qtplugins/openmminput/openmminputdialog.cpp:1057
 msgid "pdb"
 msgstr "pdb"
 
-#: qtplugins/openmminput/openmminputdialog.cpp:528
+#: qtplugins/openmminput/openmminputdialog.cpp:530
 msgid "prmtop"
 msgstr "prmtop"
 
-#: qtplugins/openmminput/openmminputdialog.cpp:532
+#: qtplugins/openmminput/openmminputdialog.cpp:534
 msgid "top"
 msgstr "top"
 
@@ -6078,8 +6139,8 @@ msgstr "top"
 #. i18n: ectx: property (text), item, widget (QComboBox, initVelCombo)
 #. i18n: file: qtplugins/openmminput/openmminputdialog.ui:895
 #. i18n: ectx: property (text), item, widget (QComboBox, minimizeCombo)
-#: qtplugins/openmminput/openmminputdialog.cpp:1066
-#: qtplugins/openmminput/openmminputdialog.cpp:1075:1638 rc.cpp:1651
+#: qtplugins/openmminput/openmminputdialog.cpp:1068
+#: qtplugins/openmminput/openmminputdialog.cpp:1077:1638 rc.cpp:1651
 msgid "True"
 msgstr "True"
 
@@ -6101,25 +6162,25 @@ msgstr "Instalátor balíčků"
 msgid "Install, update, and remove Avogadro packages."
 msgstr "Instalovat, aktualizovat a odstraňovat balíčky Avogadra."
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:186
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:197
 #, qt-format
 msgid "Error downloading plugin list: %1"
 msgstr "Chyba při stahování seznamu pluginů: %1"
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:195
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:206
 msgid "Error: empty response from server."
 msgstr "Chyba: prázdná odpověď serveru."
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:308
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:319
 #, qt-format
 msgid "Authors: %1"
 msgstr "Autoři: %1"
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:308
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:319
 msgid ", "
 msgstr ", "
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:315
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:326
 #, qt-format, qt-plural-format
 msgctxt ""
 msgid "%n download(s) in the last %1 days"
@@ -6128,29 +6189,29 @@ msgstr[0] "%n stažení za poslední období (počet dnů: %1)"
 msgstr[1] "%n stažení za poslední období (počet dnů: %1)"
 msgstr[2] "%n stažení za poslední období (počet dnů: %1)"
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:364
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:375
 #, qt-format
 msgid "Error fetching README: %1"
 msgstr "Chyba při načítání README: %1"
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:403
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:414
 msgid "Nothing Selected"
 msgstr "Není nic vybráno"
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:404
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:415
 msgid "Select a plugin to install or update."
 msgstr "Vyberte plugin k instalaci nebo aktualizaci."
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:414
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:425
 #, qt-format
 msgid "%1 (requires %2)"
 msgstr "%1 (vyžaduje %2)"
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:418
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:429
 msgid "Version Incompatibility"
 msgstr "Nekompatibilita verzí"
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:419
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:430
 #, qt-format
 msgid ""
 "The following plugins require a newer version of Avogadro:\n"
@@ -6165,11 +6226,11 @@ msgstr ""
 "\n"
 "Přesto nainstalovat?"
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:446
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:457
 msgid "No Download Available"
 msgstr "Stažení není k dispozici"
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:447
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:458
 #, qt-format, qt-plural-format
 msgctxt ""
 msgid ""
@@ -6193,73 +6254,74 @@ msgstr[2] ""
 "\n"
 "%1"
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:495
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:515
 #, qt-format
 msgid "Failed to follow redirect while downloading %1.\n"
 msgstr "Při stahování %1 se nepodařilo následovat přesměrování.\n"
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:512
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:534
 #, qt-format
 msgid "Failed to download from %1: status %2, %3\n"
 msgstr "Stažení z %1 se nezdařilo: stav %2, %3\n"
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:521
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:543
 #, qt-format
 msgid "Failed to download from %1: %2\n"
 msgstr "Stažení z %1 se nezdařilo: %2\n"
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:556
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:578
 #, qt-format
 msgid "Downloading %1 to %2\n"
 msgstr "Stahování %1 do %2\n"
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:570
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:592
 #, qt-format
 msgid "Extracting %1…\n"
 msgstr "Rozbalování %1…\n"
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:578
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:600
 #, qt-format
 msgid "Extraction complete (%1 files)\n"
 msgstr "Rozbalení dokončeno (počet souborů: %1)\n"
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:613
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:623
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:642
 #, qt-format
 msgid "Error: could not move extracted package %1 to %2\n"
 msgstr "Chyba: rozbalený balíček %1 se nepodařilo přesunout do %2\n"
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:626
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:655
 #, qt-format
 msgid "Extraction error: %1"
 msgstr "Chyba při rozbalování: %1"
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:628
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:657
 msgid "Extraction yielded no files.\n"
 msgstr "Při rozbalování nebyly získány žádné soubory.\n"
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:638
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:667
 #, qt-format
 msgid "Installation complete for %1.\n"
 msgstr "Instalace %1 byla dokončena.\n"
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:646
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:675
 #, qt-format
 msgid "Installation failed for %1: %2\n"
 msgstr "Instalace %1 se nezdařila: %2\n"
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:687
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:716
 msgid "Nothing to Remove"
 msgstr "Není co odstranit"
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:688
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:717
 msgid "Select an installed plugin to remove it."
 msgstr "Vyberte nainstalovaný plugin k odstranění."
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:694
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:723
 msgid "Remove Plugins"
 msgstr "Odstranit pluginy"
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:695
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:724
 #, qt-plural-format
 msgctxt ""
 msgid "Remove %n selected plugin(s)?"
@@ -6268,19 +6330,19 @@ msgstr[0] "Odstranit %n vybraný plugin?"
 msgstr[1] "Odstranit %n vybrané pluginy?"
 msgstr[2] "Odstranit %n vybraných pluginů?"
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:699
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:728
 msgid "Keep Files"
 msgstr "Ponechat soubory"
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:701
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:730
 msgid "Delete Files"
 msgstr "Smazat soubory"
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:736
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:765
 msgid "Files Not Deleted"
 msgstr "Soubory nebyly odstraněny"
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:737
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:766
 #, qt-format
 msgid ""
 "The plugin was unregistered, but its files were kept because they are not "
@@ -6291,20 +6353,20 @@ msgstr ""
 "nenacházejí v adresáři pluginů: \n"
 "%1"
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:753
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:782
 msgid "Select Plugin Directory"
 msgstr "Vyberte adresář pluginu"
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:759
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:772
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:788
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:801
 msgid "Invalid Directory"
 msgstr "Neplatný adresář"
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:760
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:789
 msgid "The selected directory does not contain a pyproject.toml file."
 msgstr "Vybraný adresář neobsahuje soubor pyproject.toml."
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:773
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:802
 #, qt-format
 msgid ""
 "This directory cannot be installed as a plugin. Choose a plugin directory "
@@ -6313,27 +6375,27 @@ msgstr ""
 "Tento adresář nelze nainstalovat jako plugin. Vyberte adresář pluginu mimo "
 "složku pluginů (%1)."
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:786
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:815
 #, qt-format
 msgid "Plugin already installed as symlink: %1\n"
 msgstr "Plugin je již nainstalován jako symbolický odkaz: %1\n"
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:801
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:830
 #, qt-format
 msgid "Created symlink: %1 → %2\n"
 msgstr "Vytvořen symbolický odkaz: %1 → %2\n"
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:804
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:833
 msgid "Symlink creation failed; copying files instead…\n"
 msgstr ""
 "Vytvoření symbolického odkazu se nezdařilo; místo toho se kopírují soubory…\n"
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:807
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:836
 #, qt-format
 msgid "Failed to copy package to %1."
 msgstr "Balíček se nepodařilo zkopírovat do %1."
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:812
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:841
 #, qt-format
 msgid "Installing plugin from %1…\n"
 msgstr "Instalace pluginu z %1…\n"
@@ -6408,7 +6470,7 @@ msgstr "Generátory vstupů"
 msgid "Commands"
 msgstr "Příkazy"
 
-#: qtplugins/packageinstaller/zipextractor.cpp:60
+#: qtplugins/packageinstaller/zipextractor.cpp:76
 #, qt-format
 msgctxt "%1 is the error message from libarchive"
 msgid ""
@@ -6418,7 +6480,7 @@ msgstr ""
 "CHYBA: soubor ZIP se nepodařilo otevřít k vypsání obsahu.\n"
 "(%1)"
 
-#: qtplugins/packageinstaller/zipextractor.cpp:117
+#: qtplugins/packageinstaller/zipextractor.cpp:145
 #, qt-format
 msgctxt "%1 is the error message from libarchive"
 msgid ""
@@ -6428,117 +6490,136 @@ msgstr ""
 "CHYBA: soubor ZIP se nepodařilo otevřít k rozbalení souborů.\n"
 "(%1)"
 
-#: qtplugins/packageinstaller/zipextractor.cpp:134
-#: qtplugins/packageinstaller/zipextractor.cpp:151
 #: qtplugins/packageinstaller/zipextractor.cpp:162
+#: qtplugins/packageinstaller/zipextractor.cpp:175
+#: qtplugins/packageinstaller/zipextractor.cpp:193
+#: qtplugins/packageinstaller/zipextractor.cpp:209
+#: qtplugins/packageinstaller/zipextractor.cpp:220
 #, qt-format
 msgctxt "%1 is the message from libarchive"
 msgid "Warning: (%1)"
 msgstr "Varování: (%1)"
 
-#: qtplugins/playertool/playertool.cpp:70
+#: qtplugins/playertool/playertool.cpp:73
 msgctxt "control-key 9"
 msgid "Ctrl+9"
 msgstr "Ctrl+9"
 
-#: qtplugins/playertool/playertool.cpp:71
+#: qtplugins/playertool/playertool.cpp:74
 msgid "Player"
 msgstr "Přehrávač"
 
-#: qtplugins/playertool/playertool.cpp:72
+#: qtplugins/playertool/playertool.cpp:75
 #, qt-format
 msgid "Animation Tool\t(%1)"
 msgstr "Nástroj pro animaci\t(%1)"
 
+#: qtplugins/playertool/playertool.cpp:102
+msgid "Source:"
+msgstr ""
+
 #. i18n: file: qtplugins/surfaces/surfacedialog.ui:450
 #. i18n: ectx: property (text), widget (QLabel, frameLabel)
-#: qtplugins/playertool/playertool.cpp:104:2133
+#: qtplugins/playertool/playertool.cpp:120:2133
 msgid "Frame:"
 msgstr "Snímek:"
 
-#: qtplugins/playertool/playertool.cpp:134
+#: qtplugins/playertool/playertool.cpp:150
 msgctxt "start or first frame index"
 msgid "Start:"
 msgstr "Začátek:"
 
-#: qtplugins/playertool/playertool.cpp:145
+#: qtplugins/playertool/playertool.cpp:161
 msgctxt "end or last frame index"
 msgid "End:"
 msgstr "Konec:"
 
-#: qtplugins/playertool/playertool.cpp:159
+#: qtplugins/playertool/playertool.cpp:175
 msgid "Dynamic bonding?"
 msgstr "Dynamické vazby?"
 
-#: qtplugins/playertool/playertool.cpp:167
+#: qtplugins/playertool/playertool.cpp:183
 msgid "Frame rate:"
 msgstr "Snímková frekvence:"
 
-#: qtplugins/playertool/playertool.cpp:173
+#: qtplugins/playertool/playertool.cpp:189
 msgctxt "frames per second"
 msgid " FPS"
 msgstr " FPS"
 
-#: qtplugins/playertool/playertool.cpp:181
-#: qtplugins/playertool/playertool.cpp:363
+#: qtplugins/playertool/playertool.cpp:197
+#: qtplugins/playertool/playertool.cpp:702
 msgid "Play"
 msgstr "Přehrát"
 
-#: qtplugins/playertool/playertool.cpp:186
+#: qtplugins/playertool/playertool.cpp:202
 msgid "Record…"
 msgstr "Zaznamenat…"
 
-#: qtplugins/playertool/playertool.cpp:325
+#: qtplugins/playertool/playertool.cpp:212
+msgid "Keep This Frame"
+msgstr ""
+
+#: qtplugins/playertool/playertool.cpp:214
+msgid "Add the displayed geometry as a new coordinate set"
+msgstr ""
+
+#: qtplugins/playertool/playertool.cpp:663
 msgid "Pause"
 msgstr "Pozastavit"
 
-#: qtplugins/playertool/playertool.cpp:440
-#: qtplugins/playertool/playertool.cpp:540
+#: qtplugins/playertool/playertool.cpp:783
+#: qtplugins/playertool/playertool.cpp:911
 msgid "Movie (*.mp4)"
 msgstr "Video (*.mp4)"
 
-#: qtplugins/playertool/playertool.cpp:442
+#: qtplugins/playertool/playertool.cpp:785
 msgid "Export Bitmap Graphics"
 msgstr "Exportovat rastrovou grafiku"
 
-#: qtplugins/playertool/playertool.cpp:443
+#: qtplugins/playertool/playertool.cpp:786
 msgid "Movie (*.mp4);;Movie (*.avi);;GIF (*.gif)"
 msgstr "Video (*.mp4);;Video (*.avi);;GIF (*.gif)"
 
-#: qtplugins/playertool/playertool.cpp:455 qtplugins/surfaces/surfaces.cpp:1429
+#: qtplugins/playertool/playertool.cpp:798 qtplugins/surfaces/surfaces.cpp:1429
 msgid "Movie Size"
 msgstr "Velikost videa"
 
-#: qtplugins/playertool/playertool.cpp:481
+#: qtplugins/playertool/playertool.cpp:833
+#: qtplugins/playertool/playertool.cpp:852
 #, qt-format
 msgid "Cannot render frame %1: %2"
 msgstr "Nelze vykreslit snímek %1: %2"
 
-#: qtplugins/playertool/playertool.cpp:487 qtplugins/surfaces/surfaces.cpp:1445
+#: qtplugins/playertool/playertool.cpp:835
+msgid "the frame is no longer available"
+msgstr ""
+
+#: qtplugins/playertool/playertool.cpp:858 qtplugins/surfaces/surfaces.cpp:1445
 msgid "GIF (*.gif)"
 msgstr "GIF (*.gif)"
 
-#: qtplugins/playertool/playertool.cpp:493
+#: qtplugins/playertool/playertool.cpp:864
 msgid "GIF FPS support warning"
 msgstr "Upozornění na omezení FPS u formátu GIF"
 
-#: qtplugins/playertool/playertool.cpp:494
+#: qtplugins/playertool/playertool.cpp:865
 msgid "The GIF file format does not support frame rates over 100 FPS."
 msgstr "Formát GIF nepodporuje snímkovou frekvenci vyšší než 100 FPS."
 
-#: qtplugins/playertool/playertool.cpp:513
+#: qtplugins/playertool/playertool.cpp:884
 msgid "Movie (*.avi)"
 msgstr "Video (*.avi)"
 
-#: qtplugins/playertool/playertool.cpp:519
+#: qtplugins/playertool/playertool.cpp:890
 msgid "Cannot create the video file."
 msgstr "Soubor videa nelze vytvořit."
 
-#: qtplugins/playertool/playertool.cpp:536 qtplugins/surfaces/surfaces.cpp:1524
+#: qtplugins/playertool/playertool.cpp:907 qtplugins/surfaces/surfaces.cpp:1524
 msgid "Error: cannot add frame to video."
 msgstr "Chyba: snímek nelze přidat do videa."
 
-#: qtplugins/playertool/playertool.cpp:572 qtplugins/surfaces/surfaces.cpp:1567
+#: qtplugins/playertool/playertool.cpp:944 qtplugins/surfaces/surfaces.cpp:1567
 msgid ""
 "Cannot run ffmpeg or avconv to encode the movie. The frames were saved as "
 "PNG files."
@@ -6546,60 +6627,83 @@ msgstr ""
 "Nelze spustit ffmpeg ani avconv pro zakódování videa. Snímky byly uloženy "
 "jako soubory PNG."
 
-#: qtplugins/playertool/playertool.cpp:668
+#: qtplugins/playertool/playertool.cpp:1046
 msgid ""
-"Advance one coordinate set, looping to the first frame after the last. "
-"Returns {\"frame\": …, \"count\": …}."
+"Advance one frame of the current animation source, looping to the first "
+"frame after the last. Returns {\"frame\": …, \"count\": …, \"source\": …}."
 msgstr ""
-"Přejít na následující sadu souřadnic; po posledním snímku přejít na první. "
-"Vrací {\"frame\": …, \"count\": …}."
 
-#: qtplugins/playertool/playertool.cpp:672
+#: qtplugins/playertool/playertool.cpp:1051
 msgid ""
-"Step back one coordinate set, looping to the last frame before the first. "
-"Returns {\"frame\": …, \"count\": …}."
+"Step back one frame of the current animation source, looping to the last "
+"frame before the first. Returns {\"frame\": …, \"count\": …, \"source\": …}."
 msgstr ""
-"Přejít na předchozí sadu souřadnic; před prvním snímkem přejít na poslední. "
-"Vrací {\"frame\": …, \"count\": …}."
 
-#: qtplugins/playertool/playertool.cpp:676
+#: qtplugins/playertool/playertool.cpp:1056
 msgid ""
-"Jump to a coordinate set, given as a zero-based index: {\"index\": n}. "
-"Returns {\"frame\": …, \"count\": …}."
+"Jump to a frame of the current animation source, given as a zero-based "
+"index: {\"index\": n}. Returns {\"frame\": …, \"count\": …, \"source\": …}."
 msgstr ""
-"Přejít na sadu souřadnic zadanou indexem počítaným od nuly: {\"index\": n}. "
-"Vrací {\"frame\": …, \"count\": …}."
 
-#: qtplugins/playertool/playertool.cpp:680
+#: qtplugins/playertool/playertool.cpp:1061
 msgid ""
-"Report the current frame and the number of coordinate sets, without changing "
-"anything. Returns {\"frame\": …, \"count\": …}."
+"Report the current frame and the number of frames in the current animation "
+"source, without changing anything. Returns {\"frame\": …, \"count\": …, "
+"\"source\": …}."
 msgstr ""
-"Vrátit aktuální snímek a počet sad souřadnic, aniž by se cokoli změnilo. "
-"Vrací {\"frame\": …, \"count\": …}."
 
-#: qtplugins/playertool/playertool.cpp:696
+#: qtplugins/playertool/playertool.cpp:1066
+msgid ""
+"List what the animation tool can play: the trajectory and any published "
+"frames such as a vibration. Returns {\"sources\": [{\"id\": …, \"label\": …, "
+"\"frames\": …}, …], \"current\": id}."
+msgstr ""
+
+#: qtplugins/playertool/playertool.cpp:1071
+msgid ""
+"Choose what the animation tool plays, by id: {\"source\": id}. Returns "
+"{\"frame\": …, \"count\": …, \"source\": …}."
+msgstr ""
+
+#: qtplugins/playertool/playertool.cpp:1090
 msgid "There is no molecule."
 msgstr "Není k dispozici žádná molekula."
 
-#: qtplugins/playertool/playertool.cpp:700
+#: qtplugins/playertool/playertool.cpp:1123
+msgid "source is required."
+msgstr ""
+
+#: qtplugins/playertool/playertool.cpp:1127
+#, qt-format
+msgid "There is no animation source \"%1\"."
+msgstr ""
+
+#: qtplugins/playertool/playertool.cpp:1136
+msgid "The animation source has no frames."
+msgstr ""
+
+#: qtplugins/playertool/playertool.cpp:1137
 msgid "The molecule has no coordinate sets."
 msgstr "Molekula nemá žádné sady souřadnic."
 
-#: qtplugins/playertool/playertool.cpp:710
+#: qtplugins/playertool/playertool.cpp:1141
+msgid "The frame cannot be shown."
+msgstr ""
+
+#: qtplugins/playertool/playertool.cpp:1154
 msgid "index is required."
 msgstr "Je vyžadován index."
 
-#: qtplugins/playertool/playertool.cpp:719
+#: qtplugins/playertool/playertool.cpp:1163
 #, qt-format
 msgid "index must be a whole number from 0 to %1."
 msgstr "index musí být celé číslo od 0 do %1."
 
-#: qtplugins/playertool/playertool.h:35
+#: qtplugins/playertool/playertool.h:40
 msgid "Player tool"
 msgstr "Nástroj pro přehrávání"
 
-#: qtplugins/playertool/playertool.h:36
+#: qtplugins/playertool/playertool.h:41
 msgid "Play back trajectories"
 msgstr "Přehrávat trajektorie"
 
@@ -6777,130 +6881,130 @@ msgstr "POV-Ray"
 msgid "Render the scene using POV-Ray."
 msgstr "Vykreslovat scénu pomocí POV-Ray."
 
-#: qtplugins/propertytables/propertymodel.cpp:407
+#: qtplugins/propertytables/propertymodel.cpp:576
 msgid "Click to change color"
 msgstr "Kliknutím změníte barvu"
 
-#: qtplugins/propertytables/propertymodel.cpp:781
+#: qtplugins/propertytables/propertymodel.cpp:966
 msgid "Valence"
 msgstr "Valence"
 
-#: qtplugins/propertytables/propertymodel.cpp:783
+#: qtplugins/propertytables/propertymodel.cpp:968
 msgid "Formal Charge"
 msgstr "Formální náboj"
 
-#: qtplugins/propertytables/propertymodel.cpp:786
+#: qtplugins/propertytables/propertymodel.cpp:971
 #, qt-format
 msgctxt "e.g. MMFF94 Partial Charge or Gasteiger Partial Charge"
 msgid "%1 Partial Charge"
 msgstr "Parciální náboj %1"
 
-#: qtplugins/propertytables/propertymodel.cpp:793
+#: qtplugins/propertytables/propertymodel.cpp:978
 msgid "X (Å)"
 msgstr "X (Å)"
 
-#: qtplugins/propertytables/propertymodel.cpp:795
+#: qtplugins/propertytables/propertymodel.cpp:980
 msgid "Y (Å)"
 msgstr "Y (Å)"
 
-#: qtplugins/propertytables/propertymodel.cpp:797
+#: qtplugins/propertytables/propertymodel.cpp:982
 msgid "Z (Å)"
 msgstr "Z (Å)"
 
-#: qtplugins/propertytables/propertymodel.cpp:799
-#: qtplugins/propertytables/propertymodel.cpp:821
-#: qtplugins/propertytables/propertymodel.cpp:844
+#: qtplugins/propertytables/propertymodel.cpp:984
+#: qtplugins/propertytables/propertymodel.cpp:1006
+#: qtplugins/propertytables/propertymodel.cpp:1029
 msgid "Label"
 msgstr "Popisek"
 
-#: qtplugins/propertytables/propertymodel.cpp:801
+#: qtplugins/propertytables/propertymodel.cpp:986
 msgid "Isotope"
 msgstr "Izotop"
 
-#: qtplugins/propertytables/propertymodel.cpp:803
-#: qtplugins/propertytables/propertymodel.cpp:846
+#: qtplugins/propertytables/propertymodel.cpp:988
+#: qtplugins/propertytables/propertymodel.cpp:1031
 msgid "Color"
 msgstr "Barva"
 
-#: qtplugins/propertytables/propertymodel.cpp:806
+#: qtplugins/propertytables/propertymodel.cpp:991
 msgid "Atom"
 msgstr "Atom"
 
-#: qtplugins/propertytables/propertymodel.cpp:815
+#: qtplugins/propertytables/propertymodel.cpp:1000
 msgid "Start Atom"
 msgstr "Počáteční atom"
 
-#: qtplugins/propertytables/propertymodel.cpp:817
+#: qtplugins/propertytables/propertymodel.cpp:1002
 msgid "End Atom"
 msgstr "Koncový atom"
 
-#: qtplugins/propertytables/propertymodel.cpp:819
+#: qtplugins/propertytables/propertymodel.cpp:1004
 msgid "Bond Order"
 msgstr "Řád vazby"
 
-#: qtplugins/propertytables/propertymodel.cpp:823
+#: qtplugins/propertytables/propertymodel.cpp:1008
 msgctxt "in Angstrom"
 msgid "Length (Å)"
 msgstr "Délka (Å)"
 
-#: qtplugins/propertytables/propertymodel.cpp:838
+#: qtplugins/propertytables/propertymodel.cpp:1023
 msgid "Chain"
 msgstr "Řetězec"
 
-#: qtplugins/propertytables/propertymodel.cpp:840
+#: qtplugins/propertytables/propertymodel.cpp:1025
 msgid "Secondary Structure"
 msgstr "Sekundární struktura"
 
-#: qtplugins/propertytables/propertymodel.cpp:842
+#: qtplugins/propertytables/propertymodel.cpp:1027
 msgid "Heterogen"
 msgstr "Heterogen"
 
-#: qtplugins/propertytables/propertymodel.cpp:860
+#: qtplugins/propertytables/propertymodel.cpp:1045
 msgid "Vertex"
 msgstr "Vrchol"
 
-#: qtplugins/propertytables/propertymodel.cpp:864
-#: qtplugins/propertytables/propertymodel.cpp:883
+#: qtplugins/propertytables/propertymodel.cpp:1049
+#: qtplugins/propertytables/propertymodel.cpp:1068
 #: qtplugins/zmatrixeditor/zmatrixmodel.cpp:129
 msgid "Angle (°)"
 msgstr "Úhel (°)"
 
-#: qtplugins/propertytables/propertymodel.cpp:1361
+#: qtplugins/propertytables/propertymodel.cpp:1557
 msgctxt "pi helix"
 msgid "π Helix"
 msgstr "π-šroubovice"
 
-#: qtplugins/propertytables/propertymodel.cpp:1363
+#: qtplugins/propertytables/propertymodel.cpp:1559
 msgctxt "protein bend secondary structure"
 msgid "Bend"
 msgstr "Ohyb"
 
-#: qtplugins/propertytables/propertymodel.cpp:1365
+#: qtplugins/propertytables/propertymodel.cpp:1561
 msgctxt "alpha helix"
 msgid "α Helix"
 msgstr "α-šroubovice"
 
-#: qtplugins/propertytables/propertymodel.cpp:1367
+#: qtplugins/propertytables/propertymodel.cpp:1563
 msgctxt "beta sheet"
 msgid "β Sheet"
 msgstr "β-skládaný list"
 
-#: qtplugins/propertytables/propertymodel.cpp:1369
+#: qtplugins/propertytables/propertymodel.cpp:1565
 msgctxt "3-10 helix"
 msgid "3-10 helix"
 msgstr "Helix 3₁₀"
 
-#: qtplugins/propertytables/propertymodel.cpp:1371
+#: qtplugins/propertytables/propertymodel.cpp:1567
 msgctxt "beta bridge"
 msgid "β Bridge"
 msgstr "β-můstek"
 
-#: qtplugins/propertytables/propertymodel.cpp:1373
+#: qtplugins/propertytables/propertymodel.cpp:1569
 msgctxt "protein turn secondary structure"
 msgid "Turn"
 msgstr "Otočka"
 
-#: qtplugins/propertytables/propertymodel.cpp:1375
+#: qtplugins/propertytables/propertymodel.cpp:1571
 msgctxt "protein coil secondary structure"
 msgid "Coil"
 msgstr "Klubko"
@@ -7146,17 +7250,28 @@ msgstr "Kvantověchemický vstup"
 msgid "Generate input for quantum codes."
 msgstr "Generovat vstupy pro kvantověchemické programy."
 
-#: qtplugins/resetview/resetview.cpp:39
+#: qtplugins/resetview/resetview.cpp:40
 msgid "Center"
 msgstr "Vycentrovat"
 
-#: qtplugins/resetview/resetview.cpp:40
+#: qtplugins/resetview/resetview.cpp:41
 msgid "Align View to Axes"
 msgstr "Zarovnat pohled podle os"
 
-#: qtplugins/resetview/resetview.cpp:53
-msgid "Align view to axes."
-msgstr "Zarovnat pohled podle os."
+#: qtplugins/resetview/resetview.cpp:59
+msgid ""
+"Align the camera view to the Cartesian axes. Optional \"axis\" chooses the "
+"view axis (\"x\", \"y\", or \"z\", default \"z\")."
+msgstr ""
+
+#: qtplugins/resetview/resetview.cpp:65
+msgid "Target Cartesian axis to align the view to (\"x\", \"y\", or \"z\")."
+msgstr ""
+
+#: qtplugins/resetview/resetview.cpp:77
+#, qt-format
+msgid "Invalid axis: %1"
+msgstr ""
 
 #: qtplugins/resetview/resetview.h:25
 msgid "Reset view"
@@ -7190,7 +7305,7 @@ msgstr "Vybrat vše"
 msgid "Select None"
 msgstr "Zrušit výběr"
 
-#: qtplugins/select/select.cpp:57 qtplugins/select/select.cpp:565
+#: qtplugins/select/select.cpp:57 qtplugins/select/select.cpp:566
 msgid "Invert Selection"
 msgstr "Invertovat výběr"
 
@@ -7198,91 +7313,91 @@ msgstr "Invertovat výběr"
 msgid "Select by Element…"
 msgstr "Vybrat podle prvku…"
 
-#: qtplugins/select/select.cpp:67
+#: qtplugins/select/select.cpp:68
 msgid "Select by Atom Index…"
 msgstr "Vybrat podle indexu atomu…"
 
-#: qtplugins/select/select.cpp:72
+#: qtplugins/select/select.cpp:73
 msgid "Select by Residue…"
 msgstr "Vybrat podle rezidua…"
 
-#: qtplugins/select/select.cpp:77
+#: qtplugins/select/select.cpp:78
 msgid "Select Backbone Atoms…"
 msgstr "Vybrat atomy páteře…"
 
-#: qtplugins/select/select.cpp:82
+#: qtplugins/select/select.cpp:83
 msgid "Select Sidechain Atoms…"
 msgstr "Vybrat atomy postranních řetězců…"
 
-#: qtplugins/select/select.cpp:87 qtplugins/select/select.cpp:226
+#: qtplugins/select/select.cpp:88 qtplugins/select/select.cpp:227
 msgid "Select Water"
 msgstr "Vybrat vodu"
 
-#: qtplugins/select/select.cpp:97 qtplugins/select/select.cpp:387
+#: qtplugins/select/select.cpp:98 qtplugins/select/select.cpp:388
 msgid "Enlarge Selection"
 msgstr "Rozšířit výběr"
 
-#: qtplugins/select/select.cpp:102 qtplugins/select/select.cpp:426
+#: qtplugins/select/select.cpp:103 qtplugins/select/select.cpp:427
 msgid "Shrink Selection"
 msgstr "Zmenšit výběr"
 
-#: qtplugins/select/select.cpp:112
+#: qtplugins/select/select.cpp:113
 msgid "Create New Layer from Selection"
 msgstr "Vytvořit z výběru novou vrstvu"
 
-#: qtplugins/select/select.cpp:126
+#: qtplugins/select/select.cpp:127
 msgid "Change selections"
 msgstr "Měnit výběry"
 
-#: qtplugins/select/select.cpp:136
+#: qtplugins/select/select.cpp:137
 msgid "&Select"
 msgstr "&Výběr"
 
-#: qtplugins/select/select.cpp:189
+#: qtplugins/select/select.cpp:190
 msgid "Select Element"
 msgstr "Vybrat prvek"
 
-#: qtplugins/select/select.cpp:277
+#: qtplugins/select/select.cpp:278
 msgid "Select Backbone"
 msgstr "Vybrat páteř"
 
-#: qtplugins/select/select.cpp:317
+#: qtplugins/select/select.cpp:318
 msgid "Select Sidechain"
 msgstr "Vybrat postranní řetězec"
 
-#: qtplugins/select/select.cpp:450
+#: qtplugins/select/select.cpp:451
 msgid "Select Atoms by Index"
 msgstr "Vybrat atomy podle indexu"
 
-#: qtplugins/select/select.cpp:451
+#: qtplugins/select/select.cpp:452
 msgid "Atoms to Select:"
 msgstr "Atomy k výběru:"
 
-#: qtplugins/select/select.cpp:456
+#: qtplugins/select/select.cpp:457
 msgid "Select Atom"
 msgstr "Vybrat atom"
 
-#: qtplugins/select/select.cpp:495
+#: qtplugins/select/select.cpp:496
 msgid "Select Atoms by Residue"
 msgstr "Vybrat atomy podle rezidua"
 
-#: qtplugins/select/select.cpp:496
+#: qtplugins/select/select.cpp:497
 msgid "Residues to Select:"
 msgstr "Rezidua k výběru:"
 
-#: qtplugins/select/select.cpp:501
+#: qtplugins/select/select.cpp:502
 msgid "Select Residue"
 msgstr "Vybrat reziduum"
 
-#: qtplugins/select/select.cpp:633
+#: qtplugins/select/select.cpp:634
 msgid "Select all atoms."
 msgstr "Vybrat všechny atomy."
 
-#: qtplugins/select/select.cpp:634
+#: qtplugins/select/select.cpp:635
 msgid "Deselect all atoms"
 msgstr "Zrušit výběr všech atomů"
 
-#: qtplugins/select/select.cpp:636
+#: qtplugins/select/select.cpp:637
 msgid ""
 "Select all atoms which are not currently selected, and deselect all "
 "currently selected atoms."
@@ -7290,27 +7405,27 @@ msgstr ""
 "Vybrat všechny atomy, které aktuálně nejsou vybrány, a zrušit výběr všech "
 "aktuálně vybraných atomů."
 
-#: qtplugins/select/select.cpp:642
+#: qtplugins/select/select.cpp:643
 msgid "Select all atoms of a certain element type."
 msgstr "Vybrat všechny atomy určitého prvku."
 
-#: qtplugins/select/select.cpp:644
+#: qtplugins/select/select.cpp:645
 msgid "An element symbol or atomic number."
 msgstr "Značka prvku nebo protonové číslo."
 
-#: qtplugins/select/select.cpp:653
+#: qtplugins/select/select.cpp:654
 msgid "Select all atoms that belong to amino acid backbones"
 msgstr "Vybrat všechny atomy, které patří k páteřím aminokyselin"
 
-#: qtplugins/select/select.cpp:656
+#: qtplugins/select/select.cpp:657
 msgid "Select all atoms that belong to amino acid sidechains"
 msgstr "Vybrat všechny atomy, které patří k postranním řetězcům aminokyselin"
 
-#: qtplugins/select/select.cpp:658
+#: qtplugins/select/select.cpp:659
 msgid "Select all water molecules"
 msgstr "Vybrat všechny molekuly vody"
 
-#: qtplugins/select/select.cpp:662
+#: qtplugins/select/select.cpp:663
 msgid ""
 "Select all atoms within 2 atoms of a selected atom. In other words, select "
 "all atoms next to a selected atom, and additionally all atoms that are next "
@@ -7320,15 +7435,15 @@ msgstr ""
 "kroky. Jinými slovy vybrat všechny atomy sousedící s vybraným atomem a navíc "
 "všechny atomy sousedící s těmito atomy."
 
-#: qtplugins/select/select.cpp:668
+#: qtplugins/select/select.cpp:669
 msgid "Shrink selection. Note: One shrink is equivalent to two enlarges!"
 msgstr "Zmenšit výběr. Poznámka: Jedno zmenšení odpovídá dvěma rozšířením!"
 
-#: qtplugins/select/select.cpp:671
+#: qtplugins/select/select.cpp:672
 msgid "Separate the selected atoms into a new layer."
 msgstr "Oddělit vybrané atomy do nové vrstvy."
 
-#: qtplugins/select/select.cpp:677
+#: qtplugins/select/select.cpp:678
 msgid ""
 "Select atoms by index. Options: \"atoms\" (list of zero-based atom indices; "
 "\"indices\" is a deprecated alias) and optional \"mode\": \"replace\" "
@@ -7338,11 +7453,11 @@ msgstr ""
 "číslovaných od nuly; \"indices\" je zastaralý alias) a volitelná \"mode\": "
 "\"replace\" (výchozí), \"add\" nebo \"remove\"."
 
-#: qtplugins/select/select.cpp:683
+#: qtplugins/select/select.cpp:684
 msgid "Zero-based indices of the atoms to select."
 msgstr "Indexy vybíraných atomů číslované od nuly."
 
-#: qtplugins/select/select.cpp:688
+#: qtplugins/select/select.cpp:689
 msgid "How to combine the atoms with the current selection."
 msgstr "Jak zkombinovat atomy s aktuálním výběrem."
 
@@ -7381,7 +7496,7 @@ msgstr ""
 "Pomocí Ctrl přepnete výběr a pomocí Shift přidáte položky do výběru.\n"
 "Dvojité kliknutí:\tVyberete celý fragment."
 
-#: qtplugins/selectiontool/selectiontool.cpp:257
+#: qtplugins/selectiontool/selectiontool.cpp:260
 msgid "Paint Atoms"
 msgstr "Obarvit atomy"
 
@@ -7394,20 +7509,20 @@ msgstr "Nástroj pro výběr"
 msgid "New Layer"
 msgstr "Nová vrstva"
 
-#: qtplugins/spacegroup/spacegroup.cpp:84
+#: qtplugins/spacegroup/spacegroup.cpp:83
 msgid "Give either hallNumber or spaceGroup, not both."
 msgstr "Zadejte buď hallNumber, nebo spaceGroup, ne obojí."
 
-#: qtplugins/spacegroup/spacegroup.cpp:99
+#: qtplugins/spacegroup/spacegroup.cpp:98
 #, qt-format
 msgid "hallNumber must be an integer from 1 to %1."
 msgstr "hallNumber musí být celé číslo od 1 do %1."
 
-#: qtplugins/spacegroup/spacegroup.cpp:108
+#: qtplugins/spacegroup/spacegroup.cpp:107
 msgid "spaceGroup must be a space group symbol (a string)."
 msgstr "spaceGroup musí být symbol prostorové grupy (řetězec)."
 
-#: qtplugins/spacegroup/spacegroup.cpp:115
+#: qtplugins/spacegroup/spacegroup.cpp:114
 #, qt-format
 msgid ""
 "spaceGroup \"%1\" does not name a single space group setting; use hallNumber "
@@ -7416,19 +7531,19 @@ msgstr ""
 "spaceGroup \"%1\" neurčuje jediné postavení prostorové grupy; použijte "
 "hallNumber (1 až %2) nebo symbol obsahující postavení, např. \"F d -3 m :2\"."
 
-#: qtplugins/spacegroup/spacegroup.cpp:140
+#: qtplugins/spacegroup/spacegroup.cpp:139
 msgid "Perceive Space Group…"
 msgstr "Určit prostorovou grupu…"
 
 #. i18n: file: qtplugins/symmetry/symmetrywidget.ui:102
 #. i18n: ectx: property (text), widget (QPushButton, symmetrizeMoleculeButton)
-#: qtplugins/spacegroup/spacegroup.cpp:158 qtplugins/symmetry/symmetry.cpp:426
+#: qtplugins/spacegroup/spacegroup.cpp:157 qtplugins/symmetry/symmetry.cpp:431
 msgid "Symmetrize"
 msgstr "Symetrizovat"
 
 #: qtplugins/spacegroup/spacegroup.cpp:163
-#: qtplugins/spacegroup/spacegroup.cpp:713
-#: qtplugins/spacegroup/spacegroup.cpp:741
+#: qtplugins/spacegroup/spacegroup.cpp:716
+#: qtplugins/spacegroup/spacegroup.cpp:744
 msgid "Reduce to Asymmetric Unit"
 msgstr "Redukovat na asymetrickou jednotku"
 
@@ -7436,33 +7551,33 @@ msgstr "Redukovat na asymetrickou jednotku"
 msgid "Set Tolerance…"
 msgstr "Nastavit toleranci…"
 
-#: qtplugins/spacegroup/spacegroup.cpp:175
+#: qtplugins/spacegroup/spacegroup.cpp:176
 msgid "Fill Unit Cell…"
 msgstr "Vyplnit základní buňku…"
 
-#: qtplugins/spacegroup/spacegroup.cpp:181
+#: qtplugins/spacegroup/spacegroup.cpp:183
 msgctxt "fill the translationally unique repeat unit"
 msgid "Fill Translation Cell…"
 msgstr "Vyplnit translační buňku…"
 
-#: qtplugins/spacegroup/spacegroup.cpp:206
+#: qtplugins/spacegroup/spacegroup.cpp:208
 msgid "Space Group"
 msgstr "Prostorová grupa"
 
-#: qtplugins/spacegroup/spacegroup.cpp:213
+#: qtplugins/spacegroup/spacegroup.cpp:215
 msgid "Fill symmetric atoms based on the crystal space group."
 msgstr "Doplnit atomy podle symetrie prostorové grupy krystalu."
 
-#: qtplugins/spacegroup/spacegroup.cpp:215
+#: qtplugins/spacegroup/spacegroup.cpp:217
 msgid "Fill all atoms based on the crystal space group."
 msgstr "Doplnit všechny atomy podle prostorové grupy krystalu."
 
-#: qtplugins/spacegroup/spacegroup.cpp:482
-#: qtplugins/spacegroup/spacegroup.cpp:510
+#: qtplugins/spacegroup/spacegroup.cpp:485
+#: qtplugins/spacegroup/spacegroup.cpp:513
 msgid "Perceive Space Group"
 msgstr "Určení prostorové grupy"
 
-#: qtplugins/spacegroup/spacegroup.cpp:483
+#: qtplugins/spacegroup/spacegroup.cpp:486
 #, qt-format
 msgid ""
 "The space group is already set to: %1.\n"
@@ -7471,7 +7586,7 @@ msgstr ""
 "Aktuálně nastavená prostorová grupa: %1.\n"
 "Chcete ji přepsat?"
 
-#: qtplugins/spacegroup/spacegroup.cpp:499
+#: qtplugins/spacegroup/spacegroup.cpp:502
 #, qt-format
 msgid ""
 "Space group perception succeeded:\n"
@@ -7486,11 +7601,11 @@ msgstr ""
 "Hallův symbol: %3\n"
 "Mezinárodní symbol: %4"
 
-#: qtplugins/spacegroup/spacegroup.cpp:516
+#: qtplugins/spacegroup/spacegroup.cpp:519
 msgid "Failure"
 msgstr "Neúspěch"
 
-#: qtplugins/spacegroup/spacegroup.cpp:517
+#: qtplugins/spacegroup/spacegroup.cpp:520
 msgid ""
 "Space group perception failed.\n"
 "Would you like to try again with a different tolerance?"
@@ -7498,13 +7613,13 @@ msgstr ""
 "Prostorovou grupu se nepodařilo určit.\n"
 "Chcete to zkusit znovu s jinou tolerancí?"
 
-#: qtplugins/spacegroup/spacegroup.cpp:532
+#: qtplugins/spacegroup/spacegroup.cpp:535
 msgid "Primitive Reduction"
 msgstr "Redukce na primitivní buňku"
 
-#: qtplugins/spacegroup/spacegroup.cpp:533
-#: qtplugins/spacegroup/spacegroup.cpp:561
-#: qtplugins/spacegroup/spacegroup.cpp:589
+#: qtplugins/spacegroup/spacegroup.cpp:536
+#: qtplugins/spacegroup/spacegroup.cpp:564
+#: qtplugins/spacegroup/spacegroup.cpp:592
 #, qt-format
 msgid ""
 "The tolerance is currently set to: %1.\n"
@@ -7513,7 +7628,7 @@ msgstr ""
 "Aktuálně nastavená tolerance: %1.\n"
 "Pokračovat s touto tolerancí?"
 
-#: qtplugins/spacegroup/spacegroup.cpp:549
+#: qtplugins/spacegroup/spacegroup.cpp:552
 msgid ""
 "Primitive reduction failed.\n"
 "Please check your crystal and try again with a different tolerance."
@@ -7521,7 +7636,7 @@ msgstr ""
 "Redukce na primitivní buňku se nezdařila.\n"
 "Zkontrolujte krystal a zkuste to znovu s jinou tolerancí."
 
-#: qtplugins/spacegroup/spacegroup.cpp:577
+#: qtplugins/spacegroup/spacegroup.cpp:580
 msgid ""
 "Conventionalize cell failed.\n"
 "Please check your crystal and try again with a different tolerance."
@@ -7529,7 +7644,7 @@ msgstr ""
 "Převod na konvenční buňku se nezdařil.\n"
 "Zkontrolujte krystal a zkuste to znovu s jinou tolerancí."
 
-#: qtplugins/spacegroup/spacegroup.cpp:603
+#: qtplugins/spacegroup/spacegroup.cpp:606
 msgid ""
 "Symmetrization failed.\n"
 "Please check your crystal and try again with a different tolerance."
@@ -7537,11 +7652,11 @@ msgstr ""
 "Symetrizace se nezdařila.\n"
 "Zkontrolujte krystal a zkuste to znovu s jinou tolerancí."
 
-#: qtplugins/spacegroup/spacegroup.cpp:641
+#: qtplugins/spacegroup/spacegroup.cpp:644
 msgid "The symmetry operations of the file could not be applied."
 msgstr "Symetrické operace ze souboru se nepodařilo použít."
 
-#: qtplugins/spacegroup/spacegroup.cpp:657
+#: qtplugins/spacegroup/spacegroup.cpp:660
 #, qt-format
 msgid ""
 "The space group of the molecule is not known: give the hallNumber (1 to %1) "
@@ -7550,12 +7665,12 @@ msgstr ""
 "Prostorová grupa molekuly není známa: zadejte parametr hallNumber (1 až %1) "
 "nebo spaceGroup."
 
-#: qtplugins/spacegroup/spacegroup.cpp:707
+#: qtplugins/spacegroup/spacegroup.cpp:710
 msgid "Reduce to the asymmetric unit with the symmetry operations of the file?"
 msgstr ""
 "Redukovat na asymetrickou jednotku pomocí symetrických operací ze souboru?"
 
-#: qtplugins/spacegroup/spacegroup.cpp:709
+#: qtplugins/spacegroup/spacegroup.cpp:712
 #, qt-format
 msgid ""
 "Reduce to the asymmetric unit with the symmetry operations of the file (%1)?"
@@ -7563,7 +7678,7 @@ msgstr ""
 "Redukovat na asymetrickou jednotku pomocí symetrických operací ze souboru "
 "(%1)?"
 
-#: qtplugins/spacegroup/spacegroup.cpp:730
+#: qtplugins/spacegroup/spacegroup.cpp:733
 #, qt-format
 msgid ""
 "With a tolerance of %1  Å, the space group information was perceived to be "
@@ -7581,59 +7696,59 @@ msgstr ""
 "\n"
 "Pokračovat s touto prostorovou grupou?"
 
-#: qtplugins/spacegroup/spacegroup.cpp:761 qtplugins/yaehmop/yaehmop.cpp:207
+#: qtplugins/spacegroup/spacegroup.cpp:764 qtplugins/yaehmop/yaehmop.cpp:207
 #: qtplugins/yaehmop/yaehmop.cpp:297 qtplugins/yaehmop/yaehmop.cpp:309
 #: qtplugins/yaehmop/yaehmop.cpp:322 qtplugins/yaehmop/yaehmop.cpp:432
 msgid "Avogadro2"
 msgstr "Avogadro2"
 
-#: qtplugins/spacegroup/spacegroup.cpp:762
+#: qtplugins/spacegroup/spacegroup.cpp:765
 msgid "Select tolerance in Å:"
 msgstr "Zvolte toleranci v Å:"
 
-#: qtplugins/spacegroup/spacegroup.cpp:779
+#: qtplugins/spacegroup/spacegroup.cpp:782
 msgid "Triclinic"
 msgstr "Triklinická"
 
-#: qtplugins/spacegroup/spacegroup.cpp:781
-#: qtplugins/spacegroup/spacegroup.cpp:935
+#: qtplugins/spacegroup/spacegroup.cpp:784
+#: qtplugins/spacegroup/spacegroup.cpp:938
 msgid "Monoclinic"
 msgstr "Monoklinická"
 
-#: qtplugins/spacegroup/spacegroup.cpp:783
-#: qtplugins/spacegroup/spacegroup.cpp:932
+#: qtplugins/spacegroup/spacegroup.cpp:786
+#: qtplugins/spacegroup/spacegroup.cpp:935
 msgid "Orthorhombic"
 msgstr "Rombická"
 
-#: qtplugins/spacegroup/spacegroup.cpp:785
-#: qtplugins/spacegroup/spacegroup.cpp:928
+#: qtplugins/spacegroup/spacegroup.cpp:788
+#: qtplugins/spacegroup/spacegroup.cpp:931
 msgid "Tetragonal"
 msgstr "Tetragonální"
 
-#: qtplugins/spacegroup/spacegroup.cpp:787
+#: qtplugins/spacegroup/spacegroup.cpp:790
 msgid "Trigonal"
 msgstr "Trigonální"
 
-#: qtplugins/spacegroup/spacegroup.cpp:789
-#: qtplugins/spacegroup/spacegroup.cpp:930
+#: qtplugins/spacegroup/spacegroup.cpp:792
+#: qtplugins/spacegroup/spacegroup.cpp:933
 msgid "Rhombohedral"
 msgstr "Romboedrická"
 
-#: qtplugins/spacegroup/spacegroup.cpp:791
-#: qtplugins/spacegroup/spacegroup.cpp:926
+#: qtplugins/spacegroup/spacegroup.cpp:794
+#: qtplugins/spacegroup/spacegroup.cpp:929
 msgid "Hexagonal"
 msgstr "Hexagonální"
 
-#: qtplugins/spacegroup/spacegroup.cpp:793
-#: qtplugins/spacegroup/spacegroup.cpp:924
+#: qtplugins/spacegroup/spacegroup.cpp:796
+#: qtplugins/spacegroup/spacegroup.cpp:927
 msgid "Cubic"
 msgstr "Kubická"
 
-#: qtplugins/spacegroup/spacegroup.cpp:829
+#: qtplugins/spacegroup/spacegroup.cpp:832
 msgid "Primitive Cell Detected"
 msgstr "Detekována primitivní buňka"
 
-#: qtplugins/spacegroup/spacegroup.cpp:830
+#: qtplugins/spacegroup/spacegroup.cpp:833
 #, qt-format
 msgid ""
 "The current unit cell appears to be a primitive cell (non-90° angles), but "
@@ -7650,27 +7765,27 @@ msgstr ""
 "\n"
 "Chcete ji nejprve převést na konvenční buňku?"
 
-#: qtplugins/spacegroup/spacegroup.cpp:844
+#: qtplugins/spacegroup/spacegroup.cpp:847
 msgid "Failed to conventionalize the cell."
 msgstr "Převod na konvenční buňku se nezdařil."
 
-#: qtplugins/spacegroup/spacegroup.cpp:859
+#: qtplugins/spacegroup/spacegroup.cpp:862
 msgid "International"
 msgstr "Mezinárodní"
 
-#: qtplugins/spacegroup/spacegroup.cpp:859
+#: qtplugins/spacegroup/spacegroup.cpp:862
 msgid "Hall"
 msgstr "Hall"
 
-#: qtplugins/spacegroup/spacegroup.cpp:859
+#: qtplugins/spacegroup/spacegroup.cpp:862
 msgid "Hermann-Mauguin"
 msgstr "Hermann–Mauguin"
 
-#: qtplugins/spacegroup/spacegroup.cpp:860
+#: qtplugins/spacegroup/spacegroup.cpp:863
 msgid "Crystal System"
 msgstr "Krystalová soustava"
 
-#: qtplugins/spacegroup/spacegroup.cpp:892
+#: qtplugins/spacegroup/spacegroup.cpp:895
 msgid "Select Space Group"
 msgstr "Výběr prostorové grupy"
 
@@ -7704,165 +7819,175 @@ msgstr "Spektra"
 msgid "Display spectra plots."
 msgstr "Zobrazovat grafy spekter."
 
-#: qtplugins/spectra/spectradialog.cpp:593
+#: qtplugins/spectra/spectradialog.cpp:598
 msgid "Infrared"
 msgstr "Infračervené"
 
-#: qtplugins/spectra/spectradialog.cpp:597
+#: qtplugins/spectra/spectradialog.cpp:602
 msgid "Raman"
 msgstr "Raman"
 
-#: qtplugins/spectra/spectradialog.cpp:600
+#: qtplugins/spectra/spectradialog.cpp:605
 msgctxt "vibrational circular dichroism"
 msgid "Vibrational CD"
 msgstr "Vibrační CD"
 
-#: qtplugins/spectra/spectradialog.cpp:604
+#: qtplugins/spectra/spectradialog.cpp:609
 msgctxt "magnetic circular dichroism"
 msgid "Magnetic CD"
 msgstr "Magnetický CD"
 
-#: qtplugins/spectra/spectradialog.cpp:608
+#: qtplugins/spectra/spectradialog.cpp:613
 msgid "NMR"
 msgstr "NMR"
 
-#: qtplugins/spectra/spectradialog.cpp:611
+#: qtplugins/spectra/spectradialog.cpp:616
 msgid "Electronic"
 msgstr "Elektronová"
 
-#: qtplugins/spectra/spectradialog.cpp:615
+#: qtplugins/spectra/spectradialog.cpp:620
 msgid "Circular Dichroism"
 msgstr "Cirkulární dichroismus"
 
-#: qtplugins/spectra/spectradialog.cpp:619
-#: qtplugins/spectra/spectradialog.cpp:875
+#: qtplugins/spectra/spectradialog.cpp:624
+#: qtplugins/spectra/spectradialog.cpp:880
 msgid "Density of States"
 msgstr "Hustota stavů"
 
-#: qtplugins/spectra/spectradialog.cpp:663
+#: qtplugins/spectra/spectradialog.cpp:668
 msgid "Select Background Color"
 msgstr "Vybrat barvu pozadí"
 
-#: qtplugins/spectra/spectradialog.cpp:688
+#: qtplugins/spectra/spectradialog.cpp:693
 msgid "Select Foreground Color"
 msgstr "Vybrat barvu popředí"
 
-#: qtplugins/spectra/spectradialog.cpp:702
+#: qtplugins/spectra/spectradialog.cpp:707
 msgid "Select Calculated Spectra Color"
 msgstr "Vybrat barvu vypočtených spekter"
 
-#: qtplugins/spectra/spectradialog.cpp:715
+#: qtplugins/spectra/spectradialog.cpp:720
 msgid "Select Raw Spectra Color"
 msgstr "Vybrat barvu nezpracovaných spekter"
 
-#: qtplugins/spectra/spectradialog.cpp:729
+#: qtplugins/spectra/spectradialog.cpp:734
 msgid "Select Imported Spectra Color"
 msgstr "Vybrat barvu importovaných spekter"
 
-#: qtplugins/spectra/spectradialog.cpp:775
+#: qtplugins/spectra/spectradialog.cpp:780
 msgid "Wavelength (nm)"
 msgstr "Vlnová délka (nm)"
 
-#: qtplugins/spectra/spectradialog.cpp:776
+#: qtplugins/spectra/spectradialog.cpp:781
 msgid "Frequency (Hz)"
 msgstr "Frekvence (Hz)"
 
-#: qtplugins/spectra/spectradialog.cpp:782
+#: qtplugins/spectra/spectradialog.cpp:787
 msgid "Vibrational Spectra"
 msgstr "Vibrační spektra"
 
-#: qtplugins/spectra/spectradialog.cpp:783
-#: qtplugins/spectra/spectradialog.cpp:797
-#: qtplugins/spectra/spectradialog.cpp:810
-#: qtplugins/spectra/spectradialog.cpp:823
+#: qtplugins/spectra/spectradialog.cpp:788
+#: qtplugins/spectra/spectradialog.cpp:802
+#: qtplugins/spectra/spectradialog.cpp:815
+#: qtplugins/spectra/spectradialog.cpp:828
 msgid "Wavenumbers (cm⁻¹)"
 msgstr "Vlnočty (cm⁻¹)"
 
-#: qtplugins/spectra/spectradialog.cpp:784
+#: qtplugins/spectra/spectradialog.cpp:789
 msgid "Transmission"
 msgstr "Transmitance"
 
-#: qtplugins/spectra/spectradialog.cpp:796
+#: qtplugins/spectra/spectradialog.cpp:801
 msgid "Raman Spectra"
 msgstr "Ramanova spektra"
 
-#: qtplugins/spectra/spectradialog.cpp:798
-#: qtplugins/spectra/spectradialog.cpp:811
-#: qtplugins/spectra/spectradialog.cpp:824
-#: qtplugins/spectra/spectradialog.cpp:837
-#: qtplugins/spectra/spectradialog.cpp:851
-#: qtplugins/spectra/spectradialog.cpp:864
+#: qtplugins/spectra/spectradialog.cpp:803
+#: qtplugins/spectra/spectradialog.cpp:816
+#: qtplugins/spectra/spectradialog.cpp:829
+#: qtplugins/spectra/spectradialog.cpp:842
+#: qtplugins/spectra/spectradialog.cpp:856
+#: qtplugins/spectra/spectradialog.cpp:869
 msgid "Intensity"
 msgstr "Intenzita"
 
-#: qtplugins/spectra/spectradialog.cpp:809
+#: qtplugins/spectra/spectradialog.cpp:814
 msgid "Vibrational Circular Dichroism"
 msgstr "Vibrační cirkulární dichroismus"
 
-#: qtplugins/spectra/spectradialog.cpp:822
+#: qtplugins/spectra/spectradialog.cpp:827
 msgid "Magnetic Circular Dichroism"
 msgstr "Magnetický cirkulární dichroismus"
 
-#: qtplugins/spectra/spectradialog.cpp:835
+#: qtplugins/spectra/spectradialog.cpp:840
 msgid "NMR Spectra"
 msgstr "Spektra NMR"
 
-#: qtplugins/spectra/spectradialog.cpp:836
+#: qtplugins/spectra/spectradialog.cpp:841
 msgid "Chemical Shift (ppm)"
 msgstr "Chemický posun (ppm)"
 
-#: qtplugins/spectra/spectradialog.cpp:849
+#: qtplugins/spectra/spectradialog.cpp:854
 msgid "Electronic Spectra"
 msgstr "Elektronová spektra"
 
-#: qtplugins/spectra/spectradialog.cpp:850
-#: qtplugins/spectra/spectradialog.cpp:863
-#: qtplugins/spectra/spectradialog.cpp:876
+#: qtplugins/spectra/spectradialog.cpp:855
+#: qtplugins/spectra/spectradialog.cpp:868
+#: qtplugins/spectra/spectradialog.cpp:881
 #: qtplugins/surfaces/orbitaltablemodel.cpp:135
 msgid "Energy (eV)"
 msgstr "Energie (eV)"
 
-#: qtplugins/spectra/spectradialog.cpp:862
+#: qtplugins/spectra/spectradialog.cpp:867
 msgid "Circular Dichroism Spectra"
 msgstr "Spektra cirkulárního dichroismu"
 
 #. i18n: file: qtplugins/openmminput/openmminputdialog.ui:1028
 #. i18n: ectx: property (text), widget (QCheckBox, densityCheck)
-#: qtplugins/spectra/spectradialog.cpp:877:1779
+#: qtplugins/spectra/spectradialog.cpp:882:1779
 msgid "Density"
 msgstr "Hustota"
 
-#: qtplugins/spectra/spectradialog.cpp:999
+#: qtplugins/spectra/spectradialog.cpp:1004
 msgid "Smoothed"
 msgstr "Vyhlazené"
 
-#: qtplugins/spectra/spectradialog.cpp:1009
+#: qtplugins/spectra/spectradialog.cpp:1014
 msgid "Raw"
 msgstr "Nezpracované"
 
-#: qtplugins/spectra/spectradialog.cpp:1021
+#: qtplugins/spectra/spectradialog.cpp:1026
 msgid "Imported"
 msgstr "Importované"
 
-#: qtplugins/spectra/spectradialog.cpp:1057
+#: qtplugins/spectra/spectradialog.cpp:1062
 msgid "Import Data"
 msgstr "Importovat data"
 
-#: qtplugins/spectra/spectradialog.cpp:1057
+#: qtplugins/spectra/spectradialog.cpp:1062
 msgid "CSV Files (*.csv);;TSV Files (*.tsv)"
 msgstr "Soubory CSV (*.csv);;Soubory TSV (*.tsv)"
 
-#: qtplugins/surfacerender/surfacerender.cpp:272
+#: qtplugins/surfacerender/surfacerender.cpp:241
+#: qtplugins/surfacerender/surfacerender.cpp:326
+msgid "Intensity of the volume rendering"
+msgstr ""
+
+#: qtplugins/surfacerender/surfacerender.cpp:242
+#: qtplugins/surfacerender/surfacerender.cpp:327
+msgid "Transparency of the surface"
+msgstr ""
+
+#: qtplugins/surfacerender/surfacerender.cpp:313
 msgid "Surface"
 msgstr "Povrch"
 
 #. i18n: file: qtplugins/openmminput/openmminputdialog.ui:1018
 #. i18n: ectx: property (text), widget (QCheckBox, volumeCheck)
-#: qtplugins/surfacerender/surfacerender.cpp:274:1776
+#: qtplugins/surfacerender/surfacerender.cpp:315:1776
 msgid "Volume"
 msgstr "Objem"
 
-#: qtplugins/surfacerender/surfacerender.cpp:277
+#: qtplugins/surfacerender/surfacerender.cpp:318
 msgid "Style:"
 msgstr "Styl:"
 
@@ -7925,39 +8050,39 @@ msgstr "Přístupný rozpouštědlu"
 msgid "Solvent Excluded"
 msgstr "Vyloučený rozpouštědlem"
 
-#: qtplugins/surfaces/surfacedialog.cpp:190
+#: qtplugins/surfaces/surfacedialog.cpp:193
 msgid "Molecular Orbital"
 msgstr "Molekulový orbital"
 
-#: qtplugins/surfaces/surfacedialog.cpp:193
+#: qtplugins/surfaces/surfacedialog.cpp:196
 msgid "Electron Density"
 msgstr "Elektronová hustota"
 
-#: qtplugins/surfaces/surfacedialog.cpp:200
+#: qtplugins/surfaces/surfacedialog.cpp:203
 msgid "Spin Density"
 msgstr "Spinová hustota"
 
-#: qtplugins/surfaces/surfacedialog.cpp:212
+#: qtplugins/surfaces/surfacedialog.cpp:215
 #, qt-format
 msgctxt "Molecular orbital"
 msgid "MO %L1"
 msgstr "MO %L1"
 
-#: qtplugins/surfaces/surfacedialog.cpp:214
+#: qtplugins/surfaces/surfacedialog.cpp:217
 msgctxt "Highest occupied molecular orbital"
 msgid "(HOMO)"
 msgstr "(HOMO)"
 
-#: qtplugins/surfaces/surfacedialog.cpp:216
+#: qtplugins/surfaces/surfacedialog.cpp:219
 msgctxt "Lowest unoccupied molecular orbital"
 msgid "(LUMO)"
 msgstr "(LUMO)"
 
-#: qtplugins/surfaces/surfacedialog.cpp:231
+#: qtplugins/surfaces/surfacedialog.cpp:234
 msgid "From File"
 msgstr "Ze souboru"
 
-#: qtplugins/surfaces/surfacedialog.cpp:257
+#: qtplugins/surfaces/surfacedialog.cpp:260
 #, qt-format
 msgid " of %0"
 msgstr " z %0"
@@ -8159,55 +8284,53 @@ msgstr "Vykreslovat scénu do souboru SVG."
 msgid "Class"
 msgstr "Třída"
 
-#: qtplugins/symmetry/symmetry.cpp:40
+#: qtplugins/symmetry/symmetry.cpp:41
 msgid "Symmetry…"
 msgstr "Symetrie…"
 
-#: qtplugins/symmetry/symmetry.cpp:216
+#: qtplugins/symmetry/symmetry.cpp:221
 msgid "There is no molecule to analyze."
 msgstr "Není k dispozici žádná molekula k analýze."
 
-#: qtplugins/symmetry/symmetry.cpp:223 qtplugins/symmetry/symmetry.cpp:391
+#: qtplugins/symmetry/symmetry.cpp:228 qtplugins/symmetry/symmetry.cpp:396
 msgid "The molecule has no 3D coordinates."
 msgstr "Molekula nemá 3D souřadnice."
 
-#: qtplugins/symmetry/symmetry.cpp:228
+#: qtplugins/symmetry/symmetry.cpp:233
 msgid "The molecule has no atoms."
 msgstr "Molekula nemá žádné atomy."
 
-#: qtplugins/symmetry/symmetry.cpp:386
+#: qtplugins/symmetry/symmetry.cpp:391
 msgid "There is no molecule to symmetrize."
 msgstr "Není k dispozici žádná molekula k symetrizaci."
 
-#: qtplugins/symmetry/symmetry.cpp:394
+#: qtplugins/symmetry/symmetry.cpp:399
 msgid "A single atom is already symmetric."
 msgstr "Jediný atom je již symetrický."
 
-#: qtplugins/symmetry/symmetry.cpp:415
+#: qtplugins/symmetry/symmetry.cpp:420
 #, qt-format
 msgid "libmsym returned %1 atoms for a molecule of %2."
 msgstr "libmsym: počet vrácených atomů %1, počet atomů molekuly %2."
 
-#: qtplugins/symmetry/symmetry.cpp:438
+#: qtplugins/symmetry/symmetry.cpp:444
 msgid "Detect the point group of the molecule."
 msgstr "Zjistit bodovou grupu molekuly."
 
-#: qtplugins/symmetry/symmetry.cpp:440
-msgid "Snap the molecule onto its detected point group."
-msgstr "Přizpůsobit molekulu její zjištěné bodové grupě."
-
-#: qtplugins/symmetry/symmetry.cpp:457
-#, qt-format
-msgid "Unknown tolerance \"%1\": expected tight, normal, loose or veryloose."
+#: qtplugins/symmetry/symmetry.cpp:447 qtplugins/symmetry/symmetry.cpp:472
+msgid "Symmetry detection tolerance."
 msgstr ""
-"Neznámá tolerance „%1“: očekává se tight, normal, loose nebo veryloose."
 
-#: qtplugins/symmetry/symmetry.cpp:479
+#: qtplugins/symmetry/symmetry.cpp:461
 #, qt-format
 msgid "Detected %1"
 msgstr "Zjištěno %1"
 
-#: qtplugins/symmetry/symmetry.cpp:490
+#: qtplugins/symmetry/symmetry.cpp:468
+msgid "Snap the molecule onto its detected point group."
+msgstr "Přizpůsobit molekulu její zjištěné bodové grupě."
+
+#: qtplugins/symmetry/symmetry.cpp:492
 #, qt-format
 msgid "Symmetrized to %1"
 msgstr "Symetrizováno podle %1"
@@ -8220,12 +8343,12 @@ msgstr "Poskytovat funkce pro práci se symetrií."
 msgid "Render symmetry elements."
 msgstr "Vykreslovat prvky symetrie."
 
-#: qtplugins/symmetry/symmetrywidget.cpp:335
+#: qtplugins/symmetry/symmetrywidget.cpp:331
 #, qt-format
 msgid "Group %1"
 msgstr "Skupina %1"
 
-#: qtplugins/symmetry/symmetrywidget.cpp:343
+#: qtplugins/symmetry/symmetrywidget.cpp:339
 #, qt-format
 msgid "%1 %2"
 msgstr "%1 %2"
@@ -8289,21 +8412,21 @@ msgstr "Nástroj šablon"
 msgid "Simple display of VdW spheres."
 msgstr "Jednoduché zobrazení van der Waalsových koulí."
 
-#: qtplugins/vibrations/displacementdialog.cpp:37
+#: qtplugins/vibrations/displacementdialog.cpp:38
 #, qt-format
 msgid "Displace along: %1"
 msgstr "Posunout podél: %1"
 
-#: qtplugins/vibrations/displacementdialog.cpp:68
+#: qtplugins/vibrations/displacementdialog.cpp:69
 msgid "A scale factor of zero would only duplicate the current geometry."
 msgstr "Nulový měřítkový faktor by pouze vytvořil kopii aktuální geometrie."
 
-#: qtplugins/vibrations/displacementdialog.cpp:74
+#: qtplugins/vibrations/displacementdialog.cpp:75
 #, qt-format
 msgid "One new coordinate set, displaced by %1 × the normal mode."
 msgstr "Jedna nová souřadnicová sada, posunutá o %1 × normální mód."
 
-#: qtplugins/vibrations/displacementdialog.cpp:83
+#: qtplugins/vibrations/displacementdialog.cpp:84
 #, qt-format
 msgid ""
 "%1 new coordinate sets, evenly spaced from -%2 to +%2 × the normal mode."
@@ -8311,63 +8434,82 @@ msgstr ""
 "Nové souřadnicové sady v počtu %1 jsou rovnoměrně rozmístěny od -%2 do +%2 × "
 "normální mód."
 
-#: qtplugins/vibrations/displacementdialog.cpp:88
+#: qtplugins/vibrations/displacementdialog.cpp:89
 msgid "The middle one is the undisplaced geometry."
 msgstr "Prostřední z nich je neposunutá geometrie."
 
-#. i18n: file: qtplugins/vibrations/vibrationdialog.ui:99
+#. i18n: file: qtplugins/vibrations/vibrationdialog.ui:195
 #. i18n: ectx: property (text), widget (QPushButton, startButton)
-#: qtplugins/vibrations/vibrationdialog.cpp:49
-#: qtplugins/vibrations/vibrationdialog.cpp:64:2346
+#: qtplugins/vibrations/vibrationdialog.cpp:56
+#: qtplugins/vibrations/vibrationdialog.cpp:71:2349
 msgid "Start Animation"
 msgstr "Spustit animaci"
 
-#: qtplugins/vibrations/vibrationdialog.cpp:50
+#: qtplugins/vibrations/vibrationdialog.cpp:57
 msgid "Stop Animation"
 msgstr "Zastavit animaci"
 
-#: qtplugins/vibrations/vibrationdialog.cpp:138
+#: qtplugins/vibrations/vibrationdialog.cpp:136
+#, qt-format
+msgid "Vibrations available at frame(s): %1"
+msgstr ""
+
+#: qtplugins/vibrations/vibrationdialog.cpp:137
+#, qt-format
+msgid "Go to frame %1"
+msgstr ""
+
+#: qtplugins/vibrations/vibrationdialog.cpp:189
 msgid "Generate Displaced Coordinates…"
 msgstr "Vygenerovat posunuté souřadnice…"
 
-#: qtplugins/vibrations/vibrationdialog.cpp:168
+#: qtplugins/vibrations/vibrationdialog.cpp:220
 #, qt-format
 msgid "Mode %1 (%2 cm⁻¹)"
 msgstr "Mód %1 (%2 cm⁻¹)"
 
-#: qtplugins/vibrations/vibrationdialog.cpp:170
+#: qtplugins/vibrations/vibrationdialog.cpp:222
 #, qt-format
 msgid "Mode %1"
 msgstr "Mód %1"
 
-#: qtplugins/vibrations/vibrations.cpp:29
+#: qtplugins/vibrations/vibrations.cpp:32
 msgid "Vibrational Modes…"
 msgstr "Vibrační módy…"
 
-#: qtplugins/vibrations/vibrations.cpp:136
+#: qtplugins/vibrations/vibrations.cpp:190
 msgid "Show the vibrational modes dialog."
 msgstr "Zobrazit dialog vibračních módů."
 
-#: qtplugins/vibrations/vibrations.cpp:137
+#: qtplugins/vibrations/vibrations.cpp:191
 msgid "Set the vibrational mode."
 msgstr "Nastavit vibrační mód."
 
-#: qtplugins/vibrations/vibrations.cpp:139
+#: qtplugins/vibrations/vibrations.cpp:193
 msgid "Set the vibrational amplitude."
 msgstr "Nastavit amplitudu vibrací."
 
-#: qtplugins/vibrations/vibrations.cpp:141
+#: qtplugins/vibrations/vibrations.cpp:195
 msgid "Start the vibrational animation."
 msgstr "Spustit animaci vibrací."
 
-#: qtplugins/vibrations/vibrations.cpp:143
+#: qtplugins/vibrations/vibrations.cpp:197
 msgid "Stop the vibrational animation."
 msgstr "Zastavit animaci vibrací."
 
-#: qtplugins/vibrations/vibrations.cpp:146
+#: qtplugins/vibrations/vibrations.cpp:200
 msgid "Add coordinate sets displaced along one or more vibrational modes."
 msgstr ""
 "Přidat souřadnicové sady posunuté podél jednoho nebo více vibračních módů."
+
+#: qtplugins/vibrations/vibrations.cpp:222
+msgid "No vibrational modes"
+msgstr ""
+
+#: qtplugins/vibrations/vibrations.cpp:377
+#, qt-format
+msgid "Vibration: mode %1, %2 cm⁻¹"
+msgstr ""
 
 #: qtplugins/vibrations/vibrations.h:35
 msgid "Vibrations"
@@ -8640,17 +8782,17 @@ msgstr "Dialog"
 msgid "Form"
 msgstr "Formulář"
 
-#. i18n: file: molequeue/inputgeneratorwidget.ui:26
+#. i18n: file: molequeue/inputgeneratorwidget.ui:51
 #. i18n: ectx: property (title), widget (QGroupBox, groupBox2)
 msgid "Calculation Settings"
 msgstr "Nastavení výpočtu"
 
-#. i18n: file: molequeue/inputgeneratorwidget.ui:69
+#. i18n: file: molequeue/inputgeneratorwidget.ui:133
 #. i18n: ectx: property (text), widget (QPushButton, warningTextButton)
 msgid "Placeholder text…"
 msgstr "Zástupný text…"
 
-#. i18n: file: molequeue/inputgeneratorwidget.ui:86
+#. i18n: file: molequeue/inputgeneratorwidget.ui:150
 #. i18n: ectx: property (text), widget (QPushButton, defaultsButton)
 #. i18n: file: qtplugins/lammpsinput/lammpsinputdialog.ui:966
 #. i18n: ectx: property (text), widget (QPushButton, resetButton)
@@ -8659,12 +8801,12 @@ msgstr "Zástupný text…"
 msgid "Reset"
 msgstr "Obnovit"
 
-#. i18n: file: molequeue/inputgeneratorwidget.ui:93
+#. i18n: file: molequeue/inputgeneratorwidget.ui:157
 #. i18n: ectx: property (text), widget (QCheckBox, debugCheckBox)
 msgid "Debug Script…"
 msgstr "Ladit skript…"
 
-#. i18n: file: molequeue/inputgeneratorwidget.ui:116
+#. i18n: file: molequeue/inputgeneratorwidget.ui:190
 #. i18n: ectx: property (text), widget (QPushButton, computeButton)
 #. i18n: file: qtplugins/cp2kinput/cp2kinputdialog.ui:52
 #. i18n: ectx: property (text), widget (QPushButton, computeButton)
@@ -8673,7 +8815,7 @@ msgstr "Ladit skript…"
 msgid "Submit Calculation…"
 msgstr "Odeslat výpočet…"
 
-#. i18n: file: molequeue/inputgeneratorwidget.ui:123
+#. i18n: file: molequeue/inputgeneratorwidget.ui:197
 #. i18n: ectx: property (text), widget (QPushButton, generateButton)
 msgid "Save Input…"
 msgstr "Uložit vstup…"
@@ -11864,10 +12006,15 @@ msgstr ""
 msgid "Vibrational Modes"
 msgstr "Vibrační módy"
 
-#. i18n: file: qtplugins/vibrations/vibrationdialog.ui:56
+#. i18n: file: qtplugins/vibrations/vibrationdialog.ui:129
 #. i18n: ectx: property (text), widget (QLabel, label)
 msgid "Amplitude:"
 msgstr "Amplituda:"
+
+#. i18n: file: qtplugins/vibrations/vibrationdialog.ui:155
+#. i18n: ectx: property (text), widget (QLabel, framesLabel)
+msgid "Frames per cycle:"
+msgstr ""
 
 #. i18n: file: qtplugins/yaehmop/banddialog.ui:14
 #. i18n: ectx: property (windowTitle), widget (QDialog, Avogadro::QtPlugins::BandDialog)
@@ -12058,6 +12205,62 @@ msgid "Your emails"
 msgstr ""
 "venca.rehak@seznam.cz,vojtech.trefny@gmail.com,,avogadro-"
 "devel@lists.sourceforge.net,pavelfric@seznam.cz,,roman.hornik@gmail.com"
+
+#~ msgid "AutoOptimization"
+#~ msgstr "Automatická optimalizace"
+
+#~ msgid "Rotate the scene along the x, y, or z axes."
+#~ msgstr "Otočit scénu kolem os x, y nebo z."
+
+#, c-format
+#~ msgid ""
+#~ "Zoom the scene. Positive delta moves toward the molecule, negative away. "
+#~ "One unit of delta is roughly a 2% change in the camera's distance to the "
+#~ "focal point."
+#~ msgstr ""
+#~ "Přiblížit nebo oddálit scénu. Kladná hodnota delta znamená pohyb směrem k "
+#~ "molekule, záporná směrem od ní. Jednotková hodnota delta odpovídá "
+#~ "přibližně 2% změně vzdálenosti kamery od bodu zaměření."
+
+#~ msgid "Translate the scene."
+#~ msgstr "Posunout scénu."
+
+#~ msgid ""
+#~ "Advance one coordinate set, looping to the first frame after the last. "
+#~ "Returns {\"frame\": …, \"count\": …}."
+#~ msgstr ""
+#~ "Přejít na následující sadu souřadnic; po posledním snímku přejít na "
+#~ "první. Vrací {\"frame\": …, \"count\": …}."
+
+#~ msgid ""
+#~ "Step back one coordinate set, looping to the last frame before the first. "
+#~ "Returns {\"frame\": …, \"count\": …}."
+#~ msgstr ""
+#~ "Přejít na předchozí sadu souřadnic; před prvním snímkem přejít na "
+#~ "poslední. Vrací {\"frame\": …, \"count\": …}."
+
+#~ msgid ""
+#~ "Jump to a coordinate set, given as a zero-based index: {\"index\": n}. "
+#~ "Returns {\"frame\": …, \"count\": …}."
+#~ msgstr ""
+#~ "Přejít na sadu souřadnic zadanou indexem počítaným od nuly: {\"index\": "
+#~ "n}. Vrací {\"frame\": …, \"count\": …}."
+
+#~ msgid ""
+#~ "Report the current frame and the number of coordinate sets, without "
+#~ "changing anything. Returns {\"frame\": …, \"count\": …}."
+#~ msgstr ""
+#~ "Vrátit aktuální snímek a počet sad souřadnic, aniž by se cokoli změnilo. "
+#~ "Vrací {\"frame\": …, \"count\": …}."
+
+#~ msgid "Align view to axes."
+#~ msgstr "Zarovnat pohled podle os."
+
+#, qt-format
+#~ msgid ""
+#~ "Unknown tolerance \"%1\": expected tight, normal, loose or veryloose."
+#~ msgstr ""
+#~ "Neznámá tolerance „%1“: očekává se tight, normal, loose nebo veryloose."
 
 #~ msgid "No atoms provided for optimization."
 #~ msgstr "Pro optimalizaci nebyly zadány žádné atomy."
