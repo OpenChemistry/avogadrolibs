@@ -39,9 +39,8 @@ std::unique_ptr<QtGui::Molecule> selectionCopy(const QtGui::Molecule& mol)
 {
   auto copy = std::make_unique<QtGui::Molecule>();
 
-  // only carry site occupancies if the source has them
-  const bool hasOccupancies = !mol.occupancies().empty();
-  const bool hasDisorder = !mol.disorderGroups().empty();
+  // keep each atom's layer (e.g. a disorder group) when there are several
+  const bool hasLayers = mol.layer().maxLayer() > 0;
 
   // MaxIndex marks an atom that was not copied
   std::vector<Index> atomIndex(mol.atomCount(), MaxIndex);
@@ -52,10 +51,9 @@ std::unique_ptr<QtGui::Molecule> selectionCopy(const QtGui::Molecule& mol)
     a.setPosition3d(mol.atomPosition3d(i));
     a.setFormalCharge(mol.formalCharge(i));
     a.setIsotope(mol.isotope(i));
-    if (hasOccupancies)
-      a.setOccupancy(mol.occupancy(i));
-    if (hasDisorder)
-      a.setDisorder(mol.disorderAssembly(i), mol.disorderGroup(i));
+    copy->copySiteProperties(a.index(), mol, i);
+    if (hasLayers && mol.layer(i) != MaxIndex)
+      copy->layer().addAtom(mol.layer(i), a.index());
     const std::string label = mol.atomLabel(i);
     if (!label.empty())
       copy->setAtomLabel(a.index(), label);
@@ -190,6 +188,8 @@ QStringList CopyPaste::menuPath(QAction* action) const
 
 void CopyPaste::setMolecule(QtGui::Molecule* mol)
 {
+  if (mol != m_molecule)
+    m_copySource.clear();
   m_molecule = mol;
 }
 
@@ -304,6 +304,10 @@ bool CopyPaste::copy(Io::FileFormat* format)
   mimeData->setData("text/plain", outputBA);
   QApplication::clipboard()->setMimeData(mimeData);
 
+  m_copySource = m_molecule;
+  m_copiedSize = outputBA.size();
+  m_copiedHash = qHash(outputBA);
+
   return true;
 }
 
@@ -417,7 +421,13 @@ void CopyPaste::paste()
     m_molecule->setAtomSelected(i, false);
 
   // insert mol into m_molecule
-  m_molecule->undoMolecule()->appendMolecule(mol, "Paste Molecule");
+  // Layer ids only mean something in the molecule they came from: keep them
+  // when pasting our own copy back into the same molecule.
+  const bool sameMolecule =
+    !m_copySource.isNull() && m_copySource.data() == m_molecule &&
+    m_pastedData.size() == m_copiedSize && qHash(m_pastedData) == m_copiedHash;
+  m_molecule->undoMolecule()->appendMolecule(mol, "Paste Molecule",
+                                             sameMolecule);
   emit requestActiveTool("Manipulator");
 
   delete m_pastedFormat;

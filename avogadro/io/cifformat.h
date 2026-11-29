@@ -33,13 +33,20 @@ namespace Avogadro::Io {
  * @c _atom_site_disorder_group.
  *
  * The read option "disorder" chooses what to do with disordered sites. With
- * "major" (the default) only one configuration is read: in each disorder
- * assembly the group with the highest mean occupancy is kept (the first in the
- * file on a tie; a lone group needs 0.5 or more) and the atoms of the other
- * groups are dropped. Groups with a negative label (disorder across a symmetry
- * element) and atoms without a group are always kept. With "all" every atom of
- * every group is read; bonds between alternatives are never perceived (see
- * Core::Molecule::areDisorderAlternatives()).
+ * "all" (the default) every atom of every group is read, and the groups go on
+ * layers: atoms without a group stay on layer 0, and each group label gets a
+ * layer shared by all assemblies, named "Disorder group <label>". The layers
+ * of the major configuration are shown and the layers that hold only minor
+ * sites start hidden. A label that is major in some assemblies and minor in
+ * others is split into "Disorder group <label>" and "Disorder group <label>,
+ * minor sites", so the layers shown on opening are exactly the atoms that
+ * "major" reads. Bonds between alternatives are never perceived (see
+ * Core::Molecule::areDisorderAlternatives()). With "major" only one
+ * configuration is read, without layers: in each disorder assembly the group
+ * with the highest mean occupancy is kept (the first in the file on a tie; a
+ * lone group needs 0.5 or more) and the atoms of the other groups are dropped.
+ * Groups with a negative label (disorder across a symmetry element) and atoms
+ * without a group are always kept in either case.
  *
  * Displacement parameters are not stored. The occupancies also choose the major
  * group.

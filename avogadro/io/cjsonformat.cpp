@@ -9,6 +9,7 @@
 #include <avogadro/core/cube.h>
 #include <avogadro/core/elements.h>
 #include <avogadro/core/gaussianset.h>
+#include <avogadro/core/layer.h>
 #include <avogadro/core/layermanager.h>
 #include <avogadro/core/molecule.h>
 #include <avogadro/core/propertymap.h>
@@ -119,9 +120,8 @@ const json& member(const json& parent, const char* key)
 
 // Layer ids index per-layer state, and the label and cartoon plugins loop
 // `for (layer < layerCount())` when rendering, so an unbounded id read from a
-// file would just move the hang out of the reader and into the GUI. 255 is
-// far beyond any real use.
-constexpr size_t kMaxLayers = 255;
+// file would just move the hang out of the reader and into the GUI. 256 is
+// far beyond any real use. See Core::Layer::MaxLayerCount.
 
 // A checked json-to-integer conversion. nlohmann's own numeric conversion is
 // a bare static_cast: a double outside the target type's range is undefined
@@ -815,7 +815,7 @@ bool CjsonFormat::deserialize(std::istream& file, Molecule& molecule)
           // through preserves the round trip -- a file Avogadro itself wrote
           // could previously hang here, in the while() loop this replaced.
           layer.addAtom(MaxIndex, i);
-        } else if (*id >= kMaxLayers) {
+        } else if (*id >= Core::Layer::MaxLayerCount) {
           continue; // absurd id from a hand-edited file; skip it
         } else {
           // Layer::addAtom() grows the layer range itself, so no
@@ -1769,6 +1769,20 @@ bool CjsonFormat::deserialize(std::istream& file, Molecule& molecule)
       }
     }
 
+    // Optional layer names. Anything that is not a string is an unnamed
+    // layer. The names have one entry per visible entry.
+    const json& layerNames = member(layerRoot, "names");
+    if (layerNames.is_array()) {
+      names->names.clear();
+      for (const auto& n : layerNames) {
+        if (names->names.size() >= names->visible.size())
+          break;
+        names->names.push_back(n.is_string() ? n.get<std::string>()
+                                             : std::string());
+      }
+    }
+    names->names.resize(names->visible.size());
+
     const json& enables = member(layerRoot, "enable");
     if (enables.is_object()) {
       for (const auto& enable : enables.items()) {
@@ -2376,9 +2390,10 @@ bool CjsonFormat::serialize(std::ostream& file, const Molecule& molecule)
 
     // crystallographic disorder labels, only if some atom is in a group
     {
-      bool anyDisorder = false;
-      for (Index i = 0; i < molecule.atomCount() && !anyDisorder; ++i)
-        anyDisorder = !molecule.disorderGroup(i).empty();
+      const auto& disorderGroups = molecule.disorderGroups();
+      const bool anyDisorder =
+        std::any_of(disorderGroups.begin(), disorderGroups.end(),
+                    [](const std::string& group) { return !group.empty(); });
       if (anyDisorder) {
         json assemblies = json::array();
         json groups = json::array();
@@ -2568,6 +2583,15 @@ bool CjsonFormat::serialize(std::ostream& file, const Molecule& molecule)
     locked.push_back(l);
   }
   layer["locked"] = locked;
+  // Only write names when some layer has one, so files without named layers
+  // are unchanged.
+  if (std::any_of(names->names.begin(), names->names.end(),
+                  [](const std::string& n) { return !n.empty(); })) {
+    json layerNames = json::array();
+    for (const auto& n : names->names)
+      layerNames.push_back(n);
+    layer["names"] = layerNames;
+  }
   for (const auto& enables : names->enable) {
     json enable;
     for (const bool e : enables.second) {

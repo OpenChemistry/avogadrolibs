@@ -80,3 +80,39 @@ TEST_F(LayerManagerTest, GetMoleculeLayerNoArgMatchesTheActiveMoleculesLayer)
 
   EXPECT_EQ(&LayerManager::getMoleculeLayer(), &molecule.layer());
 }
+
+// Layer names are optional: a fresh MoleculeInfo has one unnamed layer, a
+// name outside the list reads back empty, and copies and clear() follow the
+// other per-layer vectors.
+TEST_F(LayerManagerTest, LayerNamesDefaultCopyAndClear)
+{
+  Molecule molecule;
+  auto info = LayerManager::getMoleculeInfo(&molecule);
+  ASSERT_EQ(info->names.size(), 1u);
+  EXPECT_EQ(info->layerName(0), "");
+  EXPECT_EQ(info->layerName(5), "");
+
+  info->visible.push_back(false);
+  info->locked.push_back(false);
+  info->names.push_back("Disorder group 2");
+  EXPECT_EQ(info->layerName(1), "Disorder group 2");
+
+  Avogadro::Core::MoleculeInfo copy(*info);
+  EXPECT_EQ(copy.names, info->names);
+  Avogadro::Core::MoleculeInfo assigned;
+  assigned = *info;
+  EXPECT_EQ(assigned.names, info->names);
+
+  // the molecule's copy and assignment carry the names too
+  Molecule other(molecule);
+  EXPECT_EQ(other.layerInfo()->layerName(1), "Disorder group 2");
+  Molecule third;
+  third = molecule;
+  EXPECT_EQ(third.layerInfo()->layerName(1), "Disorder group 2");
+
+  info->clear();
+  EXPECT_TRUE(info->names.empty());
+  EXPECT_EQ(info->layerName(1), "");
+  // the copy is independent
+  EXPECT_EQ(copy.names.size(), 2u);
+}

@@ -10,7 +10,9 @@
 
 #include <avogadro/core/avogadrocore.h>
 #include <avogadro/core/elements.h>
+#include <avogadro/core/layer.h>
 #include <avogadro/core/molecule.h>
+#include <avogadro/core/moleculeinfo.h>
 #include <avogadro/core/spacegroups.h>
 #include <avogadro/core/unitcell.h>
 #include <avogadro/core/utilities.h>
@@ -470,6 +472,165 @@ std::vector<bool> majorDisorderMask(const std::vector<Site>& sites)
   return keep;
 }
 
+// The layers for a file read with every site: one per disorder group label,
+// shared by all assemblies (SHELX PART n is usually a whole configuration),
+// with ordered atoms on layer 0. A label that the major mask keeps in some
+// assemblies and drops in others is split into two layers, so that the layers
+// shown on opening are exactly the atoms of the major configuration. Layers
+// that hold only minor sites start hidden.
+struct DisorderLayers
+{
+  // Per site; 0 (the default layer) for an ordered atom
+  std::vector<std::size_t> layerOfSite;
+  // Per layer, including layer 0 (never named, never hidden)
+  std::vector<std::string> names;
+  std::vector<bool> visible;
+};
+
+DisorderLayers planDisorderLayers(const std::vector<Site>& sites,
+                                  const std::vector<bool>& kept)
+{
+  DisorderLayers plan;
+  plan.layerOfSite.assign(sites.size(), 0);
+  plan.names.emplace_back();
+  plan.visible.push_back(true);
+
+  // Which labels have both kept and minor sites, and so need two layers
+  std::map<std::string, std::pair<bool, bool>> seen; // label -> kept, minor
+  for (std::size_t i = 0; i < sites.size(); ++i) {
+    const std::string& label = sites[i].disorderGroup;
+    if (label.empty())
+      continue;
+    const bool minor = i < kept.size() && !kept[i];
+    auto& flags = seen[label];
+    (minor ? flags.second : flags.first) = true;
+  }
+
+  std::map<std::pair<std::string, bool>, std::size_t> layerOf;
+  for (std::size_t i = 0; i < sites.size(); ++i) {
+    const std::string& label = sites[i].disorderGroup;
+    if (label.empty())
+      continue;
+    const bool minor = i < kept.size() && !kept[i];
+    const auto key = std::make_pair(label, minor);
+    auto it = layerOf.find(key);
+    if (it == layerOf.end()) {
+      const auto& flags = seen[label];
+      plan.names.push_back(
+        Core::disorderLayerName(label, minor && flags.first));
+      plan.visible.push_back(!minor);
+      it = layerOf.emplace(key, plan.names.size() - 1).first;
+    }
+    plan.layerOfSite[i] = it->second;
+  }
+  return plan;
+}
+
+// Bond orders of the configuration made of the atoms flagged in `members`,
+// written back onto the bonds that touch an atom flagged in `assign`. The
+// sub-molecule has only those atoms, so an ordered atom bonded to two
+// alternative sites is not over-coordinated.
+void perceiveBondOrdersOf(Core::Molecule& mol, const std::vector<bool>& members,
+                          const std::vector<bool>& assign)
+{
+  Core::Molecule sub;
+  std::vector<Index> subIndex(mol.atomCount(), MaxIndex);
+  for (Index i = 0; i < mol.atomCount(); ++i) {
+    if (!members[i])
+      continue;
+    subIndex[i] = sub.atomCount();
+    sub.addAtom(mol.atomicNumber(i));
+    sub.setAtomPosition3d(subIndex[i], mol.atomPosition3d(i));
+    sub.setFormalCharge(subIndex[i], mol.formalCharge(i));
+  }
+  if (mol.unitCell() != nullptr)
+    sub.setUnitCell(new Core::UnitCell(*mol.unitCell()));
+
+  std::vector<Index> subToMol; // sub-molecule bond -> bond of mol
+  for (Index b = 0; b < mol.bondCount(); ++b) {
+    const auto pair = mol.bondPair(b);
+    if (pair.first >= mol.atomCount() || pair.second >= mol.atomCount())
+      continue;
+    if (subIndex[pair.first] == MaxIndex || subIndex[pair.second] == MaxIndex)
+      continue;
+    sub.addBond(subIndex[pair.first], subIndex[pair.second], mol.bondOrder(b));
+    subToMol.push_back(b);
+  }
+  if (subToMol.empty())
+    return;
+  sub.perceiveBondOrders();
+
+  for (Index b = 0; b < subToMol.size() && b < sub.bondCount(); ++b) {
+    const auto pair = mol.bondPair(subToMol[b]);
+    if (assign[pair.first] || assign[pair.second])
+      mol.setBondOrder(subToMol[b], sub.bondOrder(b));
+  }
+}
+
+// Bond orders of a molecule whose disorder sites are on layers. Each
+// configuration is perceived on its own: the visible one first, then each
+// hidden layer with the visible atoms that are not alternatives to it.
+// Bonds between two different hidden layers keep order 1.
+void perceiveDisorderedBondOrders(Core::Molecule& mol)
+{
+  const auto info = mol.layerInfo();
+  const Index count = mol.atomCount();
+  std::vector<bool> visible(count, false);
+  std::vector<std::size_t> layerOf(count, 0);
+  bool anyHidden = false;
+  if (info != nullptr) {
+    for (std::size_t i = 0; i < info->visible.size(); ++i)
+      anyHidden = anyHidden || !info->visible[i];
+    for (Index i = 0; i < count; ++i) {
+      layerOf[i] = mol.layer(i);
+      visible[i] =
+        layerOf[i] < info->visible.size() && info->visible[layerOf[i]];
+    }
+  }
+  if (!anyHidden) {
+    mol.perceiveBondOrders();
+    return;
+  }
+
+  perceiveBondOrdersOf(mol, visible, visible);
+
+  for (std::size_t layer = 0; layer < info->visible.size(); ++layer) {
+    if (info->visible[layer])
+      continue;
+    std::vector<bool> inLayer(count, false);
+    std::set<std::pair<std::string, std::string>> present;
+    bool any = false;
+    for (Index i = 0; i < count; ++i) {
+      if (layerOf[i] != layer)
+        continue;
+      inLayer[i] = true;
+      any = true;
+      present.emplace(mol.disorderAssembly(i), mol.disorderGroup(i));
+    }
+    if (!any)
+      continue;
+    std::vector<bool> members = inLayer;
+    for (Index i = 0; i < count; ++i) {
+      if (!visible[i])
+        continue;
+      const std::string group = mol.disorderGroup(i);
+      bool excluded = false;
+      if (!group.empty()) {
+        const std::string assembly = mol.disorderAssembly(i);
+        for (const auto& entry : present) {
+          if (entry.first == assembly && !entry.second.empty() &&
+              entry.second != group) {
+            excluded = true;
+            break;
+          }
+        }
+      }
+      members[i] = !excluded;
+    }
+    perceiveBondOrdersOf(mol, members, inLayer);
+  }
+}
+
 } // namespace
 
 std::vector<std::string> CifFormat::fileExtensions() const
@@ -566,16 +727,18 @@ bool CifFormat::read(std::istream& inStream, Core::Molecule& molecule)
     return false;
   }
 
-  std::string disorder = "major";
+  // Every site is read by default ("all"), the minor ones on hidden layers.
+  // "major" reads only the major configuration of each assembly, on one layer.
+  std::string disorder = "all";
   stringOption("disorder", disorder);
-  std::vector<bool> keepSite(data.sites.size(), true);
-  if (!Core::caseInsensitiveEquals(disorder, "all"))
-    keepSite = majorDisorderMask(data.sites);
+  const bool majorOnly = Core::caseInsensitiveEquals(disorder, "major");
+  const std::vector<bool> majorMask = majorDisorderMask(data.sites);
 
   std::vector<Site> sites;
   std::vector<Vector3> positions;
+  std::vector<bool> siteIsMajor;
   for (std::size_t i = 0; i < data.sites.size(); ++i) {
-    if (!keepSite[i])
+    if (majorOnly && !majorMask[i])
       continue;
     const Site& site = data.sites[i];
     const Vector3 position = cell->toCartesian(site.fractional);
@@ -583,6 +746,7 @@ bool CifFormat::read(std::istream& inStream, Core::Molecule& molecule)
       continue;
     sites.push_back(site);
     positions.push_back(position);
+    siteIsMajor.push_back(majorMask[i]);
   }
   if (sites.empty()) {
     appendError("This CIF file has no atoms with usable coordinates.");
@@ -623,6 +787,26 @@ bool CifFormat::read(std::istream& inStream, Core::Molecule& molecule)
   }
   if (anyDisorder)
     mol.setDisorders(disorderAssemblies, disorderGroups);
+  // With every site read, each disorder group gets a layer, and the layers of
+  // minor sites start hidden. The names are plain English data, saved with
+  // the file like the atom labels.
+  if (anyDisorder && !majorOnly) {
+    const DisorderLayers plan = planDisorderLayers(sites, siteIsMajor);
+    // Too many groups for layers: leave every atom on layer 0, visible. The
+    // sites and the disorder labels are still loaded.
+    if (plan.names.size() > 1 &&
+        plan.names.size() <= Core::Layer::MaxLayerCount) {
+      auto info = mol.layerInfo();
+      if (info != nullptr) {
+        // Every atom is placed explicitly: the active layer is left alone
+        for (std::size_t i = 0; i < sites.size(); ++i)
+          info->layer.addAtom(plan.layerOfSite[i], i);
+        info->visible = plan.visible;
+        info->names = plan.names;
+        info->locked.assign(plan.names.size(), false);
+      }
+    }
+  }
   if (!data.name.empty())
     mol.setData("name", data.name);
 
@@ -640,8 +824,6 @@ bool CifFormat::read(std::istream& inStream, Core::Molecule& molecule)
     makeCifSymmetry(data.operations, data.hallSymbol, data.hermannMauguin),
     mol);
 
-  // Atoms of different disorder groups are never bonded (the molecule
-  // knows which they are).
   if (perceiveBonds)
     mol.perceiveBondsSimple();
 
@@ -656,7 +838,7 @@ bool CifFormat::read(std::istream& inStream, Core::Molecule& molecule)
   }
 
   if (perceiveBonds)
-    mol.perceiveBondOrders();
+    perceiveDisorderedBondOrders(mol);
 
   return true;
 }
@@ -818,9 +1000,10 @@ bool CifFormat::write(std::ostream& outStream, const Core::Molecule& molecule)
     if (writeOccupancy)
       siteTags.push_back("occupancy");
     // and the disorder columns only for one with disorder groups
-    bool writeDisorder = false;
-    for (std::size_t i = 0; i < source->atomCount() && !writeDisorder; ++i)
-      writeDisorder = !source->disorderGroup(i).empty();
+    const Core::Array<std::string>& disorderGroups = source->disorderGroups();
+    const bool writeDisorder =
+      std::any_of(disorderGroups.begin(), disorderGroups.end(),
+                  [](const std::string& group) { return !group.empty(); });
     if (writeDisorder) {
       siteTags.push_back("disorder_assembly");
       siteTags.push_back("disorder_group");

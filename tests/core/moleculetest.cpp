@@ -6172,6 +6172,52 @@ TEST(MoleculeResidueTest, insertResidueWithDefaultPropertiesKeepsAlignment)
   }
 }
 
+TEST_F(MoleculeTest, hasDisorder)
+{
+  Molecule molecule;
+  molecule.addAtom(6);
+  molecule.addAtom(8);
+  EXPECT_FALSE(molecule.hasDisorder());
+  ASSERT_TRUE(molecule.setDisorder(1, "A", "1"));
+  EXPECT_TRUE(molecule.hasDisorder());
+  molecule.setDisorders(Array<std::string>(), Array<std::string>());
+  EXPECT_FALSE(molecule.hasDisorder());
+}
+
+TEST_F(MoleculeTest, copySiteProperties)
+{
+  Molecule source;
+  source.addAtom(6);
+  source.addAtom(8);
+  source.setOccupancy(1, 0.5);
+  source.setDisorder(1, "A", "2");
+
+  Molecule dest;
+  dest.addAtom(1);
+  dest.addAtom(1);
+  dest.copySiteProperties(0, source, 1);
+  EXPECT_DOUBLE_EQ(dest.occupancy(0), 0.5);
+  EXPECT_DOUBLE_EQ(dest.occupancy(1), 1.0);
+  EXPECT_EQ(dest.disorderAssembly(0), "A");
+  EXPECT_EQ(dest.disorderGroup(0), "2");
+  EXPECT_EQ(dest.disorderGroup(1), "");
+
+  // copying within one molecule
+  dest.addAtom(1);
+  dest.copySiteProperties(2, dest, 0);
+  EXPECT_DOUBLE_EQ(dest.occupancy(2), 0.5);
+  EXPECT_EQ(dest.disorderGroup(2), "2");
+
+  // a source with neither does not give the destination either
+  Molecule plain;
+  plain.addAtom(6);
+  Molecule other;
+  other.addAtom(6);
+  other.copySiteProperties(0, plain, 0);
+  EXPECT_TRUE(other.occupancies().empty());
+  EXPECT_FALSE(other.hasDisorder());
+}
+
 namespace {
 
 // Methane with the carbon as atom 0, shifted by @a offset. C-H = 1.09 A.

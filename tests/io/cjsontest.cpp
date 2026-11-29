@@ -11,6 +11,7 @@
 #include <avogadro/core/cube.h>
 #include <avogadro/core/gaussianset.h>
 #include <avogadro/core/matrix.h>
+#include <avogadro/core/layer.h>
 #include <avogadro/core/layermanager.h>
 #include <avogadro/core/molecule.h>
 #include <avogadro/core/residue.h>
@@ -810,6 +811,7 @@ TEST(CjsonTest, layerRoundTrip)
   auto info = molecule.layerInfo();
   info->visible.assign(2, true);
   info->locked.assign(2, false);
+  info->names.assign(2, std::string());
   info->enable["TestPlugin"] = std::vector<bool>{ true, false };
   info->settings["TestPlugin"] =
     Avogadro::Core::Array<Avogadro::Core::LayerDataPtr>();
@@ -1943,6 +1945,71 @@ TEST(CjsonTest, shortDisorderColumnsWriteFullLength)
   EXPECT_EQ(root["atoms"]["disorder"]["groups"][2], "");
 }
 
+TEST(CjsonTest, layerNamesRoundTripAndAreOnlyWrittenWhenSet)
+{
+  Molecule molecule;
+  for (int i = 0; i < 3; ++i)
+    molecule.addAtom(6);
+  molecule.layer().addAtom(1, 1);
+  molecule.layer().addAtom(2, 2);
+  auto info = molecule.layerInfo();
+  info->visible = { true, true, false };
+  info->locked.assign(3, false);
+  info->names.assign(3, std::string());
+
+  CjsonFormat cjson;
+  std::string plain;
+  ASSERT_TRUE(cjson.writeString(plain, molecule)) << cjson.error();
+  EXPECT_EQ(plain.find("\"names\""), std::string::npos);
+
+  info->names = { "", "Disorder group 1", "Disorder group 2, minor sites" };
+  std::string serialized;
+  ASSERT_TRUE(cjson.writeString(serialized, molecule)) << cjson.error();
+  Molecule restored;
+  ASSERT_TRUE(cjson.readString(serialized, restored)) << cjson.error();
+  auto restoredInfo = restored.layerInfo();
+  EXPECT_EQ(restoredInfo->names, info->names);
+  EXPECT_EQ(restoredInfo->visible, info->visible);
+  EXPECT_EQ(restored.layer().getLayerID(2), 2u);
+}
+
+TEST(CjsonTest, layerNamesAreReadLeniently)
+{
+  const auto text = [](const std::string& names) {
+    return std::string(
+             R"({"chemicalJson": 1, "atoms": {"elements": {"number": [6, 6, 6]},
+      "coords": {"3d": [0,0,0, 1,0,0, 2,0,0]}, "layer": [0, 1, 1]},
+      "layer": {"visible": [true, true], "locked": [false, false], "names": )") +
+           names + "}}";
+  };
+  CjsonFormat cjson;
+  {
+    // non-strings are unnamed, extra entries are cut
+    Molecule molecule;
+    ASSERT_TRUE(cjson.readString(text(R"(["a", 5, "c"])"), molecule))
+      << cjson.error();
+    const auto names = molecule.layerInfo()->names;
+    ASSERT_EQ(names.size(), 2u);
+    EXPECT_EQ(names[0], "a");
+    EXPECT_EQ(names[1], "");
+  }
+  {
+    // short lists are padded
+    Molecule molecule;
+    ASSERT_TRUE(cjson.readString(text(R"(["a"])"), molecule)) << cjson.error();
+    const auto names = molecule.layerInfo()->names;
+    ASSERT_EQ(names.size(), 2u);
+    EXPECT_EQ(names[1], "");
+  }
+  {
+    // not a list at all: ignored
+    Molecule molecule;
+    ASSERT_TRUE(cjson.readString(text("7"), molecule)) << cjson.error();
+    EXPECT_EQ(molecule.layerInfo()->layerName(1), "");
+    EXPECT_EQ(molecule.layerInfo()->names.size(), 2u);
+  }
+}
+
 TEST(CjsonTest, integerPropertiesRoundTrip)
 {
   Molecule molecule;
@@ -1997,4 +2064,35 @@ TEST(CjsonTest, residueLabelsRoundTrip)
   EXPECT_EQ(readMol.residueLabel(1), "");
   EXPECT_EQ(readMol.residueLabel(2), "third");
   EXPECT_EQ(readMol.residue(0).residueId(), static_cast<Index>(10));
+}
+
+// Layer ids 0..MaxLayerCount-1 are valid; the last one used to be dropped.
+TEST(CjsonTest, topLayerIdRoundTripsAndOneBeyondIsSkipped)
+{
+  using Avogadro::Core::Layer;
+  Molecule molecule;
+  molecule.addAtom(6);
+  molecule.addAtom(6);
+  molecule.layer().addAtom(Layer::MaxLayerCount - 1, 1);
+  ASSERT_EQ(molecule.layer().layerCount(), Layer::MaxLayerCount);
+  auto info = molecule.layerInfo();
+  info->visible.assign(Layer::MaxLayerCount, true);
+  info->locked.assign(Layer::MaxLayerCount, false);
+
+  CjsonFormat cjson;
+  std::string serialized;
+  ASSERT_TRUE(cjson.writeString(serialized, molecule)) << cjson.error();
+  Molecule restored;
+  ASSERT_TRUE(cjson.readString(serialized, restored)) << cjson.error();
+  EXPECT_EQ(restored.layer().getLayerID(0), 0u);
+  EXPECT_EQ(restored.layer().getLayerID(1), Layer::MaxLayerCount - 1);
+
+  // one past the limit is a hand-edited file: the atom stays on layer 0
+  auto document = nlohmann::json::parse(serialized);
+  ASSERT_TRUE(document["atoms"]["layer"].is_array());
+  document["atoms"]["layer"][1] = Layer::MaxLayerCount;
+  const std::string edited = document.dump();
+  Molecule skipped;
+  ASSERT_TRUE(cjson.readString(edited, skipped)) << cjson.error();
+  EXPECT_EQ(skipped.layer().getLayerID(1), 0u);
 }

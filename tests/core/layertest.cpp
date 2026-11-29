@@ -40,6 +40,7 @@ void buildMultiLayer(Molecule& molecule)
   auto info = LayerManager::getMoleculeInfo(&molecule);
   info->visible.assign(numLayers, true);
   info->locked.assign(numLayers, false);
+  info->names.assign(numLayers, std::string());
 }
 
 void expectSameLayers(const Molecule& actual, const Molecule& expected)

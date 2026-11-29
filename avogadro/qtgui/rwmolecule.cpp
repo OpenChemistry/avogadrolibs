@@ -371,6 +371,24 @@ bool RWMolecule::setFormalCharge(Index atomId, signed char charge)
   return true;
 }
 
+namespace {
+// Replace the whole occupancy array, undoably.
+void pushOccupancyArray(RWMolecule& molecule, const Array<double>& before,
+                        const Array<double>& after)
+{
+  auto* comm = new SetArrayCommand<double>(
+    molecule,
+    [](Molecule& mol, const Array<double>& values) {
+      mol.occupancies() = values;
+      // as for the isotope: nothing else refreshes a view of the occupancy
+      mol.emitChanged(Molecule::Atoms | Molecule::Properties);
+    },
+    before, after);
+  comm->setText(RWMolecule::tr("Change Atom Occupancy"));
+  molecule.undoStack().push(comm);
+}
+} // namespace
+
 bool RWMolecule::setOccupancy(Index atomId, double occupancy)
 {
   if (atomId >= atomCount() || !std::isfinite(occupancy) || occupancy < 0.0)
@@ -385,16 +403,7 @@ bool RWMolecule::setOccupancy(Index atomId, double occupancy)
     Array<double> grown(current);
     grown.resize(atomCount(), 1.0);
     grown[atomId] = occupancy;
-    auto* comm = new SetArrayCommand<double>(
-      *this,
-      [](Molecule& mol, const Array<double>& values) {
-        mol.occupancies() = values;
-        // as for the isotope: nothing else refreshes a view of the occupancy
-        mol.emitChanged(Molecule::Atoms | Molecule::Properties);
-      },
-      current, grown);
-    comm->setText(tr("Change Atom Occupancy"));
-    m_undoStack.push(comm);
+    pushOccupancyArray(*this, current, grown);
     return true;
   }
 
@@ -444,6 +453,19 @@ private:
   Array<std::string> m_newAssemblies;
   Array<std::string> m_newGroups;
 };
+
+// Replace both disorder arrays, undoably.
+void pushDisorderArrays(RWMolecule& molecule,
+                        const Array<std::string>& oldAssemblies,
+                        const Array<std::string>& oldGroups,
+                        const Array<std::string>& newAssemblies,
+                        const Array<std::string>& newGroups)
+{
+  auto* comm = new SetDisorderArraysCommand(molecule, oldAssemblies, oldGroups,
+                                            newAssemblies, newGroups);
+  comm->setText(RWMolecule::tr("Change Atom Disorder"));
+  molecule.undoStack().push(comm);
+}
 } // namespace
 
 bool RWMolecule::setDisorder(Index atomId, const std::string& assembly,
@@ -481,10 +503,7 @@ bool RWMolecule::setDisorder(Index atomId, const std::string& assembly,
     grownGroups.resize(count);
   grownAssemblies[atomId] = assembly;
   grownGroups[atomId] = group;
-  auto* comm = new SetDisorderArraysCommand(*this, assemblies, groups,
-                                            grownAssemblies, grownGroups);
-  comm->setText(tr("Change Atom Disorder"));
-  m_undoStack.push(comm);
+  pushDisorderArrays(*this, assemblies, groups, grownAssemblies, grownGroups);
   return true;
 }
 
@@ -834,7 +853,8 @@ void RWMolecule::modifyMolecule(const Molecule& newMolecule,
   emitChanged(changes);
 }
 
-void RWMolecule::appendMolecule(const Molecule& mol, const QString& undoText)
+void RWMolecule::appendMolecule(const Molecule& mol, const QString& undoText,
+                                bool keepLayers)
 {
   // We add atoms and bonds, nothing else
   Molecule::MoleculeChanges changes =
@@ -843,18 +863,56 @@ void RWMolecule::appendMolecule(const Molecule& mol, const QString& undoText)
   beginMergeMode(undoText);
   // loop through and add the atoms
   Index offset = atomCount();
-  const bool hasOccupancies = !mol.occupancies().empty();
-  const bool hasDisorder = !mol.disorderGroups().empty();
+  // Atoms keep their layer only when asked (the source is this molecule) and
+  // this molecule has that layer, layer 0 included; otherwise they go to the
+  // active layer.
+  const bool hasLayers = keepLayers;
   for (size_t i = 0; i < mol.atomCount(); ++i) {
     Core::Atom atom = mol.atom(i);
     AtomType new_atom = addAtom(atom.atomicNumber(), atom.position3d());
+    if (hasLayers) {
+      const size_t sourceLayer = mol.layer(i);
+      if (sourceLayer != MaxIndex &&
+          sourceLayer <= m_molecule.layer().maxLayer() &&
+          sourceLayer != m_molecule.layer(new_atom.index()))
+        setLayer(new_atom.index(), sourceLayer);
+    }
     new_atom.setFormalCharge(atom.formalCharge());
-    if (hasOccupancies)
-      new_atom.setOccupancy(atom.occupancy());
-    if (hasDisorder)
-      new_atom.setDisorder(atom.disorderAssembly(), atom.disorderGroup());
 
     setAtomSelected(atomCount() - 1, true);
+  }
+  // The occupancies and disorder labels are optional columns that the new
+  // atoms do not extend, so set them with one whole-array command each rather
+  // than one per atom.
+  if (!mol.occupancies().empty()) {
+    const Array<double>& current = m_molecule.occupancies();
+    Array<double> grown(current);
+    grown.resize(atomCount(), 1.0);
+    bool changed = false;
+    for (Index i = 0; i < mol.atomCount(); ++i) {
+      const double value = mol.occupancy(i);
+      if (!std::isfinite(value) || value < 0.0)
+        continue;
+      grown[offset + i] = value;
+      changed = true;
+    }
+    if (changed)
+      pushOccupancyArray(*this, current, grown);
+  }
+  if (mol.hasDisorder()) {
+    const Array<std::string>& currentAssemblies =
+      m_molecule.disorderAssemblies();
+    const Array<std::string>& currentGroups = m_molecule.disorderGroups();
+    Array<std::string> grownAssemblies(currentAssemblies);
+    Array<std::string> grownGroups(currentGroups);
+    grownAssemblies.resize(atomCount());
+    grownGroups.resize(atomCount());
+    for (Index i = 0; i < mol.atomCount(); ++i) {
+      grownAssemblies[offset + i] = mol.disorderAssembly(i);
+      grownGroups[offset + i] = mol.disorderGroup(i);
+    }
+    pushDisorderArrays(*this, currentAssemblies, currentGroups, grownAssemblies,
+                       grownGroups);
   }
   // now loop through and add the bonds
   for (size_t i = 0; i < mol.bondCount(); ++i) {

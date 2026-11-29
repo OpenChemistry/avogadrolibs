@@ -1265,6 +1265,42 @@ TEST(RWMoleculeTest, reorderAtomsCarriesResidues)
   EXPECT_EQ(static_cast<Index>(2), restored.atomIndexByName("C"));
 }
 
+// The occupancies and disorder labels of appended atoms are set in the same
+// undo step as the atoms, and undo leaves the molecule without them.
+TEST(RWMoleculeTest, appendMoleculeOccupancyDisorderUndoRedo)
+{
+  Molecule m;
+  RWMolecule mol(m);
+  buildDistinctAtoms(mol, 2);
+
+  Molecule source;
+  source.addAtom(6);
+  source.addAtom(8);
+  source.setOccupancy(1, 0.5);
+  source.setDisorder(1, "A", "2");
+
+  mol.appendMolecule(source, "Append");
+  ASSERT_EQ(static_cast<Index>(4), m.atomCount());
+  EXPECT_EQ(m.occupancies().size(), 4u);
+  EXPECT_DOUBLE_EQ(m.occupancy(0), 1.0);
+  EXPECT_DOUBLE_EQ(m.occupancy(2), 1.0);
+  EXPECT_DOUBLE_EQ(m.occupancy(3), 0.5);
+  EXPECT_EQ(m.disorderAssembly(3), "A");
+  EXPECT_EQ(m.disorderGroup(3), "2");
+  EXPECT_EQ(m.disorderGroup(0), "");
+
+  mol.undoStack().undo();
+  EXPECT_EQ(m.atomCount(), static_cast<Index>(2));
+  EXPECT_TRUE(m.occupancies().empty());
+  EXPECT_FALSE(m.hasDisorder());
+
+  mol.undoStack().redo();
+  EXPECT_EQ(m.atomCount(), static_cast<Index>(4));
+  EXPECT_DOUBLE_EQ(m.occupancy(3), 0.5);
+  EXPECT_EQ(m.disorderGroup(3), "2");
+  EXPECT_EQ(m.disorderGroup(1), "");
+}
+
 // Undoing the atoms that appendMolecule() added removes the residues that
 // name them; redoing the atoms has to bring the residues back, as the other
 // undo commands restore what removeAtom() drops. appendMolecule() copies the
@@ -4628,6 +4664,33 @@ TEST(RWMoleculeTest, appendMoleculeCarriesDisorder)
   mol.undoStack().undo();
   EXPECT_EQ(1u, mol.atomCount());
   EXPECT_TRUE(m.disorderGroups().empty());
+}
+
+TEST(RWMoleculeTest, appendMoleculeKeepLayersCoversLayerZero)
+{
+  Molecule m;
+  RWMolecule mol(m);
+  mol.addAtom(6);
+  m.layer().addLayer();
+  m.layer().setActiveLayer(1);
+  ASSERT_EQ(1u, m.layer().activeLayer());
+  mol.undoStack().clear();
+
+  // every source atom is on layer 0, so the source has a single layer
+  Molecule source;
+  source.addAtom(8);
+  source.addAtom(8);
+  ASSERT_EQ(0u, source.layer().maxLayer());
+
+  mol.appendMolecule(source, "Append", true);
+  ASSERT_EQ(3u, mol.atomCount());
+  EXPECT_EQ(0u, m.layer(1));
+  EXPECT_EQ(0u, m.layer(2));
+
+  mol.appendMolecule(source, "Append", false);
+  ASSERT_EQ(5u, mol.atomCount());
+  EXPECT_EQ(1u, m.layer(3));
+  EXPECT_EQ(1u, m.layer(4));
 }
 
 TEST(RWMoleculeTest, setAtomPosition2dUndoRestoresEmptyArray)

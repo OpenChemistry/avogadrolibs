@@ -100,6 +100,10 @@ public slots:
 
 private:
   QString getTranslatedName(const std::string& name) const;
+
+  /** @return @p name for display: the English disorder group names a CIF
+   * file's layers carry are translated, anything else is shown as is. */
+  QString displayLayerName(const std::string& name) const;
   /** Tell views that @p layer's icon in @p column changed. */
   void emitLayerIconChanged(size_t layer, int column);
   size_t m_item;

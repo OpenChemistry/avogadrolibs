@@ -53,6 +53,25 @@ public:
       return layer < m_enabled.size() && m_enabled[layer];
     }
 
+    /** @return if @p layer is visible, by the same definition atoms use: a
+     * layer past the visibility list, or MaxIndex (an atom in no layer), is
+     * not visible. */
+    bool layerVisible(size_t layer) const
+    {
+      return layer < m_visible.size() && m_visible[layer];
+    }
+
+    /** @return if a bond between atoms in @p layer1 and @p layer2 is drawn:
+     * neither end may be on a hidden layer, and at least one end's layer must
+     * have the plugin enabled. */
+    bool bondEnabled(size_t layer1, size_t layer2) const
+    {
+      // m_enabled is the plugin's flag and visible, which is the same as the
+      // plugin's flag once both ends are known to be visible
+      return bondDrawn(layerVisible(layer1), layerVisible(layer2),
+                       layerEnabled(layer1), layerEnabled(layer2));
+    }
+
     /** @return same as PluginLayerManager::getLayerID(@p atom) */
     size_t getLayerID(Index atom) const
     {
@@ -86,6 +105,8 @@ public:
     std::shared_ptr<Core::MoleculeInfo> m_info;
     // m_enabled[layer]: enabled by the plugin and visible
     std::vector<char> m_enabled;
+    // m_visible[layer]: the layer is shown
+    std::vector<char> m_visible;
     size_t m_activeLayer = 0;
     // Lazily filled cache of getSetting<T>(layer) for every layer and the
     // active layer; nullptr means "not fetched yet".
@@ -102,6 +123,10 @@ public:
     snap.m_info = activeMoleculeInfo();
     if (!snap.m_info)
       return snap;
+
+    snap.m_visible.resize(snap.m_info->visible.size());
+    for (size_t i = 0; i < snap.m_visible.size(); ++i)
+      snap.m_visible[i] = snap.m_info->visible[i] ? 1 : 0;
 
     auto it = snap.m_info->enable.find(m_name);
     if (it != snap.m_info->enable.end()) {
@@ -222,12 +247,31 @@ private:
   }
 
   // visible is sized per layer independently of Layer itself, so bounds check
-  // it separately rather than assuming the two agree.
+  // it separately rather than assuming the two agree. A layer past the list
+  // (or MaxIndex, an atom in no layer) is not visible or enabled.
+  static bool layerVisible(const Core::MoleculeInfo& info, size_t layer)
+  {
+    return layer < info.visible.size() && info.visible[layer];
+  }
+
+  static bool layerEnabled(const std::vector<bool>& enable, size_t layer)
+  {
+    return layer < enable.size() && enable[layer];
+  }
+
   static bool enabledAndVisible(const Core::MoleculeInfo& info,
                                 const std::vector<bool>& enable, size_t layer)
   {
-    return layer < enable.size() && enable[layer] &&
-           layer < info.visible.size() && info.visible[layer];
+    return layerEnabled(enable, layer) && layerVisible(info, layer);
+  }
+
+  // The bond rule, for both the manager and its Snapshot: a bond is never
+  // drawn to an atom on a hidden layer, whichever plugin draws it; otherwise
+  // one end's layer having the plugin enabled is enough.
+  static bool bondDrawn(bool visible1, bool visible2, bool enabled1,
+                        bool enabled2)
+  {
+    return visible1 && visible2 && (enabled1 || enabled2);
   }
 
   // layer key identifier

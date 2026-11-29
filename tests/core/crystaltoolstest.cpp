@@ -468,3 +468,25 @@ TEST(CrystalToolsTest, buildSupercellWithoutOccupancyStoresNone)
   ASSERT_TRUE(CrystalTools::buildSupercell(mol, 2, 1, 1));
   EXPECT_TRUE(mol.occupancies().empty());
 }
+
+// The copies of an atom in a supercell join the layer of the atom they copy.
+TEST(CrystalToolsTest, buildSupercellKeepsTheLayerOfEachAtom)
+{
+  Molecule mol = cubicCell();
+  mol.layer().addAtom(1, 1); // the oxygen on a second layer
+  ASSERT_TRUE(CrystalTools::buildSupercell(mol, 2, 2, 1));
+
+  ASSERT_EQ(mol.atomCount(), 8u);
+  for (Index i = 0; i < mol.atomCount(); ++i) {
+    EXPECT_EQ(mol.layer(i), mol.atomicNumber(i) == 8 ? 1u : 0u) << i;
+  }
+  EXPECT_EQ(mol.layer().layerCount(), 2u);
+}
+
+TEST(CrystalToolsTest, buildSupercellWithOneLayerStaysInTheActiveLayer)
+{
+  Molecule mol = cubicCell();
+  ASSERT_TRUE(CrystalTools::buildSupercell(mol, 2, 1, 1));
+  for (Index i = 0; i < mol.atomCount(); ++i)
+    EXPECT_EQ(mol.layer(i), 0u);
+}

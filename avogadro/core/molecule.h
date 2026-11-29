@@ -389,6 +389,20 @@ public:
    */
   bool areDisorderAlternatives(Index atomA, Index atomB) const;
 
+  /**
+   * @return true if the molecule stores disorder labels (see disorderGroups()).
+   */
+  bool hasDisorder() const;
+
+  /**
+   * Copy the site occupancy and the disorder labels of atom @p sourceIndex of
+   * @p source to atom @p atomId of this molecule. Each is copied only if
+   * @p source stores it, so a molecule with neither does not start to. The
+   * source may be this molecule.
+   */
+  void copySiteProperties(Index atomId, const Molecule& source,
+                          Index sourceIndex);
+
   /** \returns a vector of colors for the atoms in the moleucle. */
   Array<Vector3ub>& colors();
 
@@ -1895,6 +1909,26 @@ inline bool Molecule::areDisorderAlternatives(Index atomA, Index atomB) const
       groups[atomA] == groups[atomB])
     return false;
   return disorderAssembly(atomA) == disorderAssembly(atomB);
+}
+
+inline bool Molecule::hasDisorder() const
+{
+  return !m_atomState.disorderGroups.empty();
+}
+
+inline void Molecule::copySiteProperties(Index atomId, const Molecule& source,
+                                         Index sourceIndex)
+{
+  // read the values first: source may be this molecule and be reallocated
+  if (!source.m_atomState.occupancies.empty()) {
+    const double occupancy = source.occupancy(sourceIndex);
+    setOccupancy(atomId, occupancy);
+  }
+  if (source.hasDisorder()) {
+    const std::string assembly = source.disorderAssembly(sourceIndex);
+    const std::string group = source.disorderGroup(sourceIndex);
+    setDisorder(atomId, assembly, group);
+  }
 }
 
 inline const Molecule::ElementMask Molecule::elements() const

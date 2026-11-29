@@ -1812,3 +1812,33 @@ TEST(SpaceGroupTest, fillKeepsOccupancy)
     plain, bodyCentredInversion, 0.25, true, false));
   EXPECT_TRUE(plain.occupancies().empty());
 }
+
+// An image of an atom (by symmetry or as a boundary copy) joins the layer of
+// the atom it is an image of.
+TEST(SpaceGroupTest, imagesStayOnTheLayerOfTheirSource)
+{
+  Molecule mol;
+  mol.setUnitCell(new UnitCell(Vector3(10.0, 0.0, 0.0), Vector3(0.0, 10.0, 0.0),
+                               Vector3(0.0, 0.0, 10.0)));
+  mol.addAtom(6).setPosition3d(Vector3(1.0, 2.0, 3.0));
+  // on a cell face; its inversion image (0, 8, 7) is a different site
+  mol.addAtom(8).setPosition3d(Vector3(0.0, 2.0, 3.0));
+  mol.layer().addAtom(2, 1);
+
+  // P -1, Hall number 2
+  SpaceGroups::fillUnitCell(mol, 2, 1e-5, true, true);
+  ASSERT_GT(mol.atomCount(), 2u);
+  std::size_t oxygens = 0;
+  bool foundInversionImage = false;
+  for (std::size_t i = 0; i < mol.atomCount(); ++i) {
+    const bool oxygen = mol.atomicNumber(i) == 8;
+    EXPECT_EQ(mol.layer(i), oxygen ? 2u : 0u) << i;
+    if (oxygen) {
+      ++oxygens;
+      if ((mol.atomPosition3d(i) - Vector3(0.0, 8.0, 7.0)).norm() < 1e-6)
+        foundInversionImage = (mol.layer(i) == 2u);
+    }
+  }
+  EXPECT_GT(oxygens, 1u);
+  EXPECT_TRUE(foundInversionImage);
+}

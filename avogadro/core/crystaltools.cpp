@@ -915,13 +915,15 @@ bool CrystalTools::buildSupercell(Molecule& molecule, const Vector3& rangeMin,
   const Index numAtoms = molecule.atomCount();
   const Array<Vector3> atoms = molecule.atomPositions3d();
   const Array<unsigned char> atomicNums = molecule.atomicNumbers();
-  // Only carry site occupancies into the copies if there are any to carry
-  const bool hasOccupancies = !molecule.occupancies().empty();
-  const Array<double> occupancies = molecule.occupancies();
-  // and the disorder labels
   const bool hasDisorder = !molecule.disorderGroups().empty();
-  const Array<std::string> disorderAssemblies = molecule.disorderAssemblies();
-  const Array<std::string> disorderGroups = molecule.disorderGroups();
+  // A copy joins the layer of the atom it copies, which only
+  // matters once there are layers beyond the first (e.g. disorder groups)
+  std::vector<size_t> sourceLayers;
+  if (molecule.layer().maxLayer() > 0) {
+    sourceLayers.reserve(numAtoms);
+    for (Index i = 0; i < numAtoms; ++i)
+      sourceLayers.push_back(molecule.layer().getLayerID(i));
+  }
 
   // Fractional coordinates of the original atoms, used to decide which
   // translations of each atom land inside the requested range.
@@ -999,12 +1001,8 @@ bool CrystalTools::buildSupercell(Molecule& molecule, const Vector3& rangeMin,
           Index existingIdx = MaxIndex;
           // Coincident atoms with different disorder labels are different
           // sites (substitutional disorder), so only merge matching labels.
-          const std::string assembly =
-            hasDisorder && i < disorderAssemblies.size() ? disorderAssemblies[i]
-                                                         : std::string();
-          const std::string group = hasDisorder && i < disorderGroups.size()
-                                      ? disorderGroups[i]
-                                      : std::string();
+          const std::string assembly = molecule.disorderAssembly(i);
+          const std::string group = molecule.disorderGroup(i);
           auto sameLabels = [&](Index idx) {
             return !hasDisorder ||
                    (molecule.disorderAssembly(idx) == assembly &&
@@ -1015,14 +1013,9 @@ bool CrystalTools::buildSupercell(Molecule& molecule, const Vector3& rangeMin,
           } else {
             Atom newAtom = molecule.addAtom(atomicNums.at(i));
             newAtom.setPosition3d(newPos);
-            if (hasOccupancies)
-              newAtom.setOccupancy(i < occupancies.size() ? occupancies[i]
-                                                          : 1.0);
-            if (hasDisorder)
-              newAtom.setDisorder(
-                i < disorderAssemblies.size() ? disorderAssemblies[i]
-                                              : std::string(),
-                i < disorderGroups.size() ? disorderGroups[i] : std::string());
+            molecule.copySiteProperties(newAtom.index(), molecule, i);
+            if (i < sourceLayers.size() && sourceLayers[i] != MaxIndex)
+              molecule.layer().addAtom(sourceLayers[i], newAtom.index());
             copyMap[i] = newAtom.index();
             grid.insert(newPos, newAtom.index());
           }
