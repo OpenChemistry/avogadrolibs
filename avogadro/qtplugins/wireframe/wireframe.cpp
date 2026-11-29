@@ -123,8 +123,8 @@ struct LayerWireframe : Core::LayerData
       spin->setSingleStep(0.25);
       spin->setDecimals(2);
       spin->setValue(lineWidth);
-      QObject::connect(spin, SIGNAL(valueChanged(double)), slot,
-                       SLOT(setWidth(double)));
+      QObject::connect(spin, &QDoubleSpinBox::valueChanged, slot,
+                       &Wireframe::setWidth);
       auto* form = new QFormLayout;
       form->addRow(QObject::tr("Line width:"), spin);
       v->addLayout(form);
