@@ -9,6 +9,8 @@
 #include <avogadro/core/avogadrocore.h>
 #include <avogadro/qtgui/extensionplugin.h>
 
+#include <QtCore/QByteArray>
+#include <QtCore/QPointer>
 #include <QtGui/QIcon>
 
 namespace Avogadro {
@@ -61,6 +63,14 @@ private:
   Io::FileFormat* m_pastedFormat;
 
   QtGui::Molecule* m_molecule;
+
+  // Where the clipboard text came from, so a paste into the same molecule can
+  // keep the atoms' layers (layer ids mean nothing in another molecule). The
+  // clipboard itself holds no pointer; the data's size and hash are compared
+  // instead.
+  QPointer<QtGui::Molecule> m_copySource;
+  qsizetype m_copiedSize = 0;
+  size_t m_copiedHash = 0;
 
   QAction* m_copyAction;
   QAction* m_copySMILES;

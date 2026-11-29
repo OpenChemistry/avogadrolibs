@@ -50,6 +50,15 @@ namespace Avogadro::QtPlugins {
 
 namespace {
 
+// Computed data that an automatic fill would discard (it is cleared whenever
+// atoms are added). Partial charges are deliberately not counted.
+bool hasDerivedData(const QtGui::Molecule& molecule)
+{
+  return molecule.cubeCount() > 0 || molecule.meshCount() > 0 ||
+         molecule.basisSet() != nullptr ||
+         !molecule.vibrationFrequencies().empty();
+}
+
 // The international table number that a file reader kept because the file
 // did not say which setting of the space group it uses (0 if none).
 unsigned short knownInternationalNumber(const Molecule* molecule)
@@ -393,7 +402,11 @@ void SpaceGroup::fillHeuristic()
 
   // add a heuristic to completely fill the cell if it's a solid
   // (vs. a molecule) — skip if the cell was already filled
-  if (m_molecule != nullptr && m_molecule->unitCell()) {
+  // A file that arrives with computed data (grids, surfaces, orbitals,
+  // vibrations) describes the cell as it was calculated, and filling the cell
+  // would discard that data, so leave it alone.
+  if (m_molecule != nullptr && m_molecule->unitCell() &&
+      !hasDerivedData(*m_molecule)) {
     // check if there's carbon and hydrogen atoms and at least 5 total atoms
     bool hasCarbon = false;
     bool hasHydrogen = false;

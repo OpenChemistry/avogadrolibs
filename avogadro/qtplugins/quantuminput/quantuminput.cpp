@@ -326,7 +326,7 @@ void QuantumInput::registerFeature(const QString& type,
   action->setProperty("supportPeriodic",
                       supportMeta.value("periodic", false).toBool());
   action->setEnabled(true);
-  connect(action, SIGNAL(triggered()), SLOT(menuActivated()));
+  connect(action, &QAction::triggered, this, &QuantumInput::menuActivated);
   m_packageActions.insert(
     QtGui::PackageManager::packageFeatureKey(packageDir, command, identifier),
     action);
