@@ -61,8 +61,8 @@ Manipulator::Manipulator(QObject* parent_)
        "Alt+<key>:\tLarger steps")
       .arg(shortcut));
   setIcon();
-  connect(m_toolWidget->buttonBox, SIGNAL(clicked(QAbstractButton*)), this,
-          SLOT(buttonClicked(QAbstractButton*)));
+  connect(m_toolWidget->buttonBox, &QDialogButtonBox::clicked, this,
+          &Manipulator::buttonClicked);
 }
 
 Manipulator::~Manipulator() {}
