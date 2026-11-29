@@ -7,6 +7,7 @@
 
 #include "spacegroup.h"
 
+#include <avogadro/core/cube.h>
 #include <avogadro/core/spacegroups.h>
 #include <avogadro/core/unitcell.h>
 #include <avogadro/qtgui/utilities.h>
@@ -25,6 +26,8 @@
 #include <set>
 
 using Avogadro::Vector3;
+using Avogadro::Vector3i;
+using Avogadro::Core::Cube;
 using Avogadro::Core::SpaceGroups;
 using Avogadro::Core::UnitCell;
 using Avogadro::QtPlugins::SpaceGroup;
@@ -436,6 +439,25 @@ TEST_F(SpaceGroupCommandTest, noPromptWhenDialogsAreSkipped)
   }
   EXPECT_FALSE(dialogSeen);
   EXPECT_EQ(atomCount(), 1u);
+}
+
+TEST_F(SpaceGroupCommandTest, noAutomaticFillWhenCubePresent)
+{
+  SkipDialogs skipDialogs(true);
+
+  // A known space group would fill without asking, but the fill discards
+  // computed data, so a molecule carrying a cube is left as it was read.
+  buildNaCl(NaClHall);
+  auto* mol = m_harness.molecule();
+  Cube* cube = mol->addCube();
+  ASSERT_NE(cube, nullptr);
+  ASSERT_TRUE(cube->setLimits(Vector3(0.0, 0.0, 0.0), Vector3i(2, 2, 2), 1.0f));
+  ASSERT_TRUE(cube->setData(std::vector<float>(8, 1.0f)));
+
+  m_harness.setPluginMolecule(nullptr);
+  m_harness.setPluginMolecule(mol);
+  EXPECT_EQ(atomCount(), 2u);
+  EXPECT_EQ(mol->cubeCount(), 1u);
 }
 
 namespace {
