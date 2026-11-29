@@ -8,6 +8,8 @@
 #include "select.h"
 
 #include <avogadro/core/layer.h>
+#include <avogadro/core/moleculeinfo.h>
+#include <avogadro/qtgui/molecule.h>
 
 #include <gtest/gtest.h>
 
@@ -508,4 +510,47 @@ TEST_F(SelectCommandTest, selectElementRejects)
     EXPECT_EQ(out.failedCount, 1);
   }
   EXPECT_EQ(m_harness.snapshot(), before);
+}
+
+// Atoms on a hidden layer are not picked up by selection commands, and an atom
+// that was already selected when its layer was hidden keeps its state.
+TEST_F(SelectCommandTest, hiddenLayerIsSkipped)
+{
+  // Hide the two hydrogens 4 and 5 (layer 1).
+  auto* mol = m_harness.molecule();
+  mol->setLayer(4, 1);
+  mol->setLayer(5, 1);
+  mol->layerInfo()->visible = { true, false };
+  const std::vector<Index> visible = { 0, 1, 2, 3 };
+
+  CommandOutcome out = m_harness.run("selectAll");
+  EXPECT_EQ(out.status, CommandStatus::Finished) << describe(out);
+  EXPECT_EQ(m_harness.snapshot().selectedIndices(), visible);
+
+  out = m_harness.run("invertSelection");
+  EXPECT_EQ(out.status, CommandStatus::Finished) << describe(out);
+  EXPECT_TRUE(m_harness.snapshot().selectedIndices().empty());
+
+  out = m_harness.run("selectElement", { { "element", "H" } });
+  EXPECT_EQ(out.status, CommandStatus::Finished) << describe(out);
+  EXPECT_EQ(m_harness.snapshot().selectedIndices(),
+            std::vector<Index>({ 2, 3 }));
+
+  out = m_harness.run("selectAtoms", { { "indices", atomList({ 0, 4, 5 }) } });
+  EXPECT_EQ(out.status, CommandStatus::Finished) << describe(out);
+  EXPECT_EQ(m_harness.snapshot().selectedIndices(), std::vector<Index>({ 0 }));
+
+  // Hiding a layer does not change what is selected in it: atom 5 stays
+  // selected through select-all and invert.
+  mol->layerInfo()->visible = { true, true };
+  ASSERT_EQ(
+    m_harness.run("selectAtoms", { { "indices", atomList({ 5 }) } }).status,
+    CommandStatus::Finished);
+  mol->layerInfo()->visible = { true, false };
+  out = m_harness.run("selectAll");
+  EXPECT_EQ(out.status, CommandStatus::Finished) << describe(out);
+  EXPECT_EQ(m_harness.snapshot().selectedIndices(),
+            std::vector<Index>({ 0, 1, 2, 3, 5 }));
+  out = m_harness.run("invertSelection");
+  EXPECT_EQ(m_harness.snapshot().selectedIndices(), std::vector<Index>({ 5 }));
 }

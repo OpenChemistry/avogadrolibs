@@ -8,12 +8,20 @@
 
 #include "conformersearchdialog.h"
 
+#include <avogadro/core/array.h>
+#include <avogadro/core/vector.h>
 #include <avogadro/qtgui/extensionplugin.h>
 
 #include <QtCore/QMultiMap>
 
+#include <vector>
+
 class QAction;
 class QProgressDialog;
+
+namespace Avogadro::Core {
+class Molecule;
+}
 
 namespace Avogadro::QtPlugins {
 
@@ -98,7 +106,21 @@ private:
   /// both the read and write format queries have finished.
   void formatQueryFinished();
 
+  /// Atoms on hidden layers are not sent to Open Babel. Returns false, after
+  /// telling the user, if every atom is hidden. Otherwise fills @p toWrite
+  /// with the visible copy and returns what to send (the molecule itself when
+  /// nothing is hidden, so no copy). Records the atom map for the reply.
+  const Core::Molecule* prepareMoleculeToSend(Core::Molecule& toWrite,
+                                              const QString& message);
+  /// The atom count obabel's reply has to match.
+  size_t expectedAtomCount() const;
+  /// Put positions for the visible atoms back into a full-length array; hidden
+  /// atoms keep the position in @p base.
+  Core::Array<Vector3> expandPositions(const Core::Array<Vector3>& visible,
+                                       const Core::Array<Vector3>& base) const;
+
   QtGui::Molecule* m_molecule;
+  std::vector<Index> m_visibleMap; // sent atom -> molecule atom
   OBProcess* m_process;
   QList<QAction*> m_actions;
   QList<QByteArray> m_moleculeQueue;
