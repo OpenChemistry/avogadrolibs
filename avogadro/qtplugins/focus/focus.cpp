@@ -61,13 +61,11 @@ void Focus::setScene(Rendering::Scene* scene)
 
 void Focus::setActiveWidget(QWidget* widget)
 {
-  void Focus::setActiveWidget(QWidget * widget)
-  {
-    if (widget != nullptr) {
-      m_glWidget = widget;
-      if (auto* glWidget = qobject_cast<QtOpenGL::GLWidget*>(widget))
-        connect(this, &Focus::updateRequested, glWidget,
-                &QtOpenGL::GLWidget::requestUpdate);
+  if (widget != nullptr) {
+    m_glWidget = widget;
+    if (auto* glWidget = qobject_cast<QtOpenGL::GLWidget*>(widget)) {
+      connect(this, &Focus::updateRequested, glWidget,
+              &QtOpenGL::GLWidget::requestUpdate);
     }
   }
 }
