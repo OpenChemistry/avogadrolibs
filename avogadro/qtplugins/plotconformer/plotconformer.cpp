@@ -196,7 +196,8 @@ void PlotConformer::setMolecule(QtGui::Molecule* mol)
   m_molecule = mol;
 
   if (m_molecule)
-    connect(m_molecule, SIGNAL(changed(uint)), SLOT(moleculeChanged(uint)));
+    connect(m_molecule, &QtGui::Molecule::changed, this,
+            &ClassName::moleculeChanged);
 
   // Follow whichever conformer the new molecule is already showing.
   m_currentFrame = m_molecule ? m_molecule->coordinate3d() : 0;
