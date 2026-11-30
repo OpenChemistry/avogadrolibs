@@ -79,6 +79,12 @@ void InsertPeptide::showDialog()
     // connect the structure menu to set the phi / psi
     connect(m_dialog->structureCombo, SIGNAL(currentIndexChanged(int)), this,
             SLOT(setStructureType(int)));
+
+    // switching between L and D mirrors the preset torsions; one radio
+    // button's toggled() fires once per switch
+    connect(m_dialog->lStereoButton, &QRadioButton::toggled, this, [this]() {
+      setStructureType(m_dialog->structureCombo->currentIndex());
+    });
   }
 
   QSettings settings;
@@ -130,26 +136,30 @@ void InsertPeptide::setStructureType(int index)
   if (m_dialog == nullptr)
     return;
 
+  // The presets are for L residues. D residues form the mirror-image
+  // structure, so the torsions change sign (180 is its own mirror image).
+  const double sign = m_dialog->dStereoButton->isChecked() ? -1.0 : 1.0;
+
   switch (index) {
     case 0: // straight chain
       m_dialog->phiSpin->setValue(180.0);
       m_dialog->psiSpin->setValue(180.0);
       break;
     case 1: // alpha helix
-      m_dialog->phiSpin->setValue(-60.0);
-      m_dialog->psiSpin->setValue(-40.0);
+      m_dialog->phiSpin->setValue(sign * -60.0);
+      m_dialog->psiSpin->setValue(sign * -40.0);
       break;
     case 2: // beta sheet
-      m_dialog->phiSpin->setValue(-135.0);
-      m_dialog->psiSpin->setValue(135.0);
+      m_dialog->phiSpin->setValue(sign * -135.0);
+      m_dialog->psiSpin->setValue(sign * 135.0);
       break;
     case 3: // 3-10 helix
-      m_dialog->phiSpin->setValue(-74.0);
-      m_dialog->psiSpin->setValue(-4.0);
+      m_dialog->phiSpin->setValue(sign * -74.0);
+      m_dialog->psiSpin->setValue(sign * -4.0);
       break;
     case 4: // pi helix
-      m_dialog->phiSpin->setValue(-57.0);
-      m_dialog->psiSpin->setValue(-70.0);
+      m_dialog->phiSpin->setValue(sign * -57.0);
+      m_dialog->psiSpin->setValue(sign * -70.0);
       break;
     case 5: // other
     default:

@@ -212,10 +212,12 @@ void AddTerminus(unsigned char element, const QString& atomID, Index a,
 // Add the hydrogens the N-terminal group still lacks, staggered about the
 // N-CA bond with the groups the residue already has on N (its own H, and
 // proline's CD). The residue's own H is placed by its z-matrix, so where it
-// sits is read back rather than assumed.
-void addNTerminus(NTerminus nTerm, Molecule& molecule,
+// sits is read back rather than assumed. The hydrogens are added in the
+// opposite sense for D residues, so a D peptide is the mirror image of L.
+void addNTerminus(NTerminus nTerm, PeptideStereo stereo, Molecule& molecule,
                   Array<InternalCoordinate>& coords, Index n, Index ca, Index c)
 {
+  const double sense = (stereo == PeptideStereo::D) ? -1.0 : 1.0;
   const Array<Vector3> positions = Core::internalToCartesian(molecule, coords);
   if (n >= positions.size() || ca >= positions.size() || c >= positions.size())
     return;
@@ -239,11 +241,11 @@ void addNTerminus(NTerminus nTerm, Molecule& molecule,
   std::vector<double> dihedrals;
   if (existing.empty()) {
     // not expected, but still stagger what we add
-    dihedrals = { 60.0, 180.0, -60.0 };
+    dihedrals = { sense * 60.0, 180.0, sense * -60.0 };
     dihedrals.resize(missing);
   } else if (existing.size() == 1) {
     // the other groups sit a third of a turn to either side
-    dihedrals = { existing[0] + 120.0, existing[0] - 120.0 };
+    dihedrals = { existing[0] + sense * 120.0, existing[0] - sense * 120.0 };
     dihedrals.resize(missing);
   } else {
     // opposite the bisector of the two groups already there
@@ -522,8 +524,8 @@ bool buildPeptide(const QStringList& sequence, const PeptideOptions& options,
 
     if (isFirstResidue && !isAce) {
       // fix the N terminus (e.g., NH2 or NH3+)
-      addNTerminus(nTerm, newMol, internalCoords, currentN, currentCA,
-                   currentC);
+      addNTerminus(nTerm, options.stereo, newMol, internalCoords, currentN,
+                   currentCA, currentC);
     }
 
     totalAtomCount = newMol.atomCount();

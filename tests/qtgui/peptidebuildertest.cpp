@@ -15,6 +15,7 @@
 #include <QtCore/QString>
 #include <QtCore/QStringList>
 
+#include <algorithm>
 #include <cmath>
 #include <string>
 #include <vector>
@@ -371,6 +372,68 @@ TEST_F(PeptideBuilderTest, chirality)
       else
         EXPECT_LT(volume, -0.5);
     }
+  }
+}
+
+TEST_F(PeptideBuilderTest, dIsTheMirrorImageOfL)
+{
+  // D residues with negated torsions must give exactly the mirror image of
+  // the L peptide: every distance the same, every torsion negated. Any
+  // fixed dihedral that does not mirror (termini, caps, amide H) breaks this.
+  struct Case
+  {
+    const char* sequence;
+    NTerminus nTerminus;
+    CTerminus cTerminus;
+  };
+  const std::vector<Case> cases = {
+    { "ALA-SER-LYS-PHE-GLY", NTerminus::Ammonium, CTerminus::Carboxylate },
+    { "PRO-ALA-TRP", NTerminus::Ammonium, CTerminus::Acid },
+    { "PRO-VAL", NTerminus::Amine, CTerminus::Acid },
+    { "ALA-PRO-GLU", NTerminus::Acetyl, CTerminus::Methylamide },
+  };
+  for (const Case& test : cases) {
+    SCOPED_TRACE(test.sequence);
+    PeptideOptions l;
+    l.phi = -60.0;
+    l.psi = -40.0;
+    l.nTerminus = test.nTerminus;
+    l.cTerminus = test.cTerminus;
+    PeptideOptions d = l;
+    d.stereo = PeptideStereo::D;
+    d.phi = -l.phi;
+    d.psi = -l.psi;
+
+    Molecule lMol, dMol;
+    ASSERT_TRUE(build(test.sequence, l, lMol));
+    ASSERT_TRUE(build(test.sequence, d, dMol));
+    ASSERT_EQ(lMol.atomCount(), dMol.atomCount());
+
+    const Index n = lMol.atomCount();
+    double worstDistance = 0.0;
+    for (Index i = 0; i < n; ++i)
+      for (Index j = 0; j < i; ++j) {
+        const double dl =
+          (lMol.atomPosition3d(i) - lMol.atomPosition3d(j)).norm();
+        const double dd =
+          (dMol.atomPosition3d(i) - dMol.atomPosition3d(j)).norm();
+        worstDistance = std::max(worstDistance, std::abs(dl - dd));
+      }
+    EXPECT_LT(worstDistance, 1.0e-4);
+
+    // consecutive atoms give torsions of either sign; compare a sample
+    double worstTorsion = 0.0;
+    for (Index i = 3; i < n; ++i) {
+      const double tl = calculateDihedral(
+        lMol.atomPosition3d(i - 3), lMol.atomPosition3d(i - 2),
+        lMol.atomPosition3d(i - 1), lMol.atomPosition3d(i));
+      const double td = calculateDihedral(
+        dMol.atomPosition3d(i - 3), dMol.atomPosition3d(i - 2),
+        dMol.atomPosition3d(i - 1), dMol.atomPosition3d(i));
+      worstTorsion =
+        std::max(worstTorsion, std::abs(std::remainder(tl + td, 360.0)));
+    }
+    EXPECT_LT(worstTorsion, 1.0e-3);
   }
 }
 
