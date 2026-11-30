@@ -301,7 +301,7 @@ void InsertPeptide::performInsert()
     return;
 
   // get the sequence
-  QString sequenceText = m_dialog->sequenceText->toPlainText();
+  QString sequenceText = m_dialog->sequenceText->toPlainText().trimmed();
   if (sequenceText.isEmpty())
     return;
 
@@ -343,6 +343,40 @@ void InsertPeptide::performInsert()
   // keep a map of the amino acids (i.e., only read once)
   std::map<std::string, AminoAcid> aaMap;
 
+  // Normalize the sequence: trim, drop empty tokens, and drop any residue
+  // that cannot be loaded. This keeps "first" and "last" residue logic
+  // correct even when a token (e.g., "ACE" or a stray dash) is invalid.
+  QStringList validSequence;
+  for (const QString& token : sequenceList) {
+    QString name = token.trimmed().toUpper();
+    if (name.isEmpty())
+      continue;
+
+    std::string aaStdString = name.toStdString();
+    auto it = aaMap.find(aaStdString);
+    if (it == aaMap.end()) {
+      AminoAcid aa = readAminoAcid(name);
+      if (stereo == 'D') {
+        // Mirror through the N-CA-C plane: negate every dihedral.
+        // Bond lengths and angles are invariant under reflection, so this
+        // converts the L geometry from the zmat into its D enantiomer.
+        for (auto& coord : aa.internalCoords)
+          coord.dihedral = -coord.dihedral;
+      }
+      it = aaMap.emplace(aaStdString, std::move(aa)).first;
+    }
+
+    if (it->second.atomicNumbers.empty()) {
+      qWarning() << "Failed to read amino acid, skipping:" << name;
+      continue;
+    }
+    validSequence.append(name);
+  }
+  sequenceList = validSequence;
+
+  if (sequenceList.isEmpty())
+    return;
+
   // iterate through sequenceList to read the amino acids
   Index currentResidueNumber = 0;
   Array<Core::InternalCoordinate> internalCoords;
@@ -358,28 +392,8 @@ void InsertPeptide::performInsert()
   Index currentO = MaxIndex;
 
   for (int i = 0; i < sequenceList.size(); i++) {
-    const QString& aaString = sequenceList[i];
-    std::string aaStdString = aaString.toUpper().toStdString();
-
-    // Read amino acid if not already cached
-    if (aaMap.find(aaStdString) == aaMap.end()) {
-      AminoAcid aa = readAminoAcid(aaString);
-      if (stereo == 'D') {
-        // Mirror through the N-CA-C plane: negate every dihedral.
-        // Bond lengths and angles are invariant under reflection, so this
-        // converts the L geometry from the zmat into its D enantiomer.
-        for (auto& coord : aa.internalCoords)
-          coord.dihedral = -coord.dihedral;
-      }
-      aaMap[aaStdString] = aa;
-    }
-
-    AminoAcid amino = aaMap[aaStdString];
-
-    if (amino.atomicNumbers.empty()) {
-      qDebug() << "Failed to read amino acid:" << aaString;
-      continue;
-    }
+    std::string aaStdString = sequenceList[i].toStdString();
+    const AminoAcid& amino = aaMap[aaStdString];
 
     // Create residue
     auto& residue = newMol.addResidue(aaStdString, ++currentResidueNumber,
@@ -508,11 +522,12 @@ void InsertPeptide::performInsert()
 
     totalAtomCount = newMol.atomCount();
     residue.resolveResidueBonds(newMol);
-    if (i > 0) {
+    if (i > 0 && previousC != MaxIndex && currentN != MaxIndex) {
       // Add peptide bond
       newMol.addBond(previousC, currentN);
       // adjust the dihedral of the previous oxygen
-      internalCoords[previousO].dihedral = 180.0 + psi;
+      if (previousO < internalCoords.size())
+        internalCoords[previousO].dihedral = 180.0 + psi;
     }
 
     previousN = currentN;
