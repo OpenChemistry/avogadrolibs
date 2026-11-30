@@ -186,28 +186,109 @@ TEST_F(PeptideBuilderTest, refusesNonEmptyMolecule)
 
 TEST_F(PeptideBuilderTest, everyResidueHasSaneGeometry)
 {
+  // each residue in the middle, at the start and at the end of a chain, so
+  // that every residue meets every terminus
+  const std::vector<const char*> templates = { "GLY-%1-GLY", "%1-GLY-GLY",
+                                               "GLY-GLY-%1" };
+  for (const auto& code : standardResidues) {
+    for (const char* sequenceTemplate : templates) {
+      for (PeptideStereo stereo : { PeptideStereo::L, PeptideStereo::D }) {
+        for (NTerminus nTerm : { NTerminus::Amine, NTerminus::Ammonium }) {
+          for (CTerminus cTerm : { CTerminus::Acid, CTerminus::Carboxylate }) {
+            const QString sequence =
+              QString(sequenceTemplate).arg(code.c_str());
+            SCOPED_TRACE(sequence.toStdString() +
+                         (stereo == PeptideStereo::L ? " L" : " D") + " N" +
+                         std::to_string(static_cast<int>(nTerm)) + " C" +
+                         std::to_string(static_cast<int>(cTerm)));
+            PeptideOptions options;
+            options.stereo = stereo;
+            options.nTerminus = nTerm;
+            options.cTerminus = cTerm;
+            // The pyrrolidine ring fixes phi near -65 degrees (+65 for D):
+            // the default 180 puts proline's CD on top of the previous
+            // carbonyl carbon.
+            if (code == "PRO")
+              options.phi = stereo == PeptideStereo::L ? -65.0 : 65.0;
+            Molecule mol;
+            ASSERT_TRUE(build(sequence, options, mol));
+            ASSERT_EQ(mol.residueCount(), 3u);
+            expectSaneGeometry(mol);
+
+            for (Index i = 0; i < 2; ++i) {
+              const Index c = atomOf(mol, i, "C");
+              const Index n = atomOf(mol, i + 1, "N");
+              ASSERT_NE(c, MaxIndex);
+              ASSERT_NE(n, MaxIndex);
+              EXPECT_TRUE(bonded(mol, c, n));
+              EXPECT_NEAR(
+                (mol.atomPosition3d(c) - mol.atomPosition3d(n)).norm(), 1.33,
+                0.03);
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+TEST_F(PeptideBuilderTest, ammoniumTerminus)
+{
   for (const auto& code : standardResidues) {
     for (PeptideStereo stereo : { PeptideStereo::L, PeptideStereo::D }) {
       SCOPED_TRACE(code + (stereo == PeptideStereo::L ? " L" : " D"));
       PeptideOptions options;
       options.stereo = stereo;
-      // The pyrrolidine ring fixes phi near -65 degrees (+65 for D): the
-      // default 180 puts proline's CD on top of the previous carbonyl carbon.
+      options.nTerminus = NTerminus::Ammonium;
       if (code == "PRO")
         options.phi = stereo == PeptideStereo::L ? -65.0 : 65.0;
       Molecule mol;
-      ASSERT_TRUE(build(QString("GLY-%1-GLY").arg(code.c_str()), options, mol));
-      ASSERT_EQ(mol.residueCount(), 3u);
-      expectSaneGeometry(mol);
+      ASSERT_TRUE(build(QString("%1-GLY-GLY").arg(code.c_str()), options, mol));
 
-      for (Index i = 0; i < 2; ++i) {
-        const Index c = atomOf(mol, i, "C");
-        const Index n = atomOf(mol, i + 1, "N");
-        ASSERT_NE(c, MaxIndex);
-        ASSERT_NE(n, MaxIndex);
-        EXPECT_TRUE(bonded(mol, c, n));
-        EXPECT_NEAR((mol.atomPosition3d(c) - mol.atomPosition3d(n)).norm(),
-                    1.33, 0.03);
+      const Index n = atomOf(mol, 0, "N");
+      ASSERT_NE(n, MaxIndex);
+      EXPECT_EQ(mol.formalCharge(n), 1);
+
+      // N, CA and three hydrogens, or for proline CD and two hydrogens
+      std::vector<Index> hydrogens;
+      size_t neighbors = 0;
+      for (const auto& pair : mol.bondPairs()) {
+        if (pair.first != n && pair.second != n)
+          continue;
+        ++neighbors;
+        const Index other = pair.first == n ? pair.second : pair.first;
+        if (mol.atomicNumber(other) == 1)
+          hydrogens.push_back(other);
+      }
+      EXPECT_EQ(neighbors, 4u);
+      EXPECT_EQ(hydrogens.size(), code == "PRO" ? 2u : 3u);
+      for (size_t i = 0; i < hydrogens.size(); ++i)
+        for (size_t j = 0; j < i; ++j)
+          EXPECT_GT((mol.atomPosition3d(hydrogens[i]) -
+                     mol.atomPosition3d(hydrogens[j]))
+                      .norm(),
+                    1.5);
+    }
+  }
+}
+
+TEST_F(PeptideBuilderTest, totalCharge)
+{
+  // residues with neutral side chains, from each terminus option
+  for (const char* code : { "GLY", "ALA", "PRO", "SER", "LEU", "PHE" }) {
+    for (NTerminus nTerm : { NTerminus::Amine, NTerminus::Ammonium }) {
+      for (CTerminus cTerm : { CTerminus::Acid, CTerminus::Carboxylate }) {
+        SCOPED_TRACE(code);
+        PeptideOptions options;
+        options.nTerminus = nTerm;
+        options.cTerminus = cTerm;
+        if (std::string(code) == "PRO")
+          options.phi = -65.0;
+        Molecule mol;
+        ASSERT_TRUE(build(QString("%1-GLY-ALA").arg(code), options, mol));
+        const int expected = (nTerm == NTerminus::Ammonium ? 1 : 0) +
+                             (cTerm == CTerminus::Carboxylate ? -1 : 0);
+        EXPECT_EQ(totalCharge(mol), expected);
       }
     }
   }

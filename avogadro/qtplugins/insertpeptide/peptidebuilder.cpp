@@ -5,6 +5,7 @@
 
 #include "peptidebuilder.h"
 
+#include <avogadro/core/angletools.h>
 #include <avogadro/core/array.h>
 #include <avogadro/core/elements.h>
 #include <avogadro/core/internalcoordinates.h>
@@ -147,6 +148,62 @@ void AddTerminus(unsigned char element, const QString& atomID, Index a,
 
   // Add a bond between the recently created atom and our "a"
   molecule.addBond(molecule.atomCount() - 1, a, 1);
+}
+
+// Add the hydrogens the N-terminal group still lacks, staggered about the
+// N-CA bond with the groups the residue already has on N (its own H, and
+// proline's CD). The residue's own H is placed by its z-matrix, so where it
+// sits is read back rather than assumed.
+void addNTerminus(NTerminus nTerm, Molecule& molecule,
+                  Array<InternalCoordinate>& coords, Index n, Index ca, Index c)
+{
+  const Array<Vector3> positions = Core::internalToCartesian(molecule, coords);
+  if (n >= positions.size() || ca >= positions.size() || c >= positions.size())
+    return;
+
+  // torsion of each group on N about the N-CA bond, measured from C
+  std::vector<double> existing;
+  for (Index k = 0; k < positions.size(); ++k) {
+    if (k == n || k == ca)
+      continue;
+    if ((positions[k] - positions[n]).norm() < 1.7)
+      existing.push_back(calculateDihedral(positions[k], positions[n],
+                                           positions[ca], positions[c]));
+  }
+
+  // NH3+ has three groups besides CA, neutral NH2 two
+  const int wanted = (nTerm == NTerminus::Ammonium) ? 3 : 2;
+  const int missing = wanted - static_cast<int>(existing.size());
+  if (missing <= 0)
+    return;
+
+  std::vector<double> dihedrals;
+  if (existing.empty()) {
+    // not expected, but still stagger what we add
+    dihedrals = { 60.0, 180.0, -60.0 };
+    dihedrals.resize(missing);
+  } else if (existing.size() == 1) {
+    // the other groups sit a third of a turn to either side
+    dihedrals = { existing[0] + 120.0, existing[0] - 120.0 };
+    dihedrals.resize(missing);
+  } else {
+    // opposite the bisector of the two groups already there
+    double x = 0.0, y = 0.0;
+    for (double angle : existing) {
+      x += std::cos(angle * DEG_TO_RAD);
+      y += std::sin(angle * DEG_TO_RAD);
+    }
+    double middle = std::atan2(y, x) / DEG_TO_RAD;
+    if (std::hypot(x, y) < 1.0e-6)
+      middle = existing[0] + 90.0; // the two groups are opposite each other
+    dihedrals = { middle + 180.0 };
+  }
+
+  const double angle = (nTerm == NTerminus::Ammonium) ? 109.5 : 111.0;
+  const char* names[] = { "H2", "H3" };
+  for (size_t k = 0; k < dihedrals.size() && k < 2; ++k)
+    AddTerminus(1, names[k], n, 1.009, ca, angle, c, dihedrals[k], molecule,
+                coords);
 }
 
 } // namespace
@@ -342,25 +399,9 @@ bool buildPeptide(const QStringList& sequence, const PeptideOptions& options,
     }
 
     if (i == 0) {
-      // Proline's nitrogen is secondary (already bonded to CA and CD), so it
-      // already carries the only N-H from the zmat for the neutral terminus
-      // and can hold at most one extra H when protonated.
-      bool isProline = (aaStdString == "PRO");
       // fix the N terminus (e.g., NH2 or NH3+)
-      switch (nTerm) {
-        case NTerminus::Amine:
-          if (!isProline)
-            AddTerminus(1, "H2", 0, 1.009, 1, 120.0, 2, 175.0, newMol,
-                        internalCoords);
-          break;
-        case NTerminus::Ammonium:
-          AddTerminus(1, "H2", 0, 1.009, 1, 109.5, 2, 120.0, newMol,
-                      internalCoords);
-          if (!isProline)
-            AddTerminus(1, "H3", 0, 1.009, 1, 109.5, 2, 60.0, newMol,
-                        internalCoords);
-          break;
-      }
+      addNTerminus(nTerm, newMol, internalCoords, currentN, currentCA,
+                   currentC);
     }
 
     totalAtomCount = newMol.atomCount();
