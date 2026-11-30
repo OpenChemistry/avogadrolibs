@@ -39,7 +39,7 @@ FetchPDB::FetchPDB(QObject* parent_)
   m_action->setEnabled(true);
   m_action->setText(tr("Fetch from &PDB…"));
   m_action->setProperty("menu priority", 180);
-  connect(m_action, SIGNAL(triggered()), SLOT(showDialog()));
+  connect(m_action, &QAction::triggered, this, &FetchPDB::showDialog);
 }
 
 FetchPDB::~FetchPDB() {}
@@ -143,8 +143,8 @@ void FetchPDB::requestStructure(const QString& pdbCode, bool commandDriven)
 {
   if (!m_network) {
     m_network = new QNetworkAccessManager(this);
-    connect(m_network, SIGNAL(finished(QNetworkReply*)), this,
-            SLOT(replyFinished(QNetworkReply*)));
+    connect(m_network, &QNetworkAccessManager::finished, this,
+            &FetchPDB::replyFinished);
   }
 
   // RCSB serves every entry gzipped as well, at roughly a fifth the size,
