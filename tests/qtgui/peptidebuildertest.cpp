@@ -333,6 +333,10 @@ TEST_F(PeptideBuilderTest, backboneTorsionsMatchRequest)
       const double omega =
         calculateDihedral(pos(mol, i - 1, "CA"), pos(mol, i - 1, "C"),
                           pos(mol, i, "N"), pos(mol, i, "CA"));
+      // the amide H is in the peptide plane, anti to the previous O
+      const double amideH =
+        calculateDihedral(pos(mol, i - 1, "O"), pos(mol, i - 1, "C"),
+                          pos(mol, i, "N"), pos(mol, i, "H"));
       // compare on the circle: 180 and -180 are the same angle
       auto difference = [](double a, double b) {
         return std::abs(std::remainder(a - b, 360.0));
@@ -340,6 +344,7 @@ TEST_F(PeptideBuilderTest, backboneTorsionsMatchRequest)
       EXPECT_LT(difference(measuredPhi, phi), 1.0) << "phi of residue " << i;
       EXPECT_LT(difference(measuredPsi, psi), 1.0) << "psi of residue " << i;
       EXPECT_LT(difference(omega, 180.0), 1.0) << "omega of residue " << i;
+      EXPECT_LT(difference(amideH, 180.0), 1.0) << "O-C-N-H of residue " << i;
     }
   }
 }

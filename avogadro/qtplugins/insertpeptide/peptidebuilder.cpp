@@ -492,10 +492,11 @@ bool buildPeptide(const QStringList& sequence, const PeptideOptions& options,
             coord.c += totalAtomCount;
         }
 
-        // adjust the N-H position
+        // The amide is planar, so the N-H lies in the C(i-1)-N-CA plane,
+        // anti to C(i-1): H-N-CA-C is phi + 180.
         if (role == Role::H && !isNme) {
           coord.angle = 120.0;
-          coord.dihedral = phi + 180.0 + 5.0 * sin(psi * DEG_TO_RAD);
+          coord.dihedral = phi + 180.0;
         }
       }
       internalCoords.push_back(coord);
