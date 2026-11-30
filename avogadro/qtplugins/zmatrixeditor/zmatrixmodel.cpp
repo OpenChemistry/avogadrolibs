@@ -502,8 +502,8 @@ void ZMatrixModel::setMolecule(QtGui::Molecule* molecule)
   m_molecule = molecule;
 
   if (m_molecule != nullptr) {
-    connect(m_molecule, SIGNAL(changed(unsigned int)), this,
-            SLOT(updateTable(unsigned int)));
+    connect(m_molecule, &QtGui::Molecule::changed, this,
+            &ZMatrixModel::updateTable);
   }
 
   if (m_active) {

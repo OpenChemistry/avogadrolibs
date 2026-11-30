@@ -24,8 +24,9 @@ Focus::Focus(QObject* parent_)
   m_focusSelectionAction->setProperty("menu priority", 200);
   m_unfocusAction->setProperty("menu priority", 200);
 
-  connect(m_focusSelectionAction, SIGNAL(triggered()), SLOT(focusSelection()));
-  connect(m_unfocusAction, SIGNAL(triggered()), SLOT(unfocus()));
+  connect(m_focusSelectionAction, &QAction::triggered, this,
+          &Focus::focusSelection);
+  connect(m_unfocusAction, &QAction::triggered, this, &Focus::unfocus);
 
   registerFocusCommands();
 }
@@ -62,7 +63,10 @@ void Focus::setActiveWidget(QWidget* widget)
 {
   if (widget != nullptr) {
     m_glWidget = widget;
-    connect(this, SIGNAL(updateRequested()), m_glWidget, SLOT(requestUpdate()));
+    if (auto* glWidget = qobject_cast<QtOpenGL::GLWidget*>(widget)) {
+      connect(this, &Focus::updateRequested, glWidget,
+              &QtOpenGL::GLWidget::requestUpdate);
+    }
   }
 }
 

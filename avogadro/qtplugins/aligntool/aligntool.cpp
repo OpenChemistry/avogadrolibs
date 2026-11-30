@@ -96,7 +96,7 @@ QWidget* AlignTool::toolWidget() const
     // Button to actually perform actions
     auto* buttonAlign = new QPushButton(m_toolWidget);
     buttonAlign->setText(tr("Align"));
-    connect(buttonAlign, SIGNAL(clicked()), this, SLOT(align()));
+    connect(buttonAlign, &QPushButton::clicked, this, &AlignTool::align);
 
     auto* gridLayout = new QGridLayout();
     gridLayout->addWidget(labelAxis, 0, 0, 1, 1, Qt::AlignRight);
@@ -115,11 +115,11 @@ QWidget* AlignTool::toolWidget() const
     layout->addStretch(1);
     m_toolWidget->setLayout(layout);
 
-    connect(comboAxis, SIGNAL(currentIndexChanged(int)), this,
-            SLOT(axisChanged(int)));
+    connect(comboAxis, &QComboBox::currentIndexChanged, this,
+            &AlignTool::axisChanged);
 
-    connect(m_toolWidget, SIGNAL(destroyed()), this,
-            SLOT(toolWidgetDestroyed()));
+    connect(m_toolWidget, &QObject::destroyed, this,
+            &AlignTool::toolWidgetDestroyed);
   }
 
   return m_toolWidget;
