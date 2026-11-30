@@ -41,7 +41,8 @@ enum class PeptideStereo
 
 struct PeptideOptions
 {
-  double phi = 180.0; ///< backbone torsion C-N-CA-C, degrees
+  /// backbone torsion C-N-CA-C, degrees; proline always uses -63 (+63 for D)
+  double phi = 180.0;
   double psi = 180.0; ///< backbone torsion N-CA-C-N, degrees
   NTerminus nTerminus = NTerminus::Amine;
   CTerminus cTerminus = CTerminus::Acid;

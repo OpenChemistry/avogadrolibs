@@ -218,11 +218,6 @@ TEST_F(PeptideBuilderTest, everyResidueHasSaneGeometry)
             options.stereo = stereo;
             options.nTerminus = nTerm;
             options.cTerminus = cTerm;
-            // The pyrrolidine ring fixes phi near -65 degrees (+65 for D):
-            // the default 180 puts proline's CD on top of the previous
-            // carbonyl carbon.
-            if (code == "PRO")
-              options.phi = stereo == PeptideStereo::L ? -65.0 : 65.0;
             Molecule mol;
             ASSERT_TRUE(build(sequence, options, mol));
             const Index caps = (nTerm == NTerminus::Acetyl ? 1 : 0) +
@@ -255,8 +250,6 @@ TEST_F(PeptideBuilderTest, ammoniumTerminus)
       PeptideOptions options;
       options.stereo = stereo;
       options.nTerminus = NTerminus::Ammonium;
-      if (code == "PRO")
-        options.phi = stereo == PeptideStereo::L ? -65.0 : 65.0;
       Molecule mol;
       ASSERT_TRUE(build(QString("%1-GLY-GLY").arg(code.c_str()), options, mol));
 
@@ -297,8 +290,6 @@ TEST_F(PeptideBuilderTest, totalCharge)
         PeptideOptions options;
         options.nTerminus = nTerm;
         options.cTerminus = cTerm;
-        if (std::string(code) == "PRO")
-          options.phi = -65.0;
         Molecule mol;
         ASSERT_TRUE(build(QString("%1-GLY-ALA").arg(code), options, mol));
         const int expected = (nTerm == NTerminus::Ammonium ? 1 : 0) +
@@ -549,10 +540,38 @@ TEST_F(PeptideBuilderTest, acetylAndMethylamideCaps)
   }
 }
 
+TEST_F(PeptideBuilderTest, prolinePhiIsFixedByTheRing)
+{
+  // whatever phi is asked for, proline gets -63 (+63 for D), which keeps CD
+  // clear of the previous carbonyl carbon
+  for (PeptideStereo stereo : { PeptideStereo::L, PeptideStereo::D }) {
+    for (double phi : { 180.0, -120.0, -60.0, 60.0 }) {
+      SCOPED_TRACE(QString("%1 phi %2")
+                     .arg(stereo == PeptideStereo::L ? "L" : "D")
+                     .arg(phi)
+                     .toStdString());
+      PeptideOptions options;
+      options.stereo = stereo;
+      options.phi = phi;
+      Molecule mol;
+      ASSERT_TRUE(build("GLY-PRO-GLY", options, mol));
+      const double measured =
+        calculateDihedral(pos(mol, 0, "C"), pos(mol, 1, "N"), pos(mol, 1, "CA"),
+                          pos(mol, 1, "C"));
+      EXPECT_NEAR(measured, stereo == PeptideStereo::L ? -63.0 : 63.0, 1.0);
+      EXPECT_GT((pos(mol, 0, "C") - pos(mol, 1, "CD")).norm(), 2.3);
+      // the other residues still get the requested phi
+      const double glyPhi =
+        calculateDihedral(pos(mol, 1, "C"), pos(mol, 2, "N"), pos(mol, 2, "CA"),
+                          pos(mol, 2, "C"));
+      EXPECT_LT(std::abs(std::remainder(glyPhi - phi, 360.0)), 1.0);
+    }
+  }
+}
+
 TEST_F(PeptideBuilderTest, capsAroundProline)
 {
   PeptideOptions options;
-  options.phi = -65.0;
   options.nTerminus = NTerminus::Acetyl;
   options.cTerminus = CTerminus::Methylamide;
   Molecule mol;

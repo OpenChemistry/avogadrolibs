@@ -297,6 +297,9 @@ bool buildPeptide(const QStringList& sequence, const PeptideOptions& options,
 
   const double phi = options.phi;
   const double psi = options.psi;
+  // Proline's ring ties phi to about -63 degrees (+63 for D); any other
+  // value pushes CD into the previous carbonyl carbon (0.7 A at phi = 180).
+  const double prolinePhi = (options.stereo == PeptideStereo::D) ? 63.0 : -63.0;
   NTerminus nTerm = options.nTerminus;
   CTerminus cTerm = options.cTerminus;
   const QChar chainId = options.chain.isNull() ? QChar('A') : options.chain;
@@ -394,6 +397,7 @@ bool buildPeptide(const QStringList& sequence, const PeptideOptions& options,
     const BackboneNames backbone = backboneNames(aaStdString);
     const bool isAce = (aaStdString == "ACE");
     const bool isNme = (aaStdString == "NME");
+    const bool isProline = (aaStdString == "PRO");
     const bool isLastResidue = (i == sequenceList.size() - 1);
     const bool isFirstResidue = (i == 0);
 
@@ -474,7 +478,7 @@ bool buildPeptide(const QStringList& sequence, const PeptideOptions& options,
           coord.a = currentCA; // CA we just added
           coord.b = currentN;  // N we just added
           coord.c = previousC;
-          coord.dihedral = phi;
+          coord.dihedral = isProline ? prolinePhi : phi;
         } else if (role == Role::H && isNme) {
           // the amide H is trans to the previous O, cis to the previous CA
           coord.a = currentN;
