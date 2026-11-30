@@ -15,9 +15,10 @@
 #include <QString>
 
 #include <avogadro/io/fileformatmanager.h>
-#include <avogadro/qtgui/molecule.h>
 #include <avogadro/qtgui/chartdialog.h>
 #include <avogadro/qtgui/chartwidget.h>
+#include <avogadro/qtgui/commandregistry.h>
+#include <avogadro/qtgui/molecule.h>
 #include <avogadro/qtgui/utilities.h>
 
 #include "plotxrd.h"
@@ -39,6 +40,7 @@ PlotXrd::PlotXrd(QObject* parent_)
   m_displayDialogAction->setProperty("menu priority", 90);
 
   updateActions();
+  registerPlotXrdCommands();
 }
 
 PlotXrd::~PlotXrd() = default;
@@ -307,33 +309,27 @@ bool PlotXrd::executeGenXrdPattern(const QStringList& args,
   return true;
 }
 
-void PlotXrd::registerCommands()
+void PlotXrd::registerPlotXrdCommands()
 {
-  emit registerCommand("showXrdPlot", tr("Show XRD plot."));
+  QtGui::CommandSpec spec;
+  spec.name = QStringLiteral("showXrdPlot");
+  spec.description = tr("Open the X-ray diffraction (XRD) options dialog and "
+                        "plot the resulting pattern.");
+  spec.needsMolecule = true;
+  spec.handler = [this](const QtGui::CommandArguments&) {
+    if (m_molecule->unitCell() == nullptr) {
+      emit commandFailed(tr("The molecule has no unit cell."));
+      return;
+    }
+    displayDialog();
+    emit commandFinished();
+  };
+  commandRegistry().add(std::move(spec));
 }
 
-bool PlotXrd::handleCommand(const QString& command,
-                            [[maybe_unused]] const QVariantMap& options)
+bool PlotXrd::handleCommand(const QString& command, const QVariantMap& options)
 {
-  if (command != "showXrdPlot")
-    return false; // not one of our commands
-
-  if (m_molecule == nullptr) {
-    emit commandFailed(tr("No molecule"));
-    return true;
-  }
-
-  if (m_molecule->unitCell() == nullptr) {
-    emit commandFailed(tr("The molecule has no unit cell."));
-    return true;
-  }
-
-  if (command == "showXrdPlot") {
-    displayDialog();
-    return true;
-  }
-
-  return false;
+  return commandRegistry().handle(command, options, m_molecule);
 }
 
 } // namespace Avogadro::QtPlugins

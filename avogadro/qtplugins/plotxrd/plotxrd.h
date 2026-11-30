@@ -44,8 +44,6 @@ public:
   bool handleCommand(const QString& command,
                      const QVariantMap& options) override;
 
-  void registerCommands() override;
-
 public slots:
   void setMolecule(QtGui::Molecule* mol) override;
 
@@ -85,6 +83,9 @@ private:
   std::unique_ptr<XrdOptionsDialog> m_xrdOptionsDialog;
   std::unique_ptr<QAction> m_displayDialogAction;
   QScopedPointer<QtGui::ChartDialog> m_chartDialog;
+
+  /// Add every scripting command to the command registry.
+  void registerPlotXrdCommands();
 };
 
 inline QString PlotXrd::description() const

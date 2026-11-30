@@ -38,6 +38,7 @@ set(plugins
   OpenBabel
   PlayerTool
   PlotPdf
+  PlotXrd
   PropertyTables
   QTAIMExtension
   ResetView
