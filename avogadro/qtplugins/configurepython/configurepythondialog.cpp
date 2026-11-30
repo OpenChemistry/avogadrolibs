@@ -25,11 +25,13 @@ ConfigurePythonDialog::ConfigurePythonDialog(QWidget* aParent)
   m_ui->setupUi(this);
   m_ui->browseWidget->hide();
 
-  connect(m_ui->environmentCombo, SIGNAL(currentIndexChanged(int)),
-          SLOT(optionChanged(int)));
+  connect(m_ui->environmentCombo, &QComboBox::currentIndexChanged, this,
+          &ConfigurePythonDialog::optionChanged);
 
-  connect(m_ui->buttonBox, SIGNAL(accepted()), SLOT(accept()));
-  connect(m_ui->buttonBox, SIGNAL(rejected()), SLOT(reject()));
+  connect(m_ui->buttonBox, &QDialogButtonBox::accepted, this,
+          &ConfigurePythonDialog::accept);
+  connect(m_ui->buttonBox, &QDialogButtonBox::rejected, this,
+          &ConfigurePythonDialog::reject);
 
   // look for conda environments
   QProcess condaProcess;
