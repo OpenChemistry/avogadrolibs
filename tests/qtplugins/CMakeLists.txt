@@ -34,6 +34,7 @@ set(plugins
   Navigator
   OpenBabel
   PlayerTool
+  PlotPdf
   PropertyTables
   ResetView
   ScriptFileFormats
