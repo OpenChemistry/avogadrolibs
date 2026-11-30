@@ -31,6 +31,7 @@ set(plugins
   GLTF
   Hydrogens
   MeasureTool
+  MolecularProperties
   Navigator
   OpenBabel
   PlayerTool

@@ -41,8 +41,6 @@ public:
   bool handleCommand(const QString& command,
                      const QVariantMap& options) override;
 
-  void registerCommands() override;
-
 public slots:
   void setMolecule(QtGui::Molecule* mol) override;
 
@@ -60,6 +58,9 @@ private:
   bool m_nameRequestPending = false;
 
   MolecularModel* m_model;
+
+  /// Add every scripting command to the command registry.
+  void registerMolecularPropertiesCommands();
 };
 
 } // namespace QtPlugins

@@ -8,6 +8,7 @@
 #include "molecularview.h"
 
 #include <avogadro/io/fileformatmanager.h>
+#include <avogadro/qtgui/commandregistry.h>
 #include <avogadro/qtgui/molecule.h>
 #include <avogadro/qtgui/richtextdelegate.h>
 
@@ -41,6 +42,8 @@ MolecularProperties::MolecularProperties(QObject* parent_)
   connect(m_action, SIGNAL(triggered()), SLOT(showDialog()));
   connect(m_network, SIGNAL(finished(QNetworkReply*)), this,
           SLOT(updateNameReady(QNetworkReply*)));
+
+  registerMolecularPropertiesCommands();
 }
 
 MolecularProperties::~MolecularProperties() {}
@@ -220,28 +223,23 @@ void MolecularProperties::showDialog()
   m_dialog->activateWindow();
 }
 
-void MolecularProperties::registerCommands()
+void MolecularProperties::registerMolecularPropertiesCommands()
 {
-  emit registerCommand("showMolecularProperties",
-                       tr("Show molecular properties."));
+  QtGui::CommandSpec spec;
+  spec.name = QStringLiteral("showMolecularProperties");
+  spec.description = tr("Open the molecular properties dialog. Looks up the "
+                        "molecule on PubChem.");
+  spec.needsMolecule = true;
+  spec.handler = [this](const QtGui::CommandArguments&) {
+    showDialog();
+    emit commandFinished();
+  };
+  commandRegistry().add(std::move(spec));
 }
 
-bool MolecularProperties::handleCommand(
-  const QString& command, [[maybe_unused]] const QVariantMap& options)
+bool MolecularProperties::handleCommand(const QString& command,
+                                        const QVariantMap& options)
 {
-  if (command != "showMolecularProperties")
-    return false; // not one of our commands
-
-  if (m_molecule == nullptr) {
-    emit commandFailed(tr("No molecule"));
-    return true;
-  }
-
-  if (command == "showMolecularProperties") {
-    showDialog();
-    return true;
-  }
-
-  return false;
+  return commandRegistry().handle(command, options, m_molecule);
 }
 } // namespace Avogadro::QtPlugins
