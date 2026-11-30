@@ -116,6 +116,8 @@ protected:
   // Check the geometry that every built peptide must satisfy.
   static void expectSaneGeometry(const Molecule& mol)
   {
+    for (Index i = 0; i < mol.residueCount(); ++i)
+      EXPECT_GT(mol.residue(i).atomIndices().size(), 3u) << "residue " << i;
     EXPECT_GT(minimumDistance(mol), 0.9);
     for (const auto& pair : mol.bondPairs()) {
       const double length =
@@ -150,6 +152,15 @@ TEST_F(PeptideBuilderTest, badTokens)
     { "ALA--GLY", { "ALA", "GLY" } },
     { "ala-gly", { "ALA", "GLY" } },
     { "../ALA-GLY", { "GLY" } },
+    // caps are only valid at their own end of the peptide
+    { "NME-ALA", { "ALA" } },
+    { "ALA-ACE", { "ALA" } },
+    { "ACE-ACE-ALA", { "ACE", "ALA" } },
+    { "ALA-NME-GLY", { "ALA", "GLY" } },
+    { "ALA-NME-NME", { "ALA", "NME" } },
+    { "NME-ALA-ACE", { "ALA" } },
+    { "ACE-ALA-NME", { "ACE", "ALA", "NME" } },
+    { "ace-ala-nme", { "ACE", "ALA", "NME" } },
   };
   for (const auto& test : cases) {
     SCOPED_TRACE(test.text);
@@ -159,7 +170,8 @@ TEST_F(PeptideBuilderTest, badTokens)
     expectSaneGeometry(mol);
   }
 
-  for (const char* text : { "", "-", "XYZ", "XYZ-QQQ", " - " }) {
+  for (const char* text : { "", "-", "XYZ", "XYZ-QQQ", " - ", "ACE", "NME",
+                            "ACE-NME", "NME-ACE", "ACE-XYZ" }) {
     SCOPED_TRACE(text);
     Molecule mol;
     EXPECT_FALSE(build(text, options, mol));
@@ -212,10 +224,12 @@ TEST_F(PeptideBuilderTest, everyResidueHasSaneGeometry)
               options.phi = stereo == PeptideStereo::L ? -65.0 : 65.0;
             Molecule mol;
             ASSERT_TRUE(build(sequence, options, mol));
-            ASSERT_EQ(mol.residueCount(), 3u);
+            const Index caps = (nTerm == NTerminus::Acetyl ? 1 : 0) +
+                               (cTerm == CTerminus::Methylamide ? 1 : 0);
+            ASSERT_EQ(mol.residueCount(), 3u + caps);
             expectSaneGeometry(mol);
 
-            for (Index i = 0; i < 2; ++i) {
+            for (Index i = 0; i + 1 < mol.residueCount(); ++i) {
               const Index c = atomOf(mol, i, "C");
               const Index n = atomOf(mol, i + 1, "N");
               ASSERT_NE(c, MaxIndex);
@@ -353,4 +367,136 @@ TEST_F(PeptideBuilderTest, chirality)
         EXPECT_LT(volume, -0.5);
     }
   }
+}
+
+TEST_F(PeptideBuilderTest, capsBothWays)
+{
+  // typed in the sequence, or asked for in the options: the same peptide
+  PeptideOptions typed;
+  typed.phi = -60.0;
+  typed.psi = -40.0;
+  Molecule byName;
+  ASSERT_TRUE(build("ACE-ALA-NME", typed, byName));
+
+  PeptideOptions asked = typed;
+  asked.nTerminus = NTerminus::Acetyl;
+  asked.cTerminus = CTerminus::Methylamide;
+  Molecule byOptions;
+  ASSERT_TRUE(build("ALA", asked, byOptions));
+
+  // typing the caps and also asking for them does not add a second one,
+  // and a typed cap wins over the other terminus choices
+  PeptideOptions both = asked;
+  Molecule typedAndAsked;
+  ASSERT_TRUE(build("ACE-ALA-NME", both, typedAndAsked));
+  PeptideOptions overridden = typed;
+  overridden.nTerminus = NTerminus::Ammonium;
+  overridden.cTerminus = CTerminus::Carboxylate;
+  Molecule typedOverTermini;
+  ASSERT_TRUE(build("ACE-ALA-NME", overridden, typedOverTermini));
+
+  for (const Molecule* mol :
+       { &byName, &byOptions, &typedAndAsked, &typedOverTermini }) {
+    EXPECT_EQ(residueNames(*mol),
+              (std::vector<std::string>{ "ACE", "ALA", "NME" }));
+    EXPECT_EQ(mol->atomCount(), byName.atomCount());
+    for (Index i = 0; i < mol->atomCount() && i < byName.atomCount(); ++i)
+      EXPECT_LT((mol->atomPosition3d(i) - byName.atomPosition3d(i)).norm(),
+                1.0e-6);
+  }
+}
+
+TEST_F(PeptideBuilderTest, acetylAndMethylamideCaps)
+{
+  for (PeptideStereo stereo : { PeptideStereo::L, PeptideStereo::D }) {
+    SCOPED_TRACE(stereo == PeptideStereo::L ? "L" : "D");
+    PeptideOptions options;
+    options.stereo = stereo;
+    options.phi = -60.0;
+    options.psi = -40.0;
+    Molecule mol;
+    ASSERT_TRUE(build("ACE-ALA-NME", options, mol));
+    ASSERT_EQ(mol.residueCount(), 3u);
+    expectSaneGeometry(mol);
+
+    const Index aceC = atomOf(mol, 0, "C");
+    const Index aceMethyl = atomOf(mol, 0, "CH3");
+    const Index alaN = atomOf(mol, 1, "N");
+    const Index alaC = atomOf(mol, 1, "C");
+    const Index nmeN = atomOf(mol, 2, "N");
+    const Index nmeMethyl = atomOf(mol, 2, "C");
+    for (Index atom : { aceC, aceMethyl, alaN, alaC, nmeN, nmeMethyl })
+      ASSERT_NE(atom, MaxIndex);
+
+    // the peptide bonds, and no atoms left over from the leaving groups
+    EXPECT_TRUE(bonded(mol, aceC, alaN));
+    EXPECT_TRUE(bonded(mol, alaC, nmeN));
+    EXPECT_EQ(atomOf(mol, 0, "H"), MaxIndex);
+    EXPECT_EQ(atomOf(mol, 2, "HN2"), MaxIndex);
+    EXPECT_EQ(atomOf(mol, 1, "OXT"), MaxIndex);
+    EXPECT_EQ(atomOf(mol, 1, "HXT"), MaxIndex);
+    EXPECT_EQ(atomOf(mol, 1, "H2"), MaxIndex);
+    EXPECT_EQ(neighborCount(mol, aceC), 3u); // O, CH3, N
+    EXPECT_EQ(neighborCount(mol, aceMethyl), 4u);
+    EXPECT_EQ(neighborCount(mol, nmeN), 3u); // C, CH3, H
+    EXPECT_EQ(neighborCount(mol, nmeMethyl), 4u);
+    EXPECT_EQ(neighborCount(mol, alaN), 3u);
+    EXPECT_EQ(totalCharge(mol), 0);
+
+    auto difference = [](double a, double b) {
+      return std::abs(std::remainder(a - b, 360.0));
+    };
+    // trans amides: the methyl carbon and CA are anti, O and CA syn
+    EXPECT_LT(difference(calculateDihedral(pos(mol, 0, "CH3"), pos(mol, 0, "C"),
+                                           pos(mol, 1, "N"), pos(mol, 1, "CA")),
+                         180.0),
+              1.0);
+    EXPECT_LT(difference(calculateDihedral(pos(mol, 0, "O"), pos(mol, 0, "C"),
+                                           pos(mol, 1, "N"), pos(mol, 1, "CA")),
+                         0.0),
+              1.0);
+    EXPECT_LT(difference(calculateDihedral(pos(mol, 1, "CA"), pos(mol, 1, "C"),
+                                           pos(mol, 2, "N"), pos(mol, 2, "C")),
+                         180.0),
+              1.0);
+    EXPECT_LT(
+      difference(calculateDihedral(pos(mol, 1, "O"), pos(mol, 1, "C"),
+                                   pos(mol, 2, "N"), pos(mol, 2, "HN1")),
+                 180.0),
+      1.0);
+    // phi and psi of the residue between the caps are the requested ones
+    EXPECT_LT(difference(calculateDihedral(pos(mol, 0, "C"), pos(mol, 1, "N"),
+                                           pos(mol, 1, "CA"), pos(mol, 1, "C")),
+                         -60.0),
+              1.0);
+    EXPECT_LT(difference(calculateDihedral(pos(mol, 1, "N"), pos(mol, 1, "CA"),
+                                           pos(mol, 1, "C"), pos(mol, 2, "N")),
+                         -40.0),
+              1.0);
+    // and the amide is planar at both caps
+    EXPECT_LT(difference(calculateDihedral(pos(mol, 0, "O"), pos(mol, 0, "C"),
+                                           pos(mol, 1, "N"), pos(mol, 1, "H")),
+                         180.0),
+              15.0);
+  }
+}
+
+TEST_F(PeptideBuilderTest, capsAroundProline)
+{
+  PeptideOptions options;
+  options.phi = -65.0;
+  options.nTerminus = NTerminus::Acetyl;
+  options.cTerminus = CTerminus::Methylamide;
+  Molecule mol;
+  ASSERT_TRUE(build("PRO-PRO", options, mol));
+  ASSERT_EQ(mol.residueCount(), 4u);
+  for (Index i : { Index(1), Index(2) }) {
+    const Index n = atomOf(mol, i, "N");
+    ASSERT_NE(n, MaxIndex);
+    EXPECT_EQ(neighborCount(mol, n), 3u); // previous C, CA, CD
+    EXPECT_EQ(atomOf(mol, i, "H"), MaxIndex);
+    EXPECT_EQ(mol.formalCharge(n), 0);
+  }
+  EXPECT_EQ(totalCharge(mol), 0);
+  expectSaneGeometry(mol);
 }

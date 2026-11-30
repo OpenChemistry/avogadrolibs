@@ -19,15 +19,17 @@ namespace Avogadro::QtPlugins {
 /** The group at the N terminus of the peptide. */
 enum class NTerminus
 {
-  Amine,   ///< neutral NH2
-  Ammonium ///< NH3+
+  Amine,    ///< neutral NH2
+  Ammonium, ///< NH3+
+  Acetyl    ///< ACE cap
 };
 
 /** The group at the C terminus of the peptide. */
 enum class CTerminus
 {
-  Acid,       ///< neutral CO2H
-  Carboxylate ///< CO2-
+  Acid,        ///< neutral CO2H
+  Carboxylate, ///< CO2-
+  Methylamide  ///< NME cap
 };
 
 /** The chirality of the amino acids. */
@@ -59,7 +61,10 @@ QStringList parseSequence(const QString& text);
  *
  * Each residue is read from "<aminoDirectory>/<CODE>.zmat". Tokens are
  * trimmed and upper-cased; empty tokens and residues that cannot be loaded
- * are dropped with a warning.
+ * are dropped with a warning. The caps ACE and NME are only valid as the
+ * first and last residue, and are dropped elsewhere. An ACE or NME in
+ * @p options is added unless the sequence already has one. A sequence
+ * without a standard residue builds nothing.
  *
  * @param sequence The residue codes, e.g. "ALA", "GLY".
  * @param options Backbone torsions, termini, stereochemistry and chain.

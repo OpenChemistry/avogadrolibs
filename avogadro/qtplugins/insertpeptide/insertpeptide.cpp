@@ -201,6 +201,9 @@ void InsertPeptide::performInsert()
     case 1:
       options.nTerminus = NTerminus::Ammonium;
       break;
+    case 2:
+      options.nTerminus = NTerminus::Acetyl;
+      break;
     default:
       options.nTerminus = NTerminus::Amine;
       break;
@@ -208,6 +211,9 @@ void InsertPeptide::performInsert()
   switch (m_dialog->cGroupCombo->currentIndex()) {
     case 1:
       options.cTerminus = CTerminus::Carboxylate;
+      break;
+    case 2:
+      options.cTerminus = CTerminus::Methylamide;
       break;
     default:
       options.cTerminus = CTerminus::Acid;

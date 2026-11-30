@@ -17,6 +17,7 @@
 #include <QtCore/QRegularExpression>
 #include <QtCore/QTextStream>
 
+#include <algorithm>
 #include <cmath>
 #include <map>
 #include <string>
@@ -122,6 +123,64 @@ AminoAcid readAminoAcid(const QString& directory, const QString& code)
 #endif
 
   return aa;
+}
+
+// The atoms that play the backbone roles. Standard residues have N, CA, C and
+// O; ACE has no N or CA, its methyl carbon taking the place of CA; NME has no
+// CA or C, its methyl carbon (named "C") taking the place of CA.
+enum class Role
+{
+  None,
+  N,
+  CA,
+  C,
+  O,
+  H
+};
+
+struct BackboneNames
+{
+  std::string n, ca, c, o, h; // empty when the residue has no such atom
+};
+
+BackboneNames backboneNames(const std::string& residue)
+{
+  if (residue == "ACE")
+    return { "", "CH3", "C", "O", "" };
+  if (residue == "NME")
+    return { "N", "C", "", "", "HN1" };
+  return { "N", "CA", "C", "O", "H" };
+}
+
+Role roleOf(const BackboneNames& names, const std::string& atom)
+{
+  if (atom == names.n)
+    return Role::N;
+  if (atom == names.ca)
+    return Role::CA;
+  if (atom == names.c)
+    return Role::C;
+  if (atom == names.o)
+    return Role::O;
+  if (atom == names.h)
+    return Role::H;
+  return Role::None;
+}
+
+// Does the residue have the atoms the builder needs to link it to its
+// neighbors?
+bool hasBackbone(const std::string& residue, const AminoAcid& amino)
+{
+  const BackboneNames names = backboneNames(residue);
+  auto has = [&amino](const std::string& atom) {
+    return std::find(amino.atomNames.begin(), amino.atomNames.end(), atom) !=
+           amino.atomNames.end();
+  };
+  if (residue == "ACE")
+    return has(names.c) && has(names.o) && has(names.ca);
+  if (residue == "NME")
+    return has(names.n) && has(names.ca);
+  return has(names.n) && has(names.ca) && has(names.c);
 }
 
 void AddTerminus(unsigned char element, const QString& atomID, Index a,
@@ -236,24 +295,17 @@ bool buildPeptide(const QStringList& sequence, const PeptideOptions& options,
 
   const double phi = options.phi;
   const double psi = options.psi;
-  const NTerminus nTerm = options.nTerminus;
-  const CTerminus cTerm = options.cTerminus;
+  NTerminus nTerm = options.nTerminus;
+  CTerminus cTerm = options.cTerminus;
   const QChar chainId = options.chain.isNull() ? QChar('A') : options.chain;
 
   // keep a map of the amino acids (i.e., only read once)
   std::map<std::string, AminoAcid> aaMap;
 
-  // Normalize the sequence: trim, drop empty tokens, and drop any residue
-  // that cannot be loaded. This keeps "first" and "last" residue logic
-  // correct even when a token (e.g., "XYZ" or a stray dash) is invalid.
-  QStringList sequenceList;
-  for (const QString& token : sequence) {
-    QString name = token.trimmed().toUpper();
-    if (name.isEmpty())
-      continue;
-
-    std::string aaStdString = name.toStdString();
-    auto it = aaMap.find(aaStdString);
+  // Read a residue once, and say whether it is usable.
+  auto load = [&](const QString& name) {
+    const std::string key = name.toStdString();
+    auto it = aaMap.find(key);
     if (it == aaMap.end()) {
       AminoAcid aa = readAminoAcid(aminoDirectory, name);
       if (options.stereo == PeptideStereo::D) {
@@ -263,18 +315,65 @@ bool buildPeptide(const QStringList& sequence, const PeptideOptions& options,
         for (auto& coord : aa.internalCoords)
           coord.dihedral = -coord.dihedral;
       }
-      it = aaMap.emplace(aaStdString, std::move(aa)).first;
+      it = aaMap.emplace(key, std::move(aa)).first;
     }
-
-    if (it->second.atomicNumbers.empty()) {
+    if (it->second.atomicNumbers.empty() || !hasBackbone(key, it->second)) {
       qWarning() << "Failed to read amino acid, skipping:" << name;
-      continue;
+      return false;
     }
-    sequenceList.append(name);
+    return true;
+  };
+
+  // Normalize the sequence: trim, drop empty tokens, and drop any residue
+  // that cannot be loaded. This keeps "first" and "last" residue logic
+  // correct even when a token (e.g., "XYZ" or a stray dash) is invalid.
+  QStringList sequenceList;
+  for (const QString& token : sequence) {
+    QString name = token.trimmed().toUpper();
+    if (!name.isEmpty() && load(name))
+      sequenceList.append(name);
   }
 
-  if (sequenceList.isEmpty())
+  // ACE can only start a peptide and NME only end one
+  QStringList placed;
+  for (int k = 0; k < sequenceList.size(); ++k) {
+    const QString& name = sequenceList[k];
+    if ((name == "ACE" && !placed.isEmpty()) ||
+        (name == "NME" && k != sequenceList.size() - 1)) {
+      qWarning() << "Cap is not at the right end of the peptide, skipping:"
+                 << name;
+      continue;
+    }
+    placed.append(name);
+  }
+  sequenceList = placed;
+
+  // caps alone are not a peptide
+  const bool hasResidue = std::any_of(
+    sequenceList.begin(), sequenceList.end(),
+    [](const QString& name) { return name != "ACE" && name != "NME"; });
+  if (!hasResidue)
     return false;
+
+  // add the caps the options ask for, unless the sequence has them already
+  if (nTerm == NTerminus::Acetyl && sequenceList.first() != "ACE" &&
+      load("ACE"))
+    sequenceList.prepend("ACE");
+  if (cTerm == CTerminus::Methylamide && sequenceList.last() != "NME" &&
+      load("NME"))
+    sequenceList.append("NME");
+  const bool hasAce = sequenceList.first() == "ACE";
+  const bool hasNme = sequenceList.last() == "NME";
+  // a typed cap wins over the terminus option, and a cap that could not be
+  // added leaves the neutral amine or acid
+  if (hasAce)
+    nTerm = NTerminus::Acetyl;
+  else if (nTerm == NTerminus::Acetyl)
+    nTerm = NTerminus::Amine;
+  if (hasNme)
+    cTerm = CTerminus::Methylamide;
+  else if (cTerm == CTerminus::Methylamide)
+    cTerm = CTerminus::Acid;
 
   // iterate through sequenceList to read the amino acids
   Index currentResidueNumber = 0;
@@ -285,14 +384,22 @@ bool buildPeptide(const QStringList& sequence, const PeptideOptions& options,
   Index previousCA = MaxIndex;
   Index previousC = MaxIndex;
   Index previousO = MaxIndex;
-  Index currentN = MaxIndex;
-  Index currentCA = MaxIndex;
-  Index currentC = MaxIndex;
-  Index currentO = MaxIndex;
+  bool previousIsAce = false;
 
   for (int i = 0; i < sequenceList.size(); i++) {
     std::string aaStdString = sequenceList[i].toStdString();
     const AminoAcid& amino = aaMap[aaStdString];
+    const BackboneNames backbone = backboneNames(aaStdString);
+    const bool isAce = (aaStdString == "ACE");
+    const bool isNme = (aaStdString == "NME");
+    const bool isLastResidue = (i == sequenceList.size() - 1);
+    const bool isFirstResidue = (i == 0);
+
+    // the backbone atoms of this residue, as they are added
+    Index currentN = MaxIndex;
+    Index currentCA = MaxIndex;
+    Index currentC = MaxIndex;
+    Index currentO = MaxIndex;
 
     // Create residue
     char chainChar = chainId.toLatin1();
@@ -302,10 +409,7 @@ bool buildPeptide(const QStringList& sequence, const PeptideOptions& options,
     // Add atoms from this amino acid
     for (size_t j = 0; j < amino.atomNames.size(); j++) {
       std::string atomName = amino.atomNames[j];
-
-      // Skip terminal atoms for middle residues
-      bool isLastResidue = (i == sequenceList.size() - 1);
-      bool isFirstResidue = (i == 0);
+      const Role role = roleOf(backbone, atomName);
 
       // Skip OXT/HXT for non-terminal residues
       if (!isLastResidue && (atomName == "OXT" || atomName == "HXT"))
@@ -331,7 +435,7 @@ bool buildPeptide(const QStringList& sequence, const PeptideOptions& options,
           cTerm == CTerminus::Carboxylate) {
         atom.setFormalCharge(-1);
       }
-      if (isFirstResidue && atomName == "N" && nTerm == NTerminus::Ammonium) {
+      if (isFirstResidue && role == Role::N && nTerm == NTerminus::Ammonium) {
         atom.setFormalCharge(1);
       }
 
@@ -341,7 +445,15 @@ bool buildPeptide(const QStringList& sequence, const PeptideOptions& options,
       // For residues after the first, we need to adjust references
       if (i > 0) {
         // Atoms need to reference previous residue atoms for the peptide bond
-        if (atomName == "N") {
+        if (role == Role::N && previousIsAce) {
+          // N bonds to the acetyl carbonyl carbon, in the plane of ACE
+          coord.a = previousC;
+          coord.b = previousO;
+          coord.c = previousCA; // the methyl carbon
+          coord.length = 1.335; // typical peptide bond length
+          coord.angle = 122.7;  // typical O=C-N angle
+          coord.dihedral = 180.0;
+        } else if (role == Role::N) {
           // N connects to previous C
           coord.a = previousC;
           coord.b = previousCA;
@@ -349,18 +461,26 @@ bool buildPeptide(const QStringList& sequence, const PeptideOptions& options,
           coord.length = 1.329; // typical peptide bond length
           coord.angle = 116.2;  // typical CA-C-N angle
           coord.dihedral = psi;
-        } else if (atomName == "CA") {
-          // CA connects to N (just added)
+        } else if (role == Role::CA) {
+          // CA connects to N (just added); for NME this is the methyl carbon
           coord.a = currentN; // N we just added
           coord.b = previousC;
           coord.c = previousCA;
           coord.angle = 121.7;    // typical C-N-CA angle
           coord.dihedral = 180.0; // omega
-        } else if (atomName == "C") {
+        } else if (role == Role::C) {
           coord.a = currentCA; // CA we just added
           coord.b = currentN;  // N we just added
           coord.c = previousC;
           coord.dihedral = phi;
+        } else if (role == Role::H && isNme) {
+          // the amide H is trans to the previous O, cis to the previous CA
+          coord.a = currentN;
+          coord.b = previousC;
+          coord.c = previousCA;
+          coord.length = 1.01;
+          coord.angle = 119.0;
+          coord.dihedral = 0.0;
         } else {
           // Other atoms: adjust their reference indices
           // Add offset for all atoms from previous residues
@@ -373,7 +493,7 @@ bool buildPeptide(const QStringList& sequence, const PeptideOptions& options,
         }
 
         // adjust the N-H position
-        if (atomName == "H") {
+        if (role == Role::H && !isNme) {
           coord.angle = 120.0;
           coord.dihedral = phi + 180.0 + 5.0 * sin(psi * DEG_TO_RAD);
         }
@@ -388,17 +508,18 @@ bool buildPeptide(const QStringList& sequence, const PeptideOptions& options,
 #endif
 
       // Track key atoms for next residue
-      if (atomName == "N")
-        currentN = newMol.atomCount() - 1;
-      else if (atomName == "CA")
-        currentCA = newMol.atomCount() - 1;
-      else if (atomName == "C")
-        currentC = newMol.atomCount() - 1;
-      else if (atomName == "O")
-        currentO = newMol.atomCount() - 1;
+      const Index added = newMol.atomCount() - 1;
+      if (role == Role::N)
+        currentN = added;
+      else if (role == Role::CA)
+        currentCA = added;
+      else if (role == Role::C)
+        currentC = added;
+      else if (role == Role::O)
+        currentO = added;
     }
 
-    if (i == 0) {
+    if (isFirstResidue && !isAce) {
       // fix the N terminus (e.g., NH2 or NH3+)
       addNTerminus(nTerm, newMol, internalCoords, currentN, currentCA,
                    currentC);
@@ -409,8 +530,9 @@ bool buildPeptide(const QStringList& sequence, const PeptideOptions& options,
     if (i > 0 && previousC != MaxIndex && currentN != MaxIndex) {
       // Add peptide bond
       newMol.addBond(previousC, currentN);
-      // adjust the dihedral of the previous oxygen
-      if (previousO < internalCoords.size())
+      // adjust the dihedral of the previous oxygen, which ACE keeps planar
+      // with its methyl carbon
+      if (!previousIsAce && previousO < internalCoords.size())
         internalCoords[previousO].dihedral = 180.0 + psi;
     }
 
@@ -418,6 +540,7 @@ bool buildPeptide(const QStringList& sequence, const PeptideOptions& options,
     previousCA = currentCA;
     previousC = currentC;
     previousO = currentO;
+    previousIsAce = isAce;
   }
 
   // A nitrogen with four bonds (counting bond orders) is an ammonium or
