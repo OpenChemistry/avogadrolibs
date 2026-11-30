@@ -32,13 +32,13 @@ LineFormatInput::LineFormatInput(QObject* parent_)
   auto* action = new QAction(tr("SMILES…"), this);
   action->setProperty("menu priority", 710);
   action->setData("SMILES");
-  connect(action, SIGNAL(triggered()), SLOT(showDialog()));
+  connect(action, &QAction::triggered, this, &LineFormatInput::showDialog);
   m_actions.append(action);
 
   action = new QAction(tr("InChI…"), this);
   action->setProperty("menu priority", 700);
   action->setData("InChI");
-  connect(action, SIGNAL(triggered()), SLOT(showDialog()));
+  connect(action, &QAction::triggered, this, &LineFormatInput::showDialog);
   m_actions.append(action);
 
   // These are the line formats that we can load -- key is a user-friendly name,

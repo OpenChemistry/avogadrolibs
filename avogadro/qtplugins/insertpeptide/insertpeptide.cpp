@@ -55,7 +55,7 @@ InsertPeptide::InsertPeptide(QObject* parent_)
 {
   auto* action = new QAction(tr("Peptide…"), this);
   action->setProperty("menu priority", 880);
-  connect(action, SIGNAL(triggered()), SLOT(showDialog()));
+  connect(action, &QAction::triggered, this, &InsertPeptide::showDialog);
   m_actions.append(action);
 }
 
@@ -84,17 +84,17 @@ void InsertPeptide::showDialog()
   if (m_dialog == nullptr) {
     m_dialog = new InsertPeptideDialog(qobject_cast<QWidget*>(parent()));
 
-    connect(m_dialog->insertButton, SIGNAL(clicked()), this,
-            SLOT(performInsert()));
+    connect(m_dialog->insertButton, &QPushButton::clicked, this,
+            &InsertPeptide::performInsert);
 
     // Set the amino buttons to update the sequence
     foreach (const QToolButton* child, m_dialog->findChildren<QToolButton*>()) {
-      connect(child, SIGNAL(clicked()), this, SLOT(updateText()));
+      connect(child, &QToolButton::clicked, this, &InsertPeptide::updateText);
     }
 
     // connect the structure menu to set the phi / psi
-    connect(m_dialog->structureCombo, SIGNAL(currentIndexChanged(int)), this,
-            SLOT(setStructureType(int)));
+    connect(m_dialog->structureCombo, &QComboBox::currentIndexChanged, this,
+            &InsertPeptide::setStructureType);
   }
 
   QSettings settings;
