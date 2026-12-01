@@ -11,13 +11,14 @@
 # Eisuke Kawashima <e.kawaschima+weblate@gmail.com>, 2024, 2025, 2026.
 # Michal Várady <miko.vaji@gmail.com>, 2026.
 # Michal Várady <majkl82@users.noreply.hosted.weblate.org>, 2026.
+# Norwid Behrnd <nbehrnd@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: avogadro\n"
 "Report-Msgid-Bugs-To: avogadro-devel@lists.sourceforge.net\n"
 "POT-Creation-Date: 2026-11-29 08:50+0000\n"
-"PO-Revision-Date: 2026-11-25 22:33+0000\n"
-"Last-Translator: Michal Várady <majkl82@users.noreply.hosted.weblate.org>\n"
+"PO-Revision-Date: 2026-12-02 15:43+0000\n"
+"Last-Translator: Norwid Behrnd <nbehrnd@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Czech <https://hosted.weblate.org/projects/avogadro/"
 "avogadrolibs/cs/>\n"
 "Language: cs\n"
@@ -25,7 +26,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=((n==1) ? 0 : (n>=2 && n<=4) ? 1 : 2);\n"
-"X-Generator: Weblate 2026.12.dev0\n"
+"X-Generator: Weblate 2026.12.1.dev0\n"
 "X-Launchpad-Export-Date: 2018-04-13 16:01+0000\n"
 
 #: molequeue/batchjob.cpp:66
@@ -2165,7 +2166,7 @@ msgstr "%1×"
 #: qtopengl/imagesizedialog.cpp:63
 #, qt-format
 msgid "Set the size to %1× the size of the view"
-msgstr "Nastavit velikost na %1× velikosti pohledu"
+msgstr "Die Größe auf %1× der jetzigen Ansichtsgröße einstellen"
 
 #: qtopengl/imagesizedialog.cpp:75
 msgid "Size of view:"
