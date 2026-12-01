@@ -22,8 +22,8 @@ msgstr ""
 "Project-Id-Version: _avogadro-de\n"
 "Report-Msgid-Bugs-To: avogadro-devel@lists.sourceforge.net\n"
 "POT-Creation-Date: 2026-11-29 08:50+0000\n"
-"PO-Revision-Date: 2026-11-25 08:05+0000\n"
-"Last-Translator: LibreTranslate <noreply-mt-libretranslate@weblate.org>\n"
+"PO-Revision-Date: 2026-12-02 15:43+0000\n"
+"Last-Translator: Norwid Behrnd <nbehrnd@users.noreply.hosted.weblate.org>\n"
 "Language-Team: German <https://hosted.weblate.org/projects/avogadro/"
 "avogadrolibs/de/>\n"
 "Language: de\n"
@@ -31,7 +31,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 2026.12.dev0\n"
+"X-Generator: Weblate 2026.12.1.dev0\n"
 "X-Launchpad-Export-Date: 2018-04-13 16:01+0000\n"
 
 #: molequeue/batchjob.cpp:66
@@ -180,6 +180,9 @@ msgid ""
 "The z-matrix lists the atoms in a different order from the molecule, so atom "
 "numbers in this file do not match the ones shown in Avogadro."
 msgstr ""
+"Die Reihenfolge der Atome in der Z-Matrix ist eine andere als im Molekül, "
+"deshalb stimmen die Nummern in dieser Datei nicht mit den von Avogadro "
+"angezeigten überein."
 
 #: molequeue/inputgenerator.cpp:478 qtgui/interfacescript.cpp:889
 #, qt-format, qt-plural-format
@@ -480,11 +483,11 @@ msgstr "Aufgabe konfigurieren"
 
 #: molequeue/inputgeneratorwidget.cpp:772
 msgid "Hide &Preview"
-msgstr ""
+msgstr "Vorschau verbergen"
 
 #: molequeue/inputgeneratorwidget.cpp:773
 msgid "Show &Preview"
-msgstr ""
+msgstr "Vorschau anzeigen"
 
 #: molequeue/molequeuedialog.cpp:57
 msgid "Submitting job to MoleQueue…"
@@ -733,7 +736,7 @@ msgstr "Diederwinkel %1-%2-%3-%4"
 
 #: qtgui/conformerquantitytranslator.cpp:39
 msgid "Constraint"
-msgstr ""
+msgstr "Nebenbedingung"
 
 #: qtgui/conformerquantitytranslator.cpp:45
 msgctxt "position in a trajectory, counting from one"
@@ -1274,7 +1277,7 @@ msgstr "Energieeinheiten umrechnen"
 
 #: qtgui/energyunitsdialog.cpp:40 qtplugins/plotconformer/plotconformer.cpp:896
 msgid "This file records the units its energies are in."
-msgstr ""
+msgstr "Diese Datei speichert die Einheiten der Energien."
 
 #: qtgui/energyunitsdialog.cpp:41
 msgid ""
@@ -1893,15 +1896,15 @@ msgstr ""
 
 #: qtgui/rwmolecule.cpp:502
 msgid "Change Force Vector"
-msgstr ""
+msgstr "Kraftvektor ändern"
 
 #: qtgui/rwmolecule.cpp:521
 msgid "Change Atom Isotope"
-msgstr ""
+msgstr "Atomisotop ändern"
 
 #: qtgui/rwmolecule.cpp:548 qtgui/rwmolecule.cpp:559
 msgid "Change 2D Position"
-msgstr ""
+msgstr "2D-Position ändern"
 
 #: qtgui/rwmolecule.cpp:575
 msgid "Change Atom Color"
@@ -2074,7 +2077,7 @@ msgstr "Das Bildgrösse muss ein positiver Wert sein."
 
 #: qtopengl/glwidget.cpp:960
 msgid "Supersampling must be between 1 and 4."
-msgstr ""
+msgstr "Der Wert für das supersampling muß zwischen 1 und 4 sein."
 
 #: qtopengl/glwidget.cpp:962
 msgid "The scene is being rebuilt; try again in a moment."
@@ -2083,7 +2086,7 @@ msgstr "Die Darstellung wird neu aufgebaut; versuchen Sie es später erneut."
 #: qtopengl/glwidget.cpp:964
 #, qt-format
 msgid "The renderer is not valid: %1"
-msgstr ""
+msgstr "Der Renderer ist ungültig: %1"
 
 #: qtopengl/glwidget.cpp:972
 #, qt-format
@@ -2122,7 +2125,7 @@ msgstr ""
 
 #: qtopengl/glwidget.cpp:1102
 msgid "Reading back the rendered image failed."
-msgstr ""
+msgstr "Das Zurücklesen des gerenderten Bildes ist gescheitert."
 
 #: qtopengl/imagesizedialog.cpp:36
 msgid "Image Size"
@@ -2156,7 +2159,7 @@ msgstr "%1×"
 #: qtopengl/imagesizedialog.cpp:63
 #, qt-format
 msgid "Set the size to %1× the size of the view"
-msgstr ""
+msgstr "Die Größe auf %1× der jetzigen Ansichtsgröße einstellen"
 
 #: qtopengl/imagesizedialog.cpp:75
 msgid "Size of view:"
@@ -2252,7 +2255,7 @@ msgstr "Achse:"
 
 #: qtplugins/aligntool/aligntool.cpp:154
 msgid "Align Molecule"
-msgstr ""
+msgstr "Molekül ausrichten"
 
 #: qtplugins/aligntool/aligntool.cpp:174
 msgid "Align at Origin"
@@ -2268,11 +2271,11 @@ msgstr "Atom am Ursprung zentrieren."
 
 #: qtplugins/aligntool/aligntool.cpp:320
 msgid "Index of an atom"
-msgstr ""
+msgstr "Atomindex"
 
 #: qtplugins/aligntool/aligntool.cpp:333
 msgid "Align picked atoms."
-msgstr ""
+msgstr "Die ausgewählten Atome ausrichten."
 
 #: qtplugins/aligntool/aligntool.cpp:336 qtplugins/aligntool/aligntool.cpp:364
 msgid "Target Cartesian axis."
@@ -2281,10 +2284,12 @@ msgstr ""
 #: qtplugins/aligntool/aligntool.cpp:346
 msgid "No atoms have been picked for alignment. Pick 1 or 2 atoms first."
 msgstr ""
+"Für eine Ausrichtung sind noch keine Atome ausgewählt. Wählen Sie zuerst ein "
+"oder zwei Atome aus."
 
 #: qtplugins/aligntool/aligntool.cpp:350
 msgid "Failed to align picked atoms."
-msgstr ""
+msgstr "Die ausgewählten Atome aneinander auszurichten ist fehlgeschlagen."
 
 #: qtplugins/aligntool/aligntool.cpp:361
 msgid "Rotate the molecule to align the atom to the specified axis."
@@ -2293,12 +2298,14 @@ msgstr ""
 
 #: qtplugins/aligntool/aligntool.cpp:367
 msgid "Index of atom to be aligned."
-msgstr ""
+msgstr "Index des auszurichtenden Atoms."
 
 #: qtplugins/aligntool/aligntool.cpp:378
 #, qt-format
 msgid "Atom %1 is at the origin and cannot define an alignment axis."
 msgstr ""
+"Atom %1 befindet sich am Koordinatenursprung und kann keine "
+"Ausrichtungsachse bestimmen."
 
 #: qtplugins/aligntool/aligntool.h:29
 msgid "Align tool"
@@ -2619,19 +2626,19 @@ msgstr "Indexfarben anwenden"
 
 #: qtplugins/applycolors/applycolors.cpp:387
 msgid "No molecule available."
-msgstr ""
+msgstr "Kein Molekül verfügbar."
 
 #: qtplugins/applycolors/applycolors.cpp:393
 #: qtplugins/applycolors/applycolors.cpp:882
 #: qtplugins/applycolors/applycolors.cpp:909
 #: qtplugins/applycolors/applycolors.cpp:941
 msgid "Molecule has no atoms."
-msgstr ""
+msgstr "Das Molekül beinhaltet keine Atome."
 
 #: qtplugins/applycolors/applycolors.cpp:407
 #, qt-format
 msgid "Failed to compute partial charges for model \"%1\"."
-msgstr ""
+msgstr "Die Berechnung von Partialladungen für Model \"%1\" ist gescheitert."
 
 #: qtplugins/applycolors/applycolors.cpp:428
 msgid "Apply Charge Colors"
@@ -2702,12 +2709,18 @@ msgid ""
 "Color atoms along a colormap gradient by atomic index. Options: optional "
 "\"colormap\" (e.g. \"Turbo\", \"Viridis\", \"Magma\")."
 msgstr ""
+"Atome nach einer colormap einfärben, deren Gradient mit dem Atomindex "
+"korreliert. Optionen: optionale \"colormap\"(z.B. \"Turbo\", \"Viridis\", "
+"\"Magma\")."
 
 #: qtplugins/applycolors/applycolors.cpp:787
 msgid ""
 "Color atoms along a colormap gradient by distance from the first atom. "
 "Options: optional \"colormap\" (e.g. \"Turbo\", \"Viridis\")."
 msgstr ""
+"Atome nach einer colormap einfärben, deren Gradient mit dem Abstand zum "
+"ersten Atom korreliert. Optionen: optionale \"colormap\"(z.B. \"Turbo\", "
+"\"Viridis\", \"Magma\")."
 
 #: qtplugins/applycolors/applycolors.cpp:791
 msgid ""
@@ -2715,12 +2728,17 @@ msgid ""
 "\"colormap\" (e.g. \"Coolwarm\"), optional \"model\" (e.g. \"MMFF94\", "
 "\"Gasteiger\")."
 msgstr ""
+"Atome nach einer colormap einfärben, deren Gradient mit der Partialladung "
+"korreliert. Optionen: optionale \"colormap\"(z.B. \"Coolwarm\"), optionales "
+"\"model\" (z.B. \"MMFF94\", \"Gasteiger\")."
 
 #: qtplugins/applycolors/applycolors.cpp:817
 msgid ""
 "colorAtomsCustom requires a \"color\" option (a color name or \"#rrggbb\" "
 "value)."
 msgstr ""
+"colorAtomsCustom setzt eine \"color\"-Option voraus (entweder der Name einer "
+"Farbe, oder ein \"#rrggbb\"-Wert)."
 
 #: qtplugins/applycolors/applycolors.cpp:824
 #: qtplugins/applycolors/applycolors.cpp:847
@@ -2733,20 +2751,22 @@ msgid ""
 "colorResiduesCustom requires a \"color\" option (a color name or \"#rrggbb\" "
 "value)."
 msgstr ""
+"colorResiduesCustom setzt eine \"color\"-Option voraus (entweder der Name "
+"einer Farbe, oder ein \"#rrggbb\"-Wert)."
 
 #: qtplugins/applycolors/applycolors.cpp:892
 #: qtplugins/applycolors/applycolors.cpp:924
 #: qtplugins/applycolors/applycolors.cpp:951
 #, qt-format
 msgid "Unknown colormap \"%1\". Did you mean \"%2\"?"
-msgstr ""
+msgstr "Unbekannte colormap \"%1\". Dachten Sie an \"%2\"?"
 
 #: qtplugins/applycolors/applycolors.cpp:895
 #: qtplugins/applycolors/applycolors.cpp:927
 #: qtplugins/applycolors/applycolors.cpp:954
 #, qt-format
 msgid "Unknown colormap \"%1\"."
-msgstr ""
+msgstr "Unbekannte colormap \"%1\"."
 
 #: qtplugins/applycolors/applycolors.cpp:914
 msgid "Molecule does not have 3D coordinates."
@@ -2755,11 +2775,11 @@ msgstr "Das Molekül weist keine 3D-Koordinaten auf."
 #: qtplugins/applycolors/applycolors.cpp:985
 #, qt-format
 msgid "Unknown or unavailable charge model \"%1\"."
-msgstr ""
+msgstr "Unbekanntes oder nicht verfügbares Ladungsmodell \"%1\"."
 
 #: qtplugins/applycolors/applycolors.cpp:994
 msgid "No charge models available for this molecule."
-msgstr ""
+msgstr "Für dieses Molekül sind keine Ladungsmodelle verfügbar."
 
 #: qtplugins/applycolors/applycolors.h:31
 msgid "ApplyColors"
@@ -3053,10 +3073,14 @@ msgstr "Normalenpunkt hinzufügen"
 #: qtplugins/centroid/centroid.cpp:86
 msgid "No non-dummy atoms found to compute centroid."
 msgstr ""
+"Für die Berechnung des Schwerpunktes wurden keine Atome gefunden, die nicht "
+"nur Platzhalter-Atome sind."
 
 #: qtplugins/centroid/centroid.cpp:138
 msgid "No non-dummy atoms found to compute center of mass."
 msgstr ""
+"Für die Berechnung des Massenzentrums wurden keine Atome gefunden, die nicht "
+"nur Platzhalter-Atome sind."
 
 #: qtplugins/centroid/centroid.cpp:179
 msgid "No non-dummy atoms found to compute perpendicular point."
@@ -4056,6 +4080,8 @@ msgid ""
 "Set drawing options: element (symbol or atomic number), bondOrder, "
 "adjustHydrogens, and adjustBondLengths."
 msgstr ""
+"Zeichenoptionen bestimmen: element (Symbol oder Ordnungszahl), bondOrder, "
+"adjustHydrogens, sowie adjustBondLengths."
 
 #: qtplugins/editor/editor.cpp:1097
 msgid ""
@@ -4392,10 +4418,11 @@ msgstr "Eine Kraftfeldberechnung läuft bereits."
 #: qtplugins/forcefield/forcefield.cpp:404
 msgid "No atoms provided for energy calculation."
 msgstr ""
+"Für die Berechnung der Energie wurden keine Atome zur Verfügung gestellt."
 
 #: qtplugins/forcefield/forcefield.cpp:430
 msgid "No atoms provided for force calculation."
-msgstr ""
+msgstr "Für die Berechnung der Kraft wurden keine Atome zur Verfügung gestellt."
 
 #: qtplugins/forcefield/forcefield.cpp:457
 msgid "Optimization needs atoms with 3D coordinates."
@@ -4510,6 +4537,7 @@ msgstr "%1 Energie = %L2"
 #: qtplugins/forcefield/forcefield.cpp:1237
 msgid "No atoms provided for energy calculation"
 msgstr ""
+"Für die Berechnung der Energie wurden keine Atome zur Verfügung gestellt"
 
 #: qtplugins/forcefield/forcefield.cpp:1298
 #, qt-format
@@ -4518,7 +4546,7 @@ msgstr "%1 gab eine unendliche Energie zurück."
 
 #: qtplugins/forcefield/forcefield.cpp:1325
 msgid "No atoms provided for force calculation"
-msgstr ""
+msgstr "Für die Berechnung der Kraft wurden keine Atome zur Verfügung gestellt"
 
 #: qtplugins/forcefield/forcefield.cpp:1380
 msgid "The molecule changed during the calculation."
@@ -4699,11 +4727,11 @@ msgstr "GAMESS Berechnung einreichen"
 
 #: qtplugins/gltf/gltf.cpp:30
 msgid "glTF Scene (.glb)…"
-msgstr ""
+msgstr "glTF Szene (.glb)…"
 
 #: qtplugins/gltf/gltf.cpp:82
 msgid "There is no scene to export."
-msgstr ""
+msgstr "Es steht keine Szene zu m Export bereit."
 
 #: qtplugins/gltf/gltf.cpp:84
 msgid "No file name was given."
@@ -4754,6 +4782,12 @@ msgid ""
 "in the export dialog (\"split\" at first). An existing file is only replaced "
 "if the export succeeds. Returns {\"fileName\": path}."
 msgstr ""
+"Exportiere die aktuelle Szene als eine binäre glTF-Datei (.glb): "
+"{\"fileName\": path, \"bondColors\": \"split\"|\"gradient\"}. \"bondColors\" "
+"beschreibt die Färbung der Bindungen zwischen unterschiedlichen Atomen; ohne "
+"Festlegung wird die Einstellung aus dem letzten Exportdialog abermals "
+"angewandt (\"split\" bei der ersten Auswahl). Eine bereits bestehende Datei "
+"wird nur bei erfolgreichem Export ersetzt. Rückgabewert {\"fileName\": path}."
 
 #: qtplugins/gltf/gltf.cpp:175
 msgid "Path of the .glb file to write."
@@ -4770,7 +4804,7 @@ msgstr ""
 
 #: qtplugins/gltf/gltf.h:24
 msgid "GLTF"
-msgstr ""
+msgstr "GLTF"
 
 #: qtplugins/gltf/gltf.h:28
 msgid "Export the scene as a glTF binary (.glb) file."
@@ -5391,7 +5425,7 @@ msgstr ""
 
 #: qtplugins/measuretool/measuretool.cpp:772
 msgid "Zero-based atom indices, in chain order."
-msgstr ""
+msgstr "Null-basierte Atomindices, in Sequenz der Kette."
 
 #: qtplugins/measuretool/measuretool.cpp:912
 msgid "That's not a value this distance can be set to."
@@ -5696,27 +5730,29 @@ msgid ""
 "Rotate the scene along the x, y, or z axes around the camera focus. At least "
 "one of 'x', 'y', or 'z' must be specified in degrees."
 msgstr ""
+"Drehe die Szene entlang x-, y-, oder z-Achse um den Kamerafokus. Minim ein "
+"Winkel von 'x', 'y' oder 'z' muss dabei in Grad angegeben werden."
 
 #: qtplugins/navigator/navigator.cpp:84
 msgid "Rotation angle around the X axis in degrees."
-msgstr ""
+msgstr "Drehwinkel um die x-Achse (in Grad)."
 
 #: qtplugins/navigator/navigator.cpp:87
 msgid "Rotation angle around the Y axis in degrees."
-msgstr ""
+msgstr "Drehwinkel um die y-Achse (in Grad)."
 
 #: qtplugins/navigator/navigator.cpp:90
 msgid "Rotation angle around the Z axis in degrees."
-msgstr ""
+msgstr "Drehwinkel um die z-Achse (in Grad)."
 
 #: qtplugins/navigator/navigator.cpp:95 qtplugins/navigator/navigator.cpp:128
 #: qtplugins/navigator/navigator.cpp:158 qtplugins/resetview/resetview.cpp:72
 msgid "No camera"
-msgstr ""
+msgstr "Keine Kamera"
 
 #: qtplugins/navigator/navigator.cpp:100
 msgid "At least one rotation angle ('x', 'y', or 'z') must be provided."
-msgstr ""
+msgstr "Minim ein Drehwinkel ('x', 'y' oder 'z') muss angegeben werden."
 
 #: qtplugins/navigator/navigator.cpp:116
 #, c-format
@@ -5735,14 +5771,16 @@ msgid ""
 "Translate the scene horizontally or vertically in screen pixels. At least "
 "one of 'x' or 'y' must be specified."
 msgstr ""
+"Verschiebe die Szene horizontal oder vertikal (in Bildschirmpixeln). "
+"Wenigstens einer der Werte 'x' oder 'y' muss angegeben werden."
 
 #: qtplugins/navigator/navigator.cpp:152
 msgid "Horizontal translation in screen pixels."
-msgstr ""
+msgstr "Horizontale Verschiebung (in Bildschirmpixeln)."
 
 #: qtplugins/navigator/navigator.cpp:154
 msgid "Vertical translation in screen pixels."
-msgstr ""
+msgstr "Vertikale Verschiebung (in Bildschirmpixeln)."
 
 #: qtplugins/navigator/navigator.cpp:163
 msgid "At least one translation offset ('x' or 'y') must be provided."
@@ -5777,7 +5815,7 @@ msgstr ""
 
 #: qtplugins/networkdatabases/networkdatabases.cpp:78
 msgid "fetchByName requires a non-empty 'name' parameter."
-msgstr ""
+msgstr "fetchByName setzt einen nicht-leeren Parameter 'name' voraus."
 
 #: qtplugins/networkdatabases/networkdatabases.cpp:114
 msgid "Chemical Name"
@@ -6320,6 +6358,9 @@ msgid ""
 "inside the plugins directory:\n"
 "%1"
 msgstr ""
+"Dieses Plugin wurde deaktiviert. Seine Dateien aber bestehen weiterhin da "
+"sie sich nicht im regulären Pluginverzeichnis befinden:\n"
+"%1"
 
 #: qtplugins/packageinstaller/packagemanagerdialog.cpp:782
 msgid "Select Plugin Directory"
@@ -6340,6 +6381,8 @@ msgid ""
 "This directory cannot be installed as a plugin. Choose a plugin directory "
 "outside of the plugins folder (%1)."
 msgstr ""
+"Dieses Verzeichnis kann nicht als Plugin installiert werden. Wähle einen "
+"Pluginordner ausserhalb des Pluginverzeichnisses aus (%1)."
 
 #: qtplugins/packageinstaller/packagemanagerdialog.cpp:815
 #, qt-format
@@ -6482,7 +6525,7 @@ msgstr "Animationswerkzeug\t(%1)"
 
 #: qtplugins/playertool/playertool.cpp:102
 msgid "Source:"
-msgstr ""
+msgstr "Quelle:"
 
 #. i18n: file: qtplugins/surfaces/surfacedialog.ui:450
 #. i18n: ectx: property (text), widget (QLabel, frameLabel)
