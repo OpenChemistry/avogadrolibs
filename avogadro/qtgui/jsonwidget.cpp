@@ -939,9 +939,10 @@ QWidget* JsonWidget::createEditableTableWidget(const QJsonObject& obj)
           combo->setEnabled(editable);
           tableWidget->setCellWidget(row, column, combo);
         } else {
-          qWarning()
-            << tr("Error setting type for table row/column '%1'. Unknown type.")
-                 .arg(key);
+          qWarning() << tr("Error setting type for table row/column '%1'. "
+                           "Unknown type '%2'.")
+                          .arg(key)
+                          .arg(type);
           continue;
         }
       }
