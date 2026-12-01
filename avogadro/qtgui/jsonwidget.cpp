@@ -101,7 +101,7 @@ QJsonObject tableToObject(const QTableWidget* table)
                  ? data.toString()
                  : combo->currentText();
       } else {
-        qCritical() << JsonWidget::tr(
+        qWarning() << JsonWidget::tr(
           "Invalid widget encountered in editable table!");
         return QJsonValue();
       }
@@ -111,7 +111,7 @@ QJsonObject tableToObject(const QTableWidget* table)
     return QJsonValue();
   };
 
-  bool isColumnWise = table->property("direction").toString() == "columns";
+  bool isColumnWise = table->property("direction").toString() == u"columns"_s;
   int rowCount = table->rowCount();
   int columnCount = table->columnCount();
 
@@ -849,39 +849,100 @@ QWidget* JsonWidget::createEditableTableWidget(const QJsonObject& obj)
 
         if (type == u"string"_s) {
           auto* item = qobject_cast<QLineEdit*>(createStringWidget(current));
+          if (!item) {
+            qWarning()
+              << tr("Failed to create string widget for row %1 column %2")
+                   .arg(row)
+                   .arg(column);
+            continue;
+          }
           item->setText(defaultValue.toString(u""_s));
           item->setEnabled(editable);
           tableWidget->setCellWidget(row, column, item);
         } else if (type == u"boolean"_s) {
           auto* checkBox =
             qobject_cast<QCheckBox*>(createBooleanWidget(current));
+          if (!checkBox) {
+            qWarning()
+              << tr("Failed to create boolean widget for row %1 column %2")
+                   .arg(row)
+                   .arg(column);
+            continue;
+          }
           checkBox->setChecked(defaults[j].toBool(false));
           checkBox->setEnabled(editable);
           tableWidget->setCellWidget(row, column, checkBox);
         } else if (type == u"integer"_s) {
           auto* spin = qobject_cast<QSpinBox*>(createIntegerWidget(current));
+          if (!spin) {
+            qWarning()
+              << tr("Failed to create integer widget for row %1 column %2")
+                   .arg(row)
+                   .arg(column);
+            continue;
+          }
           spin->setValue(defaultValue.toInt(0));
           spin->setEnabled(editable);
           tableWidget->setCellWidget(row, column, spin);
         } else if (type == u"float"_s) {
           auto* spin =
             qobject_cast<QDoubleSpinBox*>(createFloatWidget(current));
+          if (!spin) {
+            qWarning()
+              << tr("Failed to create float widget for row %1 column %2")
+                   .arg(row)
+                   .arg(column);
+            continue;
+          }
           spin->setValue(defaultValue.toDouble(0.0));
           spin->setEnabled(editable);
           tableWidget->setCellWidget(row, column, spin);
         } else if (type == u"filePath"_s) {
           auto* fileBrowse = createFilePathWidget(current);
+          if (!fileBrowse) {
+            qWarning()
+              << tr("Failed to create filePath widget for row %1 column %2")
+                   .arg(row)
+                   .arg(column);
+            continue;
+          }
           fileBrowse->setEnabled(editable);
           tableWidget->setCellWidget(row, column, fileBrowse);
         } else if (type == u"stringList"_s) {
           auto* combo =
             qobject_cast<QComboBox*>(createStringListWidget(current));
+          if (!combo) {
+            qWarning()
+              << tr("Failed to create stringList widget for row %1 column %2")
+                   .arg(row)
+                   .arg(column);
+            continue;
+          }
           int index = -1;
-          if (defaults[j].isDouble())
-            index = static_cast<int>(defaultValue.toDouble(0) + 0.5);
+          if (defaultValue.isDouble()) {
+            index = static_cast<int>(defaultValue.toDouble() + 0.5);
+          } else if (defaultValue.isString()) {
+            index = combo->findData(defaultValue.toString());
+            if (index < 0)
+              index = combo->findText(defaultValue.toString());
+          }
+
+          if (index < 0 || index > combo->count()) {
+            qWarning()
+              << tr("Error setting default for table row/column '%1'. "
+                    "Could not find valid combo entry index from value:")
+                   .arg(key)
+              << defaultValue;
+            continue;
+          }
           combo->setCurrentIndex(index);
           combo->setEnabled(editable);
           tableWidget->setCellWidget(row, column, combo);
+        } else {
+          qWarning()
+            << tr("Error setting type for table row/column '%1'. Unknown type.")
+                 .arg(key);
+          continue;
         }
       }
     }
@@ -918,8 +979,8 @@ QWidget* JsonWidget::createEditableTableWidget(const QJsonObject& obj)
 QWidget* JsonWidget::createTableWidget(const QJsonObject& obj)
 {
   auto* tableWidget = new QTableWidget(this);
-  connect(tableWidget, SIGNAL(cellChanged(int, int)),
-          SLOT(updatePreviewText()));
+  connect(tableWidget, &QTableWidget::cellChanged, this,
+          &JsonWidget::updatePreviewText);
 
   tableWidget->setProperty("type", u"basic"_s);
   if (obj.contains(u"toolTip"_s) && obj[u"toolTip"_s].isString()) {
@@ -945,8 +1006,8 @@ QWidget* JsonWidget::createTableWidget(const QJsonObject& obj)
     tableWidget->setSelectionBehavior(QAbstractItemView::SelectRows);
     tableWidget->setSelectionMode(QAbstractItemView::SingleSelection);
     tableWidget->verticalHeader()->setVisible(false);
-    connect(tableWidget, SIGNAL(itemSelectionChanged()),
-            SLOT(updatePreviewText()));
+    connect(tableWidget, &QTableWidget::itemSelectionChanged, this,
+            &JsonWidget::updatePreviewText);
   }
 
   // Data may be supplied either as columns or as rows: both are arrays of
