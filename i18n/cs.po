@@ -17,7 +17,7 @@ msgstr ""
 "Project-Id-Version: avogadro\n"
 "Report-Msgid-Bugs-To: avogadro-devel@lists.sourceforge.net\n"
 "POT-Creation-Date: 2026-11-29 08:50+0000\n"
-"PO-Revision-Date: 2026-12-02 15:43+0000\n"
+"PO-Revision-Date: 2026-12-04 04:00+0000\n"
 "Last-Translator: Norwid Behrnd <nbehrnd@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Czech <https://hosted.weblate.org/projects/avogadro/"
 "avogadrolibs/cs/>\n"
@@ -2166,7 +2166,7 @@ msgstr "%1×"
 #: qtopengl/imagesizedialog.cpp:63
 #, qt-format
 msgid "Set the size to %1× the size of the view"
-msgstr "Die Größe auf %1× der jetzigen Ansichtsgröße einstellen"
+msgstr "Nastavit velikost na %1× velikosti pohledu"
 
 #: qtopengl/imagesizedialog.cpp:75
 msgid "Size of view:"
