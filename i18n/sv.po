@@ -10,7 +10,7 @@ msgstr ""
 "Project-Id-Version: avogadro\n"
 "Report-Msgid-Bugs-To: avogadro-devel@lists.sourceforge.net\n"
 "POT-Creation-Date: 2026-11-29 08:50+0000\n"
-"PO-Revision-Date: 2026-11-12 08:53+0000\n"
+"PO-Revision-Date: 2026-12-04 16:16+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/avogadro/"
@@ -20,7 +20,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 2026.11.2.dev0\n"
+"X-Generator: Weblate 2026.12.1.dev0\n"
 "X-Launchpad-Export-Date: 2018-04-13 16:01+0000\n"
 
 #: molequeue/batchjob.cpp:66
@@ -475,11 +475,11 @@ msgstr "Konfigurera jobb"
 
 #: molequeue/inputgeneratorwidget.cpp:772
 msgid "Hide &Preview"
-msgstr ""
+msgstr "Dölj förhands&visning"
 
 #: molequeue/inputgeneratorwidget.cpp:773
 msgid "Show &Preview"
-msgstr ""
+msgstr "Visa förhands&visning"
 
 #: molequeue/molequeuedialog.cpp:57
 msgid "Submitting job to MoleQueue…"
@@ -1862,23 +1862,23 @@ msgstr "Ändra atomens formella laddning"
 
 #: qtgui/rwmolecule.cpp:396 qtgui/rwmolecule.cpp:408
 msgid "Change Atom Occupancy"
-msgstr ""
+msgstr "Ändra atomernas beläggning"
 
 #: qtgui/rwmolecule.cpp:472 qtgui/rwmolecule.cpp:486
 msgid "Change Atom Disorder"
-msgstr ""
+msgstr "Ändra atomernas oordning"
 
 #: qtgui/rwmolecule.cpp:502
 msgid "Change Force Vector"
-msgstr ""
+msgstr "Ändra kraftvektor"
 
 #: qtgui/rwmolecule.cpp:521
 msgid "Change Atom Isotope"
-msgstr ""
+msgstr "Ändra isotop för atom"
 
 #: qtgui/rwmolecule.cpp:548 qtgui/rwmolecule.cpp:559
 msgid "Change 2D Position"
-msgstr ""
+msgstr "Ändra 2D-position"
 
 #: qtgui/rwmolecule.cpp:575
 msgid "Change Atom Color"
@@ -2229,7 +2229,7 @@ msgstr "Axel:"
 
 #: qtplugins/aligntool/aligntool.cpp:154
 msgid "Align Molecule"
-msgstr ""
+msgstr "Justera molekyl"
 
 #: qtplugins/aligntool/aligntool.cpp:174
 msgid "Align at Origin"
@@ -2245,23 +2245,24 @@ msgstr "Centrera atomen vid origo."
 
 #: qtplugins/aligntool/aligntool.cpp:320
 msgid "Index of an atom"
-msgstr ""
+msgstr "Atomindex"
 
 #: qtplugins/aligntool/aligntool.cpp:333
 msgid "Align picked atoms."
-msgstr ""
+msgstr "Justera markerade atomer."
 
 #: qtplugins/aligntool/aligntool.cpp:336 qtplugins/aligntool/aligntool.cpp:364
 msgid "Target Cartesian axis."
-msgstr ""
+msgstr "Målaxel i kartesiska koordinater."
 
 #: qtplugins/aligntool/aligntool.cpp:346
 msgid "No atoms have been picked for alignment. Pick 1 or 2 atoms first."
 msgstr ""
+"Inga atomer har markerats för justering. Markera först en eller två atomer."
 
 #: qtplugins/aligntool/aligntool.cpp:350
 msgid "Failed to align picked atoms."
-msgstr ""
+msgstr "Det gick inte att justera de markerade atomerna."
 
 #: qtplugins/aligntool/aligntool.cpp:361
 msgid "Rotate the molecule to align the atom to the specified axis."
@@ -2269,12 +2270,14 @@ msgstr "Rotera molekylen för att justera atomen mot den angivna axeln."
 
 #: qtplugins/aligntool/aligntool.cpp:367
 msgid "Index of atom to be aligned."
-msgstr ""
+msgstr "Index för atomen som ska justeras."
 
 #: qtplugins/aligntool/aligntool.cpp:378
 #, qt-format
 msgid "Atom %1 is at the origin and cannot define an alignment axis."
 msgstr ""
+"Atom %1 ligger i origo och kan inte användas för att definiera en "
+"justeringsaxel."
 
 #: qtplugins/aligntool/aligntool.h:29
 msgid "Align tool"
@@ -2595,19 +2598,19 @@ msgstr "Använd indexfärger"
 
 #: qtplugins/applycolors/applycolors.cpp:387
 msgid "No molecule available."
-msgstr ""
+msgstr "Ingen molekyl är tillgänglig."
 
 #: qtplugins/applycolors/applycolors.cpp:393
 #: qtplugins/applycolors/applycolors.cpp:882
 #: qtplugins/applycolors/applycolors.cpp:909
 #: qtplugins/applycolors/applycolors.cpp:941
 msgid "Molecule has no atoms."
-msgstr ""
+msgstr "Molekylen saknar atomer."
 
 #: qtplugins/applycolors/applycolors.cpp:407
 #, qt-format
 msgid "Failed to compute partial charges for model \"%1\"."
-msgstr ""
+msgstr "Det gick inte att beräkna partiella laddningar för modellen ”%1”."
 
 #: qtplugins/applycolors/applycolors.cpp:428
 msgid "Apply Charge Colors"
@@ -2678,12 +2681,16 @@ msgid ""
 "Color atoms along a colormap gradient by atomic index. Options: optional "
 "\"colormap\" (e.g. \"Turbo\", \"Viridis\", \"Magma\")."
 msgstr ""
+"Färglägg atomer med en färgskalegradient efter atomindex. Alternativ: valfri "
+"”colormap” (t.ex. ”Turbo”, ”Viridis”, ”Magma”)."
 
 #: qtplugins/applycolors/applycolors.cpp:787
 msgid ""
 "Color atoms along a colormap gradient by distance from the first atom. "
 "Options: optional \"colormap\" (e.g. \"Turbo\", \"Viridis\")."
 msgstr ""
+"Färglägg atomer med en färgskalegradient efter avståndet från den första "
+"atomen. Alternativ: valfri ”colormap” (t.ex. ”Turbo”, ”Viridis”)."
 
 #: qtplugins/applycolors/applycolors.cpp:791
 msgid ""
@@ -2691,6 +2698,9 @@ msgid ""
 "\"colormap\" (e.g. \"Coolwarm\"), optional \"model\" (e.g. \"MMFF94\", "
 "\"Gasteiger\")."
 msgstr ""
+"Färglägg atomer med en färgskalegradient efter partiell laddning. "
+"Alternativ: valfri ”colormap” (t.ex. ”Coolwarm”) och valfri ”model” (t.ex. ”"
+"MMFF94”, ”Gasteiger”)."
 
 #: qtplugins/applycolors/applycolors.cpp:817
 msgid ""
@@ -2719,27 +2729,27 @@ msgstr ""
 #: qtplugins/applycolors/applycolors.cpp:951
 #, qt-format
 msgid "Unknown colormap \"%1\". Did you mean \"%2\"?"
-msgstr ""
+msgstr "Okänd färgskala ”%1”. Menade du ”%2”?"
 
 #: qtplugins/applycolors/applycolors.cpp:895
 #: qtplugins/applycolors/applycolors.cpp:927
 #: qtplugins/applycolors/applycolors.cpp:954
 #, qt-format
 msgid "Unknown colormap \"%1\"."
-msgstr ""
+msgstr "Okänd färgskala ”%1”."
 
 #: qtplugins/applycolors/applycolors.cpp:914
 msgid "Molecule does not have 3D coordinates."
-msgstr ""
+msgstr "Molekylen saknar 3D-koordinater."
 
 #: qtplugins/applycolors/applycolors.cpp:985
 #, qt-format
 msgid "Unknown or unavailable charge model \"%1\"."
-msgstr ""
+msgstr "Okänd eller otillgänglig laddningsmodell ”%1”."
 
 #: qtplugins/applycolors/applycolors.cpp:994
 msgid "No charge models available for this molecule."
-msgstr ""
+msgstr "Det finns inga laddningsmodeller för den här molekylen."
 
 #: qtplugins/applycolors/applycolors.h:31
 msgid "ApplyColors"
@@ -3032,20 +3042,22 @@ msgstr "Lägg till vinkelrät"
 
 #: qtplugins/centroid/centroid.cpp:86
 msgid "No non-dummy atoms found to compute centroid."
-msgstr ""
+msgstr "Hittade inga icke-fiktiva atomer att beräkna tyngdpunkten för."
 
 #: qtplugins/centroid/centroid.cpp:138
 msgid "No non-dummy atoms found to compute center of mass."
-msgstr ""
+msgstr "Hittade inga icke-fiktiva atomer att beräkna masscentrum för."
 
 #: qtplugins/centroid/centroid.cpp:179
 msgid "No non-dummy atoms found to compute perpendicular point."
-msgstr ""
+msgstr "Hittade inga icke-fiktiva atomer att beräkna en vinkelrät punkt för."
 
 #: qtplugins/centroid/centroid.cpp:181
 msgid ""
 "At least three non-dummy atoms are required to compute a best-fit plane."
 msgstr ""
+"Det krävs minst tre icke-fiktiva atomer för att beräkna ett bästa anpassat "
+"plan."
 
 #: qtplugins/centroid/centroid.cpp:201
 msgid ""
@@ -3576,10 +3588,12 @@ msgid ""
 "Copy the molecule (or the selected atoms) to the clipboard as text in this "
 "format:"
 msgstr ""
+"Kopiera molekylen (eller de markerade atomerna) till urklipp som text i "
+"följande format:"
 
 #: qtplugins/copypaste/copyasdialog.cpp:37
 msgid "Clipboard format"
-msgstr ""
+msgstr "Urklippsformat"
 
 #. i18n: file: qtplugins/coordinateeditor/coordinateeditordialog.ui:108
 #. i18n: ectx: property (text), widget (QToolButton, copy)
@@ -3595,7 +3609,7 @@ msgstr "Atom-mappad SMILES"
 
 #: qtplugins/copypaste/copypaste.cpp:116
 msgid "Other Format…"
-msgstr ""
+msgstr "Annat format…"
 
 #. i18n: file: qtplugins/coordinateeditor/coordinateeditordialog.ui:101
 #. i18n: ectx: property (text), widget (QToolButton, cut)
@@ -4024,6 +4038,8 @@ msgid ""
 "Set drawing options: element (symbol or atomic number), bondOrder, "
 "adjustHydrogens, and adjustBondLengths."
 msgstr ""
+"Ange ritinställningar: element (symbol eller atomnummer), bondOrder, "
+"adjustHydrogens och adjustBondLengths."
 
 #: qtplugins/editor/editor.cpp:1097
 msgid ""
@@ -4236,15 +4252,15 @@ msgstr "Fokusera vyn på specifika funktioner."
 
 #: qtplugins/force/force.cpp:112
 msgid "Arrow length:"
-msgstr ""
+msgstr "Pilens längd:"
 
 #: qtplugins/force/force.cpp:122
 msgid "Arrow width:"
-msgstr ""
+msgstr "Pilens bredd:"
 
 #: qtplugins/force/force.cpp:129
 msgid "Arrow color:"
-msgstr ""
+msgstr "Pilens färg:"
 
 #: qtplugins/force/force.h:35
 msgid "Render the force field visualizations for the atoms of the molecule."
@@ -4363,7 +4379,7 @@ msgstr "Inga atomer angavs för kraftberäkning."
 
 #: qtplugins/forcefield/forcefield.cpp:457
 msgid "Optimization needs atoms with 3D coordinates."
-msgstr ""
+msgstr "Optimering kräver atomer med 3D-koordinater."
 
 #: qtplugins/forcefield/forcefield.cpp:477
 msgid "\"steps\" must be a positive integer."
@@ -4663,15 +4679,15 @@ msgstr "Skicka GAMESS-beräkning"
 
 #: qtplugins/gltf/gltf.cpp:30
 msgid "glTF Scene (.glb)…"
-msgstr ""
+msgstr "glTF-scen (.glb)…"
 
 #: qtplugins/gltf/gltf.cpp:82
 msgid "There is no scene to export."
-msgstr ""
+msgstr "Det finns ingen scen att exportera."
 
 #: qtplugins/gltf/gltf.cpp:84
 msgid "No file name was given."
-msgstr ""
+msgstr "Inget filnamn angavs."
 
 #: qtplugins/gltf/gltf.cpp:106 qtplugins/ply/ply.cpp:75
 #, qt-format
@@ -4692,23 +4708,23 @@ msgstr "Spara fil"
 
 #: qtplugins/gltf/gltf.cpp:130
 msgid "glTF Binary (*.glb)"
-msgstr ""
+msgstr "glTF-binärfil (*.glb)"
 
 #: qtplugins/gltf/gltf.cpp:141
 msgid "Split at midpoint"
-msgstr ""
+msgstr "Dela vid mittpunkten"
 
 #: qtplugins/gltf/gltf.cpp:142
 msgid "Gradient"
-msgstr ""
+msgstr "Gradient"
 
 #: qtplugins/gltf/gltf.cpp:145 qtplugins/gltf/gltf.cpp:158
 msgid "glTF Export"
-msgstr ""
+msgstr "glTF-export"
 
 #: qtplugins/gltf/gltf.cpp:145
 msgid "Bond colors:"
-msgstr ""
+msgstr "Bindningsfärger:"
 
 #: qtplugins/gltf/gltf.cpp:168
 msgid ""
@@ -4718,27 +4734,32 @@ msgid ""
 "in the export dialog (\"split\" at first). An existing file is only replaced "
 "if the export succeeds. Returns {\"fileName\": path}."
 msgstr ""
+"Exportera den aktuella scenen som en glTF-binärfil (.glb): {\"fileName\": "
+"path, \"bondColors\": \"split\"|\"gradient\"}. ”bondColors” anger hur "
+"bindningar mellan olika grundämnen färgsätts. Standardvärdet är det senast "
+"valda alternativet i exportdialogen (”split” första gången). En befintlig "
+"fil ersätts bara om exporten lyckas. Returnerar {\"fileName\": path}."
 
 #: qtplugins/gltf/gltf.cpp:175
 msgid "Path of the .glb file to write."
-msgstr ""
+msgstr "Sökväg till .glb-filen som ska skrivas."
 
 #: qtplugins/gltf/gltf.cpp:179
 msgid "How to colour bonds between different elements."
-msgstr ""
+msgstr "Så färgsätts bindningar mellan olika grundämnen."
 
 #: qtplugins/gltf/gltf.cpp:197
 #, qt-format
 msgid "Exported %1."
-msgstr ""
+msgstr "Exporterade %1."
 
 #: qtplugins/gltf/gltf.h:24
 msgid "GLTF"
-msgstr ""
+msgstr "GLTF"
 
 #: qtplugins/gltf/gltf.h:28
 msgid "Export the scene as a glTF binary (.glb) file."
-msgstr ""
+msgstr "Exportera scenen som en glTF-binärfil (.glb)."
 
 #: qtplugins/hydrogens/hydrogens.cpp:23
 msgid "&Adjust Hydrogens"
@@ -5074,7 +5095,7 @@ msgstr ""
 
 #: qtplugins/label/labeleditor.cpp:82
 msgid "Edit Atom Label"
-msgstr ""
+msgstr "Redigera atometikett"
 
 #: qtplugins/label/labeleditor.h:25 qtplugins/label/labeleditor.h:26
 msgid "Label editor tool"
@@ -5672,27 +5693,29 @@ msgid ""
 "Rotate the scene along the x, y, or z axes around the camera focus. At least "
 "one of 'x', 'y', or 'z' must be specified in degrees."
 msgstr ""
+"Rotera scenen kring x-, y- eller z-axeln runt kamerans fokus. Ange minst en "
+"axel (”x”, ”y” eller ”z”) i grader."
 
 #: qtplugins/navigator/navigator.cpp:84
 msgid "Rotation angle around the X axis in degrees."
-msgstr ""
+msgstr "Rotationsvinkel kring X-axeln i grader."
 
 #: qtplugins/navigator/navigator.cpp:87
 msgid "Rotation angle around the Y axis in degrees."
-msgstr ""
+msgstr "Rotationsvinkel kring Y-axeln i grader."
 
 #: qtplugins/navigator/navigator.cpp:90
 msgid "Rotation angle around the Z axis in degrees."
-msgstr ""
+msgstr "Rotationsvinkel kring Z-axeln i grader."
 
 #: qtplugins/navigator/navigator.cpp:95 qtplugins/navigator/navigator.cpp:128
 #: qtplugins/navigator/navigator.cpp:158 qtplugins/resetview/resetview.cpp:72
 msgid "No camera"
-msgstr ""
+msgstr "Ingen kamera"
 
 #: qtplugins/navigator/navigator.cpp:100
 msgid "At least one rotation angle ('x', 'y', or 'z') must be provided."
-msgstr ""
+msgstr "Ange minst en rotationsvinkel (”x”, ”y” eller ”z”)."
 
 #: qtplugins/navigator/navigator.cpp:116
 #, c-format
@@ -5701,28 +5724,35 @@ msgid ""
 "toward the molecule, negative away. One unit of delta is roughly a 2% change "
 "in distance to the focal point."
 msgstr ""
+"Zooma scenen mot eller från kamerans fokus. Ett positivt delta för dig mot "
+"molekylen och ett negativt delta bort från den. En deltaenhet ändrar "
+"avståndet till fokuspunkten med ungefär 2 %."
 
 #: qtplugins/navigator/navigator.cpp:123
 msgid "Zoom delta (positive moves toward the molecule, negative away)."
 msgstr ""
+"Zoomdelta (positivt värde för dig mot molekylen, negativt värde bort från "
+"den)."
 
 #: qtplugins/navigator/navigator.cpp:147
 msgid ""
 "Translate the scene horizontally or vertically in screen pixels. At least "
 "one of 'x' or 'y' must be specified."
 msgstr ""
+"Förflytta scenen vågrätt eller lodrätt i bildpunkter. Ange minst en av "
+"koordinaterna ”x” och ”y”."
 
 #: qtplugins/navigator/navigator.cpp:152
 msgid "Horizontal translation in screen pixels."
-msgstr ""
+msgstr "Vågrät förflyttning i bildpunkter."
 
 #: qtplugins/navigator/navigator.cpp:154
 msgid "Vertical translation in screen pixels."
-msgstr ""
+msgstr "Lodrät förflyttning i bildpunkter."
 
 #: qtplugins/navigator/navigator.cpp:163
 msgid "At least one translation offset ('x' or 'y') must be provided."
-msgstr ""
+msgstr "Ange minst en förflyttning (”x” eller ”y”)."
 
 #: qtplugins/navigator/navigator.cpp:193
 msgid "Reverse Direction of Zoom on Scroll"
@@ -6281,7 +6311,7 @@ msgstr "Ta bort filer"
 
 #: qtplugins/packageinstaller/packagemanagerdialog.cpp:765
 msgid "Files Not Deleted"
-msgstr ""
+msgstr "Filerna har inte tagits bort"
 
 #: qtplugins/packageinstaller/packagemanagerdialog.cpp:766
 #, qt-format
@@ -6290,6 +6320,9 @@ msgid ""
 "inside the plugins directory:\n"
 "%1"
 msgstr ""
+"Insticksmodulen avregistrerades, men filerna behölls eftersom de inte ligger "
+"i insticksmodulernas katalog:\n"
+"%1"
 
 #: qtplugins/packageinstaller/packagemanagerdialog.cpp:782
 msgid "Select Plugin Directory"
@@ -6310,6 +6343,8 @@ msgid ""
 "This directory cannot be installed as a plugin. Choose a plugin directory "
 "outside of the plugins folder (%1)."
 msgstr ""
+"Den här katalogen kan inte installeras som en insticksmodul. Välj en "
+"insticksmodulkatalog utanför katalogen för insticksmoduler (%1)."
 
 #: qtplugins/packageinstaller/packagemanagerdialog.cpp:815
 #, qt-format
@@ -6451,7 +6486,7 @@ msgstr "Animeringsverktyg\t(%1)"
 
 #: qtplugins/playertool/playertool.cpp:102
 msgid "Source:"
-msgstr ""
+msgstr "Källa:"
 
 #. i18n: file: qtplugins/surfaces/surfacedialog.ui:450
 #. i18n: ectx: property (text), widget (QLabel, frameLabel)
@@ -6493,11 +6528,11 @@ msgstr "Spela in…"
 
 #: qtplugins/playertool/playertool.cpp:212
 msgid "Keep This Frame"
-msgstr ""
+msgstr "Behåll den här bildrutan"
 
 #: qtplugins/playertool/playertool.cpp:214
 msgid "Add the displayed geometry as a new coordinate set"
-msgstr ""
+msgstr "Lägg till den visade geometrin som en ny koordinatuppsättning"
 
 #: qtplugins/playertool/playertool.cpp:663
 msgid "Pause"
@@ -6528,7 +6563,7 @@ msgstr "Kan inte rendera bildruta %1: %2"
 
 #: qtplugins/playertool/playertool.cpp:835
 msgid "the frame is no longer available"
-msgstr ""
+msgstr "bildrutan är inte längre tillgänglig"
 
 #: qtplugins/playertool/playertool.cpp:858 qtplugins/surfaces/surfaces.cpp:1445
 msgid "GIF (*.gif)"
@@ -6567,18 +6602,27 @@ msgid ""
 "Advance one frame of the current animation source, looping to the first "
 "frame after the last. Returns {\"frame\": …, \"count\": …, \"source\": …}."
 msgstr ""
+"Gå fram en bildruta i den aktuella animationskällan. Efter den sista "
+"bildrutan börjar uppspelningen om från den första. Returnerar {\"frame\": …, "
+"\"count\": …, \"source\": …}."
 
 #: qtplugins/playertool/playertool.cpp:1051
 msgid ""
 "Step back one frame of the current animation source, looping to the last "
 "frame before the first. Returns {\"frame\": …, \"count\": …, \"source\": …}."
 msgstr ""
+"Gå tillbaka en bildruta i den aktuella animationskällan. Före den första "
+"bildrutan fortsätter uppspelningen från den sista. Returnerar {\"frame\": …, "
+"\"count\": …, \"source\": …}."
 
 #: qtplugins/playertool/playertool.cpp:1056
 msgid ""
 "Jump to a frame of the current animation source, given as a zero-based "
 "index: {\"index\": n}. Returns {\"frame\": …, \"count\": …, \"source\": …}."
 msgstr ""
+"Gå till en bildruta i den aktuella animationskällan med ett nollbaserat "
+"index: {\"index\": n}. Returnerar {\"frame\": …, \"count\": …, \"source\": …}"
+"."
 
 #: qtplugins/playertool/playertool.cpp:1061
 msgid ""
@@ -6586,6 +6630,8 @@ msgid ""
 "source, without changing anything. Returns {\"frame\": …, \"count\": …, "
 "\"source\": …}."
 msgstr ""
+"Visa aktuell bildruta och antalet bildrutor i den aktuella animationskällan "
+"utan att ändra något. Returnerar {\"frame\": …, \"count\": …, \"source\": …}."
 
 #: qtplugins/playertool/playertool.cpp:1066
 msgid ""
@@ -6593,12 +6639,17 @@ msgid ""
 "frames such as a vibration. Returns {\"sources\": [{\"id\": …, \"label\": …, "
 "\"frames\": …}, …], \"current\": id}."
 msgstr ""
+"Visa vad animationsverktyget kan spela upp: banan och publicerade bildrutor, "
+"till exempel en vibration. Returnerar {\"sources\": [{\"id\": …, \"label\": "
+"…, \"frames\": …}, …], \"current\": id}."
 
 #: qtplugins/playertool/playertool.cpp:1071
 msgid ""
 "Choose what the animation tool plays, by id: {\"source\": id}. Returns "
 "{\"frame\": …, \"count\": …, \"source\": …}."
 msgstr ""
+"Välj vad animationsverktyget spelar upp med id: {\"source\": id}. Returnerar "
+"{\"frame\": …, \"count\": …, \"source\": …}."
 
 #: qtplugins/playertool/playertool.cpp:1090
 msgid "There is no molecule."
@@ -6606,16 +6657,16 @@ msgstr "Det finns ingen molekyl."
 
 #: qtplugins/playertool/playertool.cpp:1123
 msgid "source is required."
-msgstr ""
+msgstr "source måste anges."
 
 #: qtplugins/playertool/playertool.cpp:1127
 #, qt-format
 msgid "There is no animation source \"%1\"."
-msgstr ""
+msgstr "Det finns ingen animationskälla ”%1”."
 
 #: qtplugins/playertool/playertool.cpp:1136
 msgid "The animation source has no frames."
-msgstr ""
+msgstr "Animationskällan saknar bildrutor."
 
 #: qtplugins/playertool/playertool.cpp:1137
 msgid "The molecule has no coordinate sets."
@@ -6623,7 +6674,7 @@ msgstr "Molekylen har inga koordinatuppsättningar."
 
 #: qtplugins/playertool/playertool.cpp:1141
 msgid "The frame cannot be shown."
-msgstr ""
+msgstr "Det går inte att visa bildrutan."
 
 #: qtplugins/playertool/playertool.cpp:1154
 msgid "index is required."
@@ -7199,15 +7250,18 @@ msgid ""
 "Align the camera view to the Cartesian axes. Optional \"axis\" chooses the "
 "view axis (\"x\", \"y\", or \"z\", default \"z\")."
 msgstr ""
+"Rikta kameravyn mot de kartesiska axlarna. Den valfria inställningen ”axis” "
+"väljer vyaxel (”x”, ”y” eller ”z”, standard är ”z”)."
 
 #: qtplugins/resetview/resetview.cpp:65
 msgid "Target Cartesian axis to align the view to (\"x\", \"y\", or \"z\")."
 msgstr ""
+"Målaxel i kartesiska koordinater att rikta vyn mot (”x”, ”y” eller ”z”)."
 
 #: qtplugins/resetview/resetview.cpp:77
 #, qt-format
 msgid "Invalid axis: %1"
-msgstr ""
+msgstr "Ogiltig axel: %1"
 
 #: qtplugins/resetview/resetview.h:25
 msgid "Reset view"
@@ -7593,7 +7647,7 @@ msgstr ""
 
 #: qtplugins/spacegroup/spacegroup.cpp:644
 msgid "The symmetry operations of the file could not be applied."
-msgstr ""
+msgstr "Filens symmetrioperationer kunde inte tillämpas."
 
 #: qtplugins/spacegroup/spacegroup.cpp:660
 #, qt-format
@@ -7607,12 +7661,16 @@ msgstr ""
 #: qtplugins/spacegroup/spacegroup.cpp:710
 msgid "Reduce to the asymmetric unit with the symmetry operations of the file?"
 msgstr ""
+"Vill du reducera till den asymmetriska enheten med filens "
+"symmetrioperationer?"
 
 #: qtplugins/spacegroup/spacegroup.cpp:712
 #, qt-format
 msgid ""
 "Reduce to the asymmetric unit with the symmetry operations of the file (%1)?"
 msgstr ""
+"Vill du reducera till den asymmetriska enheten med filens "
+"symmetrioperationer (%1)?"
 
 #: qtplugins/spacegroup/spacegroup.cpp:733
 #, qt-format
@@ -7906,12 +7964,12 @@ msgstr "CSV-filer (*.csv);;TSV-filer (*.tsv)"
 #: qtplugins/surfacerender/surfacerender.cpp:241
 #: qtplugins/surfacerender/surfacerender.cpp:326
 msgid "Intensity of the volume rendering"
-msgstr ""
+msgstr "Volymrenderingens intensitet"
 
 #: qtplugins/surfacerender/surfacerender.cpp:242
 #: qtplugins/surfacerender/surfacerender.cpp:327
 msgid "Transparency of the surface"
-msgstr ""
+msgstr "Ytans genomskinlighet"
 
 #: qtplugins/surfacerender/surfacerender.cpp:313
 msgid "Surface"
@@ -8183,7 +8241,7 @@ msgstr "Film MP4 (*.mp4);;Film AVI (*.avi);;GIF (*.gif)"
 
 #: qtplugins/surfaces/surfaces.cpp:1412
 msgid "Movie AVI (*.avi);;GIF (*.gif)"
-msgstr ""
+msgstr "Film AVI (*.avi);;GIF (*.gif)"
 
 #: qtplugins/surfaces/surfaces.cpp:1483
 msgid "Couldn't find the active render widget, failing."
@@ -8258,7 +8316,7 @@ msgstr "Identifiera molekylens punktgrupp."
 
 #: qtplugins/symmetry/symmetry.cpp:447 qtplugins/symmetry/symmetry.cpp:472
 msgid "Symmetry detection tolerance."
-msgstr ""
+msgstr "Tolerans för symmetriidentifiering."
 
 #: qtplugins/symmetry/symmetry.cpp:461
 #, qt-format
@@ -8393,12 +8451,12 @@ msgstr "Stoppa animering"
 #: qtplugins/vibrations/vibrationdialog.cpp:136
 #, qt-format
 msgid "Vibrations available at frame(s): %1"
-msgstr ""
+msgstr "Vibrationer finns vid bildruta/bildrutor: %1"
 
 #: qtplugins/vibrations/vibrationdialog.cpp:137
 #, qt-format
 msgid "Go to frame %1"
-msgstr ""
+msgstr "Gå till bildruta %1"
 
 #: qtplugins/vibrations/vibrationdialog.cpp:189
 msgid "Generate Displaced Coordinates…"
@@ -8446,12 +8504,12 @@ msgstr ""
 
 #: qtplugins/vibrations/vibrations.cpp:222
 msgid "No vibrational modes"
-msgstr ""
+msgstr "Inga vibrationsmoder"
 
 #: qtplugins/vibrations/vibrations.cpp:377
 #, qt-format
 msgid "Vibration: mode %1, %2 cm⁻¹"
-msgstr ""
+msgstr "Vibration: mod %1, %2 cm⁻¹"
 
 #: qtplugins/vibrations/vibrations.h:35
 msgid "Vibrations"
@@ -10805,7 +10863,7 @@ msgstr "Optimeringsalgoritm:"
 #. i18n: file: qtplugins/openbabel/obforcefielddialog.ui:66
 #. i18n: ectx: property (text), item, widget (QComboBox, algorithm)
 msgid "L-BFGS"
-msgstr ""
+msgstr "L-BFGS"
 
 #. i18n: file: qtplugins/openbabel/obforcefielddialog.ui:71
 #. i18n: ectx: property (text), item, widget (QComboBox, algorithm)
@@ -11956,7 +12014,7 @@ msgstr "Amplitud:"
 #. i18n: file: qtplugins/vibrations/vibrationdialog.ui:155
 #. i18n: ectx: property (text), widget (QLabel, framesLabel)
 msgid "Frames per cycle:"
-msgstr ""
+msgstr "Bildrutor per cykel:"
 
 #. i18n: file: qtplugins/yaehmop/banddialog.ui:14
 #. i18n: ectx: property (windowTitle), widget (QDialog, Avogadro::QtPlugins::BandDialog)
