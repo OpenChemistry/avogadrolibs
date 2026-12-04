@@ -27,7 +27,7 @@ NetworkDatabases::NetworkDatabases(QObject* parent_)
   m_action->setEnabled(true);
   m_action->setText(tr("Download by &Name…"));
   m_action->setProperty("menu priority", 190);
-  connect(m_action, SIGNAL(triggered()), SLOT(showDialog()));
+  connect(m_action, &QAction::triggered, this, &NetworkDatabases::showDialog);
 }
 
 NetworkDatabases::~NetworkDatabases() {}
@@ -92,8 +92,8 @@ void NetworkDatabases::requestStructure(const QString& structureName)
 {
   if (!m_network) {
     m_network = new QNetworkAccessManager(this);
-    connect(m_network, SIGNAL(finished(QNetworkReply*)), this,
-            SLOT(replyFinished(QNetworkReply*)));
+    connect(m_network, &QNetworkAccessManager::finished, this,
+            &NetworkDatabases::replyFinished);
   }
 
   // Hard coding the NIH resolver download URL - this could be used for other

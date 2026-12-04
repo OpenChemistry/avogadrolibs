@@ -11,6 +11,7 @@
 #include <avogadro/core/cube.h>
 #include <avogadro/core/gaussianset.h>
 #include <avogadro/core/matrix.h>
+#include <avogadro/core/layer.h>
 #include <avogadro/core/layermanager.h>
 #include <avogadro/core/molecule.h>
 #include <avogadro/core/residue.h>
@@ -810,6 +811,7 @@ TEST(CjsonTest, layerRoundTrip)
   auto info = molecule.layerInfo();
   info->visible.assign(2, true);
   info->locked.assign(2, false);
+  info->names.assign(2, std::string());
   info->enable["TestPlugin"] = std::vector<bool>{ true, false };
   info->settings["TestPlugin"] =
     Avogadro::Core::Array<Avogadro::Core::LayerDataPtr>();
@@ -852,6 +854,33 @@ TEST(CjsonTest, layerRoundTrip)
     << "per-plugin layer settings were dropped by the round trip";
   ASSERT_TRUE(restoredInfo->settings["TestPlugin"][0] != nullptr);
   EXPECT_EQ(restoredInfo->settings["TestPlugin"][0]->getSave(), "first");
+}
+
+// Settings read from a file are base LayerData objects that the plugin must
+// convert again, so a stale "loaded" mark for that plugin has to be dropped.
+TEST(CjsonTest, readingLayerSettingsClearsLoaded)
+{
+  Molecule molecule;
+  molecule.addAtom(6);
+  auto info = molecule.layerInfo();
+  info->settings["TestPlugin"] =
+    Avogadro::Core::Array<Avogadro::Core::LayerDataPtr>();
+  info->settings["TestPlugin"].push_back(
+    std::make_shared<TestLayerData>("first"));
+
+  CjsonFormat cjson;
+  std::string serialized;
+  ASSERT_TRUE(cjson.writeString(serialized, molecule)) << cjson.error();
+
+  Molecule restored;
+  restored.layerInfo()->loaded.insert("TestPlugin");
+  restored.layerInfo()->loaded.insert("Unrelated");
+  ASSERT_TRUE(cjson.readString(serialized, restored)) << cjson.error();
+
+  auto restoredInfo = restored.layerInfo();
+  ASSERT_EQ(restoredInfo->settings["TestPlugin"].size(), 1u);
+  EXPECT_EQ(restoredInfo->loaded.count("TestPlugin"), 0u);
+  EXPECT_EQ(restoredInfo->loaded.count("Unrelated"), 1u);
 }
 
 // A fuzzer found that "cube": "caffeine" (a string where the reader expects
@@ -1719,18 +1748,60 @@ TEST(CjsonTest, occupanciesRoundTrip)
   EXPECT_EQ(readBack.occupancy(2), 0.0);
 }
 
-TEST(CjsonTest, badOccupanciesAreIgnoredWhole)
+TEST(CjsonTest, shortAndLongOccupanciesAreCutOrPadded)
 {
-  const char* const bad[] = {
-    R"(, "occupancies": [ 0.5, 0.5 ])",           // too short
-    R"(, "occupancies": [ 0.5, 0.5, 0.5, 0.5 ])", // too long
-    R"(, "occupancies": [ 0.5, "0.5", 0.5 ])",    // a string entry
-    R"(, "occupancies": [ 0.5, null, 0.5 ])",     // a null entry
-    R"(, "occupancies": [ 0.5, -0.5, 0.5 ])",     // negative
-    R"(, "occupancies": 0.5)",                    // not an array
-    R"(, "occupancies": [])",                     // empty
+  CjsonFormat cjson;
+  {
+    Molecule molecule; // too short: the rest are full sites
+    ASSERT_TRUE(cjson.readString(
+      occupancyDocument(R"(, "occupancies": [ 0.5, 0.25 ])"), molecule))
+      << cjson.error();
+    ASSERT_EQ(molecule.occupancies().size(), 3u);
+    EXPECT_EQ(molecule.occupancy(0), 0.5);
+    EXPECT_EQ(molecule.occupancy(1), 0.25);
+    EXPECT_EQ(molecule.occupancy(2), 1.0);
+  }
+  {
+    Molecule molecule; // too long: cut at the atom count
+    ASSERT_TRUE(cjson.readString(
+      occupancyDocument(R"(, "occupancies": [ 0.5, 0.5, 0.5, 0.1, 0.1 ])"),
+      molecule))
+      << cjson.error();
+    ASSERT_EQ(molecule.occupancies().size(), 3u);
+    EXPECT_EQ(molecule.occupancy(2), 0.5);
+  }
+}
+
+TEST(CjsonTest, badOccupancyEntriesAreFullSites)
+{
+  CjsonFormat cjson;
+  Molecule molecule;
+  ASSERT_TRUE(cjson.readString(
+    occupancyDocument(R"(, "occupancies": [ 0.5, "0.5", -0.5 ])"), molecule))
+    << cjson.error();
+  EXPECT_EQ(molecule.occupancy(0), 0.5);
+  EXPECT_EQ(molecule.occupancy(1), 1.0); // a string
+  EXPECT_EQ(molecule.occupancy(2), 1.0); // negative
+
+  Molecule other;
+  ASSERT_TRUE(cjson.readString(
+    occupancyDocument(R"(, "occupancies": [ null, 0.5, true ])"), other))
+    << cjson.error();
+  EXPECT_EQ(other.occupancy(0), 1.0);
+  EXPECT_EQ(other.occupancy(1), 0.5);
+  EXPECT_EQ(other.occupancy(2), 1.0);
+}
+
+TEST(CjsonTest, occupanciesThatAreAllFullStoreNothing)
+{
+  const char* const none[] = {
+    R"(, "occupancies": [ 1.0, 1.0, 1.0 ])",
+    R"(, "occupancies": [ 1.0, "x", -1 ])",
+    R"(, "occupancies": [])",
+    R"(, "occupancies": 0.5)",
+    R"(, "occupancies": {})",
   };
-  for (const char* occupancies : bad) {
+  for (const char* occupancies : none) {
     SCOPED_TRACE(occupancies);
     CjsonFormat cjson;
     Molecule molecule;
@@ -1767,4 +1838,261 @@ TEST(CjsonTest, shortOccupancyColumnWritesFullLength)
   ASSERT_EQ(root["atoms"]["occupancies"].size(), 3u);
   EXPECT_EQ(root["atoms"]["occupancies"][0].get<double>(), 0.5);
   EXPECT_EQ(root["atoms"]["occupancies"][2].get<double>(), 1.0);
+}
+
+TEST(CjsonTest, disorderRoundTrip)
+{
+  CjsonFormat cjson;
+  Molecule molecule;
+  ASSERT_TRUE(cjson.readString(
+    occupancyDocument(R"(, "disorder": { "assemblies": [ "", "A", "A" ],
+                                          "groups": [ "", "1", "-2" ] })"),
+    molecule))
+    << cjson.error();
+  EXPECT_EQ(molecule.disorderGroup(0), "");
+  EXPECT_EQ(molecule.disorderAssembly(1), "A");
+  EXPECT_EQ(molecule.disorderGroup(1), "1");
+  EXPECT_EQ(molecule.disorderGroup(2), "-2");
+
+  std::string output;
+  ASSERT_TRUE(cjson.writeString(output, molecule));
+  auto root = nlohmann::json::parse(output);
+  ASSERT_TRUE(root["atoms"].contains("disorder"));
+  ASSERT_EQ(root["atoms"]["disorder"]["groups"].size(), 3u);
+  ASSERT_EQ(root["atoms"]["disorder"]["assemblies"].size(), 3u);
+
+  Molecule readBack;
+  ASSERT_TRUE(cjson.readString(output, readBack)) << cjson.error();
+  for (Avogadro::Index i = 0; i < 3; ++i) {
+    EXPECT_EQ(readBack.disorderAssembly(i), molecule.disorderAssembly(i)) << i;
+    EXPECT_EQ(readBack.disorderGroup(i), molecule.disorderGroup(i)) << i;
+  }
+}
+
+TEST(CjsonTest, disorderMissingAssembliesAndBadLengths)
+{
+  CjsonFormat cjson;
+  {
+    Molecule molecule;
+    ASSERT_TRUE(cjson.readString(
+      occupancyDocument(R"(, "disorder": { "groups": [ "1", "2", "" ] })"),
+      molecule))
+      << cjson.error();
+    EXPECT_EQ(molecule.disorderGroup(1), "2");
+    EXPECT_EQ(molecule.disorderAssembly(1), "");
+    EXPECT_EQ(molecule.disorderAssemblies().size(), 3u);
+  }
+  {
+    // too short groups read as far as they go; too long ones are cut off
+    Molecule molecule;
+    ASSERT_TRUE(cjson.readString(
+      occupancyDocument(R"(, "disorder": { "assemblies": [ "A", "A", "A", "A" ],
+                                            "groups": [ "1", "2" ] })"),
+      molecule))
+      << cjson.error();
+    EXPECT_EQ(molecule.disorderGroup(0), "1");
+    EXPECT_EQ(molecule.disorderGroup(1), "2");
+    EXPECT_EQ(molecule.disorderGroup(2), "");
+    EXPECT_EQ(molecule.disorderAssembly(2), "A");
+    EXPECT_EQ(molecule.disorderGroups().size(), 3u);
+  }
+  // not strings, not arrays, not an object, nothing set: no disorder
+  const char* bad[] = {
+    R"(, "disorder": { "groups": [ 1, null, true ] })",
+    R"(, "disorder": { "groups": "1" })",
+    R"(, "disorder": { "groups": [ "", "", "" ] })",
+    R"(, "disorder": { "assemblies": [ "A", "A", "A" ] })",
+    R"(, "disorder": [ "1", "2", "3" ])",
+    R"(, "disorder": 1)",
+    R"(, "disorder": {})",
+  };
+  for (const char* text : bad) {
+    SCOPED_TRACE(text);
+    Molecule molecule;
+    ASSERT_TRUE(cjson.readString(occupancyDocument(text), molecule))
+      << cjson.error();
+    EXPECT_TRUE(molecule.disorderGroups().empty());
+    EXPECT_EQ(molecule.disorderGroup(0), "");
+  }
+}
+
+TEST(CjsonTest, noDisorderWritesNoKey)
+{
+  CjsonFormat cjson;
+  Molecule molecule;
+  ASSERT_TRUE(cjson.readString(occupancyDocument(""), molecule))
+    << cjson.error();
+  std::string output;
+  ASSERT_TRUE(cjson.writeString(output, molecule));
+  EXPECT_FALSE(nlohmann::json::parse(output)["atoms"].contains("disorder"));
+}
+
+TEST(CjsonTest, shortDisorderColumnsWriteFullLength)
+{
+  Molecule molecule;
+  for (int i = 0; i < 3; ++i)
+    molecule.addAtom(6).setPosition3d(Avogadro::Vector3(i, 0.0, 0.0));
+  ASSERT_TRUE(molecule.setDisorder(0, "A", "1"));
+  molecule.disorderAssemblies().resize(1); // shorter than the groups
+  CjsonFormat cjson;
+  std::string output;
+  ASSERT_TRUE(cjson.writeString(output, molecule));
+  auto root = nlohmann::json::parse(output);
+  ASSERT_EQ(root["atoms"]["disorder"]["assemblies"].size(), 3u);
+  ASSERT_EQ(root["atoms"]["disorder"]["groups"].size(), 3u);
+  EXPECT_EQ(root["atoms"]["disorder"]["assemblies"][0], "A");
+  EXPECT_EQ(root["atoms"]["disorder"]["assemblies"][2], "");
+  EXPECT_EQ(root["atoms"]["disorder"]["groups"][2], "");
+}
+
+TEST(CjsonTest, layerNamesRoundTripAndAreOnlyWrittenWhenSet)
+{
+  Molecule molecule;
+  for (int i = 0; i < 3; ++i)
+    molecule.addAtom(6);
+  molecule.layer().addAtom(1, 1);
+  molecule.layer().addAtom(2, 2);
+  auto info = molecule.layerInfo();
+  info->visible = { true, true, false };
+  info->locked.assign(3, false);
+  info->names.assign(3, std::string());
+
+  CjsonFormat cjson;
+  std::string plain;
+  ASSERT_TRUE(cjson.writeString(plain, molecule)) << cjson.error();
+  EXPECT_EQ(plain.find("\"names\""), std::string::npos);
+
+  info->names = { "", "Disorder group 1", "Disorder group 2, minor sites" };
+  std::string serialized;
+  ASSERT_TRUE(cjson.writeString(serialized, molecule)) << cjson.error();
+  Molecule restored;
+  ASSERT_TRUE(cjson.readString(serialized, restored)) << cjson.error();
+  auto restoredInfo = restored.layerInfo();
+  EXPECT_EQ(restoredInfo->names, info->names);
+  EXPECT_EQ(restoredInfo->visible, info->visible);
+  EXPECT_EQ(restored.layer().getLayerID(2), 2u);
+}
+
+TEST(CjsonTest, layerNamesAreReadLeniently)
+{
+  const auto text = [](const std::string& names) {
+    return std::string(
+             R"({"chemicalJson": 1, "atoms": {"elements": {"number": [6, 6, 6]},
+      "coords": {"3d": [0,0,0, 1,0,0, 2,0,0]}, "layer": [0, 1, 1]},
+      "layer": {"visible": [true, true], "locked": [false, false], "names": )") +
+           names + "}}";
+  };
+  CjsonFormat cjson;
+  {
+    // non-strings are unnamed, extra entries are cut
+    Molecule molecule;
+    ASSERT_TRUE(cjson.readString(text(R"(["a", 5, "c"])"), molecule))
+      << cjson.error();
+    const auto names = molecule.layerInfo()->names;
+    ASSERT_EQ(names.size(), 2u);
+    EXPECT_EQ(names[0], "a");
+    EXPECT_EQ(names[1], "");
+  }
+  {
+    // short lists are padded
+    Molecule molecule;
+    ASSERT_TRUE(cjson.readString(text(R"(["a"])"), molecule)) << cjson.error();
+    const auto names = molecule.layerInfo()->names;
+    ASSERT_EQ(names.size(), 2u);
+    EXPECT_EQ(names[1], "");
+  }
+  {
+    // not a list at all: ignored
+    Molecule molecule;
+    ASSERT_TRUE(cjson.readString(text("7"), molecule)) << cjson.error();
+    EXPECT_EQ(molecule.layerInfo()->layerName(1), "");
+    EXPECT_EQ(molecule.layerInfo()->names.size(), 2u);
+  }
+}
+
+TEST(CjsonTest, integerPropertiesRoundTrip)
+{
+  Molecule molecule;
+  molecule.addAtom(6);
+  molecule.setData("answer", 42);
+  molecule.setData("minusThree", -3);
+  molecule.setData("zero", 0);
+
+  CjsonFormat cjson;
+  std::string output;
+  ASSERT_TRUE(cjson.writeString(output, molecule));
+
+  Molecule readMol;
+  ASSERT_TRUE(cjson.readString(output, readMol));
+  // nlohmann parses non-negative integers as unsigned; they must not be lost
+  ASSERT_TRUE(readMol.hasData("answer"));
+  EXPECT_EQ(readMol.data("answer").type(), Variant::Int);
+  EXPECT_EQ(readMol.data("answer").toInt(), 42);
+  ASSERT_TRUE(readMol.hasData("minusThree"));
+  EXPECT_EQ(readMol.data("minusThree").type(), Variant::Int);
+  EXPECT_EQ(readMol.data("minusThree").toInt(), -3);
+  ASSERT_TRUE(readMol.hasData("zero"));
+  EXPECT_EQ(readMol.data("zero").toInt(), 0);
+}
+
+TEST(CjsonTest, residueLabelsRoundTrip)
+{
+  // Residue ids deliberately do not match the residue indices (PDB numbering
+  // starting at 10), and only some residues have a custom label.
+  Molecule molecule;
+  const char* names[3] = { "ALA", "GLY", "SER" };
+  for (Index i = 0; i < 3; ++i) {
+    Atom a = molecule.addAtom(6);
+    std::string name = names[i];
+    Index id = 10 + i;
+    char chain = 'A';
+    Residue r(name, id, chain);
+    r.addResidueAtom("CA", a);
+    molecule.addResidue(r);
+  }
+  ASSERT_TRUE(molecule.setResidueLabel(0, "first"));
+  ASSERT_TRUE(molecule.setResidueLabel(2, "third"));
+
+  CjsonFormat cjson;
+  std::string output;
+  ASSERT_TRUE(cjson.writeString(output, molecule));
+
+  Molecule readMol;
+  ASSERT_TRUE(cjson.readString(output, readMol));
+  ASSERT_EQ(readMol.residueCount(), static_cast<size_t>(3));
+  EXPECT_EQ(readMol.residueLabel(0), "first");
+  EXPECT_EQ(readMol.residueLabel(1), "");
+  EXPECT_EQ(readMol.residueLabel(2), "third");
+  EXPECT_EQ(readMol.residue(0).residueId(), static_cast<Index>(10));
+}
+
+// Layer ids 0..MaxLayerCount-1 are valid; the last one used to be dropped.
+TEST(CjsonTest, topLayerIdRoundTripsAndOneBeyondIsSkipped)
+{
+  using Avogadro::Core::Layer;
+  Molecule molecule;
+  molecule.addAtom(6);
+  molecule.addAtom(6);
+  molecule.layer().addAtom(Layer::MaxLayerCount - 1, 1);
+  ASSERT_EQ(molecule.layer().layerCount(), Layer::MaxLayerCount);
+  auto info = molecule.layerInfo();
+  info->visible.assign(Layer::MaxLayerCount, true);
+  info->locked.assign(Layer::MaxLayerCount, false);
+
+  CjsonFormat cjson;
+  std::string serialized;
+  ASSERT_TRUE(cjson.writeString(serialized, molecule)) << cjson.error();
+  Molecule restored;
+  ASSERT_TRUE(cjson.readString(serialized, restored)) << cjson.error();
+  EXPECT_EQ(restored.layer().getLayerID(0), 0u);
+  EXPECT_EQ(restored.layer().getLayerID(1), Layer::MaxLayerCount - 1);
+
+  // one past the limit is a hand-edited file: the atom stays on layer 0
+  auto document = nlohmann::json::parse(serialized);
+  ASSERT_TRUE(document["atoms"]["layer"].is_array());
+  document["atoms"]["layer"][1] = Layer::MaxLayerCount;
+  const std::string edited = document.dump();
+  Molecule skipped;
+  ASSERT_TRUE(cjson.readString(edited, skipped)) << cjson.error();
+  EXPECT_EQ(skipped.layer().getLayerID(1), 0u);
 }

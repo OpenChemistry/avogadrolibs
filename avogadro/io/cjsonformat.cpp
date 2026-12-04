@@ -9,6 +9,7 @@
 #include <avogadro/core/cube.h>
 #include <avogadro/core/elements.h>
 #include <avogadro/core/gaussianset.h>
+#include <avogadro/core/layer.h>
 #include <avogadro/core/layermanager.h>
 #include <avogadro/core/molecule.h>
 #include <avogadro/core/propertymap.h>
@@ -119,9 +120,8 @@ const json& member(const json& parent, const char* key)
 
 // Layer ids index per-layer state, and the label and cartoon plugins loop
 // `for (layer < layerCount())` when rendering, so an unbounded id read from a
-// file would just move the hang out of the reader and into the GUI. 255 is
-// far beyond any real use.
-constexpr size_t kMaxLayers = 255;
+// file would just move the hang out of the reader and into the GUI. 256 is
+// far beyond any real use. See Core::Layer::MaxLayerCount.
 
 // A checked json-to-integer conversion. nlohmann's own numeric conversion is
 // a bare static_cast: a double outside the target type's range is undefined
@@ -815,7 +815,7 @@ bool CjsonFormat::deserialize(std::istream& file, Molecule& molecule)
           // through preserves the round trip -- a file Avogadro itself wrote
           // could previously hang here, in the while() loop this replaced.
           layer.addAtom(MaxIndex, i);
-        } else if (*id >= kMaxLayers) {
+        } else if (*id >= Core::Layer::MaxLayerCount) {
           continue; // absurd id from a hand-edited file; skip it
         } else {
           // Layer::addAtom() grows the layer range itself, so no
@@ -838,17 +838,53 @@ bool CjsonFormat::deserialize(std::istream& file, Molecule& molecule)
     }
   }
 
-  // Crystallographic site occupancies. All or nothing: an array of the wrong
-  // length, or with an entry that is not a finite number >= 0, is ignored
-  // whole rather than partly applied (setOccupancies() checks the values).
-  if (atoms.contains("occupancies")) {
+  // Crystallographic site occupancies. Read as far as the array goes and cut
+  // at the atom count; a missing entry, or one that is not a finite number >=
+  // 0, is a full site. Nothing is stored unless some site is not a full one.
+  if (atoms.contains("occupancies") && atoms["occupancies"].is_array()) {
     const json& occupancies = atoms["occupancies"];
-    if (isNumericArray(occupancies) && occupancies.size() == atomCount) {
-      Array<double> values;
-      values.reserve(atomCount);
-      for (Index i = 0; i < atomCount; ++i)
-        values.push_back(occupancies[i].get<double>());
+    Array<double> values(atomCount, 1.0);
+    bool anyPartial = false;
+    for (Index i = 0; i < atomCount && i < occupancies.size(); ++i) {
+      if (!occupancies[i].is_number())
+        continue;
+      const double value = occupancies[i].get<double>();
+      if (std::isfinite(value) && value >= 0.0 && value != 1.0) {
+        values[i] = value;
+        anyPartial = true;
+      }
+    }
+    if (anyPartial)
       molecule.setOccupancies(values);
+  }
+
+  // Crystallographic disorder labels. An array that is too short or too long
+  // is read as far as it goes (a missing entry is ordered), an entry that is
+  // not a string is ignored, and a missing "assemblies" is all the implicit
+  // assembly.
+  if (atoms.contains("disorder") && atoms["disorder"].is_object()) {
+    const json& disorder = atoms["disorder"];
+    auto readLabels = [&](const char* name) {
+      Array<std::string> labels;
+      bool any = false;
+      if (disorder.contains(name) && disorder[name].is_array()) {
+        const json& list = disorder[name];
+        labels.resize(atomCount);
+        for (Index i = 0; i < atomCount && i < list.size(); ++i) {
+          if (list[i].is_string() && !list[i].get<std::string>().empty()) {
+            labels[i] = list[i].get<std::string>();
+            any = true;
+          }
+        }
+      }
+      return any ? labels : Array<std::string>();
+    };
+    const Array<std::string> groups = readLabels("groups");
+    if (!groups.empty()) {
+      Array<std::string> assemblies = readLabels("assemblies");
+      if (assemblies.empty())
+        assemblies.resize(atomCount);
+      molecule.setDisorders(assemblies, groups);
     }
   }
 
@@ -1528,8 +1564,12 @@ bool CjsonFormat::deserialize(std::istream& file, Molecule& molecule)
           //          << std::endl;
         } else if (element.value().type() == json::value_t::number_float) {
           molecule.setData(element.key(), element.value().get<double>());
-        } else if (element.value().type() == json::value_t::number_integer) {
-          molecule.setData(element.key(), element.value().get<int>());
+        } else if (element.value().is_number_integer()) {
+          // nlohmann stores non-negative integers as number_unsigned
+          if (auto value = toInteger<int>(element.value()))
+            molecule.setData(element.key(), *value);
+          else // does not fit in an int
+            molecule.setData(element.key(), element.value().get<double>());
         } else if (element.value().type() == json::value_t::boolean) {
           molecule.setData(element.key(), element.value().get<bool>());
         } else if (element.value().type() == json::value_t::string) {
@@ -1729,6 +1769,20 @@ bool CjsonFormat::deserialize(std::istream& file, Molecule& molecule)
       }
     }
 
+    // Optional layer names. Anything that is not a string is an unnamed
+    // layer. The names have one entry per visible entry.
+    const json& layerNames = member(layerRoot, "names");
+    if (layerNames.is_array()) {
+      names->names.clear();
+      for (const auto& n : layerNames) {
+        if (names->names.size() >= names->visible.size())
+          break;
+        names->names.push_back(n.is_string() ? n.get<std::string>()
+                                             : std::string());
+      }
+    }
+    names->names.resize(names->visible.size());
+
     const json& enables = member(layerRoot, "enable");
     if (enables.is_object()) {
       for (const auto& enable : enables.items()) {
@@ -1751,6 +1805,8 @@ bool CjsonFormat::deserialize(std::istream& file, Molecule& molecule)
         if (!setting.value().is_array())
           continue;
         names->settings[setting.key()] = Core::Array<Core::LayerDataPtr>();
+        // These are base LayerData again; the plugin must convert them anew.
+        names->loaded.erase(setting.key());
         for (const auto& s : setting.value()) {
           // null means this layer has no settings for that plugin, which is
           // not the same as settings that serialize to an empty string.
@@ -2332,6 +2388,24 @@ bool CjsonFormat::serialize(std::ostream& file, const Molecule& molecule)
       atoms["occupancies"] = occupancies;
     }
 
+    // crystallographic disorder labels, only if some atom is in a group
+    {
+      const auto& disorderGroups = molecule.disorderGroups();
+      const bool anyDisorder =
+        std::any_of(disorderGroups.begin(), disorderGroups.end(),
+                    [](const std::string& group) { return !group.empty(); });
+      if (anyDisorder) {
+        json assemblies = json::array();
+        json groups = json::array();
+        for (Index i = 0; i < molecule.atomCount(); ++i) {
+          assemblies.push_back(molecule.disorderAssembly(i));
+          groups.push_back(molecule.disorderGroup(i));
+        }
+        atoms["disorder"] = { { "assemblies", assemblies },
+                              { "groups", groups } };
+      }
+    }
+
     auto layer = LayerManager::getMoleculeInfo(&molecule)->layer;
     if (layer.atomCount() && molecule.atomCount()) {
       json atomLayer;
@@ -2388,6 +2462,7 @@ bool CjsonFormat::serialize(std::ostream& file, const Molecule& molecule)
   if (!molecule.residues().empty()) {
     json residues; // array of objects
     Array residueLabels = molecule.residueLabels();
+    Index residueIndex = 0;
     for (auto residue : molecule.residues()) {
       json entry;
       entry["name"] = residue.residueName();
@@ -2409,12 +2484,14 @@ bool CjsonFormat::serialize(std::ostream& file, const Molecule& molecule)
         atoms[item.first] = item.second;
       }
       entry["atoms"] = atoms;
-      residues.push_back(entry);
 
-      // do we have custom residue labels?
-      if (residueLabels.size() > residue.residueId() + 1) {
-        entry["label"] = residueLabels[residue.residueId()];
-      }
+      // do we have custom residue labels? (indexed by residue index, not id)
+      if (residueIndex < residueLabels.size() &&
+          !residueLabels[residueIndex].empty())
+        entry["label"] = residueLabels[residueIndex];
+
+      residues.push_back(entry);
+      ++residueIndex;
     }
     root["residues"] = residues;
 
@@ -2506,6 +2583,15 @@ bool CjsonFormat::serialize(std::ostream& file, const Molecule& molecule)
     locked.push_back(l);
   }
   layer["locked"] = locked;
+  // Only write names when some layer has one, so files without named layers
+  // are unchanged.
+  if (std::any_of(names->names.begin(), names->names.end(),
+                  [](const std::string& n) { return !n.empty(); })) {
+    json layerNames = json::array();
+    for (const auto& n : names->names)
+      layerNames.push_back(n);
+    layer["names"] = layerNames;
+  }
   for (const auto& enables : names->enable) {
     json enable;
     for (const bool e : enables.second) {

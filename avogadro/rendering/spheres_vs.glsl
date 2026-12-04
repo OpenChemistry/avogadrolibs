@@ -63,15 +63,14 @@ void main()
       }
       float invDz = 1.0 / dz;
       vec2 halfSize = abs(c.z) * radius *
-                  sqrt(max(c.xy * c.xy + vec2(z2 - r2), vec2(0.0))) * invDz;
+                      sqrt(max(c.xy * c.xy + vec2(z2 - r2), vec2(0.0))) * invDz;
       vec2 middle = c.xy * z2 * invDz;
       // A small margin so rounding never trims the silhouette.
       vec3 p = vec3(middle + corner * halfSize * 1.0005, c.z);
       quadPosition = p;
       gl_Position = projection * vec4(p, 1.0);
     }
-  }
-  else {
+  } else {
     // If so, invalidate the clip coordinate to ensure that it will be clipped.
     gl_Position.w = 0.0;
   }

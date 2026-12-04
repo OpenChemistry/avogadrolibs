@@ -236,7 +236,7 @@ TEST(RWMoleculeTest, removeAtom)
 {
   Molecule m;
   RWMolecule mol(m);
-  typedef RWMolecule::AtomType Atom;
+  using Atom = RWMolecule::AtomType;
 
   Atom a0 = mol.addAtom(1); // H
   Atom a1 = mol.addAtom(2); // He
@@ -344,7 +344,7 @@ TEST(RWMoleculeTest, clearAtoms)
 {
   Molecule m;
   RWMolecule mol(m);
-  typedef RWMolecule::AtomType Atom;
+  using Atom = RWMolecule::AtomType;
 
   Atom a0 = mol.addAtom(1); // H
   Atom a1 = mol.addAtom(2); // He
@@ -798,7 +798,7 @@ TEST(RWMoleculeTest, setBondPairs)
   ASSERT_EQ(Molecule::makeBondPair(2, 3), mol.bondPair(2));
   mol.undoStack().clear();
 
-  typedef std::pair<Index, Index> BondPair;
+  using BondPair = std::pair<Index, Index>;
   Array<BondPair> old(mol.bondPairs());
   Array<BondPair> rep(old);
   for (Array<BondPair>::iterator it = rep.begin(), itEnd = rep.end();
@@ -828,7 +828,7 @@ TEST(RWMoleculeTest, setBondPairsPermutationUndoRedo)
   mol.addBond(2, 3, 3);
   mol.undoStack().clear();
 
-  typedef std::pair<Index, Index> BondPair;
+  using BondPair = std::pair<Index, Index>;
   const Array<BondPair> old(mol.bondPairs());
   Array<BondPair> rotated;
   rotated.push_back(Molecule::makeBondPair(1, 2));
@@ -864,7 +864,7 @@ TEST(RWMoleculeTest, setBondPairRefusalsPushNothing)
   // Setting a bond to the pair it already has succeeds without an undo step.
   EXPECT_TRUE(mol.setBondPair(0, std::make_pair(Index(1), Index(0))));
 
-  typedef std::pair<Index, Index> BondPair;
+  using BondPair = std::pair<Index, Index>;
   Array<BondPair> dup(mol.bondPairs());
   dup[0] = dup[1];
   EXPECT_FALSE(mol.setBondPairs(dup));
@@ -929,7 +929,7 @@ TEST(RWMoleculeTest, AtomType)
 {
   Molecule m;
   RWMolecule mol(m);
-  typedef RWMolecule::AtomType Atom;
+  using Atom = RWMolecule::AtomType;
   Atom a0 = mol.addAtom(1);
   Atom a1 = mol.addAtom(2);
 
@@ -962,8 +962,8 @@ TEST(RWMoleculeTest, BondType)
 {
   Molecule m;
   RWMolecule mol(m);
-  typedef RWMolecule::AtomType Atom;
-  typedef RWMolecule::BondType Bond;
+  using Atom = RWMolecule::AtomType;
+  using Bond = RWMolecule::BondType;
   Atom a0 = mol.addAtom(1);
   Atom a1 = mol.addAtom(2);
   Atom a2 = mol.addAtom(3);
@@ -995,8 +995,8 @@ TEST(RWMoleculeTest, BondType)
 TEST(RWMoleculeTest, MoleculeToRWMolecule)
 {
   Molecule mol;
-  typedef Molecule::AtomType Atom;
-  typedef Molecule::BondType Bond;
+  using Atom = Molecule::AtomType;
+  using Bond = Molecule::BondType;
   Atom a0 = mol.addAtom(1);
   Atom a1 = mol.addAtom(6);
   Atom a2 = mol.addAtom(9);
@@ -1263,6 +1263,42 @@ TEST(RWMoleculeTest, reorderAtomsCarriesResidues)
   EXPECT_EQ(static_cast<Index>(0), restored.atomIndexByName("N"));
   EXPECT_EQ(static_cast<Index>(1), restored.atomIndexByName("CA"));
   EXPECT_EQ(static_cast<Index>(2), restored.atomIndexByName("C"));
+}
+
+// The occupancies and disorder labels of appended atoms are set in the same
+// undo step as the atoms, and undo leaves the molecule without them.
+TEST(RWMoleculeTest, appendMoleculeOccupancyDisorderUndoRedo)
+{
+  Molecule m;
+  RWMolecule mol(m);
+  buildDistinctAtoms(mol, 2);
+
+  Molecule source;
+  source.addAtom(6);
+  source.addAtom(8);
+  source.setOccupancy(1, 0.5);
+  source.setDisorder(1, "A", "2");
+
+  mol.appendMolecule(source, "Append");
+  ASSERT_EQ(static_cast<Index>(4), m.atomCount());
+  EXPECT_EQ(m.occupancies().size(), 4u);
+  EXPECT_DOUBLE_EQ(m.occupancy(0), 1.0);
+  EXPECT_DOUBLE_EQ(m.occupancy(2), 1.0);
+  EXPECT_DOUBLE_EQ(m.occupancy(3), 0.5);
+  EXPECT_EQ(m.disorderAssembly(3), "A");
+  EXPECT_EQ(m.disorderGroup(3), "2");
+  EXPECT_EQ(m.disorderGroup(0), "");
+
+  mol.undoStack().undo();
+  EXPECT_EQ(m.atomCount(), static_cast<Index>(2));
+  EXPECT_TRUE(m.occupancies().empty());
+  EXPECT_FALSE(m.hasDisorder());
+
+  mol.undoStack().redo();
+  EXPECT_EQ(m.atomCount(), static_cast<Index>(4));
+  EXPECT_DOUBLE_EQ(m.occupancy(3), 0.5);
+  EXPECT_EQ(m.disorderGroup(3), "2");
+  EXPECT_EQ(m.disorderGroup(1), "");
 }
 
 // Undoing the atoms that appendMolecule() added removes the residues that
@@ -2474,7 +2510,10 @@ TEST(RWMoleculeTest, shadowModelSurvivesUndoRedo)
       // coordinate sets, which RWMolecule has no undoable edits for.
       if (chance(18))
         pick = pickInt(18, 24);
-      // 13 is setOccupancy(). setIsotope() is left out: it has no case here.
+      // 13 is setOccupancy(), and half of those are setDisorder() instead.
+      // setIsotope() is left out: it has no case here.
+      if (pick == 13 && chance(50))
+        pick = 25;
       if (n == 0 && pick != 0 && pick != 1)
         pick = 0;
       if ((pick == 2 || pick == 3) && (n < 2 || (pick == 3 && bonds == 0)))
@@ -2680,6 +2719,18 @@ TEST(RWMoleculeTest, shadowModelSurvivesUndoRedo)
           const double occupancy = 0.25 * pickInt(0, 4);
           mol.setOccupancy(i, occupancy);
           model.atoms[i].occupancy = occupancy;
+          break;
+        }
+        case 25: {
+          op = "setDisorder";
+          // "" is the implicit assembly and an ordered atom
+          static const char* const pool[] = { "", "1", "2", "-1", "A", "B" };
+          const Index i = pickIndex(n);
+          const std::string assembly = pool[pickInt(0, 5)];
+          const std::string group = pool[pickInt(0, 5)];
+          mol.setDisorder(i, assembly, group);
+          model.atoms[i].disorderAssembly = assembly;
+          model.atoms[i].disorderGroup = group;
           break;
         }
         case 14: {
@@ -4486,6 +4537,160 @@ TEST(RWMoleculeTest, appendMoleculeOccupancyUndoLeavesNone)
   EXPECT_TRUE(m.occupancies().empty());
   mol.undoStack().redo();
   EXPECT_EQ(0.5, mol.occupancy(2));
+}
+
+TEST(RWMoleculeTest, setDisorderIsUndoable)
+{
+  Molecule m;
+  RWMolecule mol(m);
+  mol.addAtom(6);
+  mol.addAtom(6);
+  mol.undoStack().clear();
+  ASSERT_TRUE(m.disorderGroups().empty());
+
+  ASSERT_TRUE(mol.setDisorder(1, "A", "2"));
+  EXPECT_EQ("A", mol.disorderAssembly(1));
+  EXPECT_EQ("2", mol.disorderGroup(1));
+  EXPECT_EQ("", mol.disorderGroup(0));
+  EXPECT_EQ(2u, m.disorderGroups().size());
+  EXPECT_EQ(2u, m.disorderAssemblies().size());
+  EXPECT_EQ(1, mol.undoStack().count());
+  EXPECT_EQ(QString("Change Atom Disorder"), mol.undoStack().undoText());
+
+  // undo puts back the shape, not just the values
+  mol.undoStack().undo();
+  EXPECT_TRUE(m.disorderGroups().empty());
+  EXPECT_TRUE(m.disorderAssemblies().empty());
+  mol.undoStack().redo();
+  EXPECT_EQ("2", mol.disorderGroup(1));
+
+  // once the columns are whole, edits are single entries again
+  ASSERT_TRUE(mol.setDisorder(0, "", "-1"));
+  EXPECT_EQ("-1", mol.disorderGroup(0));
+  mol.undoStack().undo();
+  EXPECT_EQ("", mol.disorderGroup(0));
+  EXPECT_EQ(2u, m.disorderGroups().size());
+  EXPECT_EQ("A", mol.disorderAssembly(1));
+  mol.undoStack().redo();
+  EXPECT_EQ("-1", mol.disorderGroup(0));
+
+  EXPECT_FALSE(mol.setDisorder(2, "A", "1"));
+  EXPECT_EQ(2, mol.undoStack().count());
+}
+
+TEST(RWMoleculeTest, setDisorderEmitsChanges)
+{
+  Molecule m;
+  RWMolecule mol(m);
+  mol.addAtom(6);
+  mol.addAtom(6);
+  mol.undoStack().clear();
+
+  const unsigned int change = Molecule::Atoms | Molecule::Properties;
+  const std::vector<unsigned int> expected{ change };
+  EXPECT_EQ(expected, captureChanges(m, [&] { mol.setDisorder(1, "A", "1"); }));
+  EXPECT_EQ(expected, captureChanges(m, [&] { mol.setDisorder(0, "A", "2"); }));
+  EXPECT_EQ(expected, captureChanges(m, [&] { mol.undoStack().undo(); }));
+  EXPECT_EQ(expected, captureChanges(m, [&] { mol.undoStack().undo(); }));
+  EXPECT_EQ(expected, captureChanges(m, [&] { mol.undoStack().redo(); }));
+  EXPECT_EQ(expected, captureChanges(m, [&] { mol.undoStack().redo(); }));
+}
+
+TEST(RWMoleculeTest, setDisorderUndoRestoresAShortColumn)
+{
+  Molecule m;
+  RWMolecule mol(m);
+  for (int i = 0; i < 3; ++i)
+    mol.addAtom(6);
+  // only the groups have been set, and only for the first atom
+  m.disorderGroups().push_back("1");
+  mol.undoStack().clear();
+  ASSERT_TRUE(m.disorderAssemblies().empty());
+
+  ASSERT_TRUE(mol.setDisorder(2, "A", "2"));
+  EXPECT_EQ(3u, m.disorderAssemblies().size());
+  EXPECT_EQ(3u, m.disorderGroups().size());
+  EXPECT_EQ("1", mol.disorderGroup(0));
+  EXPECT_EQ("2", mol.disorderGroup(2));
+
+  // each column gets its own shape back
+  mol.undoStack().undo();
+  EXPECT_TRUE(m.disorderAssemblies().empty());
+  EXPECT_EQ(1u, m.disorderGroups().size());
+  EXPECT_EQ("1", mol.disorderGroup(0));
+  mol.undoStack().redo();
+  EXPECT_EQ(3u, m.disorderAssemblies().size());
+  EXPECT_EQ("A", mol.disorderAssembly(2));
+}
+
+TEST(RWMoleculeTest, undoRemoveAtomRestoresDisorder)
+{
+  Molecule m;
+  RWMolecule mol(m);
+  for (int i = 0; i < 3; ++i)
+    mol.addAtom(6);
+  mol.setDisorder(0, "A", "1");
+  mol.setDisorder(1, "A", "2");
+  mol.setDisorder(2, "B", "3");
+  mol.undoStack().clear();
+
+  mol.removeAtom(0);
+  EXPECT_EQ("3", mol.disorderGroup(0));
+  EXPECT_EQ("2", mol.disorderGroup(1));
+  mol.undoStack().undo();
+  EXPECT_EQ("1", mol.disorderGroup(0));
+  EXPECT_EQ("2", mol.disorderGroup(1));
+  EXPECT_EQ("3", mol.disorderGroup(2));
+  EXPECT_EQ("B", mol.disorderAssembly(2));
+}
+
+TEST(RWMoleculeTest, appendMoleculeCarriesDisorder)
+{
+  Molecule m;
+  RWMolecule mol(m);
+  mol.addAtom(6);
+  mol.undoStack().clear();
+
+  Molecule source;
+  source.addAtom(8);
+  source.addAtom(8);
+  source.setDisorder(1, "A", "2");
+  mol.appendMolecule(source, "Append");
+  ASSERT_EQ(3u, mol.atomCount());
+  EXPECT_EQ("A", mol.disorderAssembly(2));
+  EXPECT_EQ("2", mol.disorderGroup(2));
+  EXPECT_EQ("", mol.disorderGroup(1));
+
+  mol.undoStack().undo();
+  EXPECT_EQ(1u, mol.atomCount());
+  EXPECT_TRUE(m.disorderGroups().empty());
+}
+
+TEST(RWMoleculeTest, appendMoleculeKeepLayersCoversLayerZero)
+{
+  Molecule m;
+  RWMolecule mol(m);
+  mol.addAtom(6);
+  m.layer().addLayer();
+  m.layer().setActiveLayer(1);
+  ASSERT_EQ(1u, m.layer().activeLayer());
+  mol.undoStack().clear();
+
+  // every source atom is on layer 0, so the source has a single layer
+  Molecule source;
+  source.addAtom(8);
+  source.addAtom(8);
+  ASSERT_EQ(0u, source.layer().maxLayer());
+
+  mol.appendMolecule(source, "Append", true);
+  ASSERT_EQ(3u, mol.atomCount());
+  EXPECT_EQ(0u, m.layer(1));
+  EXPECT_EQ(0u, m.layer(2));
+
+  mol.appendMolecule(source, "Append", false);
+  ASSERT_EQ(5u, mol.atomCount());
+  EXPECT_EQ(1u, m.layer(3));
+  EXPECT_EQ(1u, m.layer(4));
 }
 
 TEST(RWMoleculeTest, setAtomPosition2dUndoRestoresEmptyArray)

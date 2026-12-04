@@ -265,6 +265,11 @@ QJsonObject packageOptions(const QAction* action, const QString& packageDir,
   if (!inputFormat.isEmpty())
     options.insert(QStringLiteral("inputMoleculeFormat"), inputFormat);
 
+  // "include" asks for the atoms on hidden layers too (see InterfaceScript).
+  const QString hiddenAtoms = action->property("packageHiddenAtoms").toString();
+  if (!hiddenAtoms.isEmpty())
+    options.insert(QStringLiteral("hiddenAtoms"), hiddenAtoms);
+
   // Not read by InterfaceScript; it only rides along with the cached options
   // so run() can find out what the feature asked for.
   const QString inputScene = action->property("packageInputScene").toString();
@@ -846,6 +851,8 @@ void Command::registerFeature(const QString& type, const QString& packageDir,
                       metadata.value("input-format").toString());
   action->setProperty("packageInputScene",
                       metadata.value("input-scene").toString());
+  action->setProperty("packageHiddenAtoms",
+                      metadata.value("hidden-atoms").toString());
   action->setEnabled(true);
 
   // TODO priorities in higher level menus? Probably needs change in MenuBuilder

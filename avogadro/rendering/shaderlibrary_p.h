@@ -29,7 +29,12 @@ enum class ShaderId : unsigned char
   LineStrip,
   WideLine,
   DashedLine,
-  Count // Not a shader: the number of ids.
+  SolidFirst,  // SolidPipeline's compositing stage.
+  SolidAo,     // SolidPipeline's ambient occlusion stage.
+  SolidFxaa,   // SolidPipeline's FXAA stage.
+  SolidAoBlur, // SolidPipeline's ambient occlusion blur, one direction.
+  Volume,      // VolumeGeometry's ray marcher.
+  Count        // Not a shader: the number of ids.
 };
 
 /**
@@ -68,6 +73,12 @@ public:
    * tries again. The GL context the programs belong to must be current.
    */
   void releaseResources();
+
+  /**
+   * Forget every program without any GL call, and forget failures. For a
+   * context that is gone: its program names mean nothing anywhere else.
+   */
+  void abandonResources();
 
 private:
   struct Entry

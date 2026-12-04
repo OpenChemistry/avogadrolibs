@@ -49,8 +49,8 @@ void ZMatrixView::setMolecule(QtGui::Molecule* molecule)
   m_molecule = molecule;
 
   if (m_molecule != nullptr) {
-    connect(m_molecule, SIGNAL(changed(unsigned int)), this,
-            SLOT(updateSelectionFromMolecule(unsigned int)));
+    connect(m_molecule, &QtGui::Molecule::changed, this,
+            &ZMatrixView::updateSelectionFromMolecule);
   }
 }
 

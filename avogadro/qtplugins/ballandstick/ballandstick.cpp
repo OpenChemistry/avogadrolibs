@@ -323,7 +323,7 @@ void populate(const QtGui::Molecule& molecule, Layers& layers,
     Index a2 = bond.atom2().index();
     size_t layer1 = layers.getLayerID(a1);
     size_t layer2 = layers.getLayerID(a2);
-    if (!layers.layerEnabled(layer1) && !layers.layerEnabled(layer2)) {
+    if (!layers.bondEnabled(layer1, layer2)) {
       continue;
     }
 

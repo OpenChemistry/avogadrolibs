@@ -32,13 +32,13 @@ InsertFragment::InsertFragment(QObject* parent_)
   auto* action = new QAction(tr("Molecule…"), this);
   action->setProperty("menu priority", 890);
   action->setData("molecules"); // will also work for crystals
-  connect(action, SIGNAL(triggered()), SLOT(showDialog()));
+  connect(action, &QAction::triggered, this, &InsertFragment::showDialog);
   m_actions.append(action);
 
   action = new QAction(tr("Crystal…"), this);
   action->setData("crystals"); // will also work for crystals
   action->setProperty("menu priority", 170);
-  connect(action, SIGNAL(triggered()), SLOT(showDialog()));
+  connect(action, &QAction::triggered, this, &InsertFragment::showDialog);
   m_actions.append(action);
 }
 

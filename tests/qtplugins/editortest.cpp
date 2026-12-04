@@ -411,6 +411,7 @@ void lockAtomInOtherLayer(CommandTestHarness& harness, Index atom)
   info->layer.addLayer();
   info->locked.push_back(true);
   info->visible.push_back(true);
+  info->names.emplace_back();
   harness.molecule()->setLayer(atom, 1);
 }
 } // namespace

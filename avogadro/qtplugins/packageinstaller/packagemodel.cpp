@@ -6,6 +6,7 @@
 #include "packagemodel.h"
 
 #include <avogadro/core/version.h>
+#include <avogadro/qtgui/colortheme.h>
 #include <avogadro/qtgui/packagemanager.h>
 #include <avogadro/qtgui/tomlparse.h>
 
@@ -17,6 +18,9 @@
 #include <QtCore/QRegularExpression>
 #include <QtCore/QStringList>
 #include <QtGui/QColor>
+#include <QtGui/QFont>
+#include <QtWidgets/QApplication>
+#include <QtWidgets/QStyle>
 
 #include <nlohmann/json.hpp>
 
@@ -93,9 +97,26 @@ QVariant PackageModel::data(const QModelIndex& index, int role) const
     return labels.join(QLatin1Char('\n'));
   }
 
-  // Red foreground for version-incompatible packages
-  if (role == Qt::ForegroundRole && !versionCompatible(e))
-    return QColor(Qt::red);
+  // Theme aware red foreground for version-incompatible packages
+  if (role == Qt::ForegroundRole && !versionCompatible(e)) {
+    if (Avogadro::QtGui::colorTheme() == Avogadro::QtGui::ColorTheme::Dark)
+      return QColor("#F99FB0");
+    else
+      return QColor("#9C0723");
+  }
+
+  // Bold font for version-incompatible packages
+  if (role == Qt::FontRole && !versionCompatible(e)) {
+    QFont f;
+    f.setBold(true);
+    return f;
+  }
+
+  // Warning icon next to the name for version-incompatible packages
+  if (role == Qt::DecorationRole && index.column() == NameColumn &&
+      !versionCompatible(e)) {
+    return QApplication::style()->standardIcon(QStyle::SP_MessageBoxWarning);
+  }
 
   if (role == Qt::DisplayRole) {
     switch (index.column()) {

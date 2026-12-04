@@ -7,6 +7,8 @@
 
 #include <avogadro/calc/energymanager.h>
 #include <avogadro/calc/lennardjones.h>
+#include <avogadro/calc/uff.h>
+#include <avogadro/core/constraint.h>
 #include <avogadro/core/molecule.h>
 #include <avogadro/qtgui/calcworker.h>
 
@@ -328,4 +330,258 @@ TEST(CalcWorkerTest, cancel)
 
   thread->quit();
   thread->wait(2000);
+}
+
+namespace {
+
+// Methane, then (optionally) an extra H that sits 0.4 A from the first
+// hydrogen and is not bonded to anything. Atom 5 is on layer 1, which is
+// hidden when @p hideExtra is set.
+Molecule buildMethaneWithClash(bool withExtra, bool hideExtra)
+{
+  Molecule mol;
+  mol.addAtom(6);
+  const double d = 0.63;
+  const double signs[4][3] = {
+    { 1, 1, 1 }, { -1, -1, 1 }, { -1, 1, -1 }, { 1, -1, -1 }
+  };
+  mol.setAtomPosition3d(0, Avogadro::Vector3(0.0, 0.0, 0.0));
+  for (int i = 0; i < 4; ++i) {
+    mol.addAtom(1);
+    mol.setAtomPosition3d(
+      i + 1,
+      Avogadro::Vector3(signs[i][0] * d, signs[i][1] * d, signs[i][2] * d));
+    mol.addBond(0, i + 1, 1);
+  }
+  if (withExtra) {
+    mol.addAtom(1);
+    mol.setAtomPosition3d(5, Avogadro::Vector3(d + 0.4, d, d));
+    if (hideExtra) {
+      mol.setLayer(5, 1);
+      mol.layerInfo()->visible = { true, false };
+    }
+  }
+  return mol;
+}
+
+Eigen::VectorXd positionsOf(const Molecule& mol)
+{
+  Eigen::VectorXd x(3 * mol.atomCount());
+  for (Avogadro::Index i = 0; i < mol.atomCount(); ++i)
+    x.segment<3>(3 * i) = mol.atomPosition3d(i);
+  return x;
+}
+
+struct WorkerRun;
+void stop(WorkerRun& run);
+
+// Owns the readiness spy and shuts the thread down when it goes out of scope,
+// so a test that returns early on a failed ASSERT_* does not leak a running
+// thread. The thread and the worker delete themselves once it has finished.
+struct WorkerRun
+{
+  QSignalSpy* ready = nullptr;
+  CalcWorker* worker = nullptr;
+  QThread* thread = nullptr;
+
+  WorkerRun() = default;
+  WorkerRun(const WorkerRun&) = delete;
+  WorkerRun& operator=(const WorkerRun&) = delete;
+  WorkerRun(WorkerRun&& other) noexcept
+    : ready(other.ready), worker(other.worker), thread(other.thread)
+  {
+    other.ready = nullptr;
+    other.worker = nullptr;
+    other.thread = nullptr;
+  }
+  WorkerRun& operator=(WorkerRun&&) = delete;
+  ~WorkerRun() { stop(*this); }
+};
+
+// Start a worker with a fresh UFF calculator for @p mol.
+WorkerRun startUff(const Molecule& mol, const Eigen::VectorXd& mask,
+                   const std::vector<Avogadro::Core::Constraint>& constraints)
+{
+  WorkerRun run;
+  run.thread = new QThread;
+  run.worker = new CalcWorker;
+  run.worker->moveToThread(run.thread);
+  QObject::connect(run.thread, &QThread::finished, run.worker,
+                   &QObject::deleteLater);
+  QObject::connect(run.thread, &QThread::finished, run.thread,
+                   &QObject::deleteLater);
+  run.thread->start();
+  run.ready = new QSignalSpy(run.worker, &CalcWorker::calculatorReady);
+  QMetaObject::invokeMethod(
+    run.worker, "initCalculator", Qt::QueuedConnection,
+    Q_ARG(Avogadro::Calc::EnergyCalculator*, new Avogadro::Calc::UFF),
+    Q_ARG(Avogadro::Core::Molecule, mol), Q_ARG(Eigen::VectorXd, mask),
+    Q_ARG(std::vector<Avogadro::Core::Constraint>, constraints));
+  return run;
+}
+
+// Safe to call more than once.
+void stop(WorkerRun& run)
+{
+  if (run.thread != nullptr) {
+    run.thread->quit();
+    run.thread->wait(2000);
+    run.thread = nullptr;
+    run.worker = nullptr;
+  }
+  delete run.ready;
+  run.ready = nullptr;
+}
+
+} // namespace
+
+// A hidden atom takes no part in the calculation: the energy and the gradient
+// of the visible atoms are those of the molecule without it, and the hidden
+// atom's own gradient is zero.
+TEST(CalcWorkerTest, hiddenAtomIsLeftOutOfEnergyAndGradient)
+{
+  const Molecule plain = buildMethaneWithClash(false, false);
+  const Molecule hidden = buildMethaneWithClash(true, true);
+  const Molecule shown = buildMethaneWithClash(true, false);
+
+  auto evaluate = [](const Molecule& mol, double& energy,
+                     Eigen::VectorXd& gradient) {
+    auto run = startUff(mol, Eigen::VectorXd::Ones(3 * mol.atomCount()),
+                        std::vector<Avogadro::Core::Constraint>());
+    ASSERT_TRUE(waitForSignal(*run.ready));
+    QSignalSpy spy(run.worker, &CalcWorker::evaluateFinished);
+    QMetaObject::invokeMethod(run.worker, "runEvaluate", Qt::QueuedConnection,
+                              Q_ARG(Eigen::VectorXd, positionsOf(mol)),
+                              Q_ARG(bool, true));
+    ASSERT_TRUE(waitForSignal(spy));
+    auto args = spy.takeFirst();
+    gradient = args.at(0).value<Eigen::VectorXd>();
+    energy = args.at(1).toDouble();
+    stop(run);
+  };
+
+  double plainEnergy = 0.0, hiddenEnergy = 0.0, shownEnergy = 0.0;
+  Eigen::VectorXd plainGrad, hiddenGrad, shownGrad;
+  evaluate(plain, plainEnergy, plainGrad);
+  evaluate(hidden, hiddenEnergy, hiddenGrad);
+  evaluate(shown, shownEnergy, shownGrad);
+
+  ASSERT_TRUE(std::isfinite(plainEnergy));
+  // Sanity check on the setup: shown, the clashing H changes the energy.
+  EXPECT_GT(std::abs(shownEnergy - plainEnergy), 1.0);
+
+  EXPECT_NEAR(hiddenEnergy, plainEnergy, 1e-9);
+  ASSERT_EQ(hiddenGrad.size(), 18);
+  ASSERT_EQ(plainGrad.size(), 15);
+  EXPECT_NEAR((hiddenGrad.head(15) - plainGrad).norm(), 0.0, 1e-9);
+  EXPECT_EQ(hiddenGrad.tail(3).norm(), 0.0);
+}
+
+// Optimizing leaves a hidden atom exactly where it was, while the visible
+// atoms relax as they do without it.
+TEST(CalcWorkerTest, hiddenAtomDoesNotMoveOrAffectOptimization)
+{
+  const Molecule plain = buildMethaneWithClash(false, false);
+  const Molecule hidden = buildMethaneWithClash(true, true);
+
+  auto optimize = [](const Molecule& mol, Eigen::VectorXd start) {
+    auto run = startUff(mol, Eigen::VectorXd::Ones(3 * mol.atomCount()),
+                        std::vector<Avogadro::Core::Constraint>());
+    EXPECT_TRUE(waitForSignal(*run.ready));
+    QSignalSpy spy(run.worker, &CalcWorker::optimizeFinished);
+    OptimizationOptions options;
+    options.chunkIterations = 25;
+    QMetaObject::invokeMethod(
+      run.worker, "runOptimizeChunk", Qt::QueuedConnection,
+      Q_ARG(Eigen::VectorXd, start),
+      Q_ARG(Avogadro::Calc::OptimizationOptions, options));
+    EXPECT_TRUE(waitForSignal(spy));
+    Eigen::VectorXd result;
+    if (spy.count() > 0)
+      result = spy.takeFirst().at(0).value<Eigen::VectorXd>();
+    stop(run);
+    return result;
+  };
+
+  // Distort the visible atoms so there is something to relax.
+  Eigen::VectorXd plainStart = positionsOf(plain);
+  plainStart[3] += 0.15;
+  Eigen::VectorXd hiddenStart = positionsOf(hidden);
+  hiddenStart[3] += 0.15;
+
+  const Eigen::VectorXd plainEnd = optimize(plain, plainStart);
+  const Eigen::VectorXd hiddenEnd = optimize(hidden, hiddenStart);
+
+  ASSERT_EQ(plainEnd.size(), 15);
+  ASSERT_EQ(hiddenEnd.size(), 18);
+  EXPECT_GT((plainEnd - plainStart).norm(), 1e-3); // it did move
+  EXPECT_NEAR((hiddenEnd.head(15) - plainEnd).norm(), 0.0, 1e-9);
+  // Untouched: bit for bit.
+  EXPECT_EQ(hiddenEnd.tail(3), hiddenStart.tail(3));
+}
+
+// A constraint that names a hidden atom is dropped for the run, and one that
+// names only visible atoms is renumbered onto the visible copy.
+TEST(CalcWorkerTest, constraintsFollowTheVisibleAtoms)
+{
+  Molecule hidden = buildMethaneWithClash(true, true);
+  // Hide an atom in the middle so the indices after it shift.
+  hidden.setLayer(1, 1);
+  hidden.layerInfo()->visible = { true, false };
+
+  std::vector<Avogadro::Core::Constraint> constraints;
+  constraints.emplace_back(0, 1, Avogadro::MaxIndex, Avogadro::MaxIndex, 1.5);
+  constraints.emplace_back(0, 3, Avogadro::MaxIndex, Avogadro::MaxIndex, 1.0);
+
+  auto run = startUff(hidden, Eigen::VectorXd::Ones(3 * hidden.atomCount()),
+                      constraints);
+  ASSERT_TRUE(waitForSignal(*run.ready));
+  QSignalSpy spy(run.worker, &CalcWorker::evaluateFinished);
+  QMetaObject::invokeMethod(run.worker, "runEvaluate", Qt::QueuedConnection,
+                            Q_ARG(Eigen::VectorXd, positionsOf(hidden)),
+                            Q_ARG(bool, true));
+  ASSERT_TRUE(waitForSignal(spy));
+  auto args = spy.takeFirst();
+  const auto gradient = args.at(0).value<Eigen::VectorXd>();
+  EXPECT_TRUE(std::isfinite(args.at(1).toDouble()));
+  ASSERT_EQ(gradient.size(), 18);
+  EXPECT_EQ(gradient.segment<3>(3).norm(), 0.0); // atom 1 is hidden
+  EXPECT_EQ(gradient.segment<3>(15).norm(), 0.0);
+  EXPECT_GT(gradient.segment<3>(9).norm(), 0.0); // atom 3 took part
+  stop(run);
+
+  // Reference: the visible atoms 0, 2, 3, 4 on their own, with the surviving
+  // constraint renumbered to reduced indices 0 and 2.
+  Molecule visible;
+  const std::vector<Avogadro::Index> kept = { 0, 2, 3, 4 };
+  for (Avogadro::Index i : kept) {
+    visible.addAtom(hidden.atomicNumber(i));
+    visible.setAtomPosition3d(visible.atomCount() - 1,
+                              hidden.atomPosition3d(i));
+  }
+  for (Avogadro::Index i = 1; i < 4; ++i)
+    visible.addBond(0, i, 1);
+  std::vector<Avogadro::Core::Constraint> reduced;
+  reduced.emplace_back(0, 2, Avogadro::MaxIndex, Avogadro::MaxIndex, 1.0);
+
+  auto reference =
+    startUff(visible, Eigen::VectorXd::Ones(3 * visible.atomCount()), reduced);
+  ASSERT_TRUE(waitForSignal(*reference.ready));
+  QSignalSpy referenceSpy(reference.worker, &CalcWorker::evaluateFinished);
+  QMetaObject::invokeMethod(
+    reference.worker, "runEvaluate", Qt::QueuedConnection,
+    Q_ARG(Eigen::VectorXd, positionsOf(visible)), Q_ARG(bool, true));
+  ASSERT_TRUE(waitForSignal(referenceSpy));
+  auto referenceArgs = referenceSpy.takeFirst();
+  const auto referenceGradient = referenceArgs.at(0).value<Eigen::VectorXd>();
+  ASSERT_EQ(referenceGradient.size(), 12);
+  EXPECT_NEAR(args.at(1).toDouble(), referenceArgs.at(1).toDouble(), 1e-9);
+  for (size_t i = 0; i < kept.size(); ++i) {
+    const Eigen::Index r = static_cast<Eigen::Index>(3 * i);
+    const Eigen::Index f = static_cast<Eigen::Index>(3 * kept[i]);
+    EXPECT_NEAR(
+      (gradient.segment<3>(f) - referenceGradient.segment<3>(r)).norm(), 0.0,
+      1e-9);
+  }
+  stop(reference);
 }

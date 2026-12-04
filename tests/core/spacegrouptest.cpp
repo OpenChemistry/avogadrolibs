@@ -441,6 +441,35 @@ TEST(SpaceGroupTest, fillUnitCell)
   ASSERT_EQ(mol3.atomCount(), 30);
 }
 
+TEST(SpaceGroupTest, fillUnitCellKeepsCoincidentDisorderSites)
+{
+  // Two substitutional alternatives on the same general position each get
+  // their own symmetry image under P -1 (Hall number 2).
+  Molecule mol;
+  UnitCell* uc = new UnitCell(Vector3(10.0, 0.0, 0.0), Vector3(0.0, 10.0, 0.0),
+                              Vector3(0.0, 0.0, 10.0));
+  mol.setUnitCell(uc);
+  const Vector3 site = uc->toCartesian(Vector3(0.1, 0.2, 0.3));
+  mol.addAtom(26).setPosition3d(site);
+  mol.addAtom(27).setPosition3d(site);
+  ASSERT_TRUE(mol.setDisorder(0, "A", "1"));
+  ASSERT_TRUE(mol.setDisorder(1, "A", "2"));
+
+  SpaceGroups::fillUnitCell(mol, 2, 1e-5);
+
+  ASSERT_EQ(mol.atomCount(), 4);
+  int group1 = 0, group2 = 0;
+  for (size_t i = 0; i < mol.atomCount(); ++i) {
+    if (mol.disorderGroup(i) == "1" && mol.atomicNumber(i) == 26)
+      ++group1;
+    if (mol.disorderGroup(i) == "2" && mol.atomicNumber(i) == 27)
+      ++group2;
+    EXPECT_EQ(mol.disorderAssembly(i), "A");
+  }
+  EXPECT_EQ(group1, 2);
+  EXPECT_EQ(group2, 2);
+}
+
 TEST(SpaceGroupTest, reduceToAsymmetricUnit)
 {
   double cartTol = 1e-5;
@@ -1732,6 +1761,32 @@ TEST(SpaceGroupTest, fillKeepsIsotopes)
     EXPECT_EQ(plain.isotope(i), 0);
 }
 
+TEST(SpaceGroupTest, fillKeepsDisorder)
+{
+  Molecule mol = triclinicWithAtom(0.1, 0.2, 0.3, 1);
+  mol.setDisorder(0, "A", "2");
+  ASSERT_TRUE(SpaceGroups::fillUnitCellFromOperations(mol, bodyCentredInversion,
+                                                      0.25, true, false));
+  ASSERT_EQ(mol.atomCount(), 4);
+  for (Avogadro::Index i = 0; i < mol.atomCount(); ++i) {
+    EXPECT_EQ(mol.disorderAssembly(i), "A") << i;
+    EXPECT_EQ(mol.disorderGroup(i), "2") << i;
+  }
+
+  Molecule edge = triclinicWithAtom(0.0, 0.0, 0.0, 1);
+  edge.setDisorder(0, "", "-1");
+  SpaceGroups::fillTranslationalCopies(edge, 0.25);
+  ASSERT_GT(edge.atomCount(), 1);
+  for (Avogadro::Index i = 0; i < edge.atomCount(); ++i)
+    EXPECT_EQ(edge.disorderGroup(i), "-1") << i;
+
+  // No disorder column at all stays that way
+  Molecule plain = triclinicWithAtom(0.1, 0.2, 0.3, 1);
+  ASSERT_TRUE(SpaceGroups::fillUnitCellFromOperations(
+    plain, bodyCentredInversion, 0.25, true, false));
+  EXPECT_TRUE(plain.disorderGroups().empty());
+}
+
 TEST(SpaceGroupTest, fillKeepsOccupancy)
 {
   // Every image of a half-occupied atom is half occupied, in the fill of a
@@ -1756,4 +1811,34 @@ TEST(SpaceGroupTest, fillKeepsOccupancy)
   ASSERT_TRUE(SpaceGroups::fillUnitCellFromOperations(
     plain, bodyCentredInversion, 0.25, true, false));
   EXPECT_TRUE(plain.occupancies().empty());
+}
+
+// An image of an atom (by symmetry or as a boundary copy) joins the layer of
+// the atom it is an image of.
+TEST(SpaceGroupTest, imagesStayOnTheLayerOfTheirSource)
+{
+  Molecule mol;
+  mol.setUnitCell(new UnitCell(Vector3(10.0, 0.0, 0.0), Vector3(0.0, 10.0, 0.0),
+                               Vector3(0.0, 0.0, 10.0)));
+  mol.addAtom(6).setPosition3d(Vector3(1.0, 2.0, 3.0));
+  // on a cell face; its inversion image (0, 8, 7) is a different site
+  mol.addAtom(8).setPosition3d(Vector3(0.0, 2.0, 3.0));
+  mol.layer().addAtom(2, 1);
+
+  // P -1, Hall number 2
+  SpaceGroups::fillUnitCell(mol, 2, 1e-5, true, true);
+  ASSERT_GT(mol.atomCount(), 2u);
+  std::size_t oxygens = 0;
+  bool foundInversionImage = false;
+  for (std::size_t i = 0; i < mol.atomCount(); ++i) {
+    const bool oxygen = mol.atomicNumber(i) == 8;
+    EXPECT_EQ(mol.layer(i), oxygen ? 2u : 0u) << i;
+    if (oxygen) {
+      ++oxygens;
+      if ((mol.atomPosition3d(i) - Vector3(0.0, 8.0, 7.0)).norm() < 1e-6)
+        foundInversionImage = (mol.layer(i) == 2u);
+    }
+  }
+  EXPECT_GT(oxygens, 1u);
+  EXPECT_TRUE(foundInversionImage);
 }

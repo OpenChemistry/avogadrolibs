@@ -196,6 +196,10 @@ void QuantumInput::menuActivated()
         theSender->property("packageInputFormat").toString();
       if (!inputFormat.isEmpty())
         opts.insert("inputMoleculeFormat", inputFormat);
+      const QString hiddenAtoms =
+        theSender->property("packageHiddenAtoms").toString();
+      if (!hiddenAtoms.isEmpty())
+        opts.insert("hiddenAtoms", hiddenAtoms);
 
       QString userOptionsRel =
         theSender->property("packageUserOptions").toString();
@@ -314,6 +318,8 @@ void QuantumInput::registerFeature(const QString& type,
                       metadata.value("user-options").toString());
   action->setProperty("packageInputFormat",
                       metadata.value("input-format").toString());
+  action->setProperty("packageHiddenAtoms",
+                      metadata.value("hidden-atoms").toString());
   action->setProperty("packageHighlightStyles",
                       metadata.value("highlight-styles").toString());
   // Default to &Input menu path
@@ -326,7 +332,7 @@ void QuantumInput::registerFeature(const QString& type,
   action->setProperty("supportPeriodic",
                       supportMeta.value("periodic", false).toBool());
   action->setEnabled(true);
-  connect(action, SIGNAL(triggered()), SLOT(menuActivated()));
+  connect(action, &QAction::triggered, this, &QuantumInput::menuActivated);
   m_packageActions.insert(
     QtGui::PackageManager::packageFeatureKey(packageDir, command, identifier),
     action);

@@ -14,6 +14,7 @@
 #include <avogadro/calc/chargemanager.h>
 
 #include <avogadro/core/conformerquantity.h>
+#include <avogadro/core/hiddenatoms.h>
 #include <avogadro/io/fileformatmanager.h>
 
 #include <avogadro/qtgui/molecule.h>
@@ -48,43 +49,45 @@ OpenBabel::OpenBabel(QObject* p)
   auto* action = new QAction(this);
   action->setEnabled(true);
   action->setText(tr("Optimize Geometry"));
-  connect(action, SIGNAL(triggered()), SLOT(onOptimizeGeometry()));
+  connect(action, &QAction::triggered, this, &OpenBabel::onOptimizeGeometry);
   m_actions.push_back(action);
 
   action = new QAction(this);
   action->setEnabled(true);
   action->setText(tr("Configure Force Field…"));
-  connect(action, SIGNAL(triggered()), SLOT(onConfigureGeometryOptimization()));
+  connect(action, &QAction::triggered, this,
+          &OpenBabel::onConfigureGeometryOptimization);
   m_actions.push_back(action);
 
   action = new QAction(this);
   action->setEnabled(true);
   action->setText(tr("Conformer Search…"));
-  connect(action, SIGNAL(triggered()), SLOT(onConfigureConformerSearch()));
+  connect(action, &QAction::triggered, this,
+          &OpenBabel::onConfigureConformerSearch);
   m_actions.push_back(action);
 
   action = new QAction(this);
   action->setEnabled(true);
   action->setText(tr("Perceive Bonds"));
-  connect(action, SIGNAL(triggered()), SLOT(onPerceiveBonds()));
+  connect(action, &QAction::triggered, this, &OpenBabel::onPerceiveBonds);
   m_actions.push_back(action);
 
   action = new QAction(this);
   action->setEnabled(true);
   action->setText(tr("Add Hydrogens"));
-  connect(action, SIGNAL(triggered()), SLOT(onAddHydrogens()));
+  connect(action, &QAction::triggered, this, &OpenBabel::onAddHydrogens);
   m_actions.push_back(action);
 
   action = new QAction(this);
   action->setEnabled(true);
   action->setText(tr("Add Hydrogens for pH…"));
-  connect(action, SIGNAL(triggered()), SLOT(onAddHydrogensPh()));
+  connect(action, &QAction::triggered, this, &OpenBabel::onAddHydrogensPh);
   m_actions.push_back(action);
 
   action = new QAction(this);
   action->setEnabled(true);
   action->setText(tr("Remove Hydrogens"));
-  connect(action, SIGNAL(triggered()), SLOT(onRemoveHydrogens()));
+  connect(action, &QAction::triggered, this, &OpenBabel::onRemoveHydrogens);
   m_actions.push_back(action);
 
   refreshReadFormats();
@@ -246,8 +249,8 @@ void OpenBabel::refreshReadFormats()
   // process for the refresh methods.
   auto* proc = new OBProcess(this);
 
-  connect(proc, SIGNAL(queryReadFormatsFinished(QMultiMap<QString, QString>)),
-          SLOT(handleReadFormatUpdate(QMultiMap<QString, QString>)));
+  connect(proc, &OBProcess::queryReadFormatsFinished, this,
+          &OpenBabel::handleReadFormatUpdate);
 
   proc->queryReadFormats();
 }
@@ -289,8 +292,8 @@ void OpenBabel::refreshWriteFormats()
   // process for the refresh methods.
   auto* proc = new OBProcess(this);
 
-  connect(proc, SIGNAL(queryWriteFormatsFinished(QMultiMap<QString, QString>)),
-          SLOT(handleWriteFormatUpdate(QMultiMap<QString, QString>)));
+  connect(proc, &OBProcess::queryWriteFormatsFinished, this,
+          &OpenBabel::handleWriteFormatUpdate);
 
   proc->queryWriteFormats();
 }
@@ -314,8 +317,8 @@ void OpenBabel::refreshForceFields()
   // process for the refresh methods.
   auto* proc = new OBProcess(this);
 
-  connect(proc, SIGNAL(queryForceFieldsFinished(QMultiMap<QString, QString>)),
-          SLOT(handleForceFieldsUpdate(QMultiMap<QString, QString>)));
+  connect(proc, &OBProcess::queryForceFieldsFinished, this,
+          &OpenBabel::handleForceFieldsUpdate);
 
   proc->queryForceFields();
 }
@@ -336,8 +339,8 @@ void OpenBabel::refreshCharges()
   // process for the refresh methods.
   auto* proc = new OBProcess(this);
 
-  connect(proc, SIGNAL(queryChargesFinished(QMultiMap<QString, QString>)),
-          SLOT(handleChargesUpdate(QMultiMap<QString, QString>)));
+  connect(proc, &OBProcess::queryChargesFinished, this,
+          &OpenBabel::handleChargesUpdate);
 
   proc->queryCharges();
 }
@@ -409,13 +412,46 @@ void OpenBabel::onConfigureConformerSearch()
   if (m_conformerSearchDialog == nullptr) {
     m_conformerSearchDialog =
       new ConformerSearchDialog(qobject_cast<QWidget*>(parent()));
-    connect(m_conformerSearchDialog, SIGNAL(accepted()), this,
-            SLOT(onGenerateConformers()));
+    connect(m_conformerSearchDialog, &ConformerSearchDialog::accepted, this,
+            &OpenBabel::onGenerateConformers);
   }
   // todo set options from last run
   m_conformerSearchDialog->show();
   m_conformerSearchDialog->raise();
   m_conformerSearchDialog->activateWindow();
+}
+
+const Core::Molecule* OpenBabel::prepareMoleculeToSend(Core::Molecule& toWrite,
+                                                       const QString& message)
+{
+  m_visibleMap.clear();
+  if (m_molecule == nullptr)
+    return nullptr;
+  if (!Core::hasHiddenAtoms(*m_molecule))
+    return m_molecule;
+  toWrite = Core::moleculeWithoutHiddenAtoms(*m_molecule, &m_visibleMap);
+  if (toWrite.atomCount() == 0) {
+    m_visibleMap.clear();
+    QMessageBox::critical(qobject_cast<QWidget*>(parent()), tr("Error"),
+                          message, QMessageBox::Ok);
+    return nullptr;
+  }
+  return &toWrite;
+}
+
+size_t OpenBabel::expectedAtomCount() const
+{
+  if (m_molecule == nullptr)
+    return 0;
+  return !m_visibleMap.empty() ? m_visibleMap.size() : m_molecule->atomCount();
+}
+
+Core::Array<Vector3> OpenBabel::expandPositions(
+  const Core::Array<Vector3>& visible, const Core::Array<Vector3>& base) const
+{
+  if (m_visibleMap.empty())
+    return visible;
+  return Core::scatterPositions(visible, base, m_visibleMap);
 }
 
 void OpenBabel::onOptimizeGeometry()
@@ -471,16 +507,22 @@ void OpenBabel::onOptimizeGeometry()
   // Connect process
   disconnect(m_process);
   m_process->disconnect(this);
-  connect(m_progress, SIGNAL(canceled()), m_process, SLOT(abort()));
-  connect(m_process,
-          SIGNAL(optimizeGeometryStatusUpdate(int, int, double, double)),
-          SLOT(onOptimizeGeometryStatusUpdate(int, int, double, double)));
-  connect(m_process, SIGNAL(optimizeGeometryFinished(QByteArray)),
-          SLOT(onOptimizeGeometryFinished(QByteArray)));
+  connect(m_progress, &QProgressDialog::canceled, m_process, &OBProcess::abort);
+  connect(m_process, &OBProcess::optimizeGeometryStatusUpdate, this,
+          &OpenBabel::onOptimizeGeometryStatusUpdate);
+  connect(m_process, &OBProcess::optimizeGeometryFinished, this,
+          &OpenBabel::onOptimizeGeometryFinished);
 
-  // Generate CML
+  // Generate CML, leaving out atoms on hidden layers
+  Core::Molecule visibleCopy;
+  const Core::Molecule* toWrite = prepareMoleculeToSend(
+    visibleCopy, tr("Molecule invalid. Cannot optimize geometry."));
+  if (toWrite == nullptr) {
+    m_progress->reset();
+    return;
+  }
   std::string mol;
-  if (!Io::FileFormatManager::instance().writeString(*m_molecule, mol,
+  if (!Io::FileFormatManager::instance().writeString(*toWrite, mol,
                                                      m_defaultFormat)) {
     m_progress->reset();
     QMessageBox::critical(
@@ -545,20 +587,21 @@ void OpenBabel::onOptimizeGeometryFinished(const QByteArray& output)
   /// verify that we're still operating on the same molecule.
 
   // Check that the atom count hasn't changed:
-  if (mol.atomCount() != m_molecule->atomCount()) {
+  if (mol.atomCount() != expectedAtomCount()) {
     m_progress->reset();
     QMessageBox::critical(qobject_cast<QWidget*>(parent()), tr("Error"),
                           tr("Number of atoms in obabel output (%1) does not "
                              "match the number of atoms in the original "
                              "molecule (%2).")
                             .arg(mol.atomCount())
-                            .arg(m_molecule->atomCount()),
+                            .arg(expectedAtomCount()),
                           QMessageBox::Ok);
     return;
   }
 
-  m_molecule->undoMolecule()->setAtomPositions3d(mol.atomPositions3d(),
-                                                 tr("Optimize Geometry"));
+  m_molecule->undoMolecule()->setAtomPositions3d(
+    expandPositions(mol.atomPositions3d(), m_molecule->atomPositions3d()),
+    tr("Optimize Geometry"));
   m_molecule->emitChanged(QtGui::Molecule::Atoms | QtGui::Molecule::Modified);
   m_progress->reset();
 }
@@ -624,14 +667,21 @@ void OpenBabel::onGenerateConformers()
   // Connect process
   disconnect(m_process);
   m_process->disconnect(this);
-  connect(m_progress, SIGNAL(canceled()), m_process, SLOT(abort()));
-  connect(m_process, SIGNAL(conformerStatusUpdate(int, int, double, double)),
-          SLOT(onConformerStatusUpdate(int, int, double, double)));
-  connect(m_process, SIGNAL(generateConformersFinished(QByteArray)),
-          SLOT(onGenerateConformersFinished(QByteArray)));
+  connect(m_progress, &QProgressDialog::canceled, m_process, &OBProcess::abort);
+  connect(m_process, &OBProcess::conformerStatusUpdate, this,
+          &OpenBabel::onConformerStatusUpdate);
+  connect(m_process, &OBProcess::generateConformersFinished, this,
+          &OpenBabel::onGenerateConformersFinished);
 
+  Core::Molecule visibleCopy;
+  const Core::Molecule* toWrite = prepareMoleculeToSend(
+    visibleCopy, tr("Molecule invalid. Cannot generate conformers."));
+  if (toWrite == nullptr) {
+    m_progress->reset();
+    return;
+  }
   std::string mol;
-  if (!Io::FileFormatManager::instance().writeString(*m_molecule, mol,
+  if (!Io::FileFormatManager::instance().writeString(*toWrite, mol,
                                                      m_defaultFormat)) {
     m_progress->reset();
     QMessageBox::critical(
@@ -696,25 +746,29 @@ void OpenBabel::onGenerateConformersFinished(const QByteArray& output)
   /// verify that we're still operating on the same molecule.
 
   // Check that the atom count hasn't changed:
-  if (mol.atomCount() != m_molecule->atomCount()) {
+  if (mol.atomCount() != expectedAtomCount()) {
     m_progress->reset();
     QMessageBox::critical(qobject_cast<QWidget*>(parent()), tr("Error"),
                           tr("Number of atoms in obabel output (%1) does not "
                              "match the number of atoms in the original "
                              "molecule (%2).")
                             .arg(mol.atomCount())
-                            .arg(m_molecule->atomCount()),
+                            .arg(expectedAtomCount()),
                           QMessageBox::Ok);
     return;
   }
 
-  m_molecule->undoMolecule()->setAtomPositions3d(mol.atomPositions3d(),
-                                                 tr("Generate Conformers"));
+  const Core::Array<Vector3> basePositions = m_molecule->atomPositions3d();
+  m_molecule->undoMolecule()->setAtomPositions3d(
+    expandPositions(mol.atomPositions3d(), basePositions),
+    tr("Generate Conformers"));
 
   // copy the coordinate sets
   m_molecule->clearCoordinate3d();
-  for (size_t i = 0; i < mol.coordinate3dCount(); ++i)
-    m_molecule->setCoordinate3d(mol.coordinate3d(i), static_cast<int>(i));
+  for (size_t i = 0; i < mol.coordinate3dCount(); ++i) {
+    m_molecule->setCoordinate3d(
+      expandPositions(mol.coordinate3d(i), basePositions), static_cast<int>(i));
+  }
 
   // energy data too
   // TODO: check if other properties are needed
@@ -763,9 +817,9 @@ void OpenBabel::onPerceiveBonds()
   // Connect process
   disconnect(m_process);
   m_process->disconnect(this);
-  connect(m_progress, SIGNAL(canceled()), m_process, SLOT(abort()));
-  connect(m_process, SIGNAL(convertFinished(QByteArray)),
-          SLOT(onPerceiveBondsFinished(QByteArray)));
+  connect(m_progress, &QProgressDialog::canceled, m_process, &OBProcess::abort);
+  connect(m_process, &OBProcess::convertFinished, this,
+          &OpenBabel::onPerceiveBondsFinished);
 
   m_progress->setLabelText(tr("Converting XYZ to Open Babel with %1…")
                              .arg(m_process->obabelExecutable()));
@@ -852,9 +906,9 @@ void OpenBabel::onAddHydrogens()
   // Connect process
   disconnect(m_process);
   m_process->disconnect(this);
-  connect(m_progress, SIGNAL(canceled()), m_process, SLOT(abort()));
-  connect(m_process, SIGNAL(convertFinished(QByteArray)),
-          SLOT(onHydrogenOperationFinished(QByteArray)));
+  connect(m_progress, &QProgressDialog::canceled, m_process, &OBProcess::abort);
+  connect(m_process, &OBProcess::convertFinished, this,
+          &OpenBabel::onHydrogenOperationFinished);
 
   m_progress->setLabelText(
     tr("Running %1…").arg(m_process->obabelExecutable()));
@@ -902,9 +956,9 @@ void OpenBabel::onAddHydrogensPh()
   // Connect process
   disconnect(m_process);
   m_process->disconnect(this);
-  connect(m_progress, SIGNAL(canceled()), m_process, SLOT(abort()));
-  connect(m_process, SIGNAL(convertFinished(QByteArray)),
-          SLOT(onHydrogenOperationFinished(QByteArray)));
+  connect(m_progress, &QProgressDialog::canceled, m_process, &OBProcess::abort);
+  connect(m_process, &OBProcess::convertFinished, this,
+          &OpenBabel::onHydrogenOperationFinished);
 
   m_progress->setLabelText(
     tr("Running %1…").arg(m_process->obabelExecutable()));
@@ -944,9 +998,9 @@ void OpenBabel::onRemoveHydrogens()
   // Connect process
   disconnect(m_process);
   m_process->disconnect(this);
-  connect(m_progress, SIGNAL(canceled()), m_process, SLOT(abort()));
-  connect(m_process, SIGNAL(convertFinished(QByteArray)),
-          SLOT(onHydrogenOperationFinished(QByteArray)));
+  connect(m_progress, &QProgressDialog::canceled, m_process, &OBProcess::abort);
+  connect(m_process, &OBProcess::convertFinished, this,
+          &OpenBabel::onHydrogenOperationFinished);
 
   m_progress->setLabelText(
     tr("Running %1…").arg(m_process->obabelExecutable()));

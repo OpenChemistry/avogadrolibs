@@ -18,6 +18,8 @@
 #include <QtCore/QMap>
 #include <QtCore/QStringList>
 
+#include <vector>
+
 class QJsonDocument;
 class QProcess;
 class QTextCharFormat;
@@ -29,6 +31,7 @@ class Molecule;
 }
 
 namespace QtGui {
+class Molecule;
 class GenericHighlighter;
 class PythonScript;
 
@@ -340,6 +343,35 @@ or "Equilibrium Geometry". |
  *
  * @note Currently valid options for inputMoleculeFormat are "cjson" for
  * Chemical JSON or "cml" for Chemical Markup Language.
+ *
+ * Hidden Atoms
+ * ------------
+ *
+ * Atoms on hidden layers are invisible to scripts by default: everything sent
+ * to the script (the molecule in every format, `selectedAtoms`, `charge`,
+ * `spin`, and the coordinate and z-matrix keywords) describes only the visible
+ * atoms, renumbered from zero. A script that needs the whole molecule (to
+ * manage layers, say) can declare
+ *
+@code
+{
+  "hiddenAtoms": "include"
+}
+@endcode
+ *
+ * in its options (`hidden-atoms = "include"` in the package's
+ * `pyproject.toml` feature table). Any other value, or none, means visible
+ * atoms only. Python charge models are not affected: they always receive
+ * every atom.
+ *
+ * When atoms were left out, the reply of a command script is mapped back onto
+ * the full molecule. A returned molecule that replaces the current one must
+ * have the same atoms, in the same order, as the visible atoms that were sent;
+ * its positions are then applied and the hidden atoms are kept as they were.
+ * Otherwise the reply is refused and the molecule is not changed, as it is for
+ * a `readProperties` reply, which would attach properties of part of the
+ * molecule to all of it. Appended molecules are unaffected, and the indices in
+ * `selectedAtoms` are translated back to the full molecule.
  *
  * Handling User Selections: `--generate-input`
  * ============================================
@@ -827,6 +859,38 @@ private:
                       bool includeCubes = true) const;
   void insertCamera(QJsonObject& cjson) const;
 
+  /**
+   * @return true if the script declared <tt>"hiddenAtoms": "include"</tt>.
+   */
+  bool includesHiddenAtoms() const;
+
+  /**
+   * Decide what the script is shown of @p mol, and reset the bookkeeping for
+   * the reply.
+   *
+   * @param copy Receives the molecule without its hidden atoms when there are
+   * any, and the script has not opted out.
+   * @param skipIfNoMolecule true if nothing is left out when the script is
+   * sent no molecule at all (inputMoleculeFormat "None").
+   * @return The molecule to send (@p mol itself, or @p copy), or nullptr, with
+   * an error set, if nothing visible is left.
+   */
+  const Core::Molecule* visibleMolecule(const Core::Molecule& mol,
+                                        Core::Molecule& copy,
+                                        bool skipIfNoMolecule);
+
+  /**
+   * Write the positions of @p returned onto the atoms that were sent, if it
+   * has the same atoms in the same order. Otherwise set an error and change
+   * nothing.
+   */
+  bool applyVisiblePositions(const Core::Molecule& returned,
+                             QtGui::Molecule* guiMol);
+
+  /** Map a reply's atom index to the full molecule. */
+  bool originalAtomIndex(double visibleIndex, Index fullCount,
+                         Index& original) const;
+
   // File extension of requested molecule format
   mutable QString m_moleculeExtension;
   mutable QString m_displayName;
@@ -836,6 +900,13 @@ private:
   mutable bool m_optionsLoaded = false;
   mutable QStringList m_warnings;
   mutable QStringList m_errors;
+
+  // Filled in when atoms on hidden layers were not sent. The map gives, for
+  // each visible atom, its index in the full molecule; it and the full atom
+  // count are what the reply must match.
+  // (Empty when nothing was left out.)
+  std::vector<Index> m_visibleMap;
+  Index m_fullAtomCount = 0;
 
   QStringList m_filenames;
   QString m_mainFileName;
