@@ -10,7 +10,7 @@ msgstr ""
 "Project-Id-Version: avogadro\n"
 "Report-Msgid-Bugs-To: avogadro-devel@lists.sourceforge.net\n"
 "POT-Creation-Date: 2026-11-29 08:50+0000\n"
-"PO-Revision-Date: 2026-12-04 16:19+0000\n"
+"PO-Revision-Date: 2026-12-04 16:21+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/avogadro/"
@@ -3042,22 +3042,27 @@ msgstr "Lägg till vinkelrät"
 
 #: qtplugins/centroid/centroid.cpp:86
 msgid "No non-dummy atoms found to compute centroid."
-msgstr "Hittade inga icke-fiktiva atomer att beräkna tyngdpunkten för."
+msgstr ""
+"Hittade inga atomer som inte är dummyatomer att beräkna det geometriska "
+"centrumet för."
 
 #: qtplugins/centroid/centroid.cpp:138
 msgid "No non-dummy atoms found to compute center of mass."
-msgstr "Hittade inga icke-fiktiva atomer att beräkna masscentrum för."
+msgstr ""
+"Hittade inga atomer som inte är dummyatomer att beräkna masscentrum för."
 
 #: qtplugins/centroid/centroid.cpp:179
 msgid "No non-dummy atoms found to compute perpendicular point."
-msgstr "Hittade inga icke-fiktiva atomer att beräkna en vinkelrät punkt för."
+msgstr ""
+"Hittade inga atomer som inte är dummyatomer att beräkna en vinkelrät punkt "
+"för."
 
 #: qtplugins/centroid/centroid.cpp:181
 msgid ""
 "At least three non-dummy atoms are required to compute a best-fit plane."
 msgstr ""
-"Det krävs minst tre icke-fiktiva atomer för att beräkna ett bästa anpassat "
-"plan."
+"Det krävs minst tre atomer som inte är dummyatomer för att beräkna ett bästa "
+"anpassat plan."
 
 #: qtplugins/centroid/centroid.cpp:201
 msgid ""
