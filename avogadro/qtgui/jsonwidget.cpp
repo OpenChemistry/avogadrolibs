@@ -69,11 +69,78 @@ enum class TableAxis
   Rows
 };
 
-/// The cell separator a table option was built with; a tab unless it said so.
 QString tableDelimiter(const QTableWidget* table)
 {
   const QVariant delimiter = table->property("delimiter");
   return delimiter.isValid() ? delimiter.toString() : u"\t"_s;
+}
+
+/**
+ * Serialize a table as a JSON object, the same way it is set up by the plugin.
+ *
+ * Missing values are set to `null`, which turns into `None` in Python.
+ */
+QJsonObject tableToObject(const QTableWidget* table)
+{
+  auto getJsonValue = [table](int row, int col) -> QJsonValue {
+    if (auto* widget = table->cellWidget(row, col)) {
+      if (auto* spinBox = qobject_cast<QSpinBox*>(widget)) {
+        return spinBox->value();
+      } else if (auto* dSpinBox = qobject_cast<QDoubleSpinBox*>(widget)) {
+        return dSpinBox->value();
+      } else if (auto* checkBox = qobject_cast<QCheckBox*>(widget)) {
+        return checkBox->isChecked();
+      } else if (auto* fileBrowse =
+                   qobject_cast<QtGui::FileBrowseWidget*>(widget)) {
+        return fileBrowse->fileName();
+      } else if (auto* lineEdit = qobject_cast<QLineEdit*>(widget)) {
+        return lineEdit->text();
+      } else if (auto* combo = qobject_cast<QComboBox*>(widget)) {
+        const QVariant data = combo->currentData();
+        return data.isValid() && data.canConvert<QString>()
+                 ? data.toString()
+                 : combo->currentText();
+      } else {
+        qWarning() << JsonWidget::tr(
+          "Invalid widget encountered in editable table!");
+        return QJsonValue();
+      }
+    } else if (auto* item = table->item(row, col)) {
+      return item->data(Qt::DisplayRole).toString();
+    }
+    return QJsonValue();
+  };
+
+  bool isColumnWise = table->property("direction").toString() == u"columns"_s;
+  int rowCount = table->rowCount();
+  int columnCount = table->columnCount();
+
+  QJsonObject output;
+
+  int outerCount = isColumnWise ? columnCount : rowCount;
+  int innerCount = isColumnWise ? rowCount : columnCount;
+
+  for (int outer = 0; outer < outerCount; outer++) {
+    QString headerLabel = QString::number(outer);
+    QTableWidgetItem* headerItem;
+    if (isColumnWise)
+      headerItem = table->horizontalHeaderItem(outer);
+    else
+      headerItem = table->verticalHeaderItem(outer);
+
+    if (headerItem && !headerItem->data(Qt::UserRole).isNull())
+      headerLabel = headerItem->data(Qt::UserRole).toString();
+
+    QJsonArray content;
+    for (int inner = 0; inner < innerCount; inner++) {
+      int row = isColumnWise ? inner : outer;
+      int col = isColumnWise ? outer : inner;
+      content.append(getJsonValue(row, col));
+    }
+    output.insert(headerLabel, content);
+  }
+
+  return output;
 }
 
 /**
@@ -548,6 +615,8 @@ QWidget* JsonWidget::createOptionWidget(const QJsonValue& option)
     return createTextWidget(obj);
   else if (type == u"table"_s)
     return createTableWidget(obj);
+  else if (type == u"editableTable"_s)
+    return createEditableTableWidget(obj);
 
   qDebug() << "Unrecognized option type:" << type;
   return nullptr;
@@ -694,12 +763,229 @@ QWidget* JsonWidget::createBooleanWidget(const QJsonObject& obj)
   return checkBox;
 }
 
+QWidget* JsonWidget::createEditableTableWidget(const QJsonObject& obj)
+{
+  auto* tableWidget = new QTableWidget(this);
+  connect(tableWidget, &QTableWidget::cellChanged, this,
+          &JsonWidget::updatePreviewText);
+
+  tableWidget->setProperty("type", u"editable"_s);
+  if (obj.contains(u"toolTip"_s) && obj[u"toolTip"_s].isString()) {
+    tableWidget->setToolTip(obj[u"toolTip"_s].toString());
+  }
+
+  auto populate = [this, tableWidget](const QJsonObject& outer,
+                                      TableAxis axis) {
+    const bool outerIsRows = axis == TableAxis::Rows;
+    // The longest inner array sets the size of the other axis. Ragged input
+    // is allowed: missing cells are simply left empty.
+    int nEntries = static_cast<int>(outer.size());
+    if (outerIsRows) {
+      if (nEntries > tableWidget->rowCount())
+        tableWidget->setRowCount(nEntries);
+    } else if (nEntries > tableWidget->columnCount()) {
+      tableWidget->setColumnCount(nEntries);
+    }
+
+    QSet<int> usedOrders;
+
+    for (const auto& key : outer.keys()) {
+      const QJsonObject current = outer[key].toObject();
+      if (!(current.contains(u"defaults"_s) &&
+            current[u"defaults"_s].isArray())) {
+        qWarning() << tr(
+          "Row/Column does not contain defaults or defaults are not an array!");
+        continue;
+      }
+      if (!(current.contains(u"order"_s) && current[u"order"_s].isDouble())) {
+        qWarning() << tr(
+          "Row/Column does not contain order or order is not a number!");
+        continue;
+      }
+
+      QString type = u"string"_s;
+      if (current.contains(u"type"_s) && current[u"type"_s].isString())
+        type = current[u"type"_s].toString();
+      else
+        qInfo() << tr(
+          "Row/Column does not contain a type, defaulting to string!");
+
+      const QJsonArray defaults = current[u"defaults"_s].toArray();
+      const int order = current[u"order"_s].toInt(-1);
+      if (order < 0 || order >= nEntries || usedOrders.contains(order)) {
+        qWarning() << tr("Invalid or duplicate order for '%1'.").arg(key);
+        continue;
+      }
+      usedOrders.insert(order);
+
+      const int nDefaults = static_cast<int>(defaults.size());
+      if (outerIsRows) {
+        if (nDefaults > tableWidget->columnCount())
+          tableWidget->setColumnCount(nDefaults);
+      } else {
+        if (nDefaults > tableWidget->rowCount())
+          tableWidget->setRowCount(nDefaults);
+      }
+
+      QString label = key;
+      if (current.contains(u"label"_s) && current[u"label"_s].isString())
+        label = current[u"label"_s].toString();
+      auto* header = new QTableWidgetItem(label);
+      header->setData(Qt::UserRole, key);
+      if (outerIsRows) {
+        tableWidget->setVerticalHeaderItem(order, header);
+      } else {
+        tableWidget->setHorizontalHeaderItem(order, header);
+      }
+      bool editable = true;
+      if (current.contains(u"editable"_s) && current[u"editable"_s].isBool())
+        editable = current[u"editable"_s].toBool();
+
+      for (int j = 0; j < nDefaults; ++j) {
+        QJsonValue defaultValue = defaults[j];
+
+        int row = outerIsRows ? order : j;
+        int column = outerIsRows ? j : order;
+
+        if (type == u"string"_s) {
+          auto* item = qobject_cast<QLineEdit*>(createStringWidget(current));
+          if (!item) {
+            qWarning()
+              << tr("Failed to create string widget for row %1 column %2")
+                   .arg(row)
+                   .arg(column);
+            continue;
+          }
+          item->setText(defaultValue.toString(u""_s));
+          item->setEnabled(editable);
+          tableWidget->setCellWidget(row, column, item);
+        } else if (type == u"boolean"_s) {
+          auto* checkBox =
+            qobject_cast<QCheckBox*>(createBooleanWidget(current));
+          if (!checkBox) {
+            qWarning()
+              << tr("Failed to create boolean widget for row %1 column %2")
+                   .arg(row)
+                   .arg(column);
+            continue;
+          }
+          checkBox->setChecked(defaults[j].toBool(false));
+          checkBox->setEnabled(editable);
+          tableWidget->setCellWidget(row, column, checkBox);
+        } else if (type == u"integer"_s) {
+          auto* spin = qobject_cast<QSpinBox*>(createIntegerWidget(current));
+          if (!spin) {
+            qWarning()
+              << tr("Failed to create integer widget for row %1 column %2")
+                   .arg(row)
+                   .arg(column);
+            continue;
+          }
+          spin->setValue(defaultValue.toInt(0));
+          spin->setEnabled(editable);
+          tableWidget->setCellWidget(row, column, spin);
+        } else if (type == u"float"_s) {
+          auto* spin =
+            qobject_cast<QDoubleSpinBox*>(createFloatWidget(current));
+          if (!spin) {
+            qWarning()
+              << tr("Failed to create float widget for row %1 column %2")
+                   .arg(row)
+                   .arg(column);
+            continue;
+          }
+          spin->setValue(defaultValue.toDouble(0.0));
+          spin->setEnabled(editable);
+          tableWidget->setCellWidget(row, column, spin);
+        } else if (type == u"filePath"_s) {
+          auto* fileBrowse = qobject_cast<QtGui::FileBrowseWidget*>(
+            createFilePathWidget(current));
+          if (!fileBrowse) {
+            qWarning()
+              << tr("Failed to create filePath widget for row %1 column %2")
+                   .arg(row)
+                   .arg(column);
+            continue;
+          }
+          fileBrowse->setFileName(defaultValue.toString(u""_s));
+          fileBrowse->setEnabled(editable);
+          tableWidget->setCellWidget(row, column, fileBrowse);
+        } else if (type == u"stringList"_s) {
+          auto* combo =
+            qobject_cast<QComboBox*>(createStringListWidget(current));
+          if (!combo) {
+            qWarning()
+              << tr("Failed to create stringList widget for row %1 column %2")
+                   .arg(row)
+                   .arg(column);
+            continue;
+          }
+          int index = -1;
+          if (defaultValue.isDouble()) {
+            index = static_cast<int>(defaultValue.toDouble() + 0.5);
+          } else if (defaultValue.isString()) {
+            index = combo->findData(defaultValue.toString());
+            if (index < 0)
+              index = combo->findText(defaultValue.toString());
+          }
+
+          if (index < 0 || index > combo->count()) {
+            qWarning()
+              << tr("Error setting default for table row/column '%1'. "
+                    "Could not find valid combo entry index from value:")
+                   .arg(key)
+              << defaultValue;
+            continue;
+          }
+          combo->setCurrentIndex(index);
+          combo->setEnabled(editable);
+          tableWidget->setCellWidget(row, column, combo);
+        } else {
+          qWarning() << tr("Error setting type for table row/column '%1'. "
+                           "Unknown type '%2'.")
+                          .arg(key)
+                          .arg(type);
+          continue;
+        }
+      }
+    }
+    // This should be redundant, but better to be safe than sorry.
+    tableWidget->resizeColumnsToContents();
+    tableWidget->resizeRowsToContents();
+  };
+
+  if (obj.contains(u"columns"_s) && obj.contains(u"rows"_s)) {
+    qWarning() << tr("Can not set both columns and rows!");
+    return tableWidget;
+  }
+  if (!(obj.contains(u"columns"_s) || obj.contains(u"rows"_s))) {
+    qWarning() << tr("Must supply columns or rows!");
+    return tableWidget;
+  }
+
+  if (obj[u"columns"_s].isObject()) {
+    auto columns = obj[u"columns"_s].toObject();
+    populate(columns, TableAxis::Columns);
+    tableWidget->setProperty("direction", QString("columns"));
+  } else if (obj[u"rows"_s].isObject()) {
+    auto rows = obj["rows"_L1].toObject();
+    populate(rows, TableAxis::Rows);
+    tableWidget->setProperty("direction", QString("rows"));
+  } else {
+    qWarning() << tr("Neither columns nor rows are objects!");
+    return tableWidget;
+  }
+
+  return tableWidget;
+}
+
 QWidget* JsonWidget::createTableWidget(const QJsonObject& obj)
 {
   auto* tableWidget = new QTableWidget(this);
   connect(tableWidget, &QTableWidget::cellChanged, this,
           &JsonWidget::updatePreviewText);
 
+  tableWidget->setProperty("type", u"basic"_s);
   if (obj.contains(u"toolTip"_s) && obj[u"toolTip"_s].isString()) {
     tableWidget->setToolTip(obj[u"toolTip"_s].toString());
   }
@@ -1167,7 +1453,15 @@ QJsonObject JsonWidget::collectOptions() const
                  qobject_cast<QtGui::FileBrowseWidget*>(widget)) {
       ret.insert(label, fileBrowse->fileName());
     } else if (auto* table = qobject_cast<QTableWidget*>(widget)) {
-      ret.insert(label, tableToString(table));
+      const QString tableType = table->property("type").toString();
+      if (tableType == u"basic"_s) {
+        ret.insert(label, tableToString(table));
+      } else if (tableType == u"editable"_s) {
+        ret.insert(label, tableToObject(table));
+      } else {
+        qWarning()
+          << tr("Unhandled table type %1 in collectOptions!").arg(tableType);
+      }
     } else {
       qWarning()
         << tr("Unhandled widget in collectOptions for option '%1'.").arg(label);

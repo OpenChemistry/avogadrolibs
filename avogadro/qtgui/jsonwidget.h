@@ -118,6 +118,7 @@ protected:
   QWidget* createFloatWidget(const QJsonObject& obj);
   QWidget* createBooleanWidget(const QJsonObject& obj);
   QWidget* createTextWidget(const QJsonObject& obj);
+  QWidget* createEditableTableWidget(const QJsonObject& obj);
   QWidget* createTableWidget(const QJsonObject& obj);
   /**@}*/
 
