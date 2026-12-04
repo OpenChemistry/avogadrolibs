@@ -898,7 +898,8 @@ QWidget* JsonWidget::createEditableTableWidget(const QJsonObject& obj)
           spin->setEnabled(editable);
           tableWidget->setCellWidget(row, column, spin);
         } else if (type == u"filePath"_s) {
-          auto* fileBrowse = createFilePathWidget(current);
+          auto* fileBrowse = qobject_cast<QtGui::FileBrowseWidget*>(
+            createFilePathWidget(current));
           if (!fileBrowse) {
             qWarning()
               << tr("Failed to create filePath widget for row %1 column %2")
@@ -906,6 +907,7 @@ QWidget* JsonWidget::createEditableTableWidget(const QJsonObject& obj)
                    .arg(column);
             continue;
           }
+          fileBrowse->setFileName(defaultValue.toString(u""_s));
           fileBrowse->setEnabled(editable);
           tableWidget->setCellWidget(row, column, fileBrowse);
         } else if (type == u"stringList"_s) {
