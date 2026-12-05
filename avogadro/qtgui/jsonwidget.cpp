@@ -16,6 +16,9 @@
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QLineEdit>
 #include <QtWidgets/QMessageBox>
+#include <QtWidgets/QScrollArea>
+#include <QtWidgets/QScrollBar>
+#include <QtWidgets/QSizePolicy>
 #include <QtWidgets/QSpinBox>
 #include <QtWidgets/QTableWidget>
 #include <QtWidgets/QTextBrowser>
@@ -477,11 +480,25 @@ void JsonWidget::buildOptionGui()
       currentPage = new QWidget(this);
       auto* tabLayout = new QFormLayout(currentPage);
       currentPage->setLayout(tabLayout);
+
       // Make the created tab the current layout so that the lambda adds the
       // tab's options to it
       m_currentLayout = tabLayout;
       addOptions(tabOptions);
-      tabsWidget->addTab(currentPage, tabName);
+
+      // Make any tab that is not the basic tab scrollable.
+      // This means the basic tab will determine the size of the
+      // dialog instead of the other tabs, which may contain many
+      // advanced options.
+      if (tabName.toLower() != u"basic"_s) {
+        auto* scrollArea = new QScrollArea;
+        scrollArea->setWidgetResizable(true);
+        scrollArea->horizontalScrollBar()->setEnabled(false);
+        scrollArea->setWidget(currentPage);
+        tabsWidget->addTab(scrollArea, tabName);
+      } else {
+        tabsWidget->addTab(currentPage, tabName);
+      }
     } // End loop over tabs
   } else {
     // Create the form layout for the widgets
@@ -768,7 +785,8 @@ QWidget* JsonWidget::createEditableTableWidget(const QJsonObject& obj)
   auto* tableWidget = new QTableWidget(this);
   connect(tableWidget, &QTableWidget::cellChanged, this,
           &JsonWidget::updatePreviewText);
-
+  // Make columns stretch to fit content, rows only fit content, no extra.
+  tableWidget->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
   tableWidget->setProperty("type", u"editable"_s);
   if (obj.contains(u"toolTip"_s) && obj[u"toolTip"_s].isString()) {
     tableWidget->setToolTip(obj[u"toolTip"_s].toString());
