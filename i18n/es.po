@@ -20,13 +20,14 @@
 # Francisco Serrador <fserrador@gmail.com>, 2026.
 # Libre <6n0n1m0s@proton.me>, 2026.
 # Adolfo Jayme Barrientos <fito@libreoffice.org>, 2026.
+# fserrador <fserrador@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: avogadro\n"
 "Report-Msgid-Bugs-To: avogadro-devel@lists.sourceforge.net\n"
 "POT-Creation-Date: 2026-11-29 08:50+0000\n"
-"PO-Revision-Date: 2026-11-05 23:52+0000\n"
-"Last-Translator: Adolfo Jayme Barrientos <fito@libreoffice.org>\n"
+"PO-Revision-Date: 2026-12-06 10:53+0000\n"
+"Last-Translator: fserrador <fserrador@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Spanish <https://hosted.weblate.org/projects/avogadro/"
 "avogadrolibs/es/>\n"
 "Language: es\n"
@@ -34,7 +35,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 2026.11.2.dev0\n"
+"X-Generator: Weblate 2026.12.2.dev0\n"
 "X-Launchpad-Export-Date: 2018-04-13 16:01+0000\n"
 
 #: molequeue/batchjob.cpp:66
@@ -496,11 +497,11 @@ msgstr "Configurar tarea"
 
 #: molequeue/inputgeneratorwidget.cpp:772
 msgid "Hide &Preview"
-msgstr ""
+msgstr "Ocultar vista &previa"
 
 #: molequeue/inputgeneratorwidget.cpp:773
 msgid "Show &Preview"
-msgstr ""
+msgstr "Mostrar vista &previa"
 
 #: molequeue/molequeuedialog.cpp:57
 msgid "Submitting job to MoleQueue…"
@@ -1908,19 +1909,19 @@ msgstr ""
 
 #: qtgui/rwmolecule.cpp:472 qtgui/rwmolecule.cpp:486
 msgid "Change Atom Disorder"
-msgstr ""
+msgstr "Cambio de desorden atómico"
 
 #: qtgui/rwmolecule.cpp:502
 msgid "Change Force Vector"
-msgstr ""
+msgstr "Cambiar vector forzado"
 
 #: qtgui/rwmolecule.cpp:521
 msgid "Change Atom Isotope"
-msgstr ""
+msgstr "Cambiar isótopo atómico"
 
 #: qtgui/rwmolecule.cpp:548 qtgui/rwmolecule.cpp:559
 msgid "Change 2D Position"
-msgstr ""
+msgstr "Cambiar posición 2D"
 
 #: qtgui/rwmolecule.cpp:575
 msgid "Change Atom Color"
@@ -2272,7 +2273,7 @@ msgstr "Eje:"
 
 #: qtplugins/aligntool/aligntool.cpp:154
 msgid "Align Molecule"
-msgstr ""
+msgstr "Alinear molécula"
 
 #: qtplugins/aligntool/aligntool.cpp:174
 msgid "Align at Origin"
@@ -2288,15 +2289,15 @@ msgstr "Centrar el átomo en el origen."
 
 #: qtplugins/aligntool/aligntool.cpp:320
 msgid "Index of an atom"
-msgstr ""
+msgstr "Índice de un átomo"
 
 #: qtplugins/aligntool/aligntool.cpp:333
 msgid "Align picked atoms."
-msgstr ""
+msgstr "Alinea átomos escogidos."
 
 #: qtplugins/aligntool/aligntool.cpp:336 qtplugins/aligntool/aligntool.cpp:364
 msgid "Target Cartesian axis."
-msgstr ""
+msgstr "Destino de eje cartesiano."
 
 #: qtplugins/aligntool/aligntool.cpp:346
 msgid "No atoms have been picked for alignment. Pick 1 or 2 atoms first."
@@ -2638,19 +2639,19 @@ msgstr "Aplicar colores de índice"
 
 #: qtplugins/applycolors/applycolors.cpp:387
 msgid "No molecule available."
-msgstr ""
+msgstr "Ninguna molécula disponible."
 
 #: qtplugins/applycolors/applycolors.cpp:393
 #: qtplugins/applycolors/applycolors.cpp:882
 #: qtplugins/applycolors/applycolors.cpp:909
 #: qtplugins/applycolors/applycolors.cpp:941
 msgid "Molecule has no atoms."
-msgstr ""
+msgstr "La molécula no tiene átomos."
 
 #: qtplugins/applycolors/applycolors.cpp:407
 #, qt-format
 msgid "Failed to compute partial charges for model \"%1\"."
-msgstr ""
+msgstr "Ha fallado al calcular cambios parciales para modelo \"%1\"."
 
 #: qtplugins/applycolors/applycolors.cpp:428
 msgid "Apply Charge Colors"
@@ -2725,12 +2726,18 @@ msgid ""
 "Color atoms along a colormap gradient by atomic index. Options: optional "
 "\"colormap\" (e.g. \"Turbo\", \"Viridis\", \"Magma\")."
 msgstr ""
+"Colorea los átomos siguiendo un gradiente de mapa de colores según su índice "
+"atómico. Opciones: \"colormap\" opcional (p.ej. \"Turbo\", \"Viridis\", "
+"\"Magma\")."
 
 #: qtplugins/applycolors/applycolors.cpp:787
 msgid ""
 "Color atoms along a colormap gradient by distance from the first atom. "
 "Options: optional \"colormap\" (e.g. \"Turbo\", \"Viridis\")."
 msgstr ""
+"Color de átomos a lo largo de un gradiente de mapa de color por distancia "
+"desde el primar átomo. Opciones: \"colormap\" opcional (p.ej., \"Turbo\", "
+"\"Viridis\")."
 
 #: qtplugins/applycolors/applycolors.cpp:791
 msgid ""
