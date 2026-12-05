@@ -12,6 +12,8 @@
 #include <cmath>
 #include <iostream>
 #include <avogadro/core/angletools.h>
+#include <avogadro/core/hiddenatoms.h>
+#include <avogadro/core/molecule.h>
 
 using Eigen::Vector3d;
 
@@ -136,6 +138,8 @@ void EnergyCalculator::setMaskFromMolecule(const Core::Molecule& molecule)
   m_mask = molecule.frozenAtomMask();
   if (m_mask.rows() != size)
     m_mask = Eigen::VectorXd::Ones(size);
+  // atoms on locked layers never move
+  Core::freezeLockedAtoms(molecule, m_mask);
 }
 
 void EnergyCalculator::appendError(const std::string& errorString,

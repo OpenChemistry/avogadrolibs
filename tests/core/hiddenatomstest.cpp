@@ -331,3 +331,89 @@ TEST(HiddenAtomsTest, SpinParityMismatchDropsStoredMultiplicity)
   EXPECT_TRUE(kept.hasData("totalSpinMultiplicity"));
   EXPECT_EQ(kept.totalSpinMultiplicity(), 4);
 }
+
+TEST(HiddenAtomsTest, NoLockedLayers)
+{
+  Molecule mol = makeChain();
+  for (Index i = 0; i < mol.atomCount(); ++i)
+    EXPECT_FALSE(Core::isAtomLocked(mol, i));
+  const std::vector<bool> locked = Core::lockedAtomMask(mol);
+  ASSERT_EQ(locked.size(), 5u);
+  for (bool flag : locked)
+    EXPECT_FALSE(flag);
+
+  Eigen::VectorXd mask = Eigen::VectorXd::Ones(15);
+  Core::freezeLockedAtoms(mol, mask);
+  EXPECT_TRUE(mask.isOnes());
+  EXPECT_TRUE(Core::activeCoordinateMask(mol).isOnes());
+
+  // layers that exist but are all unlocked change nothing either
+  setLayers(mol, { 1, 3 }, { true, true });
+  mol.layerInfo()->locked = { false, false };
+  EXPECT_FALSE(Core::isAtomLocked(mol, 1));
+  EXPECT_TRUE(Core::activeCoordinateMask(mol).isOnes());
+}
+
+TEST(HiddenAtomsTest, LockedLayerZeroesCoordinates)
+{
+  Molecule mol = makeChain();
+  setLayers(mol, { 1, 3 }, { true, true });
+  mol.layerInfo()->locked = { false, true };
+
+  EXPECT_TRUE(Core::isAtomLocked(mol, 1));
+  EXPECT_TRUE(Core::isAtomLocked(mol, 3));
+  EXPECT_FALSE(Core::isAtomLocked(mol, 0));
+  EXPECT_FALSE(Core::isAtomLocked(mol, 2));
+  EXPECT_FALSE(Core::isAtomLocked(mol, 99));
+
+  const Eigen::VectorXd mask = Core::activeCoordinateMask(mol);
+  ASSERT_EQ(mask.rows(), 15);
+  for (Index i = 0; i < 5; ++i) {
+    const bool locked = (i == 1 || i == 3);
+    for (int axis = 0; axis < 3; ++axis)
+      EXPECT_EQ(mask[3 * i + axis], locked ? 0.0 : 1.0) << i << " " << axis;
+  }
+}
+
+TEST(HiddenAtomsTest, LockedCombinesWithFrozenAxesAndHidden)
+{
+  Molecule mol = makeChain();
+  mol.setFrozenAtomAxis(0, 1, true); // atom 0, y axis
+  setLayers(mol, { 2 }, { true, true });
+  mol.layerInfo()->locked = { false, true };
+  mol.setLayer(4, 2);
+  mol.layerInfo()->visible = { true, true, false };
+  mol.layerInfo()->locked.resize(3, false);
+
+  const Eigen::VectorXd mask = Core::activeCoordinateMask(mol);
+  ASSERT_EQ(mask.rows(), 15);
+  EXPECT_EQ(mask[0], 1.0);
+  EXPECT_EQ(mask[1], 0.0); // frozen axis survives
+  EXPECT_EQ(mask[2], 1.0);
+  EXPECT_TRUE(mask.segment<3>(6).isZero());  // locked
+  EXPECT_TRUE(mask.segment<3>(12).isZero()); // hidden
+  EXPECT_TRUE(mask.segment<3>(3).isOnes());
+  EXPECT_TRUE(mask.segment<3>(9).isOnes());
+
+  // freezeLockedAtoms leaves hidden atoms and frozen axes as they were
+  Eigen::VectorXd plain = mol.frozenAtomMask();
+  Core::freezeLockedAtoms(mol, plain);
+  EXPECT_EQ(plain[1], 0.0);
+  EXPECT_TRUE(plain.segment<3>(6).isZero());
+  EXPECT_TRUE(plain.segment<3>(12).isOnes());
+}
+
+TEST(HiddenAtomsTest, AtomInNoLayerIsNotLocked)
+{
+  Molecule mol = makeChain();
+  mol.setLayer(1, 1);
+  mol.layerInfo()->visible = { true, true };
+  // lock list shorter than the layer list, then a lock on layer 0 only
+  mol.layerInfo()->locked = { true };
+  EXPECT_FALSE(Core::isAtomLocked(mol, 1)); // layer 1 is past the list
+
+  // a short mask must not be overrun
+  Eigen::VectorXd mask = Eigen::VectorXd::Ones(3);
+  Core::freezeLockedAtoms(mol, mask);
+  EXPECT_EQ(mask.rows(), 3);
+}

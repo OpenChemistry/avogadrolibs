@@ -40,6 +40,28 @@ class Molecule;
 /** @return true if @p atom is on a hidden layer of @p molecule. */
 AVOGADROCORE_EXPORT bool isAtomHidden(const Molecule& molecule, Index atom);
 
+/**
+ * @return true if @p atom is on a locked layer of @p molecule. An atom in no
+ * layer, or on a layer past the end of the lock list, is not locked.
+ */
+AVOGADROCORE_EXPORT bool isAtomLocked(const Molecule& molecule, Index atom);
+
+/**
+ * @return one flag per atom of @p molecule, true where the atom is on a locked
+ * layer. All false (and no layer lookups) when no layer is locked.
+ */
+AVOGADROCORE_EXPORT std::vector<bool> lockedAtomMask(const Molecule& molecule);
+
+/**
+ * @brief Zero the three coordinates of every locked atom in @p mask.
+ *
+ * Other entries are left alone, so this can be applied to any 3N coordinate
+ * mask (for example the frozen-atom mask) without changing how hidden atoms
+ * are treated. Entries past the end of @p mask are skipped.
+ */
+AVOGADROCORE_EXPORT void freezeLockedAtoms(const Molecule& molecule,
+                                           Eigen::VectorXd& mask);
+
 /** @return true if any atom of @p molecule is hidden. */
 AVOGADROCORE_EXPORT bool hasHiddenAtoms(const Molecule& molecule);
 
@@ -52,7 +74,7 @@ AVOGADROCORE_EXPORT std::vector<bool> hiddenAtomMask(const Molecule& molecule);
 /**
  * @return The 3N coordinate mask to multiply gradients and velocities with:
  * the molecule's frozen-atom mask (all ones if it is not set up for every
- * atom) with the coordinates of hidden atoms zeroed.
+ * atom) with the coordinates of locked and of hidden atoms zeroed.
  */
 AVOGADROCORE_EXPORT Eigen::VectorXd activeCoordinateMask(
   const Molecule& molecule);

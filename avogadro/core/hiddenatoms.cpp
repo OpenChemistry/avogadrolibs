@@ -28,6 +28,18 @@ bool hasHiddenLayer(const Molecule& molecule)
   return info && anyLayerHidden(*info);
 }
 
+// True if any layer is flagged locked.
+bool anyLayerLocked(const MoleculeInfo& info)
+{
+  return std::find(info.locked.begin(), info.locked.end(), true) !=
+         info.locked.end();
+}
+
+bool layerLocked(const MoleculeInfo& info, size_t layer)
+{
+  return layer < info.locked.size() && info.locked[layer];
+}
+
 bool layerHidden(const MoleculeInfo& info, size_t layer)
 {
   return layer < info.visible.size() && !info.visible[layer];
@@ -73,6 +85,41 @@ bool isAtomHidden(const Molecule& molecule, Index atom)
   return layerHidden(*info, info->layer.getLayerID(atom));
 }
 
+bool isAtomLocked(const Molecule& molecule, Index atom)
+{
+  const auto info = molecule.layerInfo();
+  if (!info || !anyLayerLocked(*info))
+    return false;
+  return layerLocked(*info, info->layer.getLayerID(atom));
+}
+
+std::vector<bool> lockedAtomMask(const Molecule& molecule)
+{
+  const Index count = molecule.atomCount();
+  std::vector<bool> mask(count, false);
+  const auto info = molecule.layerInfo();
+  if (!info || !anyLayerLocked(*info))
+    return mask;
+  for (Index i = 0; i < count; ++i)
+    mask[i] = layerLocked(*info, info->layer.getLayerID(i));
+  return mask;
+}
+
+void freezeLockedAtoms(const Molecule& molecule, Eigen::VectorXd& mask)
+{
+  const auto info = molecule.layerInfo();
+  if (!info || !anyLayerLocked(*info))
+    return;
+  const Index count = molecule.atomCount();
+  for (Index i = 0; i < count; ++i) {
+    const auto offset = static_cast<Eigen::Index>(3 * i);
+    if (offset + 3 > mask.rows())
+      break;
+    if (layerLocked(*info, info->layer.getLayerID(i)))
+      mask.segment<3>(offset).setZero();
+  }
+}
+
 bool hasHiddenAtoms(const Molecule& molecule)
 {
   const auto info = molecule.layerInfo();
@@ -105,6 +152,7 @@ Eigen::VectorXd activeCoordinateMask(const Molecule& molecule)
   Eigen::VectorXd mask = molecule.frozenAtomMask();
   if (mask.rows() != size)
     mask = Eigen::VectorXd::Ones(size);
+  freezeLockedAtoms(molecule, mask);
   if (!hasHiddenLayer(molecule))
     return mask;
   const std::vector<bool> hidden = hiddenAtomMask(molecule);

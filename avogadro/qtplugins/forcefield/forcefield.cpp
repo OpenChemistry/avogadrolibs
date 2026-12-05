@@ -36,6 +36,7 @@
 #include <avogadro/calc/lennardjones.h>
 
 #include <avogadro/core/conformerquantity.h>
+#include <avogadro/core/hiddenatoms.h>
 
 #include <algorithm>
 #include <cmath>
@@ -782,6 +783,8 @@ void Forcefield::setupConstraints()
     // set the mask to all ones
     mask = Eigen::VectorXd::Ones(static_cast<Eigen::Index>(3 * n));
   }
+  // atoms on locked layers never move
+  Core::freezeLockedAtoms(*m_molecule, mask);
   m_method->setMolecule(m_molecule);
   m_method->setMask(mask);
 
@@ -849,6 +852,8 @@ void Forcefield::startWorker(const std::string& methodId)
   auto mask = m_molecule->frozenAtomMask();
   if (mask.rows() != static_cast<Eigen::Index>(3 * n))
     mask = Eigen::VectorXd::Ones(static_cast<Eigen::Index>(3 * n));
+  // atoms on locked layers never move
+  Core::freezeLockedAtoms(*m_molecule, mask);
 
   auto constraints = m_molecule->constraints();
 

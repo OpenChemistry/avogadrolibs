@@ -82,3 +82,20 @@ TEST(LennardJonesTest, SetMoleculeWithoutFrozenAtomsFreesEveryAtom)
   ASSERT_EQ(mask.rows(), 6);
   EXPECT_TRUE(mask.isOnes());
 }
+
+TEST(LennardJonesTest, SetMoleculeFreezesLockedLayerAtoms)
+{
+  Molecule molecule;
+  molecule.addAtom(18).setPosition3d(Vector3(0.0, 0.0, 0.0));
+  molecule.addAtom(18).setPosition3d(Vector3(3.0, 0.0, 0.0));
+  molecule.setLayer(0, 1);
+  molecule.layerInfo()->locked = { false, true };
+
+  LennardJones lj;
+  lj.setMolecule(&molecule);
+
+  const Eigen::VectorXd mask = lj.mask();
+  ASSERT_EQ(mask.rows(), 6);
+  EXPECT_TRUE(mask.head<3>().isZero());
+  EXPECT_TRUE(mask.tail<3>().isOnes());
+}
