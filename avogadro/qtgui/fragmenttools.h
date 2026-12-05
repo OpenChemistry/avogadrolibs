@@ -134,6 +134,9 @@ public:
    * as one step is responsible for the surrounding merge scope. Use this
    * from a caller that already holds one -- an interactive drag, say, whose
    * whole gesture should undo at once.
+   *
+   * Nothing moves if any of the atoms is on a locked layer: a fragment is
+   * rigid, so it cannot be moved in part.
    */
   static void transformAtoms(RWMolecule& molecule,
                              const Core::Array<Index>& uniqueIds,

@@ -5,6 +5,8 @@
 
 #include "fragmenttools.h"
 
+#include <avogadro/core/hiddenatoms.h>
+
 #include "rwmolecule.h"
 
 #include <avogadro/core/angletools.h>
@@ -159,6 +161,14 @@ void FragmentTools::transformAtoms(RWMolecule& molecule,
                                    const Core::Array<Index>& uniqueIds,
                                    const Eigen::Affine3d& transform)
 {
+  // A fragment moves as a rigid unit, so one atom on a locked layer pins the
+  // whole thing: moving the rest would stretch or twist the bonds to it.
+  for (const Index uniqueId : uniqueIds) {
+    RWAtom atom = molecule.atomByUniqueId(uniqueId);
+    if (atom.isValid() && Core::isAtomLocked(molecule.molecule(), atom.index()))
+      return;
+  }
+
   for (const Index uniqueId : uniqueIds) {
     RWAtom atom = molecule.atomByUniqueId(uniqueId);
     if (atom.isValid())

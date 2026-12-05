@@ -232,6 +232,11 @@ void AutoOpt::setIcon(bool darkTheme)
 }
 
 namespace {
+// Atoms on a locked layer are never moved by this tool.
+bool lockedAtom(const QtGui::RWMolecule& molecule, Index atom)
+{
+  return Core::isAtomLocked(molecule.molecule(), atom);
+}
 bool anyLayerHidden(const Core::Molecule& molecule)
 {
   const auto info = molecule.layerInfo();
@@ -935,6 +940,14 @@ QUndoCommand* AutoOpt::mousePressEvent(QMouseEvent* e)
   if (m_pressedButtons & Qt::LeftButton) {
     m_object = m_renderer->hit(e->pos().x(), e->pos().y());
 
+    // A locked atom can't be dragged: treat the click as a miss so the
+    // camera navigation still works. With a selection the move loops skip
+    // locked atoms on their own.
+    if (m_object.type == Rendering::AtomType && m_molecule &&
+        m_molecule->molecule().isSelectionEmpty() &&
+        lockedAtom(*m_molecule, m_object.index))
+      m_object = Rendering::Identifier();
+
     switch (m_object.type) {
       case Rendering::AtomType:
         e->accept();
@@ -1014,7 +1027,7 @@ QUndoCommand* AutoOpt::mouseMoveEvent(QMouseEvent* e)
       Vector3 centroid(0.0, 0.0, 0.0);
       unsigned long selectedAtomCount = 0;
       for (Index i = 0; i < m_molecule->atomCount(); ++i) {
-        if (!m_molecule->atomSelected(i))
+        if (!m_molecule->atomSelected(i) || lockedAtom(*m_molecule, i))
           continue;
 
         centroid += m_molecule->atomPosition3d(i);
@@ -1046,6 +1059,8 @@ void AutoOpt::translate(Vector3 delta, bool moveSelected)
       continue;
     else if (!moveSelected && m_molecule->atomSelected(i))
       continue;
+    if (lockedAtom(*m_molecule, i))
+      continue;
 
     Vector3 currentPos = m_molecule->atomPosition3d(i);
     m_molecule->setAtomPosition3d(i, currentPos + delta.cast<double>());
@@ -1076,6 +1091,8 @@ void AutoOpt::rotate(Vector3 delta, Vector3 centroid, bool moveSelected)
       continue;
     else if (!moveSelected && m_molecule->atomSelected(i))
       continue;
+    if (lockedAtom(*m_molecule, i))
+      continue;
 
     Vector3 currentPos = m_molecule->atomPosition3d(i);
     m_molecule->setAtomPosition3d(
@@ -1091,6 +1108,8 @@ void AutoOpt::axisRotate(Vector3 delta, Vector3 centroid, bool moveSelected)
     if (moveSelected && !m_molecule->atomSelected(i))
       continue;
     else if (!moveSelected && m_molecule->atomSelected(i))
+      continue;
+    if (lockedAtom(*m_molecule, i))
       continue;
 
     Vector3 currentPos = m_molecule->atomPosition3d(i);
@@ -1130,7 +1149,7 @@ void AutoOpt::tilt(Vector3 delta, Vector3 centroid)
   fragmentRotation.translate(-centroid);
 
   for (Index i = 0; i < m_molecule->atomCount(); ++i) {
-    if (!m_molecule->atomSelected(i))
+    if (!m_molecule->atomSelected(i) || lockedAtom(*m_molecule, i))
       continue;
 
     Vector3 currentPos = m_molecule->atomPosition3d(i);
