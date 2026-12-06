@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Avogadro 2.1.0\n"
 "Report-Msgid-Bugs-To: avogadro-devel@lists.sourceforge.net\n"
-"POT-Creation-Date: 2026-11-29 08:50+0000\n"
+"POT-Creation-Date: 2026-12-06 08:56+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -27,7 +27,7 @@ msgstr ""
 msgid "No message specified."
 msgstr ""
 
-#: molequeue/inputgenerator.cpp:72 qtgui/interfacescript.cpp:129
+#: molequeue/inputgenerator.cpp:72 qtgui/interfacescript.cpp:130
 #, qt-format
 msgid ""
 "script --print-options output must be an JSON object at top level. "
@@ -35,72 +35,72 @@ msgid ""
 "%1"
 msgstr ""
 
-#: molequeue/inputgenerator.cpp:209 qtgui/interfacescript.cpp:380
-#: qtgui/interfacescript.cpp:582
+#: molequeue/inputgenerator.cpp:209 qtgui/interfacescript.cpp:467
+#: qtgui/interfacescript.cpp:688
 msgid "Non-string warning returned."
 msgstr ""
 
-#: molequeue/inputgenerator.cpp:212 qtgui/interfacescript.cpp:383
-#: qtgui/interfacescript.cpp:585
+#: molequeue/inputgenerator.cpp:212 qtgui/interfacescript.cpp:470
+#: qtgui/interfacescript.cpp:691
 msgid "'warnings' member is not an array."
 msgstr ""
 
-#: molequeue/inputgenerator.cpp:232 qtgui/interfacescript.cpp:605
+#: molequeue/inputgenerator.cpp:232 qtgui/interfacescript.cpp:711
 #, qt-format
 msgid "Reference file '%1' does not exist."
 msgstr ""
 
-#: molequeue/inputgenerator.cpp:234 qtgui/interfacescript.cpp:607
+#: molequeue/inputgenerator.cpp:234 qtgui/interfacescript.cpp:713
 #, qt-format
 msgid "Error populating file %1: %2"
 msgstr ""
 
-#: molequeue/inputgenerator.cpp:238 qtgui/interfacescript.cpp:611
+#: molequeue/inputgenerator.cpp:238 qtgui/interfacescript.cpp:717
 #, qt-format
 msgid ""
 "File '%1' poorly formed. Missing string 'contents' or 'filePath' members."
 msgstr ""
 
-#: molequeue/inputgenerator.cpp:277 qtgui/interfacescript.cpp:652
+#: molequeue/inputgenerator.cpp:277 qtgui/interfacescript.cpp:758
 #, qt-format
 msgid ""
 "Malformed file entry: filename/contents missing or not strings:\n"
 "%1"
 msgstr ""
 
-#: molequeue/inputgenerator.cpp:283 qtgui/interfacescript.cpp:658
+#: molequeue/inputgenerator.cpp:283 qtgui/interfacescript.cpp:764
 #, qt-format
 msgid "Malformed file entry at index %1: Not an object."
 msgstr ""
 
-#: molequeue/inputgenerator.cpp:289 qtgui/interfacescript.cpp:664
+#: molequeue/inputgenerator.cpp:289 qtgui/interfacescript.cpp:770
 msgid "'files' member not an array."
 msgstr ""
 
-#: molequeue/inputgenerator.cpp:293 qtgui/interfacescript.cpp:668
+#: molequeue/inputgenerator.cpp:293 qtgui/interfacescript.cpp:774
 msgid "'files' member missing."
 msgstr ""
 
-#: molequeue/inputgenerator.cpp:304 qtgui/interfacescript.cpp:679
+#: molequeue/inputgenerator.cpp:304 qtgui/interfacescript.cpp:785
 msgid "'mainFile' member does not refer to an entry in 'files'."
 msgstr ""
 
-#: molequeue/inputgenerator.cpp:309 qtgui/interfacescript.cpp:684
+#: molequeue/inputgenerator.cpp:309 qtgui/interfacescript.cpp:790
 msgid "'mainFile' member must be a string."
 msgstr ""
 
-#: molequeue/inputgenerator.cpp:320 qtgui/interfacescript.cpp:695
+#: molequeue/inputgenerator.cpp:320 qtgui/interfacescript.cpp:801
 msgid "Response must be a JSON object at top-level."
 msgstr ""
 
-#: molequeue/inputgenerator.cpp:324 qtgui/interfacescript.cpp:699
+#: molequeue/inputgenerator.cpp:324 qtgui/interfacescript.cpp:805
 #, qt-format
 msgid ""
 "Script output:\n"
 "%1"
 msgstr ""
 
-#: molequeue/inputgenerator.cpp:367 qtgui/interfacescript.cpp:743
+#: molequeue/inputgenerator.cpp:367 qtgui/interfacescript.cpp:849
 #, qt-format
 msgid ""
 "Parse error at offset %L1: '%2'\n"
@@ -121,7 +121,7 @@ msgctxt "%1 = error message"
 msgid "Error saving molecule representation to string: %1"
 msgstr ""
 
-#: molequeue/inputgenerator.cpp:412 qtgui/interfacescript.cpp:822
+#: molequeue/inputgenerator.cpp:412 qtgui/interfacescript.cpp:928
 #, qt-format
 msgid ""
 "Error generating cjson object: Parse error at offset %1: %2\n"
@@ -130,20 +130,20 @@ msgid ""
 "%3"
 msgstr ""
 
-#: molequeue/inputgenerator.cpp:421 qtgui/interfacescript.cpp:831
+#: molequeue/inputgenerator.cpp:421 qtgui/interfacescript.cpp:937
 #, qt-format
 msgid ""
 "Error generator cjson object: Parsed JSON is not an object:\n"
 "%1"
 msgstr ""
 
-#: molequeue/inputgenerator.cpp:465 qtgui/interfacescript.cpp:876
+#: molequeue/inputgenerator.cpp:465 qtgui/interfacescript.cpp:982
 msgid ""
 "The z-matrix lists the atoms in a different order from the molecule, so atom "
 "numbers in this file do not match the ones shown in Avogadro."
 msgstr ""
 
-#: molequeue/inputgenerator.cpp:478 qtgui/interfacescript.cpp:889
+#: molequeue/inputgenerator.cpp:478 qtgui/interfacescript.cpp:995
 #, qt-format, qt-plural-format
 msgctxt ""
 msgid ""
@@ -166,7 +166,7 @@ msgid "Input Generator (error)"
 msgstr ""
 
 #: molequeue/inputgeneratordialog.cpp:49
-#: qtplugins/quantuminput/quantuminput.cpp:277
+#: qtplugins/quantuminput/quantuminput.cpp:281
 #, qt-format
 msgid "%1 Input Generator"
 msgstr ""
@@ -194,9 +194,9 @@ msgid "Close"
 msgstr ""
 
 #: molequeue/inputgeneratorwidget.cpp:252 qtgui/elementtranslator.cpp:372
-#: qtplugins/configurepython/configurepythondialog.cpp:188
-#: qtplugins/configurepython/configurepythondialog.cpp:191
-#: qtplugins/spacegroup/spacegroup.cpp:798
+#: qtplugins/configurepython/configurepythondialog.cpp:190
+#: qtplugins/configurepython/configurepythondialog.cpp:193
+#: qtplugins/spacegroup/spacegroup.cpp:811
 msgid "Unknown"
 msgstr ""
 
@@ -222,7 +222,7 @@ msgstr[1] ""
 
 #: molequeue/inputgeneratorwidget.cpp:262
 #: qtplugins/lammpsinput/lammpsinputdialog.cpp:158
-#: qtplugins/openmminput/openmminputdialog.cpp:208
+#: qtplugins/openmminput/openmminputdialog.cpp:212
 msgid "Overwrite modified input files?"
 msgstr ""
 
@@ -299,9 +299,9 @@ msgstr ""
 #: qtplugins/lammpsinput/lammpsinputdialog.cpp:339
 #: qtplugins/lammpsinput/lammpsinputdialog.cpp:369
 #: qtplugins/lammpsinput/lammpsinputdialog.cpp:383
-#: qtplugins/openmminput/openmminputdialog.cpp:429
-#: qtplugins/openmminput/openmminputdialog.cpp:459
-#: qtplugins/openmminput/openmminputdialog.cpp:473
+#: qtplugins/openmminput/openmminputdialog.cpp:434
+#: qtplugins/openmminput/openmminputdialog.cpp:464
+#: qtplugins/openmminput/openmminputdialog.cpp:478
 msgid "Output Error"
 msgstr ""
 
@@ -311,28 +311,28 @@ msgstr ""
 #: qtplugins/gamessinput/gamessinputdialog.cpp:920
 #: qtplugins/lammpsinput/lammpsinputdialog.cpp:370
 #: qtplugins/lammpsinput/lammpsinputdialog.cpp:384
-#: qtplugins/openmminput/openmminputdialog.cpp:460
-#: qtplugins/openmminput/openmminputdialog.cpp:474
+#: qtplugins/openmminput/openmminputdialog.cpp:465
+#: qtplugins/openmminput/openmminputdialog.cpp:479
 #, qt-format
 msgid "Failed to write to file %1."
 msgstr ""
 
 #: molequeue/inputgeneratorwidget.cpp:596
 #: qtplugins/lammpsinput/lammpsinputdialog.cpp:256
-#: qtplugins/openmminput/openmminputdialog.cpp:346
+#: qtplugins/openmminput/openmminputdialog.cpp:351
 msgid "Select output directory"
 msgstr ""
 
 #: molequeue/inputgeneratorwidget.cpp:613
 #: qtplugins/lammpsinput/lammpsinputdialog.cpp:271
-#: qtplugins/openmminput/openmminputdialog.cpp:361
+#: qtplugins/openmminput/openmminputdialog.cpp:366
 #, qt-format
 msgid "%1: Directory does not exist!"
 msgstr ""
 
 #: molequeue/inputgeneratorwidget.cpp:619
 #: qtplugins/lammpsinput/lammpsinputdialog.cpp:277
-#: qtplugins/openmminput/openmminputdialog.cpp:367
+#: qtplugins/openmminput/openmminputdialog.cpp:372
 #, qt-format
 msgid "%1: Directory cannot be read!"
 msgstr ""
@@ -340,8 +340,8 @@ msgstr ""
 #: molequeue/inputgeneratorwidget.cpp:629
 #: qtplugins/lammpsinput/lammpsinputdialog.cpp:285
 #: qtplugins/lammpsinput/lammpsinputdialog.cpp:301
-#: qtplugins/openmminput/openmminputdialog.cpp:375
-#: qtplugins/openmminput/openmminputdialog.cpp:391
+#: qtplugins/openmminput/openmminputdialog.cpp:380
+#: qtplugins/openmminput/openmminputdialog.cpp:396
 #, qt-format
 msgid "%1: File will be overwritten."
 msgstr ""
@@ -349,21 +349,21 @@ msgstr ""
 #: molequeue/inputgeneratorwidget.cpp:635
 #: qtplugins/lammpsinput/lammpsinputdialog.cpp:293
 #: qtplugins/lammpsinput/lammpsinputdialog.cpp:309
-#: qtplugins/openmminput/openmminputdialog.cpp:383
-#: qtplugins/openmminput/openmminputdialog.cpp:399
+#: qtplugins/openmminput/openmminputdialog.cpp:388
+#: qtplugins/openmminput/openmminputdialog.cpp:404
 #, qt-format
 msgid "%1: File is not writable."
 msgstr ""
 
 #: molequeue/inputgeneratorwidget.cpp:648
 #: qtplugins/lammpsinput/lammpsinputdialog.cpp:321
-#: qtplugins/openmminput/openmminputdialog.cpp:411
+#: qtplugins/openmminput/openmminputdialog.cpp:416
 msgid "The input files cannot be written due to an unknown error."
 msgstr ""
 
 #: molequeue/inputgeneratorwidget.cpp:652
 #: qtplugins/lammpsinput/lammpsinputdialog.cpp:325
-#: qtplugins/openmminput/openmminputdialog.cpp:415
+#: qtplugins/openmminput/openmminputdialog.cpp:420
 #, qt-format
 msgid ""
 "The input files cannot be written:\n"
@@ -373,7 +373,7 @@ msgstr ""
 
 #: molequeue/inputgeneratorwidget.cpp:661
 #: qtplugins/lammpsinput/lammpsinputdialog.cpp:334
-#: qtplugins/openmminput/openmminputdialog.cpp:424
+#: qtplugins/openmminput/openmminputdialog.cpp:429
 #, qt-format
 msgid ""
 "The input files cannot be written:\n"
@@ -387,7 +387,7 @@ msgstr ""
 
 #: molequeue/inputgeneratorwidget.cpp:672
 #: qtplugins/lammpsinput/lammpsinputdialog.cpp:345
-#: qtplugins/openmminput/openmminputdialog.cpp:435
+#: qtplugins/openmminput/openmminputdialog.cpp:440
 #, qt-format
 msgid ""
 "Warning:\n"
@@ -399,7 +399,7 @@ msgstr ""
 
 #: molequeue/inputgeneratorwidget.cpp:676
 #: qtplugins/lammpsinput/lammpsinputdialog.cpp:349
-#: qtplugins/openmminput/openmminputdialog.cpp:439
+#: qtplugins/openmminput/openmminputdialog.cpp:444
 msgid "Write input files"
 msgstr ""
 
@@ -494,9 +494,9 @@ msgstr ""
 #: qtgui/commandregistry.cpp:65 qtplugins/applycolors/applycolors.cpp:811
 #: qtplugins/centroid/centroid.cpp:67 qtplugins/centroid/centroid.cpp:110
 #: qtplugins/centroid/centroid.cpp:161 qtplugins/editor/editor.cpp:1164
-#: qtplugins/molecularproperties/molecularproperties.cpp:236
-#: qtplugins/plotpdf/plotpdf.cpp:220 qtplugins/plotxrd/plotxrd.cpp:321
-#: qtplugins/spacegroup/spacegroup.cpp:227 qtplugins/spectra/spectra.cpp:173
+#: qtplugins/molecularproperties/molecularproperties.cpp:237
+#: qtplugins/plotpdf/plotpdf.cpp:221 qtplugins/plotxrd/plotxrd.cpp:322
+#: qtplugins/spacegroup/spacegroup.cpp:236 qtplugins/spectra/spectra.cpp:173
 #: qtplugins/vibrations/vibrations.cpp:216
 msgid "No molecule"
 msgstr ""
@@ -1186,7 +1186,7 @@ msgstr ""
 msgid "Convert Energy Units"
 msgstr ""
 
-#: qtgui/energyunitsdialog.cpp:40 qtplugins/plotconformer/plotconformer.cpp:896
+#: qtgui/energyunitsdialog.cpp:40 qtplugins/plotconformer/plotconformer.cpp:897
 msgid "This file records the units its energies are in."
 msgstr ""
 
@@ -1199,7 +1199,7 @@ msgstr ""
 msgid "Convert energies from:"
 msgstr ""
 
-#: qtgui/energyunitsdialog.cpp:51 qtplugins/plotconformer/plotconformer.cpp:568
+#: qtgui/energyunitsdialog.cpp:51 qtplugins/plotconformer/plotconformer.cpp:569
 msgid "to"
 msgstr ""
 
@@ -1288,234 +1288,352 @@ msgstr ""
 msgid "Adjust Torsion"
 msgstr ""
 
-#: qtgui/interfacescript.cpp:364
+#: qtgui/interfacescript.cpp:301
+msgid ""
+"Every atom is on a hidden layer, so there is nothing to send to the script. "
+"Show a layer and try again."
+msgstr ""
+
+#: qtgui/interfacescript.cpp:331
+msgid ""
+"The molecule changed while the script was running, so its result was not "
+"applied."
+msgstr ""
+
+#: qtgui/interfacescript.cpp:339
+msgid ""
+"The script changed the number of atoms while some atoms were hidden, so its "
+"result was not applied. Show all layers and run the command again."
+msgstr ""
+
+#: qtgui/interfacescript.cpp:451
 #, qt-format
 msgid ""
 "Script standard error:\n"
 "%1"
 msgstr ""
 
-#: qtgui/interfacescript.cpp:416
+#: qtgui/interfacescript.cpp:503
 #, qt-format
 msgid "Error reading molecule representation: Unrecognized file format: %1"
 msgstr ""
 
-#: qtgui/interfacescript.cpp:428
+#: qtgui/interfacescript.cpp:515
 #, qt-format
 msgid "Error reading molecule representation: %1"
 msgstr ""
 
-#: qtgui/interfacescript.cpp:494
+#: qtgui/interfacescript.cpp:532
+msgid ""
+"The script returned properties, but some atoms were hidden, so they describe "
+"only part of the molecule. Show all layers and run the command again."
+msgstr ""
+
+#: qtgui/interfacescript.cpp:595
 #, qt-format
 msgid "%1 Message"
 msgstr ""
 
-#: qtgui/interfacescript.cpp:501
+#: qtgui/interfacescript.cpp:602
 #, qt-format
 msgid "%1 Warning"
 msgstr ""
 
-#: qtgui/interfacescript.cpp:508
+#: qtgui/interfacescript.cpp:609
 #, qt-format
 msgid "%1 Error"
 msgstr ""
 
-#: qtgui/interfacescript.cpp:786
+#: qtgui/interfacescript.cpp:892
 #, qt-format
 msgid ""
 "Error writing molecule representation to string: Unrecognized file format: %1"
 msgstr ""
 
-#: qtgui/interfacescript.cpp:802
+#: qtgui/interfacescript.cpp:908
 #, qt-format
 msgid "Error writing molecule representation to string: %1"
 msgstr ""
 
-#: qtgui/jsonwidget.cpp:186
+#: qtgui/jsonwidget.cpp:105
+msgid "Invalid widget encountered in editable table!"
+msgstr ""
+
+#: qtgui/jsonwidget.cpp:253
 msgid "'userOptions' missing."
 msgstr ""
 
-#: qtgui/jsonwidget.cpp:193
+#: qtgui/jsonwidget.cpp:260
 #, qt-format
 msgid "Could not find option '%1'."
 msgstr ""
 
-#: qtgui/jsonwidget.cpp:200
+#: qtgui/jsonwidget.cpp:267
 #, qt-format
 msgid "'type' is not a string for option '%1'."
 msgstr ""
 
 #. i18n: file: qtplugins/lammpsinput/lammpsinputdialog.ui:53
 #. i18n: ectx: property (text), widget (QLineEdit, titleLine)
-#: qtgui/jsonwidget.cpp:296 :994
+#: qtgui/jsonwidget.cpp:363 :994
 msgid "Title"
 msgstr ""
 
-#: qtgui/jsonwidget.cpp:300
+#: qtgui/jsonwidget.cpp:367
 msgid "Filename Base"
 msgstr ""
 
-#: qtgui/jsonwidget.cpp:307 qtgui/jsonwidget.cpp:312
+#: qtgui/jsonwidget.cpp:374 qtgui/jsonwidget.cpp:379
 msgid "Processor Cores"
 msgstr ""
 
-#: qtgui/jsonwidget.cpp:307 qtgui/jsonwidget.cpp:315
+#: qtgui/jsonwidget.cpp:374 qtgui/jsonwidget.cpp:382
 msgid "Memory"
 msgstr ""
 
-#: qtgui/jsonwidget.cpp:320
+#: qtgui/jsonwidget.cpp:387
 msgid "Calculation Type"
 msgstr ""
 
-#: qtgui/jsonwidget.cpp:324
+#: qtgui/jsonwidget.cpp:391
 msgid "Theory"
 msgstr ""
 
-#: qtgui/jsonwidget.cpp:324
+#: qtgui/jsonwidget.cpp:391
 msgid "Basis"
 msgstr ""
 
-#: qtgui/jsonwidget.cpp:329 qtgui/jsonwidget.cpp:333
+#: qtgui/jsonwidget.cpp:396 qtgui/jsonwidget.cpp:400
 msgid "Charge"
 msgstr ""
 
-#: qtgui/jsonwidget.cpp:330 qtgui/jsonwidget.cpp:335
+#: qtgui/jsonwidget.cpp:397 qtgui/jsonwidget.cpp:402
 msgid "Multiplicity"
 msgstr ""
 
-#: qtgui/jsonwidget.cpp:344
+#: qtgui/jsonwidget.cpp:411
 msgid "Coordinates"
 msgstr ""
 
-#: qtgui/jsonwidget.cpp:350
+#: qtgui/jsonwidget.cpp:417
 msgid "Solvent"
 msgstr ""
 
-#: qtgui/jsonwidget.cpp:351
+#: qtgui/jsonwidget.cpp:418
 msgctxt "solvation method / model"
 msgid "Model"
 msgstr ""
 
-#: qtgui/jsonwidget.cpp:497
+#: qtgui/jsonwidget.cpp:564
 msgid "User Name"
 msgstr ""
 
-#: qtgui/jsonwidget.cpp:499
+#: qtgui/jsonwidget.cpp:566
 msgid "Password"
 msgstr ""
 
-#: qtgui/jsonwidget.cpp:873
+#: qtgui/jsonwidget.cpp:797
+msgid "Row/Column does not contain defaults or defaults are not an array!"
+msgstr ""
+
+#: qtgui/jsonwidget.cpp:802
+msgid "Row/Column does not contain order or order is not a number!"
+msgstr ""
+
+#: qtgui/jsonwidget.cpp:811
+msgid "Row/Column does not contain a type, defaulting to string!"
+msgstr ""
+
+#: qtgui/jsonwidget.cpp:816
+#, qt-format
+msgid "Invalid or duplicate order for '%1'."
+msgstr ""
+
+#: qtgui/jsonwidget.cpp:854
+#, qt-format
+msgid "Failed to create string widget for row %1 column %2"
+msgstr ""
+
+#: qtgui/jsonwidget.cpp:867
+#, qt-format
+msgid "Failed to create boolean widget for row %1 column %2"
+msgstr ""
+
+#: qtgui/jsonwidget.cpp:879
+#, qt-format
+msgid "Failed to create integer widget for row %1 column %2"
+msgstr ""
+
+#: qtgui/jsonwidget.cpp:892
+#, qt-format
+msgid "Failed to create float widget for row %1 column %2"
+msgstr ""
+
+#: qtgui/jsonwidget.cpp:905
+#, qt-format
+msgid "Failed to create filePath widget for row %1 column %2"
+msgstr ""
+
+#: qtgui/jsonwidget.cpp:918
+#, qt-format
+msgid "Failed to create stringList widget for row %1 column %2"
+msgstr ""
+
+#: qtgui/jsonwidget.cpp:934
+#, qt-format
+msgid ""
+"Error setting default for table row/column '%1'. Could not find valid combo "
+"entry index from value:"
+msgstr ""
+
+#: qtgui/jsonwidget.cpp:944
+#, qt-format
+msgid "Error setting type for table row/column '%1'. Unknown type '%2'."
+msgstr ""
+
+#: qtgui/jsonwidget.cpp:958
+msgid "Can not set both columns and rows!"
+msgstr ""
+
+#: qtgui/jsonwidget.cpp:962
+msgid "Must supply columns or rows!"
+msgstr ""
+
+#: qtgui/jsonwidget.cpp:975
+msgid "Neither columns nor rows are objects!"
+msgstr ""
+
+#: qtgui/jsonwidget.cpp:1159
 #, qt-format
 msgid "Unrecognized option type '%1' for option '%2'."
 msgstr ""
 
-#: qtgui/jsonwidget.cpp:881 qtgui/jsonwidget.cpp:922 qtgui/jsonwidget.cpp:943
-#: qtgui/jsonwidget.cpp:964 qtgui/jsonwidget.cpp:1020 qtgui/jsonwidget.cpp:1041
-#: qtgui/jsonwidget.cpp:1063 qtgui/jsonwidget.cpp:1084
+#: qtgui/jsonwidget.cpp:1167 qtgui/jsonwidget.cpp:1208
+#: qtgui/jsonwidget.cpp:1229 qtgui/jsonwidget.cpp:1250
+#: qtgui/jsonwidget.cpp:1306 qtgui/jsonwidget.cpp:1327
+#: qtgui/jsonwidget.cpp:1349 qtgui/jsonwidget.cpp:1370
 #, qt-format
 msgid "Error setting default for option '%1'. Bad widget type."
 msgstr ""
 
-#: qtgui/jsonwidget.cpp:888 qtgui/jsonwidget.cpp:929 qtgui/jsonwidget.cpp:950
-#: qtgui/jsonwidget.cpp:971 qtgui/jsonwidget.cpp:1027 qtgui/jsonwidget.cpp:1048
-#: qtgui/jsonwidget.cpp:1070 qtgui/jsonwidget.cpp:1091
+#: qtgui/jsonwidget.cpp:1174 qtgui/jsonwidget.cpp:1215
+#: qtgui/jsonwidget.cpp:1236 qtgui/jsonwidget.cpp:1257
+#: qtgui/jsonwidget.cpp:1313 qtgui/jsonwidget.cpp:1334
+#: qtgui/jsonwidget.cpp:1356 qtgui/jsonwidget.cpp:1377
 #, qt-format
 msgid "Error setting default for option '%1'. Bad default value:"
 msgstr ""
 
-#: qtgui/jsonwidget.cpp:908
+#: qtgui/jsonwidget.cpp:1194
 #, qt-format
 msgid ""
 "Error setting default for option '%1'. Could not find valid combo entry "
 "index from value:"
 msgstr ""
 
-#: qtgui/jsonwidget.cpp:1173
+#: qtgui/jsonwidget.cpp:1463
+#, qt-format
+msgid "Unhandled table type %1 in collectOptions!"
+msgstr ""
+
+#: qtgui/jsonwidget.cpp:1467
 #, qt-format
 msgid "Unhandled widget in collectOptions for option '%1'."
 msgstr ""
 
-#: qtgui/jsonwidget.cpp:1218 qtplugins/cp2kinput/cp2kinputdialog.cpp:451
+#: qtgui/jsonwidget.cpp:1512 qtplugins/cp2kinput/cp2kinputdialog.cpp:451
 #: qtplugins/gamessinput/gamessinputdialog.cpp:531
 msgid "[no molecule]"
 msgstr ""
 
-#: qtgui/layermodel.cpp:122
+#: qtgui/layermodel.cpp:127
 #, qt-format
 msgid "Layer %1"
 msgstr ""
 
-#: qtgui/layermodel.cpp:176 qtplugins/ballandstick/ballandstick.h:38
+#: qtgui/layermodel.cpp:182
+#, qt-format
+msgctxt "a crystallographic disorder group label from a CIF file"
+msgid "Disorder group %1, minor sites"
+msgstr ""
+
+#: qtgui/layermodel.cpp:185
+#, qt-format
+msgctxt "a crystallographic disorder group label from a CIF file"
+msgid "Disorder group %1"
+msgstr ""
+
+#: qtgui/layermodel.cpp:198 qtplugins/ballandstick/ballandstick.h:38
 msgid "Ball and Stick"
 msgstr ""
 
-#: qtgui/layermodel.cpp:178 qtplugins/cartoons/cartoons.h:31
+#: qtgui/layermodel.cpp:200 qtplugins/cartoons/cartoons.h:31
 msgctxt "protein ribbon / cartoon rendering"
 msgid "Cartoons"
 msgstr ""
 
-#: qtgui/layermodel.cpp:180 qtplugins/closecontacts/closecontacts.h:31
+#: qtgui/layermodel.cpp:202 qtplugins/closecontacts/closecontacts.h:31
 msgctxt "rendering of non-covalent close contacts"
 msgid "Close Contacts"
 msgstr ""
 
-#: qtgui/layermodel.cpp:182 qtplugins/crystal/crystalscene.h:30
+#: qtgui/layermodel.cpp:204 qtplugins/crystal/crystalscene.h:30
 msgid "Crystal Lattice"
 msgstr ""
 
-#: qtgui/layermodel.cpp:184 qtplugins/force/force.h:30
+#: qtgui/layermodel.cpp:206 qtplugins/force/force.h:30
 msgid "Force"
 msgstr ""
 
-#: qtgui/layermodel.cpp:186 qtplugins/label/label.h:32
+#: qtgui/layermodel.cpp:208 qtplugins/label/label.h:32
 msgid "Labels"
 msgstr ""
 
-#: qtgui/layermodel.cpp:188 qtplugins/licorice/licorice.h:30
+#: qtgui/layermodel.cpp:210 qtplugins/licorice/licorice.h:30
 msgctxt "stick / licorice rendering"
 msgid "Licorice"
 msgstr ""
 
-#: qtgui/layermodel.cpp:190 qtplugins/surfacerender/surfacerender.h:28
+#: qtgui/layermodel.cpp:212 qtplugins/surfacerender/surfacerender.h:28
 #: qtplugins/surfaces/orbitals.cpp:614 qtplugins/surfaces/orbitals.cpp:699
 #: qtplugins/surfaces/surfaces.cpp:1370 qtplugins/surfaces/surfaces.h:77
 msgid "Surfaces"
 msgstr ""
 
-#: qtgui/layermodel.cpp:192 qtplugins/noncovalent/noncovalent.h:29
+#: qtgui/layermodel.cpp:214 qtplugins/noncovalent/noncovalent.h:29
 msgid "Non-Covalent"
 msgstr ""
 
-#: qtgui/layermodel.cpp:194
+#: qtgui/layermodel.cpp:216
 msgctxt "quantum theory of atoms in molecules"
 msgid "QTAIM"
 msgstr ""
 
-#: qtgui/layermodel.cpp:196 qtplugins/symmetry/symmetryscene.h:32
+#: qtgui/layermodel.cpp:218 qtplugins/symmetry/symmetryscene.h:32
 msgid "Symmetry Elements"
 msgstr ""
 
-#: qtgui/layermodel.cpp:198 qtplugins/surfaces/surfacedialog.cpp:36
+#: qtgui/layermodel.cpp:220 qtplugins/surfaces/surfacedialog.cpp:36
 #: qtplugins/vanderwaals/vanderwaals.h:28
 msgid "Van der Waals"
 msgstr ""
 
-#: qtgui/layermodel.cpp:200
+#: qtgui/layermodel.cpp:222
 msgctxt "ambient occlusion"
 msgid "Van der Waals (AO)"
 msgstr ""
 
-#: qtgui/layermodel.cpp:202
+#: qtgui/layermodel.cpp:224
 msgctxt "volumetric clouds"
 msgid "Volumes"
 msgstr ""
 
-#: qtgui/layermodel.cpp:204 qtplugins/surfacerender/surfacerender.cpp:314
+#: qtgui/layermodel.cpp:226 qtplugins/surfacerender/surfacerender.cpp:314
 #: qtplugins/wireframe/wireframe.h:27
 msgid "Wireframe"
 msgstr ""
 
-#: qtgui/layermodel.cpp:206 qtplugins/overlayaxes/overlayaxes.h:27
+#: qtgui/layermodel.cpp:228 qtplugins/overlayaxes/overlayaxes.h:27
 msgid "Reference Axes"
 msgstr ""
 
@@ -1684,32 +1802,32 @@ msgstr ""
 msgid "Unknown error."
 msgstr ""
 
-#: qtgui/rwlayermanager.cpp:33 qtgui/rwlayermanager.cpp:186
-#: qtgui/rwlayermanager.cpp:213
+#: qtgui/rwlayermanager.cpp:33 qtgui/rwlayermanager.cpp:188
+#: qtgui/rwlayermanager.cpp:215
 msgid "Modify Layers"
 msgstr ""
 
-#: qtgui/rwlayermanager.cpp:330
+#: qtgui/rwlayermanager.cpp:339
 msgid "Remove Layer"
 msgstr ""
 
-#: qtgui/rwlayermanager.cpp:339
+#: qtgui/rwlayermanager.cpp:348
 msgid "Remove Layer Info"
 msgstr ""
 
-#: qtgui/rwlayermanager.cpp:362
+#: qtgui/rwlayermanager.cpp:371
 msgid "Add Layer"
 msgstr ""
 
-#: qtgui/rwlayermanager.cpp:369
+#: qtgui/rwlayermanager.cpp:378
 msgid "Add Layer Info"
 msgstr ""
 
 #. i18n: file: qtplugins/selectiontool/selectiontoolwidget.ui:42
 #. i18n: ectx: property (text), widget (QLabel, label)
-#: qtgui/rwlayermanager.cpp:376 qtgui/rwlayermanager.cpp:383
-#: qtplugins/select/select.cpp:577
-#: qtplugins/selectiontool/selectiontool.cpp:276 :1885
+#: qtgui/rwlayermanager.cpp:385 qtgui/rwlayermanager.cpp:392
+#: qtplugins/select/select.cpp:586
+#: qtplugins/selectiontool/selectiontool.cpp:277 :1885
 msgid "Change Layer"
 msgstr ""
 
@@ -1732,7 +1850,8 @@ msgstr ""
 
 #. i18n: file: qtplugins/editor/editortoolwidget.ui:49
 #. i18n: ectx: property (text), widget (QCheckBox, adjustHydrogens)
-#: qtgui/rwmolecule.cpp:175 qtgui/rwmolecule.cpp:183 :506
+#: qtgui/rwmolecule.cpp:175 qtgui/rwmolecule.cpp:183
+#: qtplugins/hydrogens/hydrogens.cpp:164 :506
 msgid "Adjust Hydrogens"
 msgstr ""
 
@@ -1752,120 +1871,120 @@ msgstr ""
 msgid "Change Atom Formal Charge"
 msgstr ""
 
-#: qtgui/rwmolecule.cpp:396 qtgui/rwmolecule.cpp:408
+#: qtgui/rwmolecule.cpp:387 qtgui/rwmolecule.cpp:417
 msgid "Change Atom Occupancy"
 msgstr ""
 
-#: qtgui/rwmolecule.cpp:472 qtgui/rwmolecule.cpp:486
+#: qtgui/rwmolecule.cpp:466 qtgui/rwmolecule.cpp:494
 msgid "Change Atom Disorder"
 msgstr ""
 
-#: qtgui/rwmolecule.cpp:502
+#: qtgui/rwmolecule.cpp:521
 msgid "Change Force Vector"
 msgstr ""
 
-#: qtgui/rwmolecule.cpp:521
+#: qtgui/rwmolecule.cpp:540
 msgid "Change Atom Isotope"
 msgstr ""
 
-#: qtgui/rwmolecule.cpp:548 qtgui/rwmolecule.cpp:559
+#: qtgui/rwmolecule.cpp:567 qtgui/rwmolecule.cpp:578
 msgid "Change 2D Position"
 msgstr ""
 
-#: qtgui/rwmolecule.cpp:575
+#: qtgui/rwmolecule.cpp:594
 msgid "Change Atom Color"
 msgstr ""
 
-#: qtgui/rwmolecule.cpp:591
+#: qtgui/rwmolecule.cpp:610
 msgid "Change Residue Color"
 msgstr ""
 
-#: qtgui/rwmolecule.cpp:607
+#: qtgui/rwmolecule.cpp:626
 msgid "Change Atom Layer"
 msgstr ""
 
-#: qtgui/rwmolecule.cpp:635
+#: qtgui/rwmolecule.cpp:654
 msgid "Add Bond"
 msgstr ""
 
-#: qtgui/rwmolecule.cpp:659
+#: qtgui/rwmolecule.cpp:678
 msgid "Removed Bond"
 msgstr ""
 
-#: qtgui/rwmolecule.cpp:666
+#: qtgui/rwmolecule.cpp:685
 msgid "Clear Bonds"
 msgstr ""
 
-#: qtgui/rwmolecule.cpp:685
+#: qtgui/rwmolecule.cpp:704
 msgid "Set Bond Orders"
 msgstr ""
 
-#: qtgui/rwmolecule.cpp:701
+#: qtgui/rwmolecule.cpp:720
 msgid "Change Bond Order"
 msgstr ""
 
-#: qtgui/rwmolecule.cpp:734
+#: qtgui/rwmolecule.cpp:753
 msgid "Update Bonds"
 msgstr ""
 
-#: qtgui/rwmolecule.cpp:762
+#: qtgui/rwmolecule.cpp:781
 msgid "Update Bond"
 msgstr ""
 
-#: qtgui/rwmolecule.cpp:781
+#: qtgui/rwmolecule.cpp:800
 msgid "Add Unit Cell…"
 msgstr ""
 
-#: qtgui/rwmolecule.cpp:793
+#: qtgui/rwmolecule.cpp:812
 msgid "Remove Unit Cell"
 msgstr ""
 
-#: qtgui/rwmolecule.cpp:920
+#: qtgui/rwmolecule.cpp:978
 msgid "Edit Unit Cell"
 msgstr ""
 
-#: qtgui/rwmolecule.cpp:946
+#: qtgui/rwmolecule.cpp:1004
 msgid "Wrap Atoms to Cell"
 msgstr ""
 
-#: qtgui/rwmolecule.cpp:968
+#: qtgui/rwmolecule.cpp:1026
 msgid "Scale Cell Volume"
 msgstr ""
 
-#: qtgui/rwmolecule.cpp:989 qtgui/rwmolecule.cpp:1014
+#: qtgui/rwmolecule.cpp:1047 qtgui/rwmolecule.cpp:1072
 msgid "Build Super Cell"
 msgstr ""
 
-#: qtgui/rwmolecule.cpp:1039
+#: qtgui/rwmolecule.cpp:1097
 msgid "Niggli Reduction"
 msgstr ""
 
-#: qtgui/rwmolecule.cpp:1062
+#: qtgui/rwmolecule.cpp:1120
 msgid "Rotate to Standard Orientation"
 msgstr ""
 
-#: qtgui/rwmolecule.cpp:1092 qtplugins/spacegroup/spacegroup.cpp:145
+#: qtgui/rwmolecule.cpp:1150 qtplugins/spacegroup/spacegroup.cpp:154
 msgid "Reduce to Primitive"
 msgstr ""
 
-#: qtgui/rwmolecule.cpp:1127 qtplugins/spacegroup/spacegroup.cpp:151
-#: qtplugins/spacegroup/spacegroup.cpp:563
+#: qtgui/rwmolecule.cpp:1185 qtplugins/spacegroup/spacegroup.cpp:160
+#: qtplugins/spacegroup/spacegroup.cpp:576
 msgid "Conventionalize Cell"
 msgstr ""
 
-#: qtgui/rwmolecule.cpp:1162 qtplugins/spacegroup/spacegroup.cpp:591
+#: qtgui/rwmolecule.cpp:1220 qtplugins/spacegroup/spacegroup.cpp:604
 msgid "Symmetrize Cell"
 msgstr ""
 
-#: qtgui/rwmolecule.cpp:1209 qtgui/rwmolecule.cpp:1224
+#: qtgui/rwmolecule.cpp:1267 qtgui/rwmolecule.cpp:1282
 msgid "Fill Unit Cell"
 msgstr ""
 
-#: qtgui/rwmolecule.cpp:1238
+#: qtgui/rwmolecule.cpp:1296
 msgid "Fill Translational Copies"
 msgstr ""
 
-#: qtgui/rwmolecule.cpp:1252 qtgui/rwmolecule.cpp:1268
+#: qtgui/rwmolecule.cpp:1310 qtgui/rwmolecule.cpp:1326
 msgid "Reduce Cell to Asymmetric Unit"
 msgstr ""
 
@@ -2059,8 +2178,8 @@ msgstr ""
 #: qtplugins/alchemy/alchemy.cpp:42 qtplugins/bonding/bonding.cpp:69
 #: qtplugins/centroid/centroid.cpp:48
 #: qtplugins/coordinateeditor/coordinateeditor.cpp:32
-#: qtplugins/customelements/customelements.cpp:40
-#: qtplugins/hydrogens/hydrogens.cpp:59 qtplugins/insertdna/insertdna.cpp:62
+#: qtplugins/customelements/customelements.cpp:41
+#: qtplugins/hydrogens/hydrogens.cpp:96 qtplugins/insertdna/insertdna.cpp:62
 #: qtplugins/insertfragment/insertfragment.cpp:60
 #: qtplugins/insertpeptide/insertpeptide.cpp:71
 #: qtplugins/insertpolymer/insertpolymer.cpp:44
@@ -2176,7 +2295,7 @@ msgstr ""
 #: qtplugins/lammpsinput/lammpsinput.cpp:46
 #: qtplugins/openmminput/openmminput.cpp:46
 #: qtplugins/quantuminput/quantuminput.cpp:78
-#: qtplugins/quantuminput/quantuminput.cpp:320
+#: qtplugins/quantuminput/quantuminput.cpp:326
 msgid "&Input"
 msgstr ""
 
@@ -2264,18 +2383,18 @@ msgstr ""
 #: qtplugins/lammpsinput/lammpsinput.cpp:62
 #: qtplugins/molecularproperties/molecularview.cpp:150
 #: qtplugins/molecularproperties/molecularview.cpp:184
-#: qtplugins/openbabel/openbabel.cpp:215 qtplugins/openbabel/openbabel.cpp:224
-#: qtplugins/openbabel/openbabel.cpp:234 qtplugins/openbabel/openbabel.cpp:371
-#: qtplugins/openbabel/openbabel.cpp:399 qtplugins/openbabel/openbabel.cpp:426
-#: qtplugins/openbabel/openbabel.cpp:435 qtplugins/openbabel/openbabel.cpp:488
-#: qtplugins/openbabel/openbabel.cpp:538 qtplugins/openbabel/openbabel.cpp:551
-#: qtplugins/openbabel/openbabel.cpp:570 qtplugins/openbabel/openbabel.cpp:579
-#: qtplugins/openbabel/openbabel.cpp:639 qtplugins/openbabel/openbabel.cpp:689
-#: qtplugins/openbabel/openbabel.cpp:702 qtplugins/openbabel/openbabel.cpp:745
-#: qtplugins/openbabel/openbabel.cpp:759 qtplugins/openbabel/openbabel.cpp:788
-#: qtplugins/openbabel/openbabel.cpp:800 qtplugins/openbabel/openbabel.cpp:847
-#: qtplugins/openbabel/openbabel.cpp:897 qtplugins/openbabel/openbabel.cpp:939
-#: qtplugins/openbabel/openbabel.cpp:971
+#: qtplugins/openbabel/openbabel.cpp:216 qtplugins/openbabel/openbabel.cpp:225
+#: qtplugins/openbabel/openbabel.cpp:235 qtplugins/openbabel/openbabel.cpp:372
+#: qtplugins/openbabel/openbabel.cpp:400 qtplugins/openbabel/openbabel.cpp:435
+#: qtplugins/openbabel/openbabel.cpp:460 qtplugins/openbabel/openbabel.cpp:469
+#: qtplugins/openbabel/openbabel.cpp:529 qtplugins/openbabel/openbabel.cpp:579
+#: qtplugins/openbabel/openbabel.cpp:592 qtplugins/openbabel/openbabel.cpp:612
+#: qtplugins/openbabel/openbabel.cpp:621 qtplugins/openbabel/openbabel.cpp:688
+#: qtplugins/openbabel/openbabel.cpp:738 qtplugins/openbabel/openbabel.cpp:751
+#: qtplugins/openbabel/openbabel.cpp:798 qtplugins/openbabel/openbabel.cpp:812
+#: qtplugins/openbabel/openbabel.cpp:841 qtplugins/openbabel/openbabel.cpp:853
+#: qtplugins/openbabel/openbabel.cpp:900 qtplugins/openbabel/openbabel.cpp:950
+#: qtplugins/openbabel/openbabel.cpp:992 qtplugins/openbabel/openbabel.cpp:1024
 #: qtplugins/openmminput/openmminput.cpp:62
 #: qtplugins/packageinstaller/packagemanagerdialog.cpp:582
 #: qtplugins/packageinstaller/packagemanagerdialog.cpp:835
@@ -2286,7 +2405,7 @@ msgstr ""
 #: qtplugins/qtaim/qtaimwavefunction.h:48
 #: qtplugins/qtaim/qtaimwavefunction.h:81
 #: qtplugins/quantuminput/quantuminput.cpp:150
-#: qtplugins/spacegroup/spacegroup.cpp:846
+#: qtplugins/spacegroup/spacegroup.cpp:859
 msgid "Error"
 msgstr ""
 
@@ -2377,8 +2496,8 @@ msgid "Apply color schemes to atoms and residues."
 msgstr ""
 
 #: qtplugins/applycolors/applycolors.cpp:249
-#: qtplugins/applycolors/applycolors.cpp:251 qtplugins/focus/focus.cpp:43
-#: qtplugins/resetview/resetview.cpp:99
+#: qtplugins/applycolors/applycolors.cpp:251 qtplugins/focus/focus.cpp:44
+#: qtplugins/resetview/resetview.cpp:100
 msgid "&View"
 msgstr ""
 
@@ -2620,17 +2739,17 @@ msgstr ""
 msgid "ApplyColors"
 msgstr ""
 
-#: qtplugins/autoopt/autoopt.cpp:69
+#: qtplugins/autoopt/autoopt.cpp:71
 msgctxt "control-key 7"
 msgid "Ctrl+7"
 msgstr ""
 
-#: qtplugins/autoopt/autoopt.cpp:70 qtplugins/autoopt/autoopt.cpp:300
-#: qtplugins/autoopt/autoopt.cpp:440
+#: qtplugins/autoopt/autoopt.cpp:72 qtplugins/autoopt/autoopt.cpp:315
+#: qtplugins/autoopt/autoopt.cpp:455
 msgid "Auto Optimize"
 msgstr ""
 
-#: qtplugins/autoopt/autoopt.cpp:72
+#: qtplugins/autoopt/autoopt.cpp:74
 #, qt-format
 msgid ""
 "Auto Optimize Tool\t(%1)\n"
@@ -2646,83 +2765,83 @@ msgid ""
 "Right Mouse:\tClick and drag to rotate atoms."
 msgstr ""
 
-#: qtplugins/autoopt/autoopt.cpp:307
+#: qtplugins/autoopt/autoopt.cpp:322
 msgid "Optimize"
 msgstr ""
 
-#: qtplugins/autoopt/autoopt.cpp:308
+#: qtplugins/autoopt/autoopt.cpp:323
 msgid "Dynamics"
 msgstr ""
 
-#: qtplugins/autoopt/autoopt.cpp:312
+#: qtplugins/autoopt/autoopt.cpp:327
 msgid "Task:"
 msgstr ""
 
 #. i18n: file: qtplugins/cp2kinput/cp2kinputdialog.ui:167
 #. i18n: ectx: property (text), widget (QLabel, label_5)
-#: qtplugins/autoopt/autoopt.cpp:337 :344
+#: qtplugins/autoopt/autoopt.cpp:352 :344
 msgid "Method:"
 msgstr ""
 
 #. i18n: file: qtplugins/openmminput/openmminputdialog.ui:672
 #. i18n: ectx: property (text), widget (QLabel, label_temperature)
-#: qtplugins/autoopt/autoopt.cpp:349 :1696
+#: qtplugins/autoopt/autoopt.cpp:364 :1696
 msgid "Temperature:"
 msgstr ""
 
 #. i18n: file: qtplugins/openmminput/openmminputdialog.ui:591
 #. i18n: ectx: property (text), widget (QLabel, label_timestep)
-#: qtplugins/autoopt/autoopt.cpp:361 :1682
+#: qtplugins/autoopt/autoopt.cpp:376 :1682
 msgid "Timestep:"
 msgstr ""
 
-#: qtplugins/autoopt/autoopt.cpp:371
+#: qtplugins/autoopt/autoopt.cpp:386
 msgid "Stop"
 msgstr ""
 
-#: qtplugins/autoopt/autoopt.cpp:371
+#: qtplugins/autoopt/autoopt.cpp:386
 msgid "Start"
 msgstr ""
 
-#: qtplugins/autoopt/autoopt.cpp:604
+#: qtplugins/autoopt/autoopt.cpp:631
 msgid "Relax for Dynamics"
 msgstr ""
 
-#: qtplugins/autoopt/autoopt.cpp:604 qtplugins/forcefield/forcefield.cpp:77
+#: qtplugins/autoopt/autoopt.cpp:631 qtplugins/forcefield/forcefield.cpp:77
 #: qtplugins/forcefield/forcefield.cpp:1006
 #: qtplugins/forcefield/forcefield.cpp:1105
-#: qtplugins/openbabel/openbabel.cpp:50 qtplugins/openbabel/openbabel.cpp:562
+#: qtplugins/openbabel/openbabel.cpp:51 qtplugins/openbabel/openbabel.cpp:604
 msgid "Optimize Geometry"
 msgstr ""
 
-#: qtplugins/autoopt/autoopt.cpp:716
+#: qtplugins/autoopt/autoopt.cpp:743
 #: qtplugins/cp2kinput/cp2kinputdialog.cpp:261
 msgid "Molecular Dynamics"
 msgstr ""
 
-#: qtplugins/autoopt/autoopt.cpp:805
+#: qtplugins/autoopt/autoopt.cpp:830
 #, qt-format
 msgctxt "pre-relax before dynamics"
 msgid "Relaxing… %1 ΔE = %L2"
 msgstr ""
 
-#: qtplugins/autoopt/autoopt.cpp:812
+#: qtplugins/autoopt/autoopt.cpp:837
 #, qt-format
 msgctxt "temperature in Kelvin"
 msgid "%1 T = %L2"
 msgstr ""
 
-#: qtplugins/autoopt/autoopt.cpp:817
+#: qtplugins/autoopt/autoopt.cpp:842
 #, qt-format
 msgctxt "change in energy in kJ/mol"
 msgid "%1 ΔE = %L2"
 msgstr ""
 
-#: qtplugins/autoopt/autoopt.h:49
+#: qtplugins/autoopt/autoopt.h:51
 msgid "Auto Optimize tool"
 msgstr ""
 
-#: qtplugins/autoopt/autoopt.h:52
+#: qtplugins/autoopt/autoopt.h:54
 msgid "Interactive optimization of molecular geometry"
 msgstr ""
 
@@ -2932,7 +3051,7 @@ msgstr ""
 #: qtplugins/closecontacts/closecontacts.cpp:253
 #: qtplugins/crystal/crystalscene.cpp:147
 #: qtplugins/noncovalent/noncovalent.cpp:403
-#: qtplugins/surfacerender/surfacerender.cpp:341
+#: qtplugins/surfacerender/surfacerender.cpp:342
 #: qtplugins/wireframe/wireframe.cpp:129
 msgid "Line width:"
 msgstr ""
@@ -2955,12 +3074,12 @@ msgstr ""
 
 #: qtplugins/commandscripts/command.cpp:116
 #: qtplugins/commandscripts/command.cpp:135
-#: qtplugins/commandscripts/command.cpp:814
+#: qtplugins/commandscripts/command.cpp:819
 #: qtplugins/configurepython/configurepython.cpp:117
 #: qtplugins/constraints/constraintsextension.cpp:105
 #: qtplugins/forcefield/forcefield.cpp:269
 #: qtplugins/forcefield/forcefield.cpp:271
-#: qtplugins/openbabel/openbabel.cpp:117
+#: qtplugins/openbabel/openbabel.cpp:118
 #: qtplugins/packageinstaller/packageinstaller.cpp:35
 #: qtplugins/yaehmop/yaehmop.cpp:110
 msgid "&Extensions"
@@ -2968,7 +3087,7 @@ msgstr ""
 
 #: qtplugins/commandscripts/command.cpp:116
 #: qtplugins/commandscripts/command.cpp:135
-#: qtplugins/commandscripts/command.cpp:815
+#: qtplugins/commandscripts/command.cpp:820
 msgid "Scripts"
 msgstr ""
 
@@ -2984,39 +3103,39 @@ msgid ""
 "%2"
 msgstr ""
 
-#: qtplugins/commandscripts/command.cpp:300
+#: qtplugins/commandscripts/command.cpp:305
 msgid "Command In Progress"
 msgstr ""
 
-#: qtplugins/commandscripts/command.cpp:301
+#: qtplugins/commandscripts/command.cpp:306
 msgid ""
 "A command script is already running. Please wait for it to finish before "
 "starting another."
 msgstr ""
 
-#: qtplugins/commandscripts/command.cpp:505
+#: qtplugins/commandscripts/command.cpp:510
 #, qt-format
 msgid "Processing %1"
 msgstr ""
 
-#: qtplugins/commandscripts/command.cpp:506
+#: qtplugins/commandscripts/command.cpp:511
 msgid "Cancel"
 msgstr ""
 
-#: qtplugins/commandscripts/command.cpp:631
+#: qtplugins/commandscripts/command.cpp:636
 msgid "The script could not be started."
 msgstr ""
 
-#: qtplugins/commandscripts/command.cpp:642
-#: qtplugins/commandscripts/command.cpp:696
+#: qtplugins/commandscripts/command.cpp:647
+#: qtplugins/commandscripts/command.cpp:701
 msgid "Error Running Script"
 msgstr ""
 
-#: qtplugins/commandscripts/command.cpp:728
+#: qtplugins/commandscripts/command.cpp:733
 msgid "Set path to Python interpreter:"
 msgstr ""
 
-#: qtplugins/commandscripts/command.cpp:730
+#: qtplugins/commandscripts/command.cpp:735
 msgid ""
 "Select the python interpreter to run external scripts.\n"
 "Avogadro must be restarted for any changes to take effect."
@@ -3057,8 +3176,8 @@ msgstr ""
 
 #. i18n: file: qtplugins/templatetool/templatetoolwidget.ui:500
 #. i18n: ectx: property (text), item, widget (QComboBox, groupComboBox)
-#: qtplugins/configurepython/configurepythondialog.cpp:203
-#: qtplugins/configurepython/configurepythondialog.cpp:215
+#: qtplugins/configurepython/configurepythondialog.cpp:205
+#: qtplugins/configurepython/configurepythondialog.cpp:217
 #: qtplugins/editor/editortoolwidget.cpp:151
 #: qtplugins/templatetool/templatetoolwidget.cpp:125
 #: qtplugins/templatetool/templatetoolwidget.cpp:504
@@ -3381,7 +3500,7 @@ msgid "Turbomole format"
 msgstr ""
 
 #: qtplugins/copypaste/copyasdialog.cpp:27
-#: qtplugins/copypaste/copypaste.cpp:131
+#: qtplugins/copypaste/copypaste.cpp:129
 msgid "Copy As"
 msgstr ""
 
@@ -3397,35 +3516,35 @@ msgstr ""
 
 #. i18n: file: qtplugins/coordinateeditor/coordinateeditordialog.ui:108
 #. i18n: ectx: property (text), widget (QToolButton, copy)
-#: qtplugins/copypaste/copypaste.cpp:110
+#: qtplugins/copypaste/copypaste.cpp:108
 #: qtplugins/molecularproperties/molecularview.cpp:191
 #: qtplugins/propertytables/propertyview.cpp:948 :296
 msgid "Copy"
 msgstr ""
 
-#: qtplugins/copypaste/copypaste.cpp:113
+#: qtplugins/copypaste/copypaste.cpp:111
 msgid "Atom Mapped SMILES"
 msgstr ""
 
-#: qtplugins/copypaste/copypaste.cpp:116
+#: qtplugins/copypaste/copypaste.cpp:114
 msgid "Other Format…"
 msgstr ""
 
 #. i18n: file: qtplugins/coordinateeditor/coordinateeditordialog.ui:101
 #. i18n: ectx: property (text), widget (QToolButton, cut)
-#: qtplugins/copypaste/copypaste.cpp:117 :293
+#: qtplugins/copypaste/copypaste.cpp:115 :293
 msgid "Cut"
 msgstr ""
 
-#: qtplugins/copypaste/copypaste.cpp:118
+#: qtplugins/copypaste/copypaste.cpp:116
 msgid "Delete"
 msgstr ""
 
-#: qtplugins/copypaste/copypaste.cpp:119
+#: qtplugins/copypaste/copypaste.cpp:117
 msgid "&Paste"
 msgstr ""
 
-#: qtplugins/copypaste/copypaste.cpp:186 qtplugins/copypaste/copypaste.cpp:188
+#: qtplugins/copypaste/copypaste.cpp:184 qtplugins/copypaste/copypaste.cpp:186
 msgid "&Edit"
 msgstr ""
 
@@ -3452,19 +3571,19 @@ msgid ""
 "%1"
 msgstr ""
 
-#: qtplugins/copypaste/copypaste.cpp:366 qtplugins/copypaste/copypaste.cpp:399
+#: qtplugins/copypaste/copypaste.cpp:370 qtplugins/copypaste/copypaste.cpp:403
 msgid "Error Pasting Molecule"
 msgstr ""
 
-#: qtplugins/copypaste/copypaste.cpp:367
+#: qtplugins/copypaste/copypaste.cpp:371
 msgid "Cannot paste molecule: Clipboard empty!"
 msgstr ""
 
-#: qtplugins/copypaste/copypaste.cpp:400
+#: qtplugins/copypaste/copypaste.cpp:404
 msgid "Error reading clipboard data."
 msgstr ""
 
-#: qtplugins/copypaste/copypaste.cpp:401
+#: qtplugins/copypaste/copypaste.cpp:405
 #, qt-format
 msgctxt "file format description"
 msgid ""
@@ -3472,18 +3591,18 @@ msgid ""
 "%2"
 msgstr ""
 
-#: qtplugins/copypaste/copypaste.cpp:405
+#: qtplugins/copypaste/copypaste.cpp:409
 #, qt-format
 msgid ""
 "Reader error:\n"
 "%1"
 msgstr ""
 
-#: qtplugins/copypaste/copypaste.h:31
+#: qtplugins/copypaste/copypaste.h:33
 msgid "Copy and paste"
 msgstr ""
 
-#: qtplugins/copypaste/copypaste.h:35
+#: qtplugins/copypaste/copypaste.h:37
 msgid "Interact with the clipboard."
 msgstr ""
 
@@ -3648,8 +3767,8 @@ msgid "Reduce Cell (&Niggli)"
 msgstr ""
 
 #: qtplugins/crystal/crystal.cpp:106 qtplugins/plotpdf/plotpdf.cpp:53
-#: qtplugins/plotxrd/plotxrd.cpp:53 qtplugins/spacegroup/spacegroup.cpp:206
-#: qtplugins/spacegroup/spacegroup.cpp:208
+#: qtplugins/plotxrd/plotxrd.cpp:53 qtplugins/spacegroup/spacegroup.cpp:215
+#: qtplugins/spacegroup/spacegroup.cpp:217
 msgid "&Crystal"
 msgstr ""
 
@@ -3670,8 +3789,8 @@ msgid "Wrap atoms into the unit cell."
 msgstr ""
 
 #: qtplugins/crystal/crystal.cpp:186 qtplugins/crystal/crystal.cpp:201
-#: qtplugins/plotpdf/plotpdf.cpp:225 qtplugins/plotxrd/plotxrd.cpp:326
-#: qtplugins/spacegroup/spacegroup.cpp:622
+#: qtplugins/plotpdf/plotpdf.cpp:226 qtplugins/plotxrd/plotxrd.cpp:327
+#: qtplugins/spacegroup/spacegroup.cpp:635
 msgid "The molecule has no unit cell."
 msgstr ""
 
@@ -3748,7 +3867,7 @@ msgstr ""
 msgid "Reassign &Custom Elements…"
 msgstr ""
 
-#: qtplugins/customelements/customelements.cpp:30
+#: qtplugins/customelements/customelements.cpp:31
 msgid "Manipulate custom element types in the current molecule."
 msgstr ""
 
@@ -4005,11 +4124,11 @@ msgstr ""
 msgid "Unfocus"
 msgstr ""
 
-#: qtplugins/focus/focus.cpp:143
+#: qtplugins/focus/focus.cpp:147
 msgid "Focus a selection"
 msgstr ""
 
-#: qtplugins/focus/focus.cpp:153
+#: qtplugins/focus/focus.cpp:157
 msgid "Unfocus a focused selection"
 msgstr ""
 
@@ -4227,7 +4346,7 @@ msgstr ""
 #: qtplugins/playertool/playertool.cpp:943 qtplugins/surfaces/surfaces.cpp:1482
 #: qtplugins/surfaces/surfaces.cpp:1494 qtplugins/surfaces/surfaces.cpp:1523
 #: qtplugins/surfaces/surfaces.cpp:1535 qtplugins/surfaces/surfaces.cpp:1566
-#: qtplugins/yaehmop/yaehmop.cpp:533
+#: qtplugins/yaehmop/yaehmop.cpp:534
 msgid "Avogadro"
 msgstr ""
 
@@ -4527,53 +4646,58 @@ msgstr ""
 msgid "Export the scene as a glTF binary (.glb) file."
 msgstr ""
 
-#: qtplugins/hydrogens/hydrogens.cpp:23
+#: qtplugins/hydrogens/hydrogens.cpp:58
 msgid "&Adjust Hydrogens"
 msgstr ""
 
-#: qtplugins/hydrogens/hydrogens.cpp:29 qtplugins/openbabel/openbabel.cpp:76
+#: qtplugins/hydrogens/hydrogens.cpp:64 qtplugins/hydrogens/hydrogens.cpp:158
+#: qtplugins/openbabel/openbabel.cpp:77
 msgid "Add Hydrogens"
 msgstr ""
 
-#: qtplugins/hydrogens/hydrogens.cpp:34
+#: qtplugins/hydrogens/hydrogens.cpp:69
 msgid "Remove E&xtra Hydrogens"
 msgstr ""
 
-#: qtplugins/hydrogens/hydrogens.cpp:39
+#: qtplugins/hydrogens/hydrogens.cpp:74
 msgid "&Remove All Hydrogens"
 msgstr ""
 
-#: qtplugins/hydrogens/hydrogens.cpp:49
+#: qtplugins/hydrogens/hydrogens.cpp:86
 msgid "Add/remove hydrogens from the current molecule."
 msgstr ""
 
-#: qtplugins/hydrogens/hydrogens.cpp:59
+#: qtplugins/hydrogens/hydrogens.cpp:96
 msgid "&Hydrogens"
 msgstr ""
 
-#: qtplugins/hydrogens/hydrogens.cpp:114
+#: qtplugins/hydrogens/hydrogens.cpp:161 qtplugins/openbabel/openbabel.cpp:89
+msgid "Remove Hydrogens"
+msgstr ""
+
+#: qtplugins/hydrogens/hydrogens.cpp:197
+msgid "Remove All Hydrogens"
+msgstr ""
+
+#: qtplugins/hydrogens/hydrogens.cpp:223
 msgid "Add any missing hydrogen atoms on atoms that have incomplete octets."
 msgstr ""
 
-#: qtplugins/hydrogens/hydrogens.cpp:118
+#: qtplugins/hydrogens/hydrogens.cpp:227
 msgid "Remove any extra hydrogen atoms on atoms with overfull octets."
 msgstr ""
 
-#: qtplugins/hydrogens/hydrogens.cpp:122
+#: qtplugins/hydrogens/hydrogens.cpp:231
 msgid ""
 "Add any missing hydrogen atoms, and remove any extra hydrogen atoms on any "
 "atoms that violate the octet rule."
 msgstr ""
 
-#: qtplugins/hydrogens/hydrogens.cpp:126
+#: qtplugins/hydrogens/hydrogens.cpp:235
 msgid "Remove all hydrogen atoms in the molecule."
 msgstr ""
 
-#: qtplugins/hydrogens/hydrogens.cpp:133
-msgid "No molecule."
-msgstr ""
-
-#: qtplugins/hydrogens/hydrogens.h:23
+#: qtplugins/hydrogens/hydrogens.h:24
 msgid "Hydrogens"
 msgstr ""
 
@@ -4590,7 +4714,7 @@ msgid "Download a molecule from PQR."
 msgstr ""
 
 #: qtplugins/importpqr/pqrwidget.cpp:16 qtplugins/label/label.cpp:310
-#: qtplugins/packageinstaller/packagemodel.cpp:175
+#: qtplugins/packageinstaller/packagemodel.cpp:196
 #: qtplugins/propertytables/propertymodel.cpp:1019
 msgid "Name"
 msgstr ""
@@ -4772,8 +4896,8 @@ msgstr ""
 msgid "Working"
 msgstr ""
 
-#: qtplugins/label/label.cpp:239 qtplugins/surfacerender/surfacerender.cpp:357
-#: qtplugins/surfacerender/surfacerender.cpp:363
+#: qtplugins/label/label.cpp:239 qtplugins/surfacerender/surfacerender.cpp:358
+#: qtplugins/surfacerender/surfacerender.cpp:364
 msgid "Color:"
 msgstr ""
 
@@ -4881,7 +5005,7 @@ msgstr ""
 #. i18n: file: qtplugins/qtaim/qtaimsettingswidget.ui:157
 #. i18n: ectx: property (text), widget (QLabel, opacitySliderLabel)
 #: qtplugins/licorice/licorice.cpp:111
-#: qtplugins/surfacerender/surfacerender.cpp:330
+#: qtplugins/surfacerender/surfacerender.cpp:331
 #: qtplugins/vanderwaals/vanderwaals.cpp:108 :1876
 msgid "Opacity:"
 msgstr ""
@@ -5298,11 +5422,11 @@ msgstr ""
 msgid "&Molecular…"
 msgstr ""
 
-#: qtplugins/molecularproperties/molecularproperties.cpp:50
+#: qtplugins/molecularproperties/molecularproperties.cpp:51
 msgid "View general properties of a molecule."
 msgstr ""
 
-#: qtplugins/molecularproperties/molecularproperties.cpp:60
+#: qtplugins/molecularproperties/molecularproperties.cpp:61
 #: qtplugins/plotconformer/plotconformer.cpp:185
 #: qtplugins/propertytables/propertytables.cpp:86
 #: qtplugins/qtaim/qtaimextension.cpp:68 qtplugins/spectra/spectra.cpp:43
@@ -5311,13 +5435,13 @@ msgstr ""
 msgid "&Analyze"
 msgstr ""
 
-#: qtplugins/molecularproperties/molecularproperties.cpp:60
+#: qtplugins/molecularproperties/molecularproperties.cpp:61
 #: qtplugins/propertytables/propertytables.cpp:86
 #: qtplugins/symmetry/symmetry.cpp:84
 msgid "&Properties"
 msgstr ""
 
-#: qtplugins/molecularproperties/molecularproperties.cpp:226
+#: qtplugins/molecularproperties/molecularproperties.cpp:227
 msgid "Show molecular properties."
 msgstr ""
 
@@ -5397,7 +5521,7 @@ msgid "Rotation angle around the Z axis in degrees."
 msgstr ""
 
 #: qtplugins/navigator/navigator.cpp:95 qtplugins/navigator/navigator.cpp:128
-#: qtplugins/navigator/navigator.cpp:158 qtplugins/resetview/resetview.cpp:72
+#: qtplugins/navigator/navigator.cpp:158 qtplugins/resetview/resetview.cpp:73
 msgid "No camera"
 msgstr ""
 
@@ -5494,96 +5618,92 @@ msgstr ""
 msgid "Render a few non-covalent interactions."
 msgstr ""
 
-#: qtplugins/openbabel/openbabel.cpp:56
+#: qtplugins/openbabel/openbabel.cpp:57
 msgid "Configure Force Field…"
 msgstr ""
 
-#: qtplugins/openbabel/openbabel.cpp:63
+#: qtplugins/openbabel/openbabel.cpp:64
 msgid "Conformer Search…"
 msgstr ""
 
-#: qtplugins/openbabel/openbabel.cpp:70
+#: qtplugins/openbabel/openbabel.cpp:71
 msgid "Perceive Bonds"
 msgstr ""
 
-#: qtplugins/openbabel/openbabel.cpp:82
+#: qtplugins/openbabel/openbabel.cpp:83
 msgid "Add Hydrogens for pH…"
 msgstr ""
 
-#: qtplugins/openbabel/openbabel.cpp:88
-msgid "Remove Hydrogens"
-msgstr ""
-
-#: qtplugins/openbabel/openbabel.cpp:99
+#: qtplugins/openbabel/openbabel.cpp:100
 #, qt-format
 msgid "%1 not found! Disabling Open Babel plugin actions."
 msgstr ""
 
-#: qtplugins/openbabel/openbabel.cpp:117
+#: qtplugins/openbabel/openbabel.cpp:118
 msgid "&Open Babel"
 msgstr ""
 
-#: qtplugins/openbabel/openbabel.cpp:124
+#: qtplugins/openbabel/openbabel.cpp:125
 msgid "The Open Babel file formats are not ready to be added."
 msgstr ""
 
-#: qtplugins/openbabel/openbabel.cpp:210
+#: qtplugins/openbabel/openbabel.cpp:211
 msgid "Loading molecule from Open Babel…"
 msgstr ""
 
-#: qtplugins/openbabel/openbabel.cpp:216
+#: qtplugins/openbabel/openbabel.cpp:217
 msgid ""
 "An internal error occurred: OpenBabel::readMolecule called, but no obabel "
 "output is available to parse!"
 msgstr ""
 
-#: qtplugins/openbabel/openbabel.cpp:225
+#: qtplugins/openbabel/openbabel.cpp:226
 #, qt-format
 msgid "An error occurred while running Open Babel (%1)."
 msgstr ""
 
-#: qtplugins/openbabel/openbabel.cpp:235
+#: qtplugins/openbabel/openbabel.cpp:236
 msgid "Error parsing openbabel output."
 msgstr ""
 
-#: qtplugins/openbabel/openbabel.cpp:372 qtplugins/openbabel/openbabel.cpp:400
-#: qtplugins/openbabel/openbabel.cpp:436 qtplugins/openbabel/openbabel.cpp:580
+#: qtplugins/openbabel/openbabel.cpp:373 qtplugins/openbabel/openbabel.cpp:401
+#: qtplugins/openbabel/openbabel.cpp:470 qtplugins/openbabel/openbabel.cpp:622
 #, qt-format
 msgid ""
 "An error occurred while retrieving the list of supported forcefields. (using "
 "'%1')."
 msgstr ""
 
-#: qtplugins/openbabel/openbabel.cpp:427
+#: qtplugins/openbabel/openbabel.cpp:461 qtplugins/openbabel/openbabel.cpp:519
 msgid "Molecule invalid. Cannot optimize geometry."
 msgstr ""
 
-#: qtplugins/openbabel/openbabel.cpp:445
+#: qtplugins/openbabel/openbabel.cpp:479
 msgid "Cannot optimize geometry with Open Babel."
 msgstr ""
 
-#: qtplugins/openbabel/openbabel.cpp:470
+#: qtplugins/openbabel/openbabel.cpp:504
 msgid "Optimizing Geometry (Open Babel)"
 msgstr ""
 
-#: qtplugins/openbabel/openbabel.cpp:471 qtplugins/openbabel/openbabel.cpp:623
+#: qtplugins/openbabel/openbabel.cpp:505 qtplugins/openbabel/openbabel.cpp:665
 msgid "Generating…"
 msgstr ""
 
-#: qtplugins/openbabel/openbabel.cpp:489 qtplugins/openbabel/openbabel.cpp:640
+#: qtplugins/openbabel/openbabel.cpp:530 qtplugins/openbabel/openbabel.cpp:689
 msgid ""
 "An internal error occurred while generating an Open Babel representation of "
 "the current molecule."
 msgstr ""
 
-#: qtplugins/openbabel/openbabel.cpp:495 qtplugins/openbabel/openbabel.cpp:646
+#: qtplugins/openbabel/openbabel.cpp:536 qtplugins/openbabel/openbabel.cpp:695
 #, qt-format
 msgctxt "arg is an executable file."
 msgid "Starting %1…"
 msgstr ""
 
-#: qtplugins/openbabel/openbabel.cpp:509 qtplugins/openbabel/openbabel.cpp:517
-#: qtplugins/openbabel/openbabel.cpp:660 qtplugins/openbabel/openbabel.cpp:668
+#: qtplugins/openbabel/openbabel.cpp:550 qtplugins/openbabel/openbabel.cpp:558
+#: qtplugins/openbabel/openbabel.cpp:709 qtplugins/openbabel/openbabel.cpp:717
 #, qt-format
 msgid ""
 "Step %1 of %2\n"
@@ -5591,129 +5711,129 @@ msgid ""
 "dE: %4"
 msgstr ""
 
-#: qtplugins/openbabel/openbabel.cpp:531 qtplugins/openbabel/openbabel.cpp:682
+#: qtplugins/openbabel/openbabel.cpp:572 qtplugins/openbabel/openbabel.cpp:731
 msgid "Updating molecule…"
 msgstr ""
 
-#: qtplugins/openbabel/openbabel.cpp:539 qtplugins/openbabel/openbabel.cpp:690
-#: qtplugins/openbabel/openbabel.cpp:789 qtplugins/openbabel/openbabel.cpp:972
+#: qtplugins/openbabel/openbabel.cpp:580 qtplugins/openbabel/openbabel.cpp:739
+#: qtplugins/openbabel/openbabel.cpp:842 qtplugins/openbabel/openbabel.cpp:1025
 msgid "Error interpreting Open Babel output."
 msgstr ""
 
-#: qtplugins/openbabel/openbabel.cpp:552 qtplugins/openbabel/openbabel.cpp:703
-#: qtplugins/openbabel/openbabel.cpp:801
+#: qtplugins/openbabel/openbabel.cpp:593 qtplugins/openbabel/openbabel.cpp:752
+#: qtplugins/openbabel/openbabel.cpp:854
 #, qt-format
 msgid ""
 "Number of atoms in obabel output (%1) does not match the number of atoms in "
 "the original molecule (%2)."
 msgstr ""
 
-#: qtplugins/openbabel/openbabel.cpp:571
+#: qtplugins/openbabel/openbabel.cpp:613 qtplugins/openbabel/openbabel.cpp:678
 msgid "Molecule invalid. Cannot generate conformers."
 msgstr ""
 
-#: qtplugins/openbabel/openbabel.cpp:589
+#: qtplugins/openbabel/openbabel.cpp:631
 msgid "Cannot generate conformers with Open Babel."
 msgstr ""
 
-#: qtplugins/openbabel/openbabel.cpp:622
+#: qtplugins/openbabel/openbabel.cpp:664
 msgid "Generating Conformers (Open Babel)"
 msgstr ""
 
-#: qtplugins/openbabel/openbabel.cpp:713
+#: qtplugins/openbabel/openbabel.cpp:764
 msgid "Generate Conformers"
 msgstr ""
 
-#: qtplugins/openbabel/openbabel.cpp:740
+#: qtplugins/openbabel/openbabel.cpp:793
 msgid "Cannot open file with Open Babel."
 msgstr ""
 
-#: qtplugins/openbabel/openbabel.cpp:746
+#: qtplugins/openbabel/openbabel.cpp:799
 msgid "Invalid molecule: Cannot perceive bonds."
 msgstr ""
 
-#: qtplugins/openbabel/openbabel.cpp:752
+#: qtplugins/openbabel/openbabel.cpp:805
 msgid "Perceiving Bonds (Open Babel)"
 msgstr ""
 
-#: qtplugins/openbabel/openbabel.cpp:753
+#: qtplugins/openbabel/openbabel.cpp:806
 msgid "Generating XYZ representation…"
 msgstr ""
 
-#: qtplugins/openbabel/openbabel.cpp:760
+#: qtplugins/openbabel/openbabel.cpp:813
 msgid "Error generating XYZ string."
 msgstr ""
 
-#: qtplugins/openbabel/openbabel.cpp:771
+#: qtplugins/openbabel/openbabel.cpp:824
 #, qt-format
 msgid "Converting XYZ to Open Babel with %1…"
 msgstr ""
 
-#: qtplugins/openbabel/openbabel.cpp:781
+#: qtplugins/openbabel/openbabel.cpp:834
 msgid "Updating molecule from Open Babel…"
 msgstr ""
 
-#: qtplugins/openbabel/openbabel.cpp:834 qtplugins/openbabel/openbabel.cpp:876
+#: qtplugins/openbabel/openbabel.cpp:887 qtplugins/openbabel/openbabel.cpp:929
 msgid "Cannot add hydrogens with Open Babel."
 msgstr ""
 
-#: qtplugins/openbabel/openbabel.cpp:839 qtplugins/openbabel/openbabel.cpp:889
+#: qtplugins/openbabel/openbabel.cpp:892 qtplugins/openbabel/openbabel.cpp:942
 msgid "Adding Hydrogens (Open Babel)"
 msgstr ""
 
-#: qtplugins/openbabel/openbabel.cpp:840
+#: qtplugins/openbabel/openbabel.cpp:893
 msgid "Generating Open Babel input…"
 msgstr ""
 
-#: qtplugins/openbabel/openbabel.cpp:848 qtplugins/openbabel/openbabel.cpp:898
+#: qtplugins/openbabel/openbabel.cpp:901 qtplugins/openbabel/openbabel.cpp:951
 msgid "Error generating Open Babel input."
 msgstr ""
 
-#: qtplugins/openbabel/openbabel.cpp:861 qtplugins/openbabel/openbabel.cpp:911
-#: qtplugins/openbabel/openbabel.cpp:953
+#: qtplugins/openbabel/openbabel.cpp:914 qtplugins/openbabel/openbabel.cpp:964
+#: qtplugins/openbabel/openbabel.cpp:1006
 #, qt-format
 msgid "Running %1…"
 msgstr ""
 
-#: qtplugins/openbabel/openbabel.cpp:883
+#: qtplugins/openbabel/openbabel.cpp:936
 msgid "Add hydrogens for pH"
 msgstr ""
 
-#: qtplugins/openbabel/openbabel.cpp:883
+#: qtplugins/openbabel/openbabel.cpp:936
 msgid "pH:"
 msgstr ""
 
-#: qtplugins/openbabel/openbabel.cpp:890 qtplugins/openbabel/openbabel.cpp:932
+#: qtplugins/openbabel/openbabel.cpp:943 qtplugins/openbabel/openbabel.cpp:985
 msgid "Generating obabel input…"
 msgstr ""
 
-#: qtplugins/openbabel/openbabel.cpp:926
+#: qtplugins/openbabel/openbabel.cpp:979
 msgid "Cannot remove hydrogens with Open Babel."
 msgstr ""
 
-#: qtplugins/openbabel/openbabel.cpp:931
+#: qtplugins/openbabel/openbabel.cpp:984
 msgid "Removing Hydrogens (Open Babel)"
 msgstr ""
 
-#: qtplugins/openbabel/openbabel.cpp:940
+#: qtplugins/openbabel/openbabel.cpp:993
 msgid "Error generating Open Babel data."
 msgstr ""
 
-#: qtplugins/openbabel/openbabel.cpp:963
+#: qtplugins/openbabel/openbabel.cpp:1016
 msgid "Reading obabel output…"
 msgstr ""
 
-#: qtplugins/openbabel/openbabel.cpp:1026
+#: qtplugins/openbabel/openbabel.cpp:1079
 msgid ""
 "Already running Open Babel. Wait for the other operation to complete and try "
 "again."
 msgstr ""
 
-#: qtplugins/openbabel/openbabel.h:37
+#: qtplugins/openbabel/openbabel.h:45
 msgid "OpenBabel"
 msgstr ""
 
-#: qtplugins/openbabel/openbabel.h:41
+#: qtplugins/openbabel/openbabel.h:49
 msgid "Interact with OpenBabel utilities."
 msgstr ""
 
@@ -5729,50 +5849,50 @@ msgstr ""
 msgid "Generate input for OpenMM."
 msgstr ""
 
-#: qtplugins/openmminput/openmminputdialog.cpp:201
+#: qtplugins/openmminput/openmminputdialog.cpp:205
 msgid ""
 "Would you like to update the preview text, losing all changes made in the "
 "OpenMM input deck preview pane?"
 msgstr ""
 
-#: qtplugins/openmminput/openmminputdialog.cpp:500
-#: qtplugins/openmminput/openmminputdialog.cpp:503
-#: qtplugins/openmminput/openmminputdialog.cpp:529
-#: qtplugins/openmminput/openmminputdialog.cpp:940
-#: qtplugins/openmminput/openmminputdialog.cpp:1059
+#: qtplugins/openmminput/openmminputdialog.cpp:505
+#: qtplugins/openmminput/openmminputdialog.cpp:508
+#: qtplugins/openmminput/openmminputdialog.cpp:534
+#: qtplugins/openmminput/openmminputdialog.cpp:946
+#: qtplugins/openmminput/openmminputdialog.cpp:1065
 msgid "inpcrd"
 msgstr ""
 
-#: qtplugins/openmminput/openmminputdialog.cpp:500
 #: qtplugins/openmminput/openmminputdialog.cpp:505
-#: qtplugins/openmminput/openmminputdialog.cpp:533
-#: qtplugins/openmminput/openmminputdialog.cpp:949
-#: qtplugins/openmminput/openmminputdialog.cpp:1061
+#: qtplugins/openmminput/openmminputdialog.cpp:510
+#: qtplugins/openmminput/openmminputdialog.cpp:538
+#: qtplugins/openmminput/openmminputdialog.cpp:955
+#: qtplugins/openmminput/openmminputdialog.cpp:1067
 msgid "gro"
 msgstr ""
 
 #. i18n: file: qtplugins/openmminput/openmminputdialog.ui:93
 #. i18n: ectx: property (placeholderText), widget (QLineEdit, inputTopEdit)
-#: qtplugins/openmminput/openmminputdialog.cpp:504 :1521
+#: qtplugins/openmminput/openmminputdialog.cpp:509 :1521
 msgid "input.prmtop"
 msgstr ""
 
-#: qtplugins/openmminput/openmminputdialog.cpp:506
+#: qtplugins/openmminput/openmminputdialog.cpp:511
 msgid "input.top"
 msgstr ""
 
-#: qtplugins/openmminput/openmminputdialog.cpp:509
-#: qtplugins/openmminput/openmminputdialog.cpp:933
-#: qtplugins/openmminput/openmminputdialog.cpp:1050
-#: qtplugins/openmminput/openmminputdialog.cpp:1057
+#: qtplugins/openmminput/openmminputdialog.cpp:514
+#: qtplugins/openmminput/openmminputdialog.cpp:939
+#: qtplugins/openmminput/openmminputdialog.cpp:1056
+#: qtplugins/openmminput/openmminputdialog.cpp:1063
 msgid "pdb"
 msgstr ""
 
-#: qtplugins/openmminput/openmminputdialog.cpp:530
+#: qtplugins/openmminput/openmminputdialog.cpp:535
 msgid "prmtop"
 msgstr ""
 
-#: qtplugins/openmminput/openmminputdialog.cpp:534
+#: qtplugins/openmminput/openmminputdialog.cpp:539
 msgid "top"
 msgstr ""
 
@@ -5782,8 +5902,8 @@ msgstr ""
 #. i18n: ectx: property (text), item, widget (QComboBox, initVelCombo)
 #. i18n: file: qtplugins/openmminput/openmminputdialog.ui:895
 #. i18n: ectx: property (text), item, widget (QComboBox, minimizeCombo)
-#: qtplugins/openmminput/openmminputdialog.cpp:1068
-#: qtplugins/openmminput/openmminputdialog.cpp:1077 :1638 rc.cpp:1651
+#: qtplugins/openmminput/openmminputdialog.cpp:1074
+#: qtplugins/openmminput/openmminputdialog.cpp:1083 :1638 rc.cpp:1651
 msgid "True"
 msgstr ""
 
@@ -6020,71 +6140,71 @@ msgstr ""
 msgid "Installing plugin from %1…\n"
 msgstr ""
 
-#: qtplugins/packageinstaller/packagemodel.cpp:62
+#: qtplugins/packageinstaller/packagemodel.cpp:66
 msgid "Not installed"
 msgstr ""
 
-#: qtplugins/packageinstaller/packagemodel.cpp:64
+#: qtplugins/packageinstaller/packagemodel.cpp:68
 msgid "Installed (up to date)"
 msgstr ""
 
-#: qtplugins/packageinstaller/packagemodel.cpp:66
+#: qtplugins/packageinstaller/packagemodel.cpp:70
 msgid "Update available"
 msgstr ""
 
-#: qtplugins/packageinstaller/packagemodel.cpp:68
+#: qtplugins/packageinstaller/packagemodel.cpp:72
 msgid "Installed locally (not in online catalog)"
 msgstr ""
 
-#: qtplugins/packageinstaller/packagemodel.cpp:74
+#: qtplugins/packageinstaller/packagemodel.cpp:78
 #, qt-format
 msgid "Requires Avogadro %1 or later (running %2)"
 msgstr ""
 
-#: qtplugins/packageinstaller/packagemodel.cpp:165
+#: qtplugins/packageinstaller/packagemodel.cpp:186
 #, qt-format
 msgid ""
 "Feature icons:\n"
 "%1"
 msgstr ""
 
-#: qtplugins/packageinstaller/packagemodel.cpp:173
+#: qtplugins/packageinstaller/packagemodel.cpp:194
 msgid "Status"
 msgstr ""
 
-#: qtplugins/packageinstaller/packagemodel.cpp:177
+#: qtplugins/packageinstaller/packagemodel.cpp:198
 msgid "Version"
 msgstr ""
 
-#: qtplugins/packageinstaller/packagemodel.cpp:179
+#: qtplugins/packageinstaller/packagemodel.cpp:200
 msgid "Features"
 msgstr ""
 
-#: qtplugins/packageinstaller/packagemodel.cpp:181
+#: qtplugins/packageinstaller/packagemodel.cpp:202
 msgid "Description"
 msgstr ""
 
-#: qtplugins/packageinstaller/packagemodel.cpp:183
+#: qtplugins/packageinstaller/packagemodel.cpp:204
 msgid "Keywords"
 msgstr ""
 
-#: qtplugins/packageinstaller/packagemodel.cpp:610
+#: qtplugins/packageinstaller/packagemodel.cpp:631
 msgid "Electrostatics"
 msgstr ""
 
-#: qtplugins/packageinstaller/packagemodel.cpp:612
+#: qtplugins/packageinstaller/packagemodel.cpp:633
 msgid "Energy Models"
 msgstr ""
 
-#: qtplugins/packageinstaller/packagemodel.cpp:614
+#: qtplugins/packageinstaller/packagemodel.cpp:635
 msgid "File Formats"
 msgstr ""
 
-#: qtplugins/packageinstaller/packagemodel.cpp:616
+#: qtplugins/packageinstaller/packagemodel.cpp:637
 msgid "Input Generators"
 msgstr ""
 
-#: qtplugins/packageinstaller/packagemodel.cpp:618
+#: qtplugins/packageinstaller/packagemodel.cpp:639
 msgid "Commands"
 msgstr ""
 
@@ -6323,57 +6443,57 @@ msgstr ""
 msgid "Plot Conformer Data…"
 msgstr ""
 
-#: qtplugins/plotconformer/plotconformer.cpp:420
+#: qtplugins/plotconformer/plotconformer.cpp:421
 msgid ""
 "Select 2, 3 or 4 atoms to follow a distance, angle or dihedral across the "
 "conformers."
 msgstr ""
 
-#: qtplugins/plotconformer/plotconformer.cpp:519
+#: qtplugins/plotconformer/plotconformer.cpp:520
 msgid "Conformer Analysis"
 msgstr ""
 
-#: qtplugins/plotconformer/plotconformer.cpp:541
+#: qtplugins/plotconformer/plotconformer.cpp:542
 msgid "Plot:"
 msgstr ""
 
-#: qtplugins/plotconformer/plotconformer.cpp:543
+#: qtplugins/plotconformer/plotconformer.cpp:544
 msgid "vs"
 msgstr ""
 
-#: qtplugins/plotconformer/plotconformer.cpp:554
+#: qtplugins/plotconformer/plotconformer.cpp:555
 msgid "Add from Selection"
 msgstr ""
 
-#: qtplugins/plotconformer/plotconformer.cpp:558
+#: qtplugins/plotconformer/plotconformer.cpp:559
 msgid "Unwrap dihedral scans"
 msgstr ""
 
-#: qtplugins/plotconformer/plotconformer.cpp:566
+#: qtplugins/plotconformer/plotconformer.cpp:567
 msgid "Energy Units:"
 msgstr ""
 
-#: qtplugins/plotconformer/plotconformer.cpp:586
+#: qtplugins/plotconformer/plotconformer.cpp:587
 msgid "Time between frames:"
 msgstr ""
 
-#: qtplugins/plotconformer/plotconformer.cpp:592
+#: qtplugins/plotconformer/plotconformer.cpp:593
 msgid " ps"
 msgstr ""
 
-#: qtplugins/plotconformer/plotconformer.cpp:594
+#: qtplugins/plotconformer/plotconformer.cpp:595
 msgid ""
 "The interval between saved frames, used to turn the trajectory into "
 "velocities and a temperature. Most trajectory files do not record it, so it "
 "starts at the value from the file where there is one and at 1 ps otherwise."
 msgstr ""
 
-#: qtplugins/plotconformer/plotconformer.cpp:844
+#: qtplugins/plotconformer/plotconformer.cpp:845
 #, qt-format
 msgid "Conformer %1 of %2 — use ← and → to step through them"
 msgstr ""
 
-#: qtplugins/plotconformer/plotconformer.cpp:897
+#: qtplugins/plotconformer/plotconformer.cpp:898
 msgid ""
 "The units the energies in this file are in, which the file itself does not "
 "record."
@@ -6391,15 +6511,15 @@ msgstr ""
 msgid "Plot Pair Distribution Function…"
 msgstr ""
 
-#: qtplugins/plotpdf/plotpdf.cpp:119
+#: qtplugins/plotpdf/plotpdf.cpp:120
 msgid "Failed to generate PDF pattern"
 msgstr ""
 
-#: qtplugins/plotpdf/plotpdf.cpp:120 qtplugins/plotxrd/plotxrd.cpp:149
+#: qtplugins/plotpdf/plotpdf.cpp:121 qtplugins/plotxrd/plotxrd.cpp:150
 msgid "Error message: "
 msgstr ""
 
-#: qtplugins/plotpdf/plotpdf.cpp:210
+#: qtplugins/plotpdf/plotpdf.cpp:211
 msgid "Show PDF plot."
 msgstr ""
 
@@ -6415,29 +6535,29 @@ msgstr ""
 msgid "Plot Theoretical XRD Pattern…"
 msgstr ""
 
-#: qtplugins/plotxrd/plotxrd.cpp:148
+#: qtplugins/plotxrd/plotxrd.cpp:149
 msgid "Failed to generate XRD pattern"
 msgstr ""
 
-#: qtplugins/plotxrd/plotxrd.cpp:186
+#: qtplugins/plotxrd/plotxrd.cpp:187
 msgid "Failed to convert molecule to CIF format."
 msgstr ""
 
-#: qtplugins/plotxrd/plotxrd.cpp:221
+#: qtplugins/plotxrd/plotxrd.cpp:222
 msgid "Data read from genXrdPattern appears to be corrupt!"
 msgstr ""
 
-#: qtplugins/plotxrd/plotxrd.cpp:255
+#: qtplugins/plotxrd/plotxrd.cpp:256
 msgid "Error: could not find genXrdPattern executable!"
 msgstr ""
 
-#: qtplugins/plotxrd/plotxrd.cpp:267 qtplugins/plotxrd/plotxrd.cpp:279
-#: qtplugins/plotxrd/plotxrd.cpp:290 qtplugins/plotxrd/plotxrd.cpp:297
-#: qtplugins/yaehmop/yaehmop.cpp:555
+#: qtplugins/plotxrd/plotxrd.cpp:268 qtplugins/plotxrd/plotxrd.cpp:280
+#: qtplugins/plotxrd/plotxrd.cpp:291 qtplugins/plotxrd/plotxrd.cpp:298
+#: qtplugins/yaehmop/yaehmop.cpp:556
 msgid "Error: "
 msgstr ""
 
-#: qtplugins/plotxrd/plotxrd.cpp:311
+#: qtplugins/plotxrd/plotxrd.cpp:312
 msgid "Show XRD plot."
 msgstr ""
 
@@ -6858,17 +6978,17 @@ msgstr ""
 msgid "Align View to Axes"
 msgstr ""
 
-#: qtplugins/resetview/resetview.cpp:59
+#: qtplugins/resetview/resetview.cpp:60
 msgid ""
 "Align the camera view to the Cartesian axes. Optional \"axis\" chooses the "
 "view axis (\"x\", \"y\", or \"z\", default \"z\")."
 msgstr ""
 
-#: qtplugins/resetview/resetview.cpp:65
+#: qtplugins/resetview/resetview.cpp:66
 msgid "Target Cartesian axis to align the view to (\"x\", \"y\", or \"z\")."
 msgstr ""
 
-#: qtplugins/resetview/resetview.cpp:77
+#: qtplugins/resetview/resetview.cpp:78
 #, qt-format
 msgid "Invalid axis: %1"
 msgstr ""
@@ -6897,159 +7017,159 @@ msgstr ""
 msgid "Load file reader/writers from external scripts."
 msgstr ""
 
-#: qtplugins/select/select.cpp:40
+#: qtplugins/select/select.cpp:41
 msgid "Select All"
 msgstr ""
 
-#: qtplugins/select/select.cpp:46
+#: qtplugins/select/select.cpp:47
 msgid "Select None"
 msgstr ""
 
-#: qtplugins/select/select.cpp:57 qtplugins/select/select.cpp:566
+#: qtplugins/select/select.cpp:58 qtplugins/select/select.cpp:575
 msgid "Invert Selection"
 msgstr ""
 
-#: qtplugins/select/select.cpp:62
+#: qtplugins/select/select.cpp:63
 msgid "Select by Element…"
 msgstr ""
 
-#: qtplugins/select/select.cpp:68
+#: qtplugins/select/select.cpp:69
 msgid "Select by Atom Index…"
 msgstr ""
 
-#: qtplugins/select/select.cpp:73
+#: qtplugins/select/select.cpp:74
 msgid "Select by Residue…"
 msgstr ""
 
-#: qtplugins/select/select.cpp:78
+#: qtplugins/select/select.cpp:79
 msgid "Select Backbone Atoms…"
 msgstr ""
 
-#: qtplugins/select/select.cpp:83
+#: qtplugins/select/select.cpp:84
 msgid "Select Sidechain Atoms…"
 msgstr ""
 
-#: qtplugins/select/select.cpp:88 qtplugins/select/select.cpp:227
+#: qtplugins/select/select.cpp:89 qtplugins/select/select.cpp:236
 msgid "Select Water"
 msgstr ""
 
-#: qtplugins/select/select.cpp:98 qtplugins/select/select.cpp:388
+#: qtplugins/select/select.cpp:99 qtplugins/select/select.cpp:397
 msgid "Enlarge Selection"
 msgstr ""
 
-#: qtplugins/select/select.cpp:103 qtplugins/select/select.cpp:427
+#: qtplugins/select/select.cpp:104 qtplugins/select/select.cpp:436
 msgid "Shrink Selection"
 msgstr ""
 
-#: qtplugins/select/select.cpp:113
+#: qtplugins/select/select.cpp:114
 msgid "Create New Layer from Selection"
 msgstr ""
 
-#: qtplugins/select/select.cpp:127
+#: qtplugins/select/select.cpp:128
 msgid "Change selections"
 msgstr ""
 
-#: qtplugins/select/select.cpp:137
+#: qtplugins/select/select.cpp:138
 msgid "&Select"
 msgstr ""
 
-#: qtplugins/select/select.cpp:190
+#: qtplugins/select/select.cpp:199
 msgid "Select Element"
 msgstr ""
 
-#: qtplugins/select/select.cpp:278
+#: qtplugins/select/select.cpp:287
 msgid "Select Backbone"
 msgstr ""
 
-#: qtplugins/select/select.cpp:318
+#: qtplugins/select/select.cpp:327
 msgid "Select Sidechain"
 msgstr ""
 
-#: qtplugins/select/select.cpp:451
+#: qtplugins/select/select.cpp:460
 msgid "Select Atoms by Index"
 msgstr ""
 
-#: qtplugins/select/select.cpp:452
+#: qtplugins/select/select.cpp:461
 msgid "Atoms to Select:"
 msgstr ""
 
-#: qtplugins/select/select.cpp:457
+#: qtplugins/select/select.cpp:466
 msgid "Select Atom"
 msgstr ""
 
-#: qtplugins/select/select.cpp:496
+#: qtplugins/select/select.cpp:505
 msgid "Select Atoms by Residue"
 msgstr ""
 
-#: qtplugins/select/select.cpp:497
+#: qtplugins/select/select.cpp:506
 msgid "Residues to Select:"
 msgstr ""
 
-#: qtplugins/select/select.cpp:502
+#: qtplugins/select/select.cpp:511
 msgid "Select Residue"
 msgstr ""
 
-#: qtplugins/select/select.cpp:634
+#: qtplugins/select/select.cpp:643
 msgid "Select all atoms."
 msgstr ""
 
-#: qtplugins/select/select.cpp:635
+#: qtplugins/select/select.cpp:644
 msgid "Deselect all atoms"
 msgstr ""
 
-#: qtplugins/select/select.cpp:637
+#: qtplugins/select/select.cpp:646
 msgid ""
 "Select all atoms which are not currently selected, and deselect all "
 "currently selected atoms."
 msgstr ""
 
-#: qtplugins/select/select.cpp:643
+#: qtplugins/select/select.cpp:652
 msgid "Select all atoms of a certain element type."
 msgstr ""
 
-#: qtplugins/select/select.cpp:645
+#: qtplugins/select/select.cpp:654
 msgid "An element symbol or atomic number."
 msgstr ""
 
-#: qtplugins/select/select.cpp:654
+#: qtplugins/select/select.cpp:663
 msgid "Select all atoms that belong to amino acid backbones"
 msgstr ""
 
-#: qtplugins/select/select.cpp:657
+#: qtplugins/select/select.cpp:666
 msgid "Select all atoms that belong to amino acid sidechains"
 msgstr ""
 
-#: qtplugins/select/select.cpp:659
+#: qtplugins/select/select.cpp:668
 msgid "Select all water molecules"
 msgstr ""
 
-#: qtplugins/select/select.cpp:663
+#: qtplugins/select/select.cpp:672
 msgid ""
 "Select all atoms within 2 atoms of a selected atom. In other words, select "
 "all atoms next to a selected atom, and additionally all atoms that are next "
 "to those atoms."
 msgstr ""
 
-#: qtplugins/select/select.cpp:669
+#: qtplugins/select/select.cpp:678
 msgid "Shrink selection. Note: One shrink is equivalent to two enlarges!"
 msgstr ""
 
-#: qtplugins/select/select.cpp:672
+#: qtplugins/select/select.cpp:681
 msgid "Separate the selected atoms into a new layer."
 msgstr ""
 
-#: qtplugins/select/select.cpp:678
+#: qtplugins/select/select.cpp:687
 msgid ""
 "Select atoms by index. Options: \"atoms\" (list of zero-based atom indices; "
 "\"indices\" is a deprecated alias) and optional \"mode\": \"replace\" "
 "(default), \"add\" or \"remove\"."
 msgstr ""
 
-#: qtplugins/select/select.cpp:684
+#: qtplugins/select/select.cpp:693
 msgid "Zero-based indices of the atoms to select."
 msgstr ""
 
-#: qtplugins/select/select.cpp:689
+#: qtplugins/select/select.cpp:698
 msgid "How to combine the atoms with the current selection."
 msgstr ""
 
@@ -7059,16 +7179,16 @@ msgstr ""
 msgid "Select"
 msgstr ""
 
-#: qtplugins/selectiontool/selectiontool.cpp:50
+#: qtplugins/selectiontool/selectiontool.cpp:51
 msgctxt "control-key 4"
 msgid "Ctrl+4"
 msgstr ""
 
-#: qtplugins/selectiontool/selectiontool.cpp:51
+#: qtplugins/selectiontool/selectiontool.cpp:52
 msgid "Selection"
 msgstr ""
 
-#: qtplugins/selectiontool/selectiontool.cpp:53
+#: qtplugins/selectiontool/selectiontool.cpp:54
 #, qt-format
 msgid ""
 "Selection Tool\t(%1)\n"
@@ -7080,7 +7200,7 @@ msgid ""
 "Double-Click:\tSelect an entire fragment."
 msgstr ""
 
-#: qtplugins/selectiontool/selectiontool.cpp:260
+#: qtplugins/selectiontool/selectiontool.cpp:261
 msgid "Paint Atoms"
 msgstr ""
 
@@ -7093,80 +7213,80 @@ msgstr ""
 msgid "New Layer"
 msgstr ""
 
-#: qtplugins/spacegroup/spacegroup.cpp:83
+#: qtplugins/spacegroup/spacegroup.cpp:92
 msgid "Give either hallNumber or spaceGroup, not both."
 msgstr ""
 
-#: qtplugins/spacegroup/spacegroup.cpp:98
+#: qtplugins/spacegroup/spacegroup.cpp:107
 #, qt-format
 msgid "hallNumber must be an integer from 1 to %1."
 msgstr ""
 
-#: qtplugins/spacegroup/spacegroup.cpp:107
+#: qtplugins/spacegroup/spacegroup.cpp:116
 msgid "spaceGroup must be a space group symbol (a string)."
 msgstr ""
 
-#: qtplugins/spacegroup/spacegroup.cpp:114
+#: qtplugins/spacegroup/spacegroup.cpp:123
 #, qt-format
 msgid ""
 "spaceGroup \"%1\" does not name a single space group setting; use hallNumber "
 "(1 to %2) or a symbol that includes the setting, e.g. \"F d -3 m :2\"."
 msgstr ""
 
-#: qtplugins/spacegroup/spacegroup.cpp:139
+#: qtplugins/spacegroup/spacegroup.cpp:148
 msgid "Perceive Space Group…"
 msgstr ""
 
 #. i18n: file: qtplugins/symmetry/symmetrywidget.ui:102
 #. i18n: ectx: property (text), widget (QPushButton, symmetrizeMoleculeButton)
-#: qtplugins/spacegroup/spacegroup.cpp:157 qtplugins/symmetry/symmetry.cpp:431
+#: qtplugins/spacegroup/spacegroup.cpp:166 qtplugins/symmetry/symmetry.cpp:431
 msgid "Symmetrize"
 msgstr ""
 
-#: qtplugins/spacegroup/spacegroup.cpp:163
-#: qtplugins/spacegroup/spacegroup.cpp:716
-#: qtplugins/spacegroup/spacegroup.cpp:744
+#: qtplugins/spacegroup/spacegroup.cpp:172
+#: qtplugins/spacegroup/spacegroup.cpp:729
+#: qtplugins/spacegroup/spacegroup.cpp:757
 msgid "Reduce to Asymmetric Unit"
 msgstr ""
 
-#: qtplugins/spacegroup/spacegroup.cpp:169
+#: qtplugins/spacegroup/spacegroup.cpp:178
 msgid "Set Tolerance…"
 msgstr ""
 
-#: qtplugins/spacegroup/spacegroup.cpp:176
+#: qtplugins/spacegroup/spacegroup.cpp:185
 msgid "Fill Unit Cell…"
 msgstr ""
 
-#: qtplugins/spacegroup/spacegroup.cpp:183
+#: qtplugins/spacegroup/spacegroup.cpp:192
 msgctxt "fill the translationally unique repeat unit"
 msgid "Fill Translation Cell…"
 msgstr ""
 
-#: qtplugins/spacegroup/spacegroup.cpp:208
+#: qtplugins/spacegroup/spacegroup.cpp:217
 msgid "Space Group"
 msgstr ""
 
-#: qtplugins/spacegroup/spacegroup.cpp:215
+#: qtplugins/spacegroup/spacegroup.cpp:224
 msgid "Fill symmetric atoms based on the crystal space group."
 msgstr ""
 
-#: qtplugins/spacegroup/spacegroup.cpp:217
+#: qtplugins/spacegroup/spacegroup.cpp:226
 msgid "Fill all atoms based on the crystal space group."
 msgstr ""
 
-#: qtplugins/spacegroup/spacegroup.cpp:485
-#: qtplugins/spacegroup/spacegroup.cpp:513
+#: qtplugins/spacegroup/spacegroup.cpp:498
+#: qtplugins/spacegroup/spacegroup.cpp:526
 msgid "Perceive Space Group"
 msgstr ""
 
-#: qtplugins/spacegroup/spacegroup.cpp:486
+#: qtplugins/spacegroup/spacegroup.cpp:499
 #, qt-format
 msgid ""
 "The space group is already set to: %1.\n"
 "Would you like to overwrite it?"
 msgstr ""
 
-#: qtplugins/spacegroup/spacegroup.cpp:502
+#: qtplugins/spacegroup/spacegroup.cpp:515
 #, qt-format
 msgid ""
 "Space group perception succeeded:\n"
@@ -7176,69 +7296,69 @@ msgid ""
 "International symbol: %4"
 msgstr ""
 
-#: qtplugins/spacegroup/spacegroup.cpp:519
+#: qtplugins/spacegroup/spacegroup.cpp:532
 msgid "Failure"
 msgstr ""
 
-#: qtplugins/spacegroup/spacegroup.cpp:520
+#: qtplugins/spacegroup/spacegroup.cpp:533
 msgid ""
 "Space group perception failed.\n"
 "Would you like to try again with a different tolerance?"
 msgstr ""
 
-#: qtplugins/spacegroup/spacegroup.cpp:535
+#: qtplugins/spacegroup/spacegroup.cpp:548
 msgid "Primitive Reduction"
 msgstr ""
 
-#: qtplugins/spacegroup/spacegroup.cpp:536
-#: qtplugins/spacegroup/spacegroup.cpp:564
-#: qtplugins/spacegroup/spacegroup.cpp:592
+#: qtplugins/spacegroup/spacegroup.cpp:549
+#: qtplugins/spacegroup/spacegroup.cpp:577
+#: qtplugins/spacegroup/spacegroup.cpp:605
 #, qt-format
 msgid ""
 "The tolerance is currently set to: %1.\n"
 "Proceed with this tolerance?"
 msgstr ""
 
-#: qtplugins/spacegroup/spacegroup.cpp:552
+#: qtplugins/spacegroup/spacegroup.cpp:565
 msgid ""
 "Primitive reduction failed.\n"
 "Please check your crystal and try again with a different tolerance."
 msgstr ""
 
-#: qtplugins/spacegroup/spacegroup.cpp:580
+#: qtplugins/spacegroup/spacegroup.cpp:593
 msgid ""
 "Conventionalize cell failed.\n"
 "Please check your crystal and try again with a different tolerance."
 msgstr ""
 
-#: qtplugins/spacegroup/spacegroup.cpp:606
+#: qtplugins/spacegroup/spacegroup.cpp:619
 msgid ""
 "Symmetrization failed.\n"
 "Please check your crystal and try again with a different tolerance."
 msgstr ""
 
-#: qtplugins/spacegroup/spacegroup.cpp:644
+#: qtplugins/spacegroup/spacegroup.cpp:657
 msgid "The symmetry operations of the file could not be applied."
 msgstr ""
 
-#: qtplugins/spacegroup/spacegroup.cpp:660
+#: qtplugins/spacegroup/spacegroup.cpp:673
 #, qt-format
 msgid ""
 "The space group of the molecule is not known: give the hallNumber (1 to %1) "
 "or spaceGroup parameter."
 msgstr ""
 
-#: qtplugins/spacegroup/spacegroup.cpp:710
+#: qtplugins/spacegroup/spacegroup.cpp:723
 msgid "Reduce to the asymmetric unit with the symmetry operations of the file?"
 msgstr ""
 
-#: qtplugins/spacegroup/spacegroup.cpp:712
+#: qtplugins/spacegroup/spacegroup.cpp:725
 #, qt-format
 msgid ""
 "Reduce to the asymmetric unit with the symmetry operations of the file (%1)?"
 msgstr ""
 
-#: qtplugins/spacegroup/spacegroup.cpp:733
+#: qtplugins/spacegroup/spacegroup.cpp:746
 #, qt-format
 msgid ""
 "With a tolerance of %1  Å, the space group information was perceived to be "
@@ -7250,59 +7370,59 @@ msgid ""
 "Proceed with this space group?"
 msgstr ""
 
-#: qtplugins/spacegroup/spacegroup.cpp:764 qtplugins/yaehmop/yaehmop.cpp:207
-#: qtplugins/yaehmop/yaehmop.cpp:297 qtplugins/yaehmop/yaehmop.cpp:309
-#: qtplugins/yaehmop/yaehmop.cpp:322 qtplugins/yaehmop/yaehmop.cpp:432
+#: qtplugins/spacegroup/spacegroup.cpp:777 qtplugins/yaehmop/yaehmop.cpp:208
+#: qtplugins/yaehmop/yaehmop.cpp:298 qtplugins/yaehmop/yaehmop.cpp:310
+#: qtplugins/yaehmop/yaehmop.cpp:323 qtplugins/yaehmop/yaehmop.cpp:433
 msgid "Avogadro2"
 msgstr ""
 
-#: qtplugins/spacegroup/spacegroup.cpp:765
+#: qtplugins/spacegroup/spacegroup.cpp:778
 msgid "Select tolerance in Å:"
 msgstr ""
 
-#: qtplugins/spacegroup/spacegroup.cpp:782
+#: qtplugins/spacegroup/spacegroup.cpp:795
 msgid "Triclinic"
 msgstr ""
 
-#: qtplugins/spacegroup/spacegroup.cpp:784
-#: qtplugins/spacegroup/spacegroup.cpp:938
+#: qtplugins/spacegroup/spacegroup.cpp:797
+#: qtplugins/spacegroup/spacegroup.cpp:951
 msgid "Monoclinic"
 msgstr ""
 
-#: qtplugins/spacegroup/spacegroup.cpp:786
-#: qtplugins/spacegroup/spacegroup.cpp:935
+#: qtplugins/spacegroup/spacegroup.cpp:799
+#: qtplugins/spacegroup/spacegroup.cpp:948
 msgid "Orthorhombic"
 msgstr ""
 
-#: qtplugins/spacegroup/spacegroup.cpp:788
-#: qtplugins/spacegroup/spacegroup.cpp:931
+#: qtplugins/spacegroup/spacegroup.cpp:801
+#: qtplugins/spacegroup/spacegroup.cpp:944
 msgid "Tetragonal"
 msgstr ""
 
-#: qtplugins/spacegroup/spacegroup.cpp:790
+#: qtplugins/spacegroup/spacegroup.cpp:803
 msgid "Trigonal"
 msgstr ""
 
-#: qtplugins/spacegroup/spacegroup.cpp:792
-#: qtplugins/spacegroup/spacegroup.cpp:933
+#: qtplugins/spacegroup/spacegroup.cpp:805
+#: qtplugins/spacegroup/spacegroup.cpp:946
 msgid "Rhombohedral"
 msgstr ""
 
-#: qtplugins/spacegroup/spacegroup.cpp:794
-#: qtplugins/spacegroup/spacegroup.cpp:929
+#: qtplugins/spacegroup/spacegroup.cpp:807
+#: qtplugins/spacegroup/spacegroup.cpp:942
 msgid "Hexagonal"
 msgstr ""
 
-#: qtplugins/spacegroup/spacegroup.cpp:796
-#: qtplugins/spacegroup/spacegroup.cpp:927
+#: qtplugins/spacegroup/spacegroup.cpp:809
+#: qtplugins/spacegroup/spacegroup.cpp:940
 msgid "Cubic"
 msgstr ""
 
-#: qtplugins/spacegroup/spacegroup.cpp:832
+#: qtplugins/spacegroup/spacegroup.cpp:845
 msgid "Primitive Cell Detected"
 msgstr ""
 
-#: qtplugins/spacegroup/spacegroup.cpp:833
+#: qtplugins/spacegroup/spacegroup.cpp:846
 #, qt-format
 msgid ""
 "The current unit cell appears to be a primitive cell (non-90° angles), but "
@@ -7313,27 +7433,27 @@ msgid ""
 "Would you like to create a conventional cell first?"
 msgstr ""
 
-#: qtplugins/spacegroup/spacegroup.cpp:847
+#: qtplugins/spacegroup/spacegroup.cpp:860
 msgid "Failed to conventionalize the cell."
 msgstr ""
 
-#: qtplugins/spacegroup/spacegroup.cpp:862
+#: qtplugins/spacegroup/spacegroup.cpp:875
 msgid "International"
 msgstr ""
 
-#: qtplugins/spacegroup/spacegroup.cpp:862
+#: qtplugins/spacegroup/spacegroup.cpp:875
 msgid "Hall"
 msgstr ""
 
-#: qtplugins/spacegroup/spacegroup.cpp:862
+#: qtplugins/spacegroup/spacegroup.cpp:875
 msgid "Hermann-Mauguin"
 msgstr ""
 
-#: qtplugins/spacegroup/spacegroup.cpp:863
+#: qtplugins/spacegroup/spacegroup.cpp:876
 msgid "Crystal System"
 msgstr ""
 
-#: qtplugins/spacegroup/spacegroup.cpp:895
+#: qtplugins/spacegroup/spacegroup.cpp:908
 msgid "Select Space Group"
 msgstr ""
 
@@ -7516,12 +7636,12 @@ msgid "CSV Files (*.csv);;TSV Files (*.tsv)"
 msgstr ""
 
 #: qtplugins/surfacerender/surfacerender.cpp:241
-#: qtplugins/surfacerender/surfacerender.cpp:326
+#: qtplugins/surfacerender/surfacerender.cpp:327
 msgid "Intensity of the volume rendering"
 msgstr ""
 
 #: qtplugins/surfacerender/surfacerender.cpp:242
-#: qtplugins/surfacerender/surfacerender.cpp:327
+#: qtplugins/surfacerender/surfacerender.cpp:328
 msgid "Transparency of the surface"
 msgstr ""
 
@@ -7535,7 +7655,7 @@ msgstr ""
 msgid "Volume"
 msgstr ""
 
-#: qtplugins/surfacerender/surfacerender.cpp:318
+#: qtplugins/surfacerender/surfacerender.cpp:319
 msgid "Style:"
 msgstr ""
 
@@ -8081,50 +8201,50 @@ msgstr ""
 msgid "&Yaehmop"
 msgstr ""
 
-#: qtplugins/yaehmop/yaehmop.cpp:208 qtplugins/yaehmop/yaehmop.cpp:433
+#: qtplugins/yaehmop/yaehmop.cpp:209 qtplugins/yaehmop/yaehmop.cpp:434
 msgid "Cannot calculate band structure: no unit cell!"
 msgstr ""
 
-#: qtplugins/yaehmop/yaehmop.cpp:298
+#: qtplugins/yaehmop/yaehmop.cpp:299
 #, qt-format
 msgid ""
 "Yaehmop execution failed with the following error:\n"
 "%1"
 msgstr ""
 
-#: qtplugins/yaehmop/yaehmop.cpp:308
+#: qtplugins/yaehmop/yaehmop.cpp:309
 msgid "Failed to read band structure output from Yaehmop!"
 msgstr ""
 
-#: qtplugins/yaehmop/yaehmop.cpp:320
+#: qtplugins/yaehmop/yaehmop.cpp:321
 msgid ""
 "Only one special k point was found in Yaehmop output! Two or more are "
 "required!"
 msgstr ""
 
-#: qtplugins/yaehmop/yaehmop.cpp:356
+#: qtplugins/yaehmop/yaehmop.cpp:357
 msgid "k-space"
 msgstr ""
 
-#: qtplugins/yaehmop/yaehmop.cpp:366
+#: qtplugins/yaehmop/yaehmop.cpp:367
 #, qt-format
 msgid "Band %1"
 msgstr ""
 
-#: qtplugins/yaehmop/yaehmop.cpp:386
+#: qtplugins/yaehmop/yaehmop.cpp:387
 msgid "Fermi Level"
 msgstr ""
 
-#: qtplugins/yaehmop/yaehmop.cpp:533
+#: qtplugins/yaehmop/yaehmop.cpp:534
 msgid "Cannot find Yaehmop"
 msgstr ""
 
-#: qtplugins/yaehmop/yaehmop.cpp:544
+#: qtplugins/yaehmop/yaehmop.cpp:545
 #, qt-format
 msgid "Error: %1 failed to start"
 msgstr ""
 
-#: qtplugins/yaehmop/yaehmop.cpp:595
+#: qtplugins/yaehmop/yaehmop.cpp:596
 msgid "Yaehmop Input"
 msgstr ""
 
