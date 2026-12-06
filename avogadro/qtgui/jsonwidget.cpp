@@ -760,7 +760,7 @@ QWidget* JsonWidget::createFloatWidget(const QJsonObject& obj)
       spin->setSpecialValueText(u"Unset"_s);
       // Set minimum to one increment below the existing minimum
       spin->setMinimum(spin->minimum() -
-                       (1.0 * std::pow(10.0, spin->decimals())));
+                       (1.0 / std::pow(10.0, spin->decimals())));
       spin->setValue(spin->minimum());
     }
   }
