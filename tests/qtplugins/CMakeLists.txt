@@ -170,6 +170,10 @@ foreach(plugin ${testNames})
   elseif(plugin STREQUAL "Vibrations")
     # vibrationstest.cpp also defines VibrationsPluginTest.
     set(filter "VibrationsCommandTest.*:VibrationsPluginTest.*")
+  elseif(plugin STREQUAL "AutoOpt")
+    # autoopttest.cpp also defines AutoOptVelocityTest and AutoOptLockedTest.
+    set(filter
+      "AutoOptCommandTest.*:AutoOptVelocityTest.*:AutoOptLockedTest.*")
   elseif(plugin STREQUAL "Surfaces")
     # surfacestest.cpp also defines SurfacesResolutionTest and
     # SurfacesDistanceFieldTest. SurfacesSolventExcludedTest runs separately
