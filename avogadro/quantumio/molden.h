@@ -44,7 +44,15 @@ public:
   [[nodiscard]] bool write(std::ostream& out,
                            const Core::Molecule& molecule) override;
 
-private:
+protected:
+  /**
+   * Create the atoms, bonds and basis set of molecule from the parsed data
+   * (m_aNums, m_aPos, the shells and orbitals) and set any vibrations.
+   * Shared with the readers of other formats that fill in those members.
+   * @param withBasis If false, only the atoms (and vibrations) are created.
+   */
+  bool buildMolecule(Core::Molecule& molecule, bool withBasis = true);
+
   void outputAll();
 
   void processLine(std::istream& in);
@@ -78,6 +86,9 @@ private:
 
   double m_coordFactor;
   int m_electrons;
+  // Electrons (from the occupations) of each spin, used for open shells
+  long m_electronsAlpha = 0;
+  long m_electronsBeta = 0;
   unsigned int m_numBasisFunctions = 0;
   std::vector<int> m_aNums;
   std::vector<double> m_aPos;

@@ -46,6 +46,7 @@ namespace {
 #include <avogadro/quantumio/gaussianfchk.h>
 #include <avogadro/quantumio/genericjson.h>
 #include <avogadro/quantumio/genericoutput.h>
+#include <avogadro/quantumio/mkl.h>
 #include <avogadro/quantumio/molden.h>
 #include <avogadro/quantumio/mopacaux.h>
 #include <avogadro/quantumio/nwchemjson.h>
@@ -128,6 +129,7 @@ Surfaces::Surfaces(QObject* p) : ExtensionPlugin(p), d(new PIMPL())
   registerQuantumFormat(new QuantumIO::GaussianCube);
   registerQuantumFormat(new QuantumIO::GenericJson);
   registerQuantumFormat(new QuantumIO::GenericOutput);
+  registerQuantumFormat(new QuantumIO::MklFile);
   registerQuantumFormat(new QuantumIO::MoldenFile);
   registerQuantumFormat(new QuantumIO::MopacAux);
   registerQuantumFormat(new QuantumIO::NWChemJson);

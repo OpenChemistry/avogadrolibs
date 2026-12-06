@@ -6,6 +6,7 @@ avogadro_headers(QuantumIO
   gaussiancube.h
   genericjson.h
   genericoutput.h
+  mkl.h
   molden.h
   mopacaux.h
   nwchemjson.h
@@ -21,6 +22,7 @@ target_sources(QuantumIO PRIVATE
   gaussiancube.cpp
   genericjson.cpp
   genericoutput.cpp
+  mkl.cpp
   molden.cpp
   mopacaux.cpp
   nwchemjson.cpp

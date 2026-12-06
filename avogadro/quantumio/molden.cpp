@@ -109,6 +109,11 @@ bool MoldenFile::read(std::istream& in, Core::Molecule& molecule)
     processLine(in);
   }
 
+  return buildMolecule(molecule);
+}
+
+bool MoldenFile::buildMolecule(Core::Molecule& molecule, bool withBasis)
+{
   if (m_aPos.size() % 3 != 0) {
     appendError("Invalid atom coordinate data in Molden file.");
     return false;
@@ -130,14 +135,16 @@ bool MoldenFile::read(std::istream& in, Core::Molecule& molecule)
   molecule.perceiveBondsSimple();
   molecule.perceiveBondOrders();
 
-  auto* basis = new GaussianSet;
-  if (!load(basis, atomCount)) {
-    delete basis;
-    return false;
-  }
+  if (withBasis) {
+    auto* basis = new GaussianSet;
+    if (!load(basis, atomCount)) {
+      delete basis;
+      return false;
+    }
 
-  molecule.setBasisSet(basis);
-  basis->setMolecule(&molecule);
+    molecule.setBasisSet(basis);
+    basis->setMolecule(&molecule);
+  }
 
   if (!m_frequencies.empty() &&
       m_frequencies.size() == m_vibDisplacements.size()) {
@@ -307,13 +314,15 @@ void MoldenFile::processLine(std::istream& in)
         string pendingSymmetry;
         bool havePendingSymmetry = false;
         bool pendingSpinBeta = m_currentSpinBeta; // default to current state
+        long pendingOccupation = 0;
 
         // Parse the occupation, spin, energy, etc (Occup, Spin, Ene).
         while (!line.empty() && Core::contains(line, "=")) {
-          if (Core::contains(line, "Occup"))
-            m_electrons +=
+          if (Core::contains(line, "Occup")) {
+            pendingOccupation =
               std::lround(Core::lexicalCast<double>(list.back()).value_or(0.0));
-          else if (Core::contains(line, "Ene")) {
+            m_electrons += pendingOccupation;
+          } else if (Core::contains(line, "Ene")) {
             pendingEnergy =
               Core::lexicalCast<double>(list.back()).value_or(0.0) *
               HARTREE_TO_EV_D;
@@ -338,6 +347,10 @@ void MoldenFile::processLine(std::istream& in)
         // Set the correct spin before reading coefficients; the legacy
         // (no basis count) path below routes coefficients based on it.
         m_currentSpinBeta = pendingSpinBeta;
+        if (m_currentSpinBeta)
+          m_electronsBeta += pendingOccupation;
+        else
+          m_electronsAlpha += pendingOccupation;
 
         // For the legacy path (no basis count) commit the header fields now,
         // since coefficients are streamed directly and cannot be buffered.
@@ -763,6 +776,12 @@ bool MoldenFile::load(GaussianSet* basis, size_t atomCount)
   if (m_openShell) {
     // Set SCF type to UHF for open-shell calculations
     basis->setScfType(Core::Uhf);
+    // The density matrix of a UHF wave function needs the electrons of each
+    // spin: electronCount() is then the number of alpha electrons.
+    basis->setElectronCount(static_cast<unsigned int>(m_electronsAlpha),
+                            BasisSet::Alpha);
+    basis->setElectronCount(static_cast<unsigned int>(m_electronsBeta),
+                            BasisSet::Beta);
 
     // Alpha orbitals (stored in m_MOcoeffs)
     if (!m_MOcoeffs.empty())

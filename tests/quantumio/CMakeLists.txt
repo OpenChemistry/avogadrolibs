@@ -9,6 +9,7 @@ set(tests
   gamessus
   gaussiansettools
   genericoutput
+  mkl
   molden
   mopacaux
   nwchemlog
@@ -72,6 +73,9 @@ foreach(TestName ${tests})
     add_test(NAME "QuantumIo-genericoutput"
       COMMAND AvogadroQuantumIOTests
       "--gtest_filter=GenericOutputTest.*:GenericOutputPatternTest.*")
+  elseif(TestName STREQUAL "mkl")
+    add_test(NAME "QuantumIo-mkl"
+      COMMAND AvogadroQuantumIOTests "--gtest_filter=MklTest.*")
   elseif(TestName STREQUAL "molden")
     add_test(NAME "QuantumIo-molden"
       COMMAND AvogadroQuantumIOTests "--gtest_filter=MoldenTest.*")
@@ -109,6 +113,7 @@ if(ENABLE_FUZZ OR DEFINED ENV{LIB_FUZZING_ENGINE})
     cube
     fchk
     gamess
+    mkl
     molden
     nwchem
     orca
