@@ -194,6 +194,7 @@ QUndoCommand* Manipulator::keyPressEvent(QKeyEvent* e)
       centroid /= selectedAtomCount;
   }
 
+  bool handled = true;
   switch (e->key()) {
     case Qt::Key_Left:
     case Qt::Key_H:
@@ -240,9 +241,11 @@ QUndoCommand* Manipulator::keyPressEvent(QKeyEvent* e)
       break;
 
     default:
+      handled = false;
       e->ignore();
   }
-  m_molecule->emitChanged(Molecule::Atoms | Molecule::Modified);
+  if (handled)
+    m_molecule->emitChanged(Molecule::Atoms | Molecule::Modified);
   return nullptr;
 }
 

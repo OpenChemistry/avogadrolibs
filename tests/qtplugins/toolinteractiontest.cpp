@@ -414,6 +414,32 @@ TEST_F(ToolInteractionTest, manipulatorKeysMoveOnlyUnlockedSelectedAtoms)
   expectClean();
 }
 
+TEST_F(ToolInteractionTest, manipulatorUnhandledKeyDoesNotMarkModified)
+{
+  activate("Manipulator");
+  selectAtoms({ 0 });
+  const MoleculeSnapshot before = h.commands().snapshot();
+
+  unsigned int modified = 0;
+  QObject::connect(h.molecule(), &QtGui::Molecule::changed,
+                   [&modified](unsigned int c) {
+                     if (c & QtGui::Molecule::Modified)
+                       ++modified;
+                   });
+
+  EXPECT_FALSE(h.keyPress(Qt::Key_Q));
+  EXPECT_FALSE(h.keyPress(Qt::Key_Escape));
+  EXPECT_EQ(modified, 0u);
+  EXPECT_EQ(h.commands().snapshot().positions[0], before.positions[0]);
+
+  // A handled key still moves the atom and announces the change.
+  EXPECT_TRUE(h.keyPress(Qt::Key_Right));
+  EXPECT_GE(modified, 1u);
+  EXPECT_NEAR(h.commands().snapshot().positions[0].x() -
+                before.positions[0].x(),
+              0.1, 1e-12);
+}
+
 TEST_F(ToolInteractionTest, manipulatorApplyMovesOnlyUnlockedSelectedAtoms)
 {
   QtGui::ToolPlugin* tool = activate("Manipulator");
