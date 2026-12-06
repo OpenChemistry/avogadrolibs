@@ -156,7 +156,7 @@ Core::Array<Index> FragmentTools::fragmentUniqueIds(RWMolecule& molecule,
   return fragment;
 }
 
-void FragmentTools::transformAtoms(RWMolecule& molecule,
+bool FragmentTools::transformAtoms(RWMolecule& molecule,
                                    const Core::Array<Index>& uniqueIds,
                                    const Eigen::Affine3d& transform)
 {
@@ -165,7 +165,7 @@ void FragmentTools::transformAtoms(RWMolecule& molecule,
   for (const Index uniqueId : uniqueIds) {
     RWAtom atom = molecule.atomByUniqueId(uniqueId);
     if (atom.isValid() && Core::isAtomLocked(molecule.molecule(), atom.index()))
-      return;
+      return false;
   }
 
   for (const Index uniqueId : uniqueIds) {
@@ -173,16 +173,18 @@ void FragmentTools::transformAtoms(RWMolecule& molecule,
     if (atom.isValid())
       atom.setPosition3d(transform * atom.position3d());
   }
+  return true;
 }
 
-void FragmentTools::transformAtoms(RWMolecule& molecule,
+bool FragmentTools::transformAtoms(RWMolecule& molecule,
                                    const Core::Array<Index>& uniqueIds,
                                    const Eigen::Affine3d& transform,
                                    const QString& undoText)
 {
   molecule.beginMergeMode(undoText);
-  transformAtoms(molecule, uniqueIds, transform);
+  const bool moved = transformAtoms(molecule, uniqueIds, transform);
   molecule.endMergeMode();
+  return moved;
 }
 
 namespace {
@@ -388,8 +390,8 @@ bool FragmentTools::setDistance(RWMolecule& molecule, Index atom, Index a,
   transform.setIdentity();
   transform.translate(shift);
 
-  transformAtoms(molecule, fragment, transform, QObject::tr("Adjust Distance"));
-  return true;
+  return transformAtoms(molecule, fragment, transform,
+                        QObject::tr("Adjust Distance"));
 }
 
 bool FragmentTools::setDistance(RWMolecule& molecule, Index atom, Index a,
@@ -431,8 +433,8 @@ bool FragmentTools::setAngle(RWMolecule& molecule, Index atom, Index a, Index b,
   transform.rotate(rotation);
   transform.translate(-positionA);
 
-  transformAtoms(molecule, fragment, transform, QObject::tr("Adjust Angle"));
-  return true;
+  return transformAtoms(molecule, fragment, transform,
+                        QObject::tr("Adjust Angle"));
 }
 
 bool FragmentTools::setAngle(RWMolecule& molecule, Index atom, Index a, Index b,
@@ -494,8 +496,8 @@ bool FragmentTools::setTorsion(RWMolecule& molecule, Index atom, Index a,
   transform.rotate(Eigen::AngleAxis<Real>(-change, axis));
   transform.translate(-positionA);
 
-  transformAtoms(molecule, fragment, transform, QObject::tr("Adjust Torsion"));
-  return true;
+  return transformAtoms(molecule, fragment, transform,
+                        QObject::tr("Adjust Torsion"));
 }
 
 bool FragmentTools::setTorsion(RWMolecule& molecule, Index atom, Index a,
@@ -537,7 +539,8 @@ FragmentTools::CoordinateEditResult FragmentTools::setChainDistance(
 
   // The geometry was already confirmed usable above, and the fragment above
   // is built to contain j and exclude i by construction, so this should
-  // always succeed; the fallback is defensive only.
+  // always succeed; the fallback is defensive only (false can also mean a
+  // locked atom pinned the fragment).
   return setDistance(molecule, j, i, length, fragment)
            ? CoordinateEditResult::Ok
            : CoordinateEditResult::NotRigid;
@@ -602,7 +605,8 @@ FragmentTools::CoordinateEditResult FragmentTools::setChainAngle(
     // includes the start atom it was asked for -- so the only way setAngle()
     // below can refuse it is the fixed-reference guard: i sits inside k's
     // side too, so no rigid fragment can move without dragging the fixed
-    // atom along. That is a rigidity problem, not a ring.
+    // atom along. That is a rigidity problem, not a ring. (A locked atom
+    // pinning the fragment also lands here: false can mean that too.)
     failureResult = CoordinateEditResult::NotRigid;
   } else {
     return CoordinateEditResult::NotRigid;
@@ -661,6 +665,7 @@ FragmentTools::CoordinateEditResult FragmentTools::setChainTorsion(
   // The bond exists but its side does not reach l: l reconnects to the j
   // side by some other path, as it would going the other way around a
   // macrocycle, so there is no side of this bond that can move on its own.
+  // (False can also mean a locked atom pinned the fragment.)
   return setTorsion(molecule, l, k, j, i, degrees, fragment)
            ? CoordinateEditResult::Ok
            : CoordinateEditResult::Ring;

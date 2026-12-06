@@ -137,16 +137,21 @@ public:
    *
    * Nothing moves if any of the atoms is on a locked layer: a fragment is
    * rigid, so it cannot be moved in part.
+   *
+   * @return False, moving nothing, if an atom is on a locked layer; true
+   * otherwise.
    */
-  static void transformAtoms(RWMolecule& molecule,
+  static bool transformAtoms(RWMolecule& molecule,
                              const Core::Array<Index>& uniqueIds,
                              const Eigen::Affine3d& transform);
 
   /**
    * Apply @p transform to every atom named in @p uniqueIds, as a single
    * undo command titled @p undoText.
+   *
+   * @return As the overload above.
    */
-  static void transformAtoms(RWMolecule& molecule,
+  static bool transformAtoms(RWMolecule& molecule,
                              const Core::Array<Index>& uniqueIds,
                              const Eigen::Affine3d& transform,
                              const QString& undoText);
@@ -166,7 +171,8 @@ public:
    * minimumChainDistance to the fixed end atom (unless it is already that
    * close and the edit moves them apart), or if the geometry is too degenerate
    * to define the coordinate -- coincident atoms for a distance, a collinear
-   * arrangement for an angle or a torsion.
+   * arrangement for an angle or a torsion, or if an atom of the fragment is
+   * on a locked layer.
    * @{
    */
   static bool setDistance(RWMolecule& molecule, Index atom, Index a,
@@ -201,7 +207,8 @@ public:
    * pivot and axis atoms themselves may be in @p fragment -- the property
    * table's angle fragment always contains the vertex -- only the *other*
    * reference atom may not. Without this a fragment that happens to carry
-   * its own reference point along would turn the edit into a silent no-op.
+   * its own reference point along would turn the edit into a silent no-op,
+   * or if an atom of the fragment is on a locked layer.
    * @{
    */
   static bool setDistance(RWMolecule& molecule, Index atom, Index a,

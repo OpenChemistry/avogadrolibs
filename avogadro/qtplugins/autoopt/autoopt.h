@@ -108,7 +108,8 @@ private:
   void updatePressedButtons(QMouseEvent*, bool release);
 
   void resetObject() { m_object = Rendering::Identifier(); }
-  void translate(Vector3 delta, const std::vector<bool>& locked,
+  /** @return Whether at least one atom position changed. */
+  bool translate(Vector3 delta, const std::vector<bool>& locked,
                  bool moveSelected = true);
   void rotate(Vector3 delta, Vector3 centroid, const std::vector<bool>& locked,
               bool moveSelected = true);

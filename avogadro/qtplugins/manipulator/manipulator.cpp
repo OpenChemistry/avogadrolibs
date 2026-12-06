@@ -289,12 +289,12 @@ QUndoCommand* Manipulator::mouseReleaseEvent(QMouseEvent* e)
 
   updatePressedButtons(e, true);
 
+  // The press always set this, even when it hit nothing movable.
+  if (m_molecule)
+    m_molecule->setInteractive(false);
+
   if (m_object.type == Rendering::InvalidType)
     return nullptr;
-
-  if (m_molecule) {
-    m_molecule->setInteractive(false);
-  }
 
   switch (e->button()) {
     case Qt::LeftButton:
