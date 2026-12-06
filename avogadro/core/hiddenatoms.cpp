@@ -105,19 +105,19 @@ std::vector<bool> lockedAtomMask(const Molecule& molecule)
   return mask;
 }
 
-void freezeLockedAtoms(const Molecule& molecule, Eigen::VectorXd& mask)
+Eigen::VectorXd frozenCoordinateMask(const Molecule& molecule)
 {
-  const auto info = molecule.layerInfo();
-  if (!info || !anyLayerLocked(*info))
-    return;
   const Index count = molecule.atomCount();
+  const auto size = static_cast<Eigen::Index>(3 * count);
+  Eigen::VectorXd mask = molecule.frozenAtomMask();
+  if (mask.rows() != size)
+    mask = Eigen::VectorXd::Ones(size);
+  const std::vector<bool> locked = lockedAtomMask(molecule);
   for (Index i = 0; i < count; ++i) {
-    const auto offset = static_cast<Eigen::Index>(3 * i);
-    if (offset + 3 > mask.rows())
-      break;
-    if (layerLocked(*info, info->layer.getLayerID(i)))
-      mask.segment<3>(offset).setZero();
+    if (locked[i])
+      mask.segment<3>(static_cast<Eigen::Index>(3 * i)).setZero();
   }
+  return mask;
 }
 
 bool hasHiddenAtoms(const Molecule& molecule)
@@ -147,15 +147,11 @@ std::vector<bool> hiddenAtomMask(const Molecule& molecule)
 
 Eigen::VectorXd activeCoordinateMask(const Molecule& molecule)
 {
-  const Index count = molecule.atomCount();
-  const auto size = static_cast<Eigen::Index>(3 * count);
-  Eigen::VectorXd mask = molecule.frozenAtomMask();
-  if (mask.rows() != size)
-    mask = Eigen::VectorXd::Ones(size);
-  freezeLockedAtoms(molecule, mask);
+  Eigen::VectorXd mask = frozenCoordinateMask(molecule);
   if (!hasHiddenLayer(molecule))
     return mask;
   const std::vector<bool> hidden = hiddenAtomMask(molecule);
+  const Index count = molecule.atomCount();
   for (Index i = 0; i < count; ++i) {
     if (hidden[i])
       mask.segment<3>(static_cast<Eigen::Index>(3 * i)).setZero();

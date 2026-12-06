@@ -108,10 +108,13 @@ private:
   void updatePressedButtons(QMouseEvent*, bool release);
 
   void resetObject() { m_object = Rendering::Identifier(); }
-  void translate(Vector3 delta, bool moveSelected = true);
-  void rotate(Vector3 delta, Vector3 centroid, bool moveSelected = true);
-  void axisRotate(Vector3 delta, Vector3 centroid, bool moveSelected = true);
-  void tilt(Vector3 delta, Vector3 centroid);
+  void translate(Vector3 delta, const std::vector<bool>& locked,
+                 bool moveSelected = true);
+  void rotate(Vector3 delta, Vector3 centroid, const std::vector<bool>& locked,
+              bool moveSelected = true);
+  void axisRotate(Vector3 delta, Vector3 centroid,
+                  const std::vector<bool>& locked, bool moveSelected = true);
+  void tilt(Vector3 delta, Vector3 centroid, const std::vector<bool>& locked);
 
   QAction* m_activateAction;
   QtGui::RWMolecule* m_molecule;

@@ -342,15 +342,14 @@ TEST(HiddenAtomsTest, NoLockedLayers)
   for (bool flag : locked)
     EXPECT_FALSE(flag);
 
-  Eigen::VectorXd mask = Eigen::VectorXd::Ones(15);
-  Core::freezeLockedAtoms(mol, mask);
-  EXPECT_TRUE(mask.isOnes());
+  EXPECT_TRUE(Core::frozenCoordinateMask(mol).isOnes());
   EXPECT_TRUE(Core::activeCoordinateMask(mol).isOnes());
 
   // layers that exist but are all unlocked change nothing either
   setLayers(mol, { 1, 3 }, { true, true });
   mol.layerInfo()->locked = { false, false };
   EXPECT_FALSE(Core::isAtomLocked(mol, 1));
+  EXPECT_TRUE(Core::frozenCoordinateMask(mol).isOnes());
   EXPECT_TRUE(Core::activeCoordinateMask(mol).isOnes());
 }
 
@@ -366,12 +365,14 @@ TEST(HiddenAtomsTest, LockedLayerZeroesCoordinates)
   EXPECT_FALSE(Core::isAtomLocked(mol, 2));
   EXPECT_FALSE(Core::isAtomLocked(mol, 99));
 
-  const Eigen::VectorXd mask = Core::activeCoordinateMask(mol);
-  ASSERT_EQ(mask.rows(), 15);
-  for (Index i = 0; i < 5; ++i) {
-    const bool locked = (i == 1 || i == 3);
-    for (int axis = 0; axis < 3; ++axis)
-      EXPECT_EQ(mask[3 * i + axis], locked ? 0.0 : 1.0) << i << " " << axis;
+  for (const Eigen::VectorXd& mask :
+       { Core::frozenCoordinateMask(mol), Core::activeCoordinateMask(mol) }) {
+    ASSERT_EQ(mask.rows(), 15);
+    for (Index i = 0; i < 5; ++i) {
+      const bool locked = (i == 1 || i == 3);
+      for (int axis = 0; axis < 3; ++axis)
+        EXPECT_EQ(mask[3 * i + axis], locked ? 0.0 : 1.0) << i << " " << axis;
+    }
   }
 }
 
@@ -395,9 +396,9 @@ TEST(HiddenAtomsTest, LockedCombinesWithFrozenAxesAndHidden)
   EXPECT_TRUE(mask.segment<3>(3).isOnes());
   EXPECT_TRUE(mask.segment<3>(9).isOnes());
 
-  // freezeLockedAtoms leaves hidden atoms and frozen axes as they were
-  Eigen::VectorXd plain = mol.frozenAtomMask();
-  Core::freezeLockedAtoms(mol, plain);
+  // frozenCoordinateMask leaves hidden atoms alone but keeps locks and axes
+  const Eigen::VectorXd plain = Core::frozenCoordinateMask(mol);
+  ASSERT_EQ(plain.rows(), 15);
   EXPECT_EQ(plain[1], 0.0);
   EXPECT_TRUE(plain.segment<3>(6).isZero());
   EXPECT_TRUE(plain.segment<3>(12).isOnes());
@@ -411,9 +412,4 @@ TEST(HiddenAtomsTest, AtomInNoLayerIsNotLocked)
   // lock list shorter than the layer list, then a lock on layer 0 only
   mol.layerInfo()->locked = { true };
   EXPECT_FALSE(Core::isAtomLocked(mol, 1)); // layer 1 is past the list
-
-  // a short mask must not be overrun
-  Eigen::VectorXd mask = Eigen::VectorXd::Ones(3);
-  Core::freezeLockedAtoms(mol, mask);
-  EXPECT_EQ(mask.rows(), 3);
 }

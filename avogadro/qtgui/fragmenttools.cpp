@@ -5,11 +5,10 @@
 
 #include "fragmenttools.h"
 
-#include <avogadro/core/hiddenatoms.h>
-
 #include "rwmolecule.h"
 
 #include <avogadro/core/angletools.h>
+#include <avogadro/core/hiddenatoms.h>
 
 #include <QtCore/QObject>
 
