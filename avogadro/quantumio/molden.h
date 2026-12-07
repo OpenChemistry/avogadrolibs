@@ -102,6 +102,9 @@ protected:
   std::vector<double> m_betaOrbitalEnergy;
   std::vector<std::string> m_symmetryLabels;
   std::vector<std::string> m_betaSymmetryLabels;
+  // Occupation of each MO of a spin, index-aligned with the energies
+  std::vector<double> m_occupationAlpha;
+  std::vector<double> m_occupationBeta;
   std::vector<double> m_MOcoeffs;
   std::vector<double> m_betaMOcoeffs;
 

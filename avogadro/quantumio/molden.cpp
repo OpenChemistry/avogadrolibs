@@ -315,6 +315,7 @@ void MoldenFile::processLine(std::istream& in)
         bool havePendingSymmetry = false;
         bool pendingSpinBeta = m_currentSpinBeta; // default to current state
         long pendingOccupation = 0;
+        bool havePendingOccupation = false;
 
         // Parse the occupation, spin, energy, etc (Occup, Spin, Ene).
         while (!line.empty() && Core::contains(line, "=")) {
@@ -322,6 +323,7 @@ void MoldenFile::processLine(std::istream& in)
             pendingOccupation =
               std::lround(Core::lexicalCast<double>(list.back()).value_or(0.0));
             m_electrons += pendingOccupation;
+            havePendingOccupation = true;
           } else if (Core::contains(line, "Ene")) {
             pendingEnergy =
               Core::lexicalCast<double>(list.back()).value_or(0.0) *
@@ -363,6 +365,14 @@ void MoldenFile::processLine(std::istream& in)
               m_betaOrbitalEnergy.push_back(pendingEnergy);
             else
               m_orbitalEnergy.push_back(pendingEnergy);
+          }
+          if (havePendingOccupation) {
+            if (m_currentSpinBeta)
+              m_occupationBeta.push_back(
+                static_cast<double>(pendingOccupation));
+            else
+              m_occupationAlpha.push_back(
+                static_cast<double>(pendingOccupation));
           }
           if (havePendingSymmetry) {
             if (m_currentSpinBeta)
@@ -428,6 +438,14 @@ void MoldenFile::processLine(std::istream& in)
                 m_betaOrbitalEnergy.push_back(pendingEnergy);
               else
                 m_orbitalEnergy.push_back(pendingEnergy);
+            }
+            if (havePendingOccupation) {
+              if (m_currentSpinBeta)
+                m_occupationBeta.push_back(
+                  static_cast<double>(pendingOccupation));
+              else
+                m_occupationAlpha.push_back(
+                  static_cast<double>(pendingOccupation));
             }
             if (havePendingSymmetry) {
               if (m_currentSpinBeta)
@@ -782,6 +800,26 @@ bool MoldenFile::load(GaussianSet* basis, size_t atomCount)
                             BasisSet::Alpha);
     basis->setElectronCount(static_cast<unsigned int>(m_electronsBeta),
                             BasisSet::Beta);
+
+    // Occupancies let BasisSet::homo() and lumo() find the frontier orbitals
+    // of each spin. Only set when they line up with that spin's orbitals.
+    for (auto spin : { BasisSet::Alpha, BasisSet::Beta }) {
+      const bool beta = spin == BasisSet::Beta;
+      const vector<double>& occupations =
+        beta ? m_occupationBeta : m_occupationAlpha;
+      const vector<double>& energies =
+        beta ? m_betaOrbitalEnergy : m_orbitalEnergy;
+      if (occupations.empty() || occupations.size() != energies.size())
+        continue;
+      vector<unsigned char> occupancy;
+      occupancy.reserve(occupations.size());
+      for (double occupation : occupations) {
+        long value = std::isfinite(occupation) ? std::lround(occupation) : 0;
+        occupancy.push_back(static_cast<unsigned char>(
+          value < 0 ? 0 : (value > 255 ? 255 : value)));
+      }
+      basis->setMolecularOrbitalOccupancy(occupancy, spin);
+    }
 
     // Alpha orbitals (stored in m_MOcoeffs)
     if (!m_MOcoeffs.empty())

@@ -184,6 +184,10 @@ TEST(MklTest, h2oBasics)
               1e-6);
   // ORCA writes a1g for every orbital when there is no symmetry
   EXPECT_TRUE(basis->symmetryLabels().empty());
+  // Without occupancies (RHF), lumo() falls back to the electron count and
+  // counts from one: five occupied orbitals give a LUMO of 6.
+  EXPECT_EQ(basis->homo(), 5u);
+  EXPECT_EQ(basis->lumo(), 6u);
 }
 
 TEST(MklTest, ch2Uhf)
@@ -210,6 +214,34 @@ TEST(MklTest, ch2Uhf)
             basis->molecularOrbitalCount(BasisSet::Beta));
   EXPECT_EQ(basis->moEnergy(BasisSet::Alpha).size(),
             basis->moEnergy(BasisSet::Beta).size());
+}
+
+TEST(MklTest, ch2FrontierOrbitals)
+{
+  if (gzipMissing())
+    GTEST_SKIP() << "this build has no gzip support (USE_LIBARCHIVE=OFF)";
+
+  for (const char* extension : { ".mkl.gz", ".molden.gz" }) {
+    const std::string path =
+      std::string(AVOGADRO_DATA) + "/data/mkl/ch2-uhf-ccpvtz" + extension;
+    Molecule molecule;
+    bool ok = false;
+    if (std::string(extension) == ".mkl.gz") {
+      MklFile format;
+      ok = format.readFile(path, molecule);
+    } else {
+      MoldenFile format;
+      ok = format.readFile(path, molecule);
+    }
+    ASSERT_TRUE(ok) << extension;
+    auto* basis = dynamic_cast<GaussianSet*>(molecule.basisSet());
+    ASSERT_NE(basis, nullptr);
+    // five alpha and three beta electrons
+    EXPECT_EQ(basis->homo(BasisSet::Alpha), 4u) << extension;
+    EXPECT_EQ(basis->lumo(BasisSet::Alpha), 5u) << extension;
+    EXPECT_EQ(basis->homo(BasisSet::Beta), 2u) << extension;
+    EXPECT_EQ(basis->lumo(BasisSet::Beta), 3u) << extension;
+  }
 }
 
 TEST(MklTest, n2MatchesMolden)

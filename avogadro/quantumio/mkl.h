@@ -58,8 +58,6 @@ private:
 
   std::vector<double> m_shellScale;
   std::vector<double> m_charges;
-  std::vector<double> m_occupationAlpha;
-  std::vector<double> m_occupationBeta;
   bool m_haveOccupationAlpha = false;
   bool m_haveOccupationBeta = false;
   bool m_haveBasis = false;
