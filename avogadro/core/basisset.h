@@ -107,12 +107,14 @@ public:
     ElectronType type = Paired) const = 0;
 
   /**
-   * @return The molecular orbital number corresponding to the HOMO orbital.
+   * @return The molecular orbital number corresponding to the HOMO orbital,
+   * counting from one.
    */
   unsigned int homo(ElectronType type = Paired) const { return lumo(type) - 1; }
 
   /**
-   * @return The molecular orbital number corresponding to the LUMO orbital.
+   * @return The molecular orbital number corresponding to the LUMO orbital,
+   * counting from one.
    */
   unsigned int lumo(ElectronType type = Paired) const;
 
@@ -249,7 +251,7 @@ inline unsigned int BasisSet::lumo(ElectronType type) const
     if (!m_moOccupancy[1].empty()) {
       for (unsigned int i = 0; i < m_moOccupancy[1].size(); ++i) {
         if (m_moOccupancy[1][i] == 0)
-          return i;
+          return i + 1; // count from one, like the fallback below
       }
     }
   } else {
@@ -258,7 +260,7 @@ inline unsigned int BasisSet::lumo(ElectronType type) const
     if (!m_moOccupancy[0].empty()) {
       for (unsigned int i = 0; i < m_moOccupancy[0].size(); ++i) {
         if (m_moOccupancy[0][i] == 0)
-          return i;
+          return i + 1; // count from one, like the fallback below
       }
     }
   }
