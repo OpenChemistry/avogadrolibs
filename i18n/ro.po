@@ -11,7 +11,7 @@ msgstr ""
 "Project-Id-Version: Avogadro 1.90.0\n"
 "Report-Msgid-Bugs-To: avogadro-devel@lists.sourceforge.net\n"
 "POT-Creation-Date: 2026-11-29 08:50+0000\n"
-"PO-Revision-Date: 2026-11-25 08:05+0000\n"
+"PO-Revision-Date: 2026-12-10 00:51+0000\n"
 "Last-Translator: Remus-Gabriel Chelu <remus-"
 "gabriel@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Romanian <https://hosted.weblate.org/projects/avogadro/"
@@ -22,7 +22,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=n==1 ? 0 : (n==0 || (n%100 > 0 && n%100 < "
 "20)) ? 1 : 2;\n"
-"X-Generator: Weblate 2026.12.dev0\n"
+"X-Generator: Weblate 2026.12.2.dev0\n"
 
 #: molequeue/batchjob.cpp:66
 #, qt-format
@@ -495,11 +495,11 @@ msgstr "Configurați lucrarea"
 
 #: molequeue/inputgeneratorwidget.cpp:772
 msgid "Hide &Preview"
-msgstr ""
+msgstr "Ascunde &previzualizarea"
 
 #: molequeue/inputgeneratorwidget.cpp:773
 msgid "Show &Preview"
-msgstr ""
+msgstr "Afișează &previzualizarea"
 
 #: molequeue/molequeuedialog.cpp:57
 msgid "Submitting job to MoleQueue…"
@@ -1899,23 +1899,23 @@ msgstr "Modificarea sarcinii formale a atomului"
 
 #: qtgui/rwmolecule.cpp:396 qtgui/rwmolecule.cpp:408
 msgid "Change Atom Occupancy"
-msgstr ""
+msgstr "Modificarea gradului de ocupare a atomilor"
 
 #: qtgui/rwmolecule.cpp:472 qtgui/rwmolecule.cpp:486
 msgid "Change Atom Disorder"
-msgstr ""
+msgstr "Modificarea dezordinii atomice"
 
 #: qtgui/rwmolecule.cpp:502
 msgid "Change Force Vector"
-msgstr ""
+msgstr "Modificarea vectorului de forță"
 
 #: qtgui/rwmolecule.cpp:521
 msgid "Change Atom Isotope"
-msgstr ""
+msgstr "Modificarea izotopului atomului"
 
 #: qtgui/rwmolecule.cpp:548 qtgui/rwmolecule.cpp:559
 msgid "Change 2D Position"
-msgstr ""
+msgstr "Modificare poziție 2D"
 
 #: qtgui/rwmolecule.cpp:575
 msgid "Change Atom Color"
@@ -5791,18 +5791,21 @@ msgid ""
 "Rotate the scene along the x, y, or z axes around the camera focus. At least "
 "one of 'x', 'y', or 'z' must be specified in degrees."
 msgstr ""
+"Rotește scena de-a lungul axelor x, y sau z în jurul punctului focal al "
+"camerei. Trebuie specificată cel puțin una dintre valorile „x”, „y” sau „z”, "
+"exprimată în grade."
 
 #: qtplugins/navigator/navigator.cpp:84
 msgid "Rotation angle around the X axis in degrees."
-msgstr ""
+msgstr "Unghiul de rotație în jurul axei X, exprimat în grade."
 
 #: qtplugins/navigator/navigator.cpp:87
 msgid "Rotation angle around the Y axis in degrees."
-msgstr ""
+msgstr "Unghiul de rotație în jurul axei Y, exprimat în grade."
 
 #: qtplugins/navigator/navigator.cpp:90
 msgid "Rotation angle around the Z axis in degrees."
-msgstr ""
+msgstr "Unghiul de rotație în jurul axei Z, exprimat în grade."
 
 #: qtplugins/navigator/navigator.cpp:95 qtplugins/navigator/navigator.cpp:128
 #: qtplugins/navigator/navigator.cpp:158 qtplugins/resetview/resetview.cpp:72
@@ -5811,7 +5814,7 @@ msgstr "Fără cameră"
 
 #: qtplugins/navigator/navigator.cpp:100
 msgid "At least one rotation angle ('x', 'y', or 'z') must be provided."
-msgstr ""
+msgstr "Trebuie specificat cel puțin un unghi de rotație („x”, „y” sau „z”)."
 
 #: qtplugins/navigator/navigator.cpp:116
 #, c-format
@@ -5820,28 +5823,36 @@ msgid ""
 "toward the molecule, negative away. One unit of delta is roughly a 2% change "
 "in distance to the focal point."
 msgstr ""
+"Mărește sau micșorează scena în direcția punctului focal al camerei. O "
+"valoare pozitivă a lui delta înseamnă apropierea de moleculă, iar una "
+"negativă — îndepărtarea de aceasta. O unitate de delta corespunde "
+"aproximativ unei variații de 2% a distanței față de punctul focal."
 
 #: qtplugins/navigator/navigator.cpp:123
 msgid "Zoom delta (positive moves toward the molecule, negative away)."
 msgstr ""
+"Delta de mărire/micșorare (valorile pozitive indică apropierea de moleculă, "
+"iar cele negative îndepărtarea de aceasta)."
 
 #: qtplugins/navigator/navigator.cpp:147
 msgid ""
 "Translate the scene horizontally or vertically in screen pixels. At least "
 "one of 'x' or 'y' must be specified."
 msgstr ""
+"Translatează scena pe orizontală sau pe verticală în pixeli de ecran. "
+"Trebuie specificată cel puțin una dintre valorile „x” sau „y”."
 
 #: qtplugins/navigator/navigator.cpp:152
 msgid "Horizontal translation in screen pixels."
-msgstr ""
+msgstr "Translație orizontală în pixeli de ecran."
 
 #: qtplugins/navigator/navigator.cpp:154
 msgid "Vertical translation in screen pixels."
-msgstr ""
+msgstr "Translație verticală în pixeli de ecran."
 
 #: qtplugins/navigator/navigator.cpp:163
 msgid "At least one translation offset ('x' or 'y') must be provided."
-msgstr ""
+msgstr "Trebuie specificat cel puțin un decalaj de translație („x” sau„y”) ."
 
 #: qtplugins/navigator/navigator.cpp:193
 msgid "Reverse Direction of Zoom on Scroll"
@@ -6585,7 +6596,7 @@ msgstr "Instrument de animație\t(%1)"
 
 #: qtplugins/playertool/playertool.cpp:102
 msgid "Source:"
-msgstr ""
+msgstr "Sursa:"
 
 #. i18n: file: qtplugins/surfaces/surfacedialog.ui:450
 #. i18n: ectx: property (text), widget (QLabel, frameLabel)
@@ -6627,11 +6638,11 @@ msgstr "Înregistrare…"
 
 #: qtplugins/playertool/playertool.cpp:212
 msgid "Keep This Frame"
-msgstr ""
+msgstr "Păstrează acest cadru"
 
 #: qtplugins/playertool/playertool.cpp:214
 msgid "Add the displayed geometry as a new coordinate set"
-msgstr ""
+msgstr "Adaugă geometria afișată ca un nou set de coordonate"
 
 #: qtplugins/playertool/playertool.cpp:663
 msgid "Pause"
@@ -6662,7 +6673,7 @@ msgstr "Nu se poate reda cadrul %1: %2"
 
 #: qtplugins/playertool/playertool.cpp:835
 msgid "the frame is no longer available"
-msgstr ""
+msgstr "cadrul nu mai este disponibil"
 
 #: qtplugins/playertool/playertool.cpp:858 qtplugins/surfaces/surfaces.cpp:1445
 msgid "GIF (*.gif)"
@@ -6702,18 +6713,26 @@ msgid ""
 "Advance one frame of the current animation source, looping to the first "
 "frame after the last. Returns {\"frame\": …, \"count\": …, \"source\": …}."
 msgstr ""
+"Avansează cu un cadru în sursa de animație curentă, intrând în buclă la "
+"primul cadru după ultimul. Returnează {„frame”: …, „count”: …, „source”: …}."
 
 #: qtplugins/playertool/playertool.cpp:1051
 msgid ""
 "Step back one frame of the current animation source, looping to the last "
 "frame before the first. Returns {\"frame\": …, \"count\": …, \"source\": …}."
 msgstr ""
+"Revine cu un cadru înapoi în sursa animației curente, intrând în buclă până "
+"la ultimul cadru dinaintea primului. Returnează {„frame”: …, „count”: …, „"
+"source”: …}."
 
 #: qtplugins/playertool/playertool.cpp:1056
 msgid ""
 "Jump to a frame of the current animation source, given as a zero-based "
 "index: {\"index\": n}. Returns {\"frame\": …, \"count\": …, \"source\": …}."
 msgstr ""
+"Sare la un cadru din sursa de animație curentă, specificat ca un index care "
+"începe de la zero: {„index”: n}. Returnează {„frame”: …, „count”: …, „source"
+"”: …}."
 
 #: qtplugins/playertool/playertool.cpp:1061
 msgid ""
@@ -6721,6 +6740,8 @@ msgid ""
 "source, without changing anything. Returns {\"frame\": …, \"count\": …, "
 "\"source\": …}."
 msgstr ""
+"Raportează cadrul curent și numărul de cadre din sursa de animație curentă, "
+"fără a modifica nimic. Returnează {„frame”: …, „count”: …, „source”: …}."
 
 #: qtplugins/playertool/playertool.cpp:1066
 msgid ""
@@ -6728,12 +6749,17 @@ msgid ""
 "frames such as a vibration. Returns {\"sources\": [{\"id\": …, \"label\": …, "
 "\"frames\": …}, …], \"current\": id}."
 msgstr ""
+"Listează elementele pe care instrumentul de animație le poate reda: "
+"traiectoria și orice cadre publicate, cum ar fi o vibrație. Returnează {„"
+"sources”: [{„id”: …, „label”: …, „frames”: …}, …], „current”: id}."
 
 #: qtplugins/playertool/playertool.cpp:1071
 msgid ""
 "Choose what the animation tool plays, by id: {\"source\": id}. Returns "
 "{\"frame\": …, \"count\": …, \"source\": …}."
 msgstr ""
+"Alege ce va reda instrumentul de animație, pe baza identificatorului: {„"
+"source”: id}. Returnează {„frame”: …, „count”: …, „source”: …}."
 
 #: qtplugins/playertool/playertool.cpp:1090
 msgid "There is no molecule."
@@ -6741,16 +6767,16 @@ msgstr "Nu există nicio moleculă."
 
 #: qtplugins/playertool/playertool.cpp:1123
 msgid "source is required."
-msgstr ""
+msgstr "este necesar indicarea sursei."
 
 #: qtplugins/playertool/playertool.cpp:1127
 #, qt-format
 msgid "There is no animation source \"%1\"."
-msgstr ""
+msgstr "Nu există nicio sursă de animație „%1”."
 
 #: qtplugins/playertool/playertool.cpp:1136
 msgid "The animation source has no frames."
-msgstr ""
+msgstr "Sursa animației nu conține cadre."
 
 #: qtplugins/playertool/playertool.cpp:1137
 msgid "The molecule has no coordinate sets."
@@ -6758,7 +6784,7 @@ msgstr "Molecula nu are seturi de coordonate."
 
 #: qtplugins/playertool/playertool.cpp:1141
 msgid "The frame cannot be shown."
-msgstr ""
+msgstr "Cadrul nu poate fi afișat."
 
 #: qtplugins/playertool/playertool.cpp:1154
 msgid "index is required."
@@ -7336,15 +7362,19 @@ msgid ""
 "Align the camera view to the Cartesian axes. Optional \"axis\" chooses the "
 "view axis (\"x\", \"y\", or \"z\", default \"z\")."
 msgstr ""
+"Alinează vizualizarea camerei la axele carteziene. Parametrul opțional „axis"
+"” permite alegerea axei de vizualizare („x”, „y” sau „z”, valoarea implicită "
+"fiind „z”)."
 
 #: qtplugins/resetview/resetview.cpp:65
 msgid "Target Cartesian axis to align the view to (\"x\", \"y\", or \"z\")."
 msgstr ""
+"Axa carteziană țintă pentru alinierea vizualizării la („x”, „y” sau „z”)."
 
 #: qtplugins/resetview/resetview.cpp:77
 #, qt-format
 msgid "Invalid axis: %1"
-msgstr ""
+msgstr "Axă nevalidă: %1"
 
 #: qtplugins/resetview/resetview.h:25
 msgid "Reset view"
@@ -8054,12 +8084,12 @@ msgstr "Fișiere CSV (*.csv);;Fișiere TSV (*.tsv)"
 #: qtplugins/surfacerender/surfacerender.cpp:241
 #: qtplugins/surfacerender/surfacerender.cpp:326
 msgid "Intensity of the volume rendering"
-msgstr ""
+msgstr "Intensitatea redării volumului"
 
 #: qtplugins/surfacerender/surfacerender.cpp:242
 #: qtplugins/surfacerender/surfacerender.cpp:327
 msgid "Transparency of the surface"
-msgstr ""
+msgstr "Transparența suprafeței"
 
 #: qtplugins/surfacerender/surfacerender.cpp:313
 msgid "Surface"
@@ -8407,7 +8437,7 @@ msgstr "Detectează grupul de puncte al moleculei."
 
 #: qtplugins/symmetry/symmetry.cpp:447 qtplugins/symmetry/symmetry.cpp:472
 msgid "Symmetry detection tolerance."
-msgstr ""
+msgstr "Toleranța la detectarea simetriei."
 
 #: qtplugins/symmetry/symmetry.cpp:461
 #, qt-format
@@ -8544,12 +8574,12 @@ msgstr "Oprire animație"
 #: qtplugins/vibrations/vibrationdialog.cpp:136
 #, qt-format
 msgid "Vibrations available at frame(s): %1"
-msgstr ""
+msgstr "Vibrații disponibile la cadrul(ele): %1"
 
 #: qtplugins/vibrations/vibrationdialog.cpp:137
 #, qt-format
 msgid "Go to frame %1"
-msgstr ""
+msgstr "Trece la cadru %1"
 
 #: qtplugins/vibrations/vibrationdialog.cpp:189
 msgid "Generate Displaced Coordinates…"
@@ -8597,12 +8627,12 @@ msgstr ""
 
 #: qtplugins/vibrations/vibrations.cpp:222
 msgid "No vibrational modes"
-msgstr ""
+msgstr "Fără moduri vibraționale"
 
 #: qtplugins/vibrations/vibrations.cpp:377
 #, qt-format
 msgid "Vibration: mode %1, %2 cm⁻¹"
-msgstr ""
+msgstr "Vibrație: mod %1, %2 cm⁻¹"
 
 #: qtplugins/vibrations/vibrations.h:35
 msgid "Vibrations"
@@ -12125,7 +12155,7 @@ msgstr "Amplitudine:"
 #. i18n: file: qtplugins/vibrations/vibrationdialog.ui:155
 #. i18n: ectx: property (text), widget (QLabel, framesLabel)
 msgid "Frames per cycle:"
-msgstr ""
+msgstr "Numărul de cadre pe ciclu:"
 
 #. i18n: file: qtplugins/yaehmop/banddialog.ui:14
 #. i18n: ectx: property (windowTitle), widget (QDialog, Avogadro::QtPlugins::BandDialog)
