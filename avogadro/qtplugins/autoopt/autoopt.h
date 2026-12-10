@@ -9,6 +9,7 @@
 #include <avogadro/qtgui/toolplugin.h>
 
 #include <avogadro/calc/energyoptimizer.h>
+#include <avogadro/core/array.h>
 #include <avogadro/qtgui/molecule.h>
 #include <avogadro/rendering/primitive.h>
 
@@ -77,6 +78,7 @@ public:
   bool running() const { return m_running; }
   bool handleCommand(const QString& command,
                      const QVariantMap& options) override;
+  void registerCommands() override;
 
 signals:
   void runningChanged();
@@ -108,6 +110,13 @@ private:
   void updatePressedButtons(QMouseEvent*, bool release);
 
   void resetObject() { m_object = Rendering::Identifier(); }
+  /** Move an atom: directly when idle, collected for commitMove() when
+   * running. */
+  void writePosition(Index i, const Vector3& position);
+  /** Finish a user move; keeps a running optimization going. */
+  void commitMove();
+  /** @return true if atom @p i is being moved by the user's drag. */
+  bool isDragged(Index i) const;
   void translate(Vector3 delta, bool moveSelected = true);
   void rotate(Vector3 delta, Vector3 centroid, bool moveSelected = true);
   void axisRotate(Vector3 delta, Vector3 centroid, bool moveSelected = true);
@@ -143,6 +152,8 @@ private:
   mutable QWidget* m_toolWidget;
 
   bool m_running = false;
+  bool m_dragging = false;
+  Core::Array<Vector3> m_movedPositions;
   qint64 m_oneStepTime = 0;
   QTimer m_timer;
 

@@ -9,11 +9,16 @@
 #include <avogadro/calc/energymanager.h>
 #include <avogadro/calc/lennardjones.h>
 #include <avogadro/qtgui/molecule.h>
+#include <avogadro/qtgui/rwmolecule.h>
 
 #include <atomic>
 
 #include <QComboBox>
+#include <QCoreApplication>
+#include <QElapsedTimer>
 #include <QPushButton>
+#include <QSignalSpy>
+#include <QUndoStack>
 
 #include <gtest/gtest.h>
 
@@ -48,7 +53,88 @@ protected:
   Molecule molecule;
   AutoOpt tool;
 };
+
+// A slightly distorted ethane that UFF can type, so a run keeps moving atoms.
+class AutoOptEthaneTest : public ::testing::Test
+{
+protected:
+  void SetUp() override
+  {
+    molecule.addAtom(6).setPosition3d(Vector3(0.0, 0.0, 0.0));
+    molecule.addAtom(6).setPosition3d(Vector3(1.7, 0.0, 0.0));
+    const double h[6][3] = { { -0.4, 1.0, 0.1 },  { -0.4, -0.5, 0.9 },
+                             { -0.3, -0.5, -1.0 }, { 2.1, 1.0, 0.2 },
+                             { 2.1, -0.6, 0.9 },   { 2.0, -0.4, -1.0 } };
+    for (int i = 0; i < 6; ++i) {
+      molecule.addAtom(1).setPosition3d(Vector3(h[i][0], h[i][1], h[i][2]));
+      molecule.addBond(i < 3 ? 0 : 1, 2 + i, 1);
+    }
+    molecule.addBond(0, 1, 1);
+    tool.setMolecule(&molecule);
+  }
+
+  // Pump the event loop until @p steps position updates have landed.
+  bool waitForSteps(int steps)
+  {
+    int seen = 0;
+    auto connection = QObject::connect(
+      &molecule, &Molecule::changed, [&seen](unsigned int changes) {
+        if (changes & Molecule::Moved)
+          ++seen;
+      });
+    QElapsedTimer timer;
+    timer.start();
+    while (seen < steps && timer.elapsed() < 5000)
+      QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
+    QObject::disconnect(connection);
+    return seen >= steps;
+  }
+
+  Molecule molecule;
+  AutoOpt tool;
+};
 } // namespace
+
+TEST_F(AutoOptEthaneTest, registersCommands)
+{
+  QSignalSpy spy(&tool, &AutoOpt::registerCommand);
+  tool.registerCommands();
+  QStringList names;
+  for (const auto& args : spy)
+    names << args.at(0).toString();
+  EXPECT_TRUE(names.contains("startAutoOptimize"));
+  EXPECT_TRUE(names.contains("stopAutoOptimize"));
+}
+
+TEST_F(AutoOptEthaneTest, runKeepsMergingAfterInteractiveCleared)
+{
+  auto* undoMol = molecule.undoMolecule();
+  ASSERT_TRUE(tool.handleCommand("startAutoOptimize", { { "method", "UFF" } }));
+  ASSERT_TRUE(waitForSteps(3));
+  // What a mouse release on an atom does while the run is going.
+  undoMol->setInteractive(false);
+  ASSERT_TRUE(waitForSteps(15));
+  tool.stop();
+
+  ASSERT_EQ(undoMol->undoStack().count(), 1);
+  // Opening step plus the merged updates; it must not grow per step.
+  EXPECT_LT(undoMol->undoStack().command(0)->childCount(), 5);
+}
+
+TEST_F(AutoOptEthaneTest, positionOnlyChangeDoesNotRestartRun)
+{
+  ASSERT_TRUE(tool.handleCommand("startAutoOptimize", { { "method", "UFF" } }));
+  ASSERT_TRUE(waitForSteps(2));
+  QSignalSpy spy(&tool, &AutoOpt::runningChanged);
+  // A drag while running reports Atoms | Moved; that must not stop/start.
+  molecule.emitChanged(Molecule::Atoms | Molecule::Moved);
+  EXPECT_EQ(spy.count(), 0);
+  EXPECT_TRUE(tool.running());
+  // A topology change still restarts it.
+  molecule.emitChanged(Molecule::Atoms | Molecule::Modified);
+  EXPECT_GT(spy.count(), 0);
+  tool.stop();
+}
 
 TEST_F(AutoOptCommandTest, buttonTracksRunningState)
 {

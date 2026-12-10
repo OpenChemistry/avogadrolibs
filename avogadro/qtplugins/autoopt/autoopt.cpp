@@ -271,6 +271,16 @@ void AutoOpt::setMolecule(QtGui::Molecule* mol)
   }
 }
 
+void AutoOpt::registerCommands()
+{
+  ToolPlugin::registerCommands();
+  emit registerCommand(
+    "startAutoOptimize",
+    tr("Start auto optimization. The 'method' option names the energy method "
+       "(e.g., UFF)."));
+  emit registerCommand("stopAutoOptimize", tr("Stop auto optimization."));
+}
+
 bool AutoOpt::handleCommand(const QString& command, const QVariantMap& options)
 {
   if (command == "stopAutoOptimize") {
@@ -627,6 +637,18 @@ void AutoOpt::onOptimizeStepDone(Eigen::VectorXd positions,
     Core::Array<Vector3> pos(n);
     Eigen::Map<Eigen::VectorXd>(pos[0].data(), 3 * n) = positions;
 
+    // The chunk was computed from positions taken before any drag in
+    // progress, so keep the dragged atoms where the user put them.
+    if (m_dragging) {
+      for (Index i = 0; i < static_cast<Index>(n); ++i) {
+        if (isDragged(i))
+          pos[i] = m_molecule->atomPosition3d(i);
+      }
+    }
+
+    // Other code (e.g., a mouse release) may have cleared the interactive
+    // flag; without it each step would add a new undo command.
+    m_molecule->setInteractive(true);
     m_molecule->setAtomPositions3d(
       pos, m_preRelaxing ? tr("Relax for Dynamics") : tr("Optimize Geometry"));
     Molecule::MoleculeChanges changes = Molecule::Atoms | Molecule::Moved;
@@ -740,6 +762,7 @@ void AutoOpt::dynamicsStep()
   // Update molecule positions immediately (visual feedback)
   Core::Array<Vector3> newPos(n);
   Eigen::Map<Eigen::VectorXd>(newPos[0].data(), 3 * n) = newPositions;
+  m_molecule->setInteractive(true); // keep merging (see onOptimizeStepDone)
   m_molecule->setAtomPositions3d(newPos, tr("Molecular Dynamics"));
   Molecule::MoleculeChanges changes = Molecule::Atoms | Molecule::Moved;
   m_molecule->emitChanged(changes);
@@ -911,7 +934,7 @@ QUndoCommand* AutoOpt::keyPressEvent(QKeyEvent* e)
 
   if (moved) {
     e->accept();
-    m_molecule->emitChanged(Molecule::Atoms | Molecule::Modified);
+    commitMove();
   } else {
     e->ignore();
   }
@@ -953,11 +976,13 @@ QUndoCommand* AutoOpt::mouseReleaseEvent(QMouseEvent* e)
     return nullptr;
 
   updatePressedButtons(e, true);
+  m_dragging = false;
 
   if (m_object.type == Rendering::InvalidType)
     return nullptr;
 
-  if (m_molecule) {
+  // The run keeps merging its coordinate updates until it stops.
+  if (m_molecule && !m_running) {
     m_molecule->setInteractive(false);
   }
 
@@ -998,10 +1023,10 @@ QUndoCommand* AutoOpt::mouseMoveEvent(QMouseEvent* e)
       m_object.molecule == &m_molecule->molecule() &&
       m_object.index < m_molecule->atomCount()) {
     // translate single atom position
-    RWAtom atom = m_molecule->atom(m_object.index);
-    Vector3f oldPos(atom.position3d().cast<float>());
+    Vector3f oldPos(
+      m_molecule->atomPosition3d(m_object.index).cast<float>());
     Vector3f newPos = m_renderer->camera().unProject(windowPos, oldPos);
-    atom.setPosition3d(newPos.cast<double>());
+    writePosition(m_object.index, newPos.cast<double>());
   } else if (!mol->isSelectionEmpty()) {
     // update all selected atoms
     Vector3f newPos = m_renderer->camera().unProject(windowPos);
@@ -1034,9 +1059,45 @@ QUndoCommand* AutoOpt::mouseMoveEvent(QMouseEvent* e)
     m_lastMouse3D = newPos;
   }
 
-  m_molecule->emitChanged(Molecule::Atoms | Molecule::Modified);
+  m_dragging = m_running;
+  commitMove();
   e->accept();
   return nullptr;
+}
+
+void AutoOpt::writePosition(Index i, const Vector3& position)
+{
+  if (!m_running) {
+    m_molecule->setAtomPosition3d(i, position);
+    return;
+  }
+  // During a run, collect the move and write the whole array in commitMove()
+  // so it merges with the run's own coordinate updates.
+  if (m_movedPositions.size() != m_molecule->atomCount())
+    m_movedPositions = m_molecule->atomPositions3d();
+  if (i < m_movedPositions.size())
+    m_movedPositions[i] = position;
+}
+
+void AutoOpt::commitMove()
+{
+  if (m_running && m_movedPositions.size() == m_molecule->atomCount()) {
+    m_molecule->setInteractive(true);
+    m_molecule->setAtomPositions3d(m_movedPositions, tr("Optimize Geometry"));
+    m_movedPositions.clear();
+    // A position-only change must not restart the run (see moleculeChanged).
+    m_molecule->emitChanged(Molecule::Atoms | Molecule::Moved);
+    return;
+  }
+  m_movedPositions.clear();
+  m_molecule->emitChanged(Molecule::Atoms | Molecule::Modified);
+}
+
+bool AutoOpt::isDragged(Index i) const
+{
+  if (!m_molecule->molecule().isSelectionEmpty())
+    return m_molecule->atomSelected(i);
+  return m_object.type == Rendering::AtomType && m_object.index == i;
 }
 
 void AutoOpt::translate(Vector3 delta, bool moveSelected)
@@ -1048,7 +1109,7 @@ void AutoOpt::translate(Vector3 delta, bool moveSelected)
       continue;
 
     Vector3 currentPos = m_molecule->atomPosition3d(i);
-    m_molecule->setAtomPosition3d(i, currentPos + delta.cast<double>());
+    writePosition(i, currentPos + delta.cast<double>());
   }
 }
 
@@ -1078,8 +1139,7 @@ void AutoOpt::rotate(Vector3 delta, Vector3 centroid, bool moveSelected)
       continue;
 
     Vector3 currentPos = m_molecule->atomPosition3d(i);
-    m_molecule->setAtomPosition3d(
-      i, (fragmentRotation * currentPos.homogeneous()).head<3>());
+    writePosition(i, (fragmentRotation * currentPos.homogeneous()).head<3>());
   }
 }
 
@@ -1109,8 +1169,7 @@ void AutoOpt::axisRotate(Vector3 delta, Vector3 centroid, bool moveSelected)
       Eigen::AngleAxisd(delta[2], Vector3(0.0, 0.0, 1.0)));
 
     fragmentRotation.translate(-centroid);
-    m_molecule->setAtomPosition3d(
-      i, (fragmentRotation * currentPos.homogeneous()).head<3>());
+    writePosition(i, (fragmentRotation * currentPos.homogeneous()).head<3>());
   }
 }
 
@@ -1134,8 +1193,7 @@ void AutoOpt::tilt(Vector3 delta, Vector3 centroid)
       continue;
 
     Vector3 currentPos = m_molecule->atomPosition3d(i);
-    m_molecule->setAtomPosition3d(
-      i, (fragmentRotation * currentPos.homogeneous()).head<3>());
+    writePosition(i, (fragmentRotation * currentPos.homogeneous()).head<3>());
   }
 }
 
