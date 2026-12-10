@@ -701,6 +701,16 @@ QWidget* JsonWidget::createFilePathWidget(const QJsonObject& obj)
   if (obj.contains(u"toolTip"_s) && obj[u"toolTip"_s].isString()) {
     fileBrowse->setToolTip(obj[u"toolTip"_s].toString());
   }
+  if (obj.contains(u"pathType"_s) && obj[u"pathType"_s].isString()) {
+    QString pathType = obj[u"pathType"_s].toString();
+    if (pathType == u"file"_s) {
+      fileBrowse->setMode(FileBrowseWidget::Mode::ExistingFile);
+    } else if (pathType == u"directory"_s) {
+      fileBrowse->setMode(FileBrowseWidget::Mode::ExistingDirectory);
+    } else {
+      qWarning() << tr("Unrecognize pathType '%1', defaulting to 'file'!").arg(pathType);
+    }
+  }
   return fileBrowse;
 }
 

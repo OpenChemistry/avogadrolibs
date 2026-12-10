@@ -101,8 +101,16 @@ void FileBrowseWidget::browse()
       dlg.setWindowTitle(tr("Select executable:"));
       dlg.setFilter(QDir::Executable);
       break;
+    case ExistingDirectory:
+      dlg.setWindowTitle(tr("Select directory:"));
+      break;
   }
-  dlg.setFileMode(QFileDialog::ExistingFile);
+
+  if (m_mode == ExistingDirectory)
+    dlg.setFileMode(QFileDialog::Directory);
+  else
+    dlg.setFileMode(QFileDialog::ExistingFile);
+
   dlg.setDirectory(info.absolutePath());
   dlg.selectFile(info.fileName());
   if (static_cast<QFileDialog::DialogCode>(dlg.exec()) ==

@@ -24,7 +24,8 @@ public:
   enum Mode
   {
     ExistingFile = 0,
-    ExecutableFile
+    ExecutableFile,
+    ExistingDirectory,
   };
 
   explicit FileBrowseWidget(QWidget* theParent = nullptr);
