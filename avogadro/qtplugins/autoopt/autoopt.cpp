@@ -1089,8 +1089,11 @@ void AutoOpt::commitMove()
     m_molecule->emitChanged(Molecule::Atoms | Molecule::Moved);
     return;
   }
+  // Nothing was collected while running: there is no change to report, and
+  // Atoms|Modified would restart the run.
   m_movedPositions.clear();
-  m_molecule->emitChanged(Molecule::Atoms | Molecule::Modified);
+  if (!m_running)
+    m_molecule->emitChanged(Molecule::Atoms | Molecule::Modified);
 }
 
 bool AutoOpt::isDragged(Index i) const
