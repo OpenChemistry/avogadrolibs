@@ -28,6 +28,18 @@ bool hasHiddenLayer(const Molecule& molecule)
   return info && anyLayerHidden(*info);
 }
 
+// True if any layer is flagged locked.
+bool anyLayerLocked(const MoleculeInfo& info)
+{
+  return std::find(info.locked.begin(), info.locked.end(), true) !=
+         info.locked.end();
+}
+
+bool layerLocked(const MoleculeInfo& info, size_t layer)
+{
+  return layer < info.locked.size() && info.locked[layer];
+}
+
 bool layerHidden(const MoleculeInfo& info, size_t layer)
 {
   return layer < info.visible.size() && !info.visible[layer];
@@ -73,6 +85,41 @@ bool isAtomHidden(const Molecule& molecule, Index atom)
   return layerHidden(*info, info->layer.getLayerID(atom));
 }
 
+bool isAtomLocked(const Molecule& molecule, Index atom)
+{
+  const auto info = molecule.layerInfo();
+  if (!info || !anyLayerLocked(*info))
+    return false;
+  return layerLocked(*info, info->layer.getLayerID(atom));
+}
+
+std::vector<bool> lockedAtomMask(const Molecule& molecule)
+{
+  const Index count = molecule.atomCount();
+  std::vector<bool> mask(count, false);
+  const auto info = molecule.layerInfo();
+  if (!info || !anyLayerLocked(*info))
+    return mask;
+  for (Index i = 0; i < count; ++i)
+    mask[i] = layerLocked(*info, info->layer.getLayerID(i));
+  return mask;
+}
+
+Eigen::VectorXd frozenCoordinateMask(const Molecule& molecule)
+{
+  const Index count = molecule.atomCount();
+  const auto size = static_cast<Eigen::Index>(3 * count);
+  Eigen::VectorXd mask = molecule.frozenAtomMask();
+  if (mask.rows() != size)
+    mask = Eigen::VectorXd::Ones(size);
+  const std::vector<bool> locked = lockedAtomMask(molecule);
+  for (Index i = 0; i < count; ++i) {
+    if (locked[i])
+      mask.segment<3>(static_cast<Eigen::Index>(3 * i)).setZero();
+  }
+  return mask;
+}
+
 bool hasHiddenAtoms(const Molecule& molecule)
 {
   const auto info = molecule.layerInfo();
@@ -100,14 +147,11 @@ std::vector<bool> hiddenAtomMask(const Molecule& molecule)
 
 Eigen::VectorXd activeCoordinateMask(const Molecule& molecule)
 {
-  const Index count = molecule.atomCount();
-  const auto size = static_cast<Eigen::Index>(3 * count);
-  Eigen::VectorXd mask = molecule.frozenAtomMask();
-  if (mask.rows() != size)
-    mask = Eigen::VectorXd::Ones(size);
+  Eigen::VectorXd mask = frozenCoordinateMask(molecule);
   if (!hasHiddenLayer(molecule))
     return mask;
   const std::vector<bool> hidden = hiddenAtomMask(molecule);
+  const Index count = molecule.atomCount();
   for (Index i = 0; i < count; ++i) {
     if (hidden[i])
       mask.segment<3>(static_cast<Eigen::Index>(3 * i)).setZero();

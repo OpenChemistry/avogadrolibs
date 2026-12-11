@@ -883,35 +883,39 @@ QUndoCommand* AutoOpt::keyPressEvent(QKeyEvent* e)
   if (e->modifiers() & Qt::AltModifier)
     transStep = 0.5;
 
-  bool moved = true;
+  const std::vector<bool> locked = Core::lockedAtomMask(m_molecule->molecule());
+
+  bool handled = true;
+  bool moved = false;
   switch (e->key()) {
     case Qt::Key_Left:
     case Qt::Key_H:
     case Qt::Key_A:
-      translate(Vector3(-transStep, 0.0, 0.0));
+      moved = translate(Vector3(-transStep, 0.0, 0.0), locked);
       break;
     case Qt::Key_Right:
     case Qt::Key_L:
     case Qt::Key_D:
-      translate(Vector3(+transStep, 0.0, 0.0));
+      moved = translate(Vector3(+transStep, 0.0, 0.0), locked);
       break;
     case Qt::Key_Up:
     case Qt::Key_K:
     case Qt::Key_W:
-      translate(Vector3(0.0, +transStep, 0.0));
+      moved = translate(Vector3(0.0, +transStep, 0.0), locked);
       break;
     case Qt::Key_Down:
     case Qt::Key_J:
     case Qt::Key_S:
-      translate(Vector3(0.0, -transStep, 0.0));
+      moved = translate(Vector3(0.0, -transStep, 0.0), locked);
       break;
     default:
-      moved = false;
+      handled = false;
   }
 
-  if (moved) {
+  if (handled) {
     e->accept();
-    m_molecule->emitChanged(Molecule::Atoms | Molecule::Modified);
+    if (moved)
+      m_molecule->emitChanged(Molecule::Atoms | Molecule::Modified);
   } else {
     e->ignore();
   }
@@ -935,6 +939,13 @@ QUndoCommand* AutoOpt::mousePressEvent(QMouseEvent* e)
   if (m_pressedButtons & Qt::LeftButton) {
     m_object = m_renderer->hit(e->pos().x(), e->pos().y());
 
+    // A locked atom can't be dragged: treat the click as a miss so the
+    // camera navigation still works.
+    if (m_object.type == Rendering::AtomType && m_molecule &&
+        m_molecule->molecule().isSelectionEmpty() &&
+        Core::isAtomLocked(m_molecule->molecule(), m_object.index))
+      m_object = Rendering::Identifier();
+
     switch (m_object.type) {
       case Rendering::AtomType:
         e->accept();
@@ -954,12 +965,12 @@ QUndoCommand* AutoOpt::mouseReleaseEvent(QMouseEvent* e)
 
   updatePressedButtons(e, true);
 
+  // The press always set this, even when it hit nothing movable.
+  if (m_molecule)
+    m_molecule->setInteractive(false);
+
   if (m_object.type == Rendering::InvalidType)
     return nullptr;
-
-  if (m_molecule) {
-    m_molecule->setInteractive(false);
-  }
 
   switch (e->button()) {
     case Qt::LeftButton:
@@ -1007,14 +1018,17 @@ QUndoCommand* AutoOpt::mouseMoveEvent(QMouseEvent* e)
     Vector3f newPos = m_renderer->camera().unProject(windowPos);
     Vector3 delta = (newPos - m_lastMouse3D).cast<double>();
 
+    const std::vector<bool> locked =
+      Core::lockedAtomMask(m_molecule->molecule());
+
     if (m_currentAction == Translation) {
-      translate(delta);
+      translate(delta, locked);
     } else {
       // get the center of the selected atoms
       Vector3 centroid(0.0, 0.0, 0.0);
       unsigned long selectedAtomCount = 0;
       for (Index i = 0; i < m_molecule->atomCount(); ++i) {
-        if (!m_molecule->atomSelected(i))
+        if (!m_molecule->atomSelected(i) || locked[i])
           continue;
 
         centroid += m_molecule->atomPosition3d(i);
@@ -1024,9 +1038,9 @@ QUndoCommand* AutoOpt::mouseMoveEvent(QMouseEvent* e)
         centroid /= selectedAtomCount;
 
       if (m_currentAction == Rotation) {
-        rotate(delta, centroid);
+        rotate(delta, centroid, locked);
       } else if (m_currentAction == ZoomTilt) {
-        tilt(delta, centroid);
+        tilt(delta, centroid, locked);
       }
     }
 
@@ -1039,20 +1053,27 @@ QUndoCommand* AutoOpt::mouseMoveEvent(QMouseEvent* e)
   return nullptr;
 }
 
-void AutoOpt::translate(Vector3 delta, bool moveSelected)
+bool AutoOpt::translate(Vector3 delta, const std::vector<bool>& locked,
+                        bool moveSelected)
 {
+  bool moved = false;
   for (Index i = 0; i < m_molecule->atomCount(); ++i) {
     if (moveSelected && !m_molecule->atomSelected(i))
       continue;
     else if (!moveSelected && m_molecule->atomSelected(i))
       continue;
+    if (locked[i])
+      continue;
 
     Vector3 currentPos = m_molecule->atomPosition3d(i);
     m_molecule->setAtomPosition3d(i, currentPos + delta.cast<double>());
+    moved = true;
   }
+  return moved;
 }
 
-void AutoOpt::rotate(Vector3 delta, Vector3 centroid, bool moveSelected)
+void AutoOpt::rotate(Vector3 delta, Vector3 centroid,
+                     const std::vector<bool>& locked, bool moveSelected)
 {
   // Rotate the selected atoms about the center
   // rotate only selected primitives
@@ -1076,6 +1097,8 @@ void AutoOpt::rotate(Vector3 delta, Vector3 centroid, bool moveSelected)
       continue;
     else if (!moveSelected && m_molecule->atomSelected(i))
       continue;
+    if (locked[i])
+      continue;
 
     Vector3 currentPos = m_molecule->atomPosition3d(i);
     m_molecule->setAtomPosition3d(
@@ -1083,7 +1106,8 @@ void AutoOpt::rotate(Vector3 delta, Vector3 centroid, bool moveSelected)
   }
 }
 
-void AutoOpt::axisRotate(Vector3 delta, Vector3 centroid, bool moveSelected)
+void AutoOpt::axisRotate(Vector3 delta, Vector3 centroid,
+                         const std::vector<bool>& locked, bool moveSelected)
 {
   // rotate by the x, y, z axes by delta[0], delta[1], delta[2]
   // (in radians)
@@ -1091,6 +1115,8 @@ void AutoOpt::axisRotate(Vector3 delta, Vector3 centroid, bool moveSelected)
     if (moveSelected && !m_molecule->atomSelected(i))
       continue;
     else if (!moveSelected && m_molecule->atomSelected(i))
+      continue;
+    if (locked[i])
       continue;
 
     Vector3 currentPos = m_molecule->atomPosition3d(i);
@@ -1114,7 +1140,8 @@ void AutoOpt::axisRotate(Vector3 delta, Vector3 centroid, bool moveSelected)
   }
 }
 
-void AutoOpt::tilt(Vector3 delta, Vector3 centroid)
+void AutoOpt::tilt(Vector3 delta, Vector3 centroid,
+                   const std::vector<bool>& locked)
 {
   // Rotate the selected atoms about the center
   // rotate only selected primitives
@@ -1130,7 +1157,7 @@ void AutoOpt::tilt(Vector3 delta, Vector3 centroid)
   fragmentRotation.translate(-centroid);
 
   for (Index i = 0; i < m_molecule->atomCount(); ++i) {
-    if (!m_molecule->atomSelected(i))
+    if (!m_molecule->atomSelected(i) || locked[i])
       continue;
 
     Vector3 currentPos = m_molecule->atomPosition3d(i);
