@@ -79,7 +79,7 @@ void VRMLVisitor::visit(Drawable&) {}
 void VRMLVisitor::visit(SphereGeometry& geometry)
 {
   ostringstream str;
-  for (const auto& s : geometry.spheres()) {
+  for (auto s : geometry.spheres()) {
     str << "Transform {\n"
         << "\ttranslation\t" << s.center[0] << "\t" << s.center[1] << "\t"
         << s.center[2] << "\n\tchildren Shape {\n"
@@ -94,7 +94,7 @@ void VRMLVisitor::visit(SphereGeometry& geometry)
 void VRMLVisitor::visit(CylinderGeometry& geometry)
 {
   ostringstream str;
-  for (const auto& c : geometry.cylinders()) {
+  for (auto c : geometry.cylinders()) {
     // double scale = 1.0;
     double x1, x2, y1, y2, z1, z2;
     x1 = c.end1[0];

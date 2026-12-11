@@ -420,7 +420,7 @@ void PackageManagerDialog::installSelected()
 
   // Warn about any packages that require a newer Avogadro version
   QStringList incompatible;
-  for (int row : std::as_const(rows)) {
+  for (int row : rows) {
     const PackageModel::PackageEntry& e = m_model->entry(row);
     if (!PackageModel::versionCompatible(e))
       incompatible.append(
@@ -437,7 +437,7 @@ void PackageManagerDialog::installSelected()
       return;
   }
 
-  for (int row : std::as_const(rows)) {
+  for (int row : rows) {
     const PackageModel::PackageEntry& e = m_model->entry(row);
     if (e.zipballUrl.isEmpty())
       continue;
@@ -450,7 +450,7 @@ void PackageManagerDialog::installSelected()
   if (m_downloadQueue.isEmpty()) {
     QStringList unavailable;
     unavailable.reserve(rows.size());
-    for (int row : std::as_const(rows)) {
+    for (int row : rows) {
       const PackageModel::PackageEntry& e = m_model->entry(row);
       if (e.zipballUrl.isEmpty())
         unavailable.append(e.name);
