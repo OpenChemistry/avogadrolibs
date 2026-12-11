@@ -25,6 +25,8 @@
 #include <QtWidgets/QScrollBar>
 #include <QtWidgets/QVBoxLayout>
 
+#include <utility>
+
 using Avogadro::QtGui::RichTextDelegate;
 
 namespace Avogadro::QtPlugins {
@@ -150,7 +152,7 @@ void MolecularProperties::updateNameReady(QNetworkReply* reply)
   }
   obj = array.first().toObject();
   array = obj["props"].toArray(); // props is an array of objects
-  for (const QJsonValue& value : array) {
+  for (const QJsonValue& value : std::as_const(array)) {
     obj = value.toObject();
     QJsonObject urn = obj["urn"].toObject();
 

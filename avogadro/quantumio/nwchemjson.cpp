@@ -205,7 +205,7 @@ bool NWChemJson::read(std::istream& file, Molecule& molecule)
       json contraction = currentFunction.value("basisSetContraction", json());
       bool spherical =
         currentFunction.value("basisSetHarmonicType", "") == "spherical";
-      for (auto contractionShell : contraction) {
+      for (const auto& contractionShell : contraction) {
         string shellType;
         if (contractionShell.count("basisSetShell"))
           shellType = contractionShell["basisSetShell"].get<std::string>();
@@ -244,7 +244,7 @@ bool NWChemJson::read(std::istream& file, Molecule& molecule)
     vector<double> energyArray;
     vector<unsigned char> occArray;
     vector<unsigned int> numArray;
-    for (auto currentMO : moCoeffs) {
+    for (const auto& currentMO : moCoeffs) {
       json coeff = currentMO.value("moCoefficients", json());
       for (auto& j : coeff)
         coeffArray.push_back(j);

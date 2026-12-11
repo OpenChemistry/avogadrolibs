@@ -39,6 +39,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace Avogadro::QtPlugins {
 
@@ -1757,13 +1758,13 @@ void Forcefield::refreshScripts()
 
 void Forcefield::unregisterScripts()
 {
-  for (auto* script : m_scripts)
+  for (auto* script : std::as_const(m_scripts))
     Calc::EnergyManager::unregisterModel(script->identifier());
 }
 
 void Forcefield::registerScripts()
 {
-  for (auto* script : m_scripts) {
+  for (auto* script : std::as_const(m_scripts)) {
     qDebug() << " register " << script->identifier().c_str();
 
     if (!Calc::EnergyManager::registerModel(script->newInstance())) {

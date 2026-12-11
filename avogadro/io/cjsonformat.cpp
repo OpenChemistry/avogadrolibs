@@ -430,7 +430,7 @@ json serializeVibrations(const Core::Molecule& molecule, size_t conformerIndex)
     if (atomDisplacements.empty())
       hasEigenVectors = false;
     json eigenVector;
-    for (auto pos : atomDisplacements) {
+    for (const auto& pos : atomDisplacements) {
       eigenVector.push_back(pos[0]);
       eigenVector.push_back(pos[1]);
       eigenVector.push_back(pos[2]);
@@ -945,7 +945,7 @@ bool CjsonFormat::deserialize(std::istream& file, Molecule& molecule)
   if (jsonRoot.contains("residues")) {
     json residues = jsonRoot["residues"];
     if (residues.is_array()) {
-      for (auto residue : residues) {
+      for (const auto& residue : residues) {
         if (!residue.is_object())
           continue; // malformed
 
@@ -2463,7 +2463,7 @@ bool CjsonFormat::serialize(std::ostream& file, const Molecule& molecule)
     json residues; // array of objects
     Array residueLabels = molecule.residueLabels();
     Index residueIndex = 0;
-    for (auto residue : molecule.residues()) {
+    for (const auto& residue : molecule.residues()) {
       json entry;
       entry["name"] = residue.residueName();
       entry["id"] = residue.residueId();

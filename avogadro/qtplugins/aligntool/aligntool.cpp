@@ -36,6 +36,8 @@
 
 #include <avogadro/qtgui/commandregistry.h>
 
+#include <utility>
+
 using Avogadro::Core::contrastColor;
 using Avogadro::Core::Elements;
 using Avogadro::Rendering::GeometryNode;
@@ -143,7 +145,7 @@ bool AlignTool::align()
     return false;
 
   QVector<Index> indices;
-  for (const auto id : m_atomIds) {
+  for (const auto id : std::as_const(m_atomIds)) {
     const auto atom = m_molecule->atomByUniqueId(id);
     if (!atom.isValid())
       return false;

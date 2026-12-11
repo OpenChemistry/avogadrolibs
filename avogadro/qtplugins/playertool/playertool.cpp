@@ -1106,7 +1106,8 @@ bool PlayerTool::handleCommand(const QString& command,
       addSource(trajectoryId(), tr("Trajectory (%n frame(s))", nullptr, count),
                 count);
     }
-    for (const QString& id : publishedIds()) {
+    const QStringList ids = publishedIds();
+    for (const QString& id : ids) {
       addSource(id, m_molecule->animationFrameLabel(id),
                 static_cast<int>(m_molecule->animationFrameCount(id)));
     }

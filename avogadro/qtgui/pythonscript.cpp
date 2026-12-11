@@ -21,6 +21,7 @@
 #include <QtCore/QStandardPaths>
 
 #include <algorithm>
+#include <utility>
 
 namespace Avogadro::QtGui {
 
@@ -535,7 +536,7 @@ void PythonScript::readAsyncStandardOutput()
   m_lineBuffer += m_process->readAllStandardOutput();
   QList<QJsonObject> payloads;
   filterProgressLines(m_lineBuffer, m_stdoutBuffer, payloads);
-  for (const QJsonObject& payload : payloads)
+  for (const QJsonObject& payload : std::as_const(payloads))
     emit asyncProgress(payload);
 }
 

@@ -39,6 +39,8 @@
 
 #include <nlohmann/json.hpp>
 
+#include <utility>
+
 namespace Avogadro::QtPlugins {
 
 // The bug tracker comes from the online index or from a plugin's own
@@ -418,7 +420,7 @@ void PackageManagerDialog::installSelected()
 
   // Warn about any packages that require a newer Avogadro version
   QStringList incompatible;
-  for (int row : rows) {
+  for (int row : std::as_const(rows)) {
     const PackageModel::PackageEntry& e = m_model->entry(row);
     if (!PackageModel::versionCompatible(e))
       incompatible.append(
@@ -435,7 +437,7 @@ void PackageManagerDialog::installSelected()
       return;
   }
 
-  for (int row : rows) {
+  for (int row : std::as_const(rows)) {
     const PackageModel::PackageEntry& e = m_model->entry(row);
     if (e.zipballUrl.isEmpty())
       continue;
@@ -448,7 +450,7 @@ void PackageManagerDialog::installSelected()
   if (m_downloadQueue.isEmpty()) {
     QStringList unavailable;
     unavailable.reserve(rows.size());
-    for (int row : rows) {
+    for (int row : std::as_const(rows)) {
       const PackageModel::PackageEntry& e = m_model->entry(row);
       if (e.zipballUrl.isEmpty())
         unavailable.append(e.name);
@@ -737,7 +739,7 @@ void PackageManagerDialog::removeSelected()
   bool deleteFiles = (msgBox.clickedButton() == deleteBtn);
 
   QStringList unsafePaths;
-  for (int row : toRemove) {
+  for (int row : std::as_const(toRemove)) {
     PackageModel::PackageEntry& e = m_model->entry(row);
     const QString packageKey = e.packageKey.isEmpty() ? e.name : e.packageKey;
     QtGui::PackageManager::instance()->unregisterPackage(packageKey);

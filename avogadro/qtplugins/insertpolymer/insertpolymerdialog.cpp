@@ -31,6 +31,7 @@
 #include <QVBoxLayout>
 
 #include <cmath>
+#include <utility>
 
 namespace Avogadro::QtPlugins {
 
@@ -136,7 +137,7 @@ InsertPolymerDialog::~InsertPolymerDialog()
 QString InsertPolymerDialog::resolvePolymerDirectory() const
 {
   QStringList dirs;
-  QStringList stdPaths =
+  const QStringList stdPaths =
     QStandardPaths::standardLocations(QStandardPaths::AppLocalDataLocation);
   for (const QString& dirStr : stdPaths)
     dirs << dirStr + "/data/fragments/polymers";
@@ -151,7 +152,7 @@ QString InsertPolymerDialog::resolvePolymerDirectory() const
             "/../share/avogadro2/fragments/polymers";
 #endif
 
-  for (const QString& dirStr : dirs) {
+  for (const QString& dirStr : std::as_const(dirs)) {
     QDir testdir(dirStr);
     if (testdir.exists() && testdir.isReadable())
       return testdir.absolutePath();
