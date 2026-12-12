@@ -109,7 +109,8 @@ void QuantumInput::moleculeChanged(unsigned int change)
 void QuantumInput::updateActionStates()
 {
   bool isPeriodic = m_molecule && m_molecule->unitCell() != nullptr;
-  for (QAction* action : m_packageActions.values()) {
+  const QList<QAction*> actions = m_packageActions.values();
+  for (QAction* action : actions) {
     // Default: supports molecules (true), does not support periodic (false)
     bool supportsMolecular = action->property("supportMolecular").isValid()
                                ? action->property("supportMolecular").toBool()

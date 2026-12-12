@@ -250,7 +250,7 @@ MatrixX ScriptChargeModel::partialCharges(const Core::Molecule& mol) const
 
   // Backward compatibility: accept legacy line-delimited numeric output.
   QString resultString = QString::fromUtf8(result);
-  QStringList lines = resultString.split('\n');
+  const QStringList lines = resultString.split('\n');
   // keep a separate atom counter in case there is other text
   // (e.g., "normal termination, etc.")
   unsigned int atom = 0;
@@ -378,7 +378,7 @@ Core::Array<double> ScriptChargeModel::potentials(
 
   // Backward compatibility: accept legacy line-delimited numeric output.
   QString resultString = QString::fromUtf8(result);
-  QStringList lines = resultString.split('\n');
+  const QStringList lines = resultString.split('\n');
   unsigned int point = 0;
   for (const QString& line : lines) {
     if (line.isEmpty())

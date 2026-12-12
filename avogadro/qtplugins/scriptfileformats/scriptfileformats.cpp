@@ -13,6 +13,8 @@
 
 #include <QtCore/QDebug>
 
+#include <utility>
+
 namespace Avogadro::QtPlugins {
 
 ScriptFileFormats::ScriptFileFormats(QObject* p) : ExtensionPlugin(p)
@@ -52,13 +54,13 @@ void ScriptFileFormats::refreshFileFormats()
 
 void ScriptFileFormats::unregisterFileFormats()
 {
-  for (auto* format : m_formats)
+  for (auto* format : std::as_const(m_formats))
     Io::FileFormatManager::unregisterFormat(format->identifier());
 }
 
 void ScriptFileFormats::registerFileFormats()
 {
-  for (auto* format : m_formats) {
+  for (auto* format : std::as_const(m_formats)) {
     if (!Io::FileFormatManager::registerFormat(format->newInstance())) {
       qDebug() << "Could not register format" << format->identifier().c_str()
                << "due to name conflict.";

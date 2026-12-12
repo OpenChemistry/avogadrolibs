@@ -208,7 +208,7 @@ bool PlotXrd::generateXrdPattern(const QtGui::Molecule& mol, XrdData& results,
 
   // Find the section of data in the output
   bool dataStarted = false;
-  QStringList lines =
+  const QStringList lines =
     QString(output).split(QRegularExpression("[\r\n]"), Qt::SkipEmptyParts);
   for (const auto& line : lines) {
     if (!dataStarted && line.contains("#    2Theta/TOF    ICalc")) {

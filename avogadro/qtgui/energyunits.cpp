@@ -51,7 +51,8 @@ EnergyUnits::Unit readUnit(const QSettings& settings, const char* key,
   if (!ok)
     return fallback;
 
-  for (EnergyUnits::Unit unit : EnergyUnits::units()) {
+  const QVector<EnergyUnits::Unit> allUnits = EnergyUnits::units();
+  for (EnergyUnits::Unit unit : allUnits) {
     if (static_cast<int>(unit) == stored)
       return unit;
   }
@@ -106,7 +107,8 @@ EnergyUnits::Unit EnergyUnits::fromSymbol(const QString& symbol, bool* ok)
   // The symbols above first, then the other names the same units go by: a
   // string that came out of a file was written for a person to read, not for
   // this to parse.
-  for (Unit unit : units()) {
+  const QVector<Unit> allUnits = units();
+  for (Unit unit : allUnits) {
     if (name == EnergyUnits::symbol(unit).toLower())
       return unit;
   }
@@ -139,7 +141,8 @@ void EnergyUnits::fillCombo(QComboBox* combo, Unit current)
 
   QSignalBlocker blocker(combo);
   combo->clear();
-  for (Unit unit : units()) {
+  const QVector<Unit> allUnits = units();
+  for (Unit unit : allUnits) {
     combo->addItem(symbol(unit), static_cast<int>(unit));
     if (unit == current)
       combo->setCurrentIndex(combo->count() - 1);
@@ -157,7 +160,8 @@ EnergyUnits::Unit EnergyUnits::unitFromCombo(const QComboBox* combo,
   if (!ok)
     return fallback;
 
-  for (Unit unit : units()) {
+  const QVector<Unit> allUnits = units();
+  for (Unit unit : allUnits) {
     if (static_cast<int>(unit) == value)
       return unit;
   }

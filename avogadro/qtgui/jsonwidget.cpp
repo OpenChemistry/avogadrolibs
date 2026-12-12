@@ -800,7 +800,8 @@ QWidget* JsonWidget::createEditableTableWidget(const QJsonObject& obj)
 
     QSet<int> usedOrders;
 
-    for (const auto& key : outer.keys()) {
+    const QStringList keys = outer.keys();
+    for (const auto& key : keys) {
       const QJsonObject current = outer[key].toObject();
       if (!(current.contains(u"defaults"_s) &&
             current[u"defaults"_s].isArray())) {

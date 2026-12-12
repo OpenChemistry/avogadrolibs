@@ -18,6 +18,8 @@
 
 #include <avogadro/qtgui/molecule.h>
 
+#include <utility>
+
 namespace Avogadro::QtPlugins {
 
 PropertyTables::PropertyTables(QObject* parent_)
@@ -112,7 +114,7 @@ void PropertyTables::updateActions()
   // technically coordinate sets
   bool haveConformers =
     (m_molecule != nullptr && m_molecule->coordinate3dCount() > 1);
-  for (const auto& action : m_actions) {
+  for (const auto& action : std::as_const(m_actions)) {
     if (action->data().toInt() == PropertyType::ResidueType)
       action->setEnabled(haveResidues);
     else if (action->data().toInt() == PropertyType::ConformerType)
