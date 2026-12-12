@@ -22,7 +22,7 @@ msgstr ""
 "Project-Id-Version: _avogadro-de\n"
 "Report-Msgid-Bugs-To: avogadro-devel@lists.sourceforge.net\n"
 "POT-Creation-Date: 2026-11-29 08:50+0000\n"
-"PO-Revision-Date: 2026-12-02 15:43+0000\n"
+"PO-Revision-Date: 2026-12-12 03:20+0000\n"
 "Last-Translator: Norwid Behrnd <nbehrnd@users.noreply.hosted.weblate.org>\n"
 "Language-Team: German <https://hosted.weblate.org/projects/avogadro/"
 "avogadrolibs/de/>\n"
@@ -31,7 +31,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 2026.12.1.dev0\n"
+"X-Generator: Weblate 2027.1.0.dev0\n"
 "X-Launchpad-Export-Date: 2018-04-13 16:01+0000\n"
 
 #: molequeue/batchjob.cpp:66
@@ -200,7 +200,19 @@ msgid_plural ""
 "them may not reproduce this structure exactly. Adding a dummy atom off the "
 "axis avoids this."
 msgstr[0] ""
+"Ein lineares Fragment hinterlässt den Winkel oder die Torsion in der Zeile "
+"%1 unbestimmt. Während die Geometrie korrekt geschrieben wird, lassen sich "
+"die Koordinaten nicht verändern und ein Programm, das die kartesischen "
+"Koordinaten rekonstruiert ist möglicherweise nicht in der Lage, diese "
+"Struktur exakt wiederzugeben. Das Hinzufügen eines Dummy-Atoms neben der "
+"Achse kann das verhindern."
 msgstr[1] ""
+"Ein lineares Fragment hinterlässt den Winkel oder die Torsion in den Zeilen "
+"%1 unbestimmt. Während die Geometrie korrekt geschrieben wird, lassen sich "
+"die Koordinaten nicht verändern und ein Programm, das die kartesischen "
+"Koordinaten rekonstruiert ist möglicherweise nicht in der Lage, diese "
+"Struktur exakt wiederzugeben. Das Hinzufügen eines Dummy-Atoms neben der "
+"Achse kann das verhindern."
 
 #: molequeue/inputgeneratordialog.cpp:47
 msgid "Input Generator (error)"
@@ -1888,11 +1900,11 @@ msgstr "Atomare Formalladung ändern"
 
 #: qtgui/rwmolecule.cpp:396 qtgui/rwmolecule.cpp:408
 msgid "Change Atom Occupancy"
-msgstr ""
+msgstr "Atombesetzungsfaktor ändern"
 
 #: qtgui/rwmolecule.cpp:472 qtgui/rwmolecule.cpp:486
 msgid "Change Atom Disorder"
-msgstr ""
+msgstr "Atomfehlordnung ändern"
 
 #: qtgui/rwmolecule.cpp:502
 msgid "Change Force Vector"
@@ -2137,7 +2149,7 @@ msgstr " px"
 
 #: qtopengl/imagesizedialog.cpp:49
 msgid "&Lock aspect ratio"
-msgstr "&Seitenverhältnis einstellen"
+msgstr "&Seitenverhältnis fixieren"
 
 #: qtopengl/imagesizedialog.cpp:51
 msgid "&Transparent background"
@@ -2163,7 +2175,7 @@ msgstr "Die Größe auf %1× der jetzigen Ansichtsgröße einstellen"
 
 #: qtopengl/imagesizedialog.cpp:75
 msgid "Size of view:"
-msgstr ""
+msgstr "Größe der Anzeige:"
 
 #: qtplugins/3dmol/3dmol.cpp:31
 msgid "&3DMol HTML Snippet…"
@@ -3085,6 +3097,8 @@ msgstr ""
 #: qtplugins/centroid/centroid.cpp:179
 msgid "No non-dummy atoms found to compute perpendicular point."
 msgstr ""
+"Es wurden keine echten nicht-Dummy Atome gefunden, um einen senkrechten "
+"Punkt zu berechnen."
 
 #: qtplugins/centroid/centroid.cpp:181
 msgid ""
@@ -3645,7 +3659,7 @@ msgstr "Kopieren"
 
 #: qtplugins/copypaste/copypaste.cpp:113
 msgid "Atom Mapped SMILES"
-msgstr ""
+msgstr "SMILES mit Atom-Mapping"
 
 #: qtplugins/copypaste/copypaste.cpp:116
 msgid "Other Format…"
@@ -4768,7 +4782,7 @@ msgstr "Gradient"
 
 #: qtplugins/gltf/gltf.cpp:145 qtplugins/gltf/gltf.cpp:158
 msgid "glTF Export"
-msgstr ""
+msgstr "glTF-Export"
 
 #: qtplugins/gltf/gltf.cpp:145
 msgid "Bond colors:"
@@ -5147,7 +5161,7 @@ msgstr ""
 
 #: qtplugins/label/labeleditor.cpp:82
 msgid "Edit Atom Label"
-msgstr ""
+msgstr "Atombeschriftung bearbeiten"
 
 #: qtplugins/label/labeleditor.h:25 qtplugins/label/labeleditor.h:26
 msgid "Label editor tool"
@@ -5316,7 +5330,7 @@ msgstr "Eines dieser Atome existiert nicht mehr."
 
 #: qtplugins/measuretool/measuretool.cpp:603
 msgid "That's not a value this can be set to."
-msgstr ""
+msgstr "Dieser Wert ist hier nicht zulässig."
 
 #: qtplugins/measuretool/measuretool.cpp:609
 #: qtplugins/measuretool/measuretool.cpp:921
@@ -5345,6 +5359,8 @@ msgid ""
 "The bond between #%1 and #%2 is in a ring, so this dihedral can't change "
 "without distorting the ring."
 msgstr ""
+"Die Bindung zwischen #%1 und #%2 ist Teil eines Ringes, deshalb kann dieser "
+"Diederwinkel nicht ohne Verzerrung des Ringes geändert werden."
 
 #: qtplugins/measuretool/measuretool.cpp:644
 #, qt-format
@@ -5352,6 +5368,8 @@ msgid ""
 "The bond between #%1 and #%2 is in a ring, so this angle can't change "
 "without distorting the ring."
 msgstr ""
+"Die Bindung zwischen #%1 und #%2 ist Teil eines Ringes, deshalb kann dieser "
+"Winkel nicht ohne Verzerrung des Ringes geändert werden."
 
 #: qtplugins/measuretool/measuretool.cpp:679
 #, qt-format
@@ -5359,6 +5377,9 @@ msgid ""
 "#%1 and #%2 are connected through the molecule, so this can't change without "
 "distorting it. Try the Manipulate tool."
 msgstr ""
+"#%1 und #%2 sind über ein Molekül miteinander verbunden, daher ist keine "
+"Änderung ohne gleichzeitige Verzerrung möglich. Versuchen Sie das "
+"Manipulationswerkzeug."
 
 #: qtplugins/measuretool/measuretool.cpp:704
 msgid "The new distance in Å."
@@ -5445,6 +5466,8 @@ msgid ""
 "The bond between atoms %1 and %2 is in a ring, so this angle can't change "
 "without distorting it."
 msgstr ""
+"Die Bindung zwischen den Atomen %1 und %2 ist ein Ring, daher kann dieser "
+"Winkel nicht ohne Verzerrung geändert werden."
 
 #: qtplugins/measuretool/measuretool.cpp:941
 #, qt-format
@@ -5452,6 +5475,8 @@ msgid ""
 "The bond between atoms %1 and %2 is in a ring, so this dihedral can't change "
 "without distorting it."
 msgstr ""
+"Die Bindung zwischen den Atomen %1 und %2 ist ein Teil eines Ringes, daher "
+"kann dieser Diederwinkel nicht ohne Verzerrung geändert werden."
 
 #: qtplugins/measuretool/measuretool.cpp:955
 #, qt-format
@@ -5469,6 +5494,9 @@ msgid ""
 "Atoms %1 and %2 are connected through the molecule, so this angle can't "
 "change without distorting it. Try the Manipulate tool."
 msgstr ""
+"Atome %1 und %2 sind über ein Molekül miteinander verbunden, daher kann "
+"dieser Winkel nicht ohne Verzerrung geändert werden. Versuchen Sie das "
+"Manipulationswerkzeug."
 
 #: qtplugins/measuretool/measuretool.cpp:967
 #, qt-format
@@ -5476,6 +5504,9 @@ msgid ""
 "Atoms %1 and %2 are connected through the molecule, so this dihedral can't "
 "change without distorting it. Try the Manipulate tool."
 msgstr ""
+"Atome %1 und %2 sind über ein Molekül miteinander verbunden, daher kann "
+"dieser Diederwinkel nicht ohne Verzerrung geändert werden. Versuchen Sie das "
+"Manipulationswerkzeug."
 
 #: qtplugins/measuretool/measuretool.h:42
 #: qtplugins/measuretool/measuretool.h:43
@@ -5765,6 +5796,8 @@ msgstr ""
 #: qtplugins/navigator/navigator.cpp:123
 msgid "Zoom delta (positive moves toward the molecule, negative away)."
 msgstr ""
+"Zoom-Delta (positive Werte nähern sich dem Molekül an, negative entfernen "
+"sich davon weg)."
 
 #: qtplugins/navigator/navigator.cpp:147
 msgid ""
@@ -5784,7 +5817,7 @@ msgstr "Vertikale Verschiebung (in Bildschirmpixeln)."
 
 #: qtplugins/navigator/navigator.cpp:163
 msgid "At least one translation offset ('x' or 'y') must be provided."
-msgstr ""
+msgstr "Mindestens ein Verschiebungswert ('x' oder 'y') muss angegeben werden."
 
 #: qtplugins/navigator/navigator.cpp:193
 msgid "Reverse Direction of Zoom on Scroll"
@@ -6567,11 +6600,11 @@ msgstr "Aufzeichnen…"
 
 #: qtplugins/playertool/playertool.cpp:212
 msgid "Keep This Frame"
-msgstr ""
+msgstr "Diesen Frame behalten"
 
 #: qtplugins/playertool/playertool.cpp:214
 msgid "Add the displayed geometry as a new coordinate set"
-msgstr ""
+msgstr "Die dargestellte Geometrie als neuen Koordinatensatz hinzufügen"
 
 #: qtplugins/playertool/playertool.cpp:663
 msgid "Pause"
@@ -6592,17 +6625,17 @@ msgstr "Video (*.mp4);;Video (*.avi);;GIF (*.gif)"
 
 #: qtplugins/playertool/playertool.cpp:798 qtplugins/surfaces/surfaces.cpp:1429
 msgid "Movie Size"
-msgstr ""
+msgstr "Größe des Videos"
 
 #: qtplugins/playertool/playertool.cpp:833
 #: qtplugins/playertool/playertool.cpp:852
 #, qt-format
 msgid "Cannot render frame %1: %2"
-msgstr ""
+msgstr "Der Frame %1 kann nicht gerendert werden: %2"
 
 #: qtplugins/playertool/playertool.cpp:835
 msgid "the frame is no longer available"
-msgstr ""
+msgstr "der Frame ist nicht mehr verfügbar"
 
 #: qtplugins/playertool/playertool.cpp:858 qtplugins/surfaces/surfaces.cpp:1445
 msgid "GIF (*.gif)"
@@ -6697,7 +6730,7 @@ msgstr "Das Molekül hat keine Koordinatensätze."
 
 #: qtplugins/playertool/playertool.cpp:1141
 msgid "The frame cannot be shown."
-msgstr ""
+msgstr "Der Frame kann nicht gezeigt werden."
 
 #: qtplugins/playertool/playertool.cpp:1154
 msgid "index is required."
@@ -7280,7 +7313,7 @@ msgstr ""
 #: qtplugins/resetview/resetview.cpp:77
 #, qt-format
 msgid "Invalid axis: %1"
-msgstr ""
+msgstr "Ungültige Achse: %1"
 
 #: qtplugins/resetview/resetview.h:25
 msgid "Reset view"
@@ -7982,7 +8015,7 @@ msgstr ""
 #: qtplugins/surfacerender/surfacerender.cpp:242
 #: qtplugins/surfacerender/surfacerender.cpp:327
 msgid "Transparency of the surface"
-msgstr ""
+msgstr "Oberflächentransparenz"
 
 #: qtplugins/surfacerender/surfacerender.cpp:313
 msgid "Surface"
@@ -8262,12 +8295,12 @@ msgstr ""
 
 #: qtplugins/surfaces/surfaces.cpp:1483
 msgid "Couldn't find the active render widget, failing."
-msgstr ""
+msgstr "Das aktive Render-Widget konnte nicht gefunden werden, Fehler."
 
 #: qtplugins/surfaces/surfaces.cpp:1495
 #, qt-format
 msgid "Cannot render the movie frame: %1"
-msgstr ""
+msgstr "Der Videobild kann nicht gerendert werden: %1"
 
 #: qtplugins/surfaces/surfaces.h:80
 msgid "Read and render surfaces."
@@ -8284,7 +8317,7 @@ msgstr "SVG (*.svg)"
 #: qtplugins/svg/svg.cpp:284
 #, qt-format
 msgid "Ball-and-stick view of %1, %2 atoms"
-msgstr ""
+msgstr "Kugel-Stab-Ansicht von %1, %2 Atome"
 
 #: qtplugins/svg/svg.h:27
 msgid "SVG"
@@ -8325,7 +8358,7 @@ msgstr "Ein einzelnes Atom ist bereits symmetrisch."
 #: qtplugins/symmetry/symmetry.cpp:420
 #, qt-format
 msgid "libmsym returned %1 atoms for a molecule of %2."
-msgstr ""
+msgstr "libmsym gibt %1 Atoms für ein Molekül %2 zurück."
 
 #: qtplugins/symmetry/symmetry.cpp:444
 msgid "Detect the point group of the molecule."
@@ -8333,7 +8366,7 @@ msgstr "Bestimme die Punktgruppe des Moleküls."
 
 #: qtplugins/symmetry/symmetry.cpp:447 qtplugins/symmetry/symmetry.cpp:472
 msgid "Symmetry detection tolerance."
-msgstr ""
+msgstr "Toleranz bei der Bestimmung der Symmetrie."
 
 #: qtplugins/symmetry/symmetry.cpp:461
 #, qt-format
@@ -8475,7 +8508,7 @@ msgstr ""
 #: qtplugins/vibrations/vibrationdialog.cpp:137
 #, qt-format
 msgid "Go to frame %1"
-msgstr ""
+msgstr "Gehe zu Frame %1"
 
 #: qtplugins/vibrations/vibrationdialog.cpp:189
 msgid "Generate Displaced Coordinates…"
@@ -8521,12 +8554,12 @@ msgstr ""
 
 #: qtplugins/vibrations/vibrations.cpp:222
 msgid "No vibrational modes"
-msgstr ""
+msgstr "Keine Schwingungsmodi"
 
 #: qtplugins/vibrations/vibrations.cpp:377
 #, qt-format
 msgid "Vibration: mode %1, %2 cm⁻¹"
-msgstr ""
+msgstr "Vibration: Modus %1, %2 cm⁻¹"
 
 #: qtplugins/vibrations/vibrations.h:35
 msgid "Vibrations"
@@ -11098,7 +11131,7 @@ msgstr ""
 #. i18n: file: qtplugins/openmminput/openmminputdialog.ui:404
 #. i18n: ectx: property (text), widget (QLabel, label_constraintTolerance)
 msgid "Constraint Tolerance:"
-msgstr ""
+msgstr "Toleranz der Nebenbedingung:"
 
 #. i18n: file: qtplugins/openmminput/openmminputdialog.ui:433
 #. i18n: ectx: property (text), widget (QLabel, label_rigidWater)
