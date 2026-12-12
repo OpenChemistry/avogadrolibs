@@ -21,13 +21,15 @@
 # Libre <6n0n1m0s@proton.me>, 2026.
 # Adolfo Jayme Barrientos <fito@libreoffice.org>, 2026.
 # fserrador <fserrador@users.noreply.hosted.weblate.org>, 2026.
+# "Fco. Javier F. Serrador" <fserrador@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: avogadro\n"
 "Report-Msgid-Bugs-To: avogadro-devel@lists.sourceforge.net\n"
 "POT-Creation-Date: 2026-11-29 08:50+0000\n"
-"PO-Revision-Date: 2026-12-06 10:53+0000\n"
-"Last-Translator: fserrador <fserrador@users.noreply.hosted.weblate.org>\n"
+"PO-Revision-Date: 2026-12-12 17:01+0000\n"
+"Last-Translator: \"Fco. Javier F. Serrador\" "
+"<fserrador@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Spanish <https://hosted.weblate.org/projects/avogadro/"
 "avogadrolibs/es/>\n"
 "Language: es\n"
@@ -35,7 +37,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 2026.12.2.dev0\n"
+"X-Generator: Weblate 2027.1.0.dev0\n"
 "X-Launchpad-Export-Date: 2018-04-13 16:01+0000\n"
 
 #: molequeue/batchjob.cpp:66
@@ -1905,7 +1907,7 @@ msgstr "Cambiar Carga Formal de un Átomo"
 
 #: qtgui/rwmolecule.cpp:396 qtgui/rwmolecule.cpp:408
 msgid "Change Atom Occupancy"
-msgstr ""
+msgstr "Modificar la ocupación atómica"
 
 #: qtgui/rwmolecule.cpp:472 qtgui/rwmolecule.cpp:486
 msgid "Change Atom Disorder"
@@ -2302,10 +2304,12 @@ msgstr "Destino de eje cartesiano."
 #: qtplugins/aligntool/aligntool.cpp:346
 msgid "No atoms have been picked for alignment. Pick 1 or 2 atoms first."
 msgstr ""
+"No se han seleccionado átomos para la alineación. Primero, selecciona 1 o 2 "
+"átomos."
 
 #: qtplugins/aligntool/aligntool.cpp:350
 msgid "Failed to align picked atoms."
-msgstr ""
+msgstr "No se pudieron alinear los átomos seleccionados."
 
 #: qtplugins/aligntool/aligntool.cpp:361
 msgid "Rotate the molecule to align the atom to the specified axis."
@@ -2313,12 +2317,14 @@ msgstr "Rotar la molécula para alinear el átomo con el eje especificado."
 
 #: qtplugins/aligntool/aligntool.cpp:367
 msgid "Index of atom to be aligned."
-msgstr ""
+msgstr "Índice del átomo a ser alineado."
 
 #: qtplugins/aligntool/aligntool.cpp:378
 #, qt-format
 msgid "Atom %1 is at the origin and cannot define an alignment axis."
 msgstr ""
+"El átomo %1 se encuentra en el origen y no puede definir un eje de "
+"alineación."
 
 #: qtplugins/aligntool/aligntool.h:29
 msgid "Align tool"
@@ -2745,6 +2751,9 @@ msgid ""
 "\"colormap\" (e.g. \"Coolwarm\"), optional \"model\" (e.g. \"MMFF94\", "
 "\"Gasteiger\")."
 msgstr ""
+"Colorear los átomos a lo largo de un gradiente de mapa de colores según su "
+"carga parcial. Opciones: «colormap» (opcional; p. ej., «Coolwarm») y «model» "
+"(opcional; p. ej., «MMFF94», «Gasteiger»)."
 
 #: qtplugins/applycolors/applycolors.cpp:817
 msgid ""
@@ -2773,27 +2782,27 @@ msgstr ""
 #: qtplugins/applycolors/applycolors.cpp:951
 #, qt-format
 msgid "Unknown colormap \"%1\". Did you mean \"%2\"?"
-msgstr ""
+msgstr "Mapa de colores desconocido «%1». ¿Te referías a «%2»?"
 
 #: qtplugins/applycolors/applycolors.cpp:895
 #: qtplugins/applycolors/applycolors.cpp:927
 #: qtplugins/applycolors/applycolors.cpp:954
 #, qt-format
 msgid "Unknown colormap \"%1\"."
-msgstr ""
+msgstr "Mapa de colores desconocido «%1»."
 
 #: qtplugins/applycolors/applycolors.cpp:914
 msgid "Molecule does not have 3D coordinates."
-msgstr ""
+msgstr "La molécula no tiene coordenadas 3D."
 
 #: qtplugins/applycolors/applycolors.cpp:985
 #, qt-format
 msgid "Unknown or unavailable charge model \"%1\"."
-msgstr ""
+msgstr "Modelo de cargo desconocido o no disponible: «%1»."
 
 #: qtplugins/applycolors/applycolors.cpp:994
 msgid "No charge models available for this molecule."
-msgstr ""
+msgstr "No hay modelos de carga disponibles para esta molécula."
 
 #: qtplugins/applycolors/applycolors.h:31
 msgid "ApplyColors"
@@ -3091,6 +3100,7 @@ msgstr "Añadir perpendicular"
 #: qtplugins/centroid/centroid.cpp:86
 msgid "No non-dummy atoms found to compute centroid."
 msgstr ""
+"No se han encontrado átomos que no sean ficticios para calcular el centroide."
 
 #: qtplugins/centroid/centroid.cpp:138
 msgid "No non-dummy atoms found to compute center of mass."
