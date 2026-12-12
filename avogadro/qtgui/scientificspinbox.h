@@ -26,12 +26,14 @@ namespace Avogadro::QtGui {
  * The stored value always matches what is displayed: it is rounded to the
  * displayed significant figures.
  *
- * Stepping is adaptive (a step is one unit of the last displayed digit,
- * crossing decades smoothly). Near zero the step is a tenth of the mantissa
- * unit at minimumExponent().
+ * Stepping is adaptive: a step changes the first digit after the point (or
+ * the leading digit when precision() is zero), crossing decades smoothly.
+ * Near zero the step is that same amount at minimumExponent().
  *
  * Do not call setDecimals(): it is managed from precision() and
- * minimumExponent(). Set those two before setting the range or value.
+ * minimumExponent(). Set those two before setting the range or value. Set the
+ * range through this class, not through a QDoubleSpinBox pointer, so the
+ * bounds are rounded inward to displayed numbers.
  */
 class AVOGADROQTGUI_EXPORT ScientificSpinBox : public QDoubleSpinBox
 {
@@ -52,8 +54,16 @@ public:
    * Non-finite values give zero. */
   double roundToDisplay(double value) const;
 
-  /** Set the value after rounding it to what is displayed. */
+  /** Set the value after rounding it to what is displayed. A value outside
+   * the range is clamped to a bound, which is itself a displayed number. */
   void setScientificValue(double value) { setValue(roundToDisplay(value)); }
+
+  /** These hide the QDoubleSpinBox setters to round the bounds inward to
+   * displayed numbers (a maximum of 0.12345 becomes 1.23e-1 for precision 2),
+   * so clamping never stores a value that differs from its text. */
+  void setMinimum(double minimum);
+  void setMaximum(double maximum);
+  void setRange(double minimum, double maximum);
 
   /** @return the current value as text in the C locale, with the displayed
    * precision (for example "1.00e-6"), suitable for input files. */
@@ -74,6 +84,14 @@ private:
 
   void updateDecimals();
   Parts split(double value) const;
+  /** The double nearest to the displayed number @p parts stands for. */
+  double compose(Parts parts) const;
+  /** The displayed number closest to @p value that is not above it (or, when
+   * @p below is false, not below it). */
+  double displayedBound(double value, bool below) const;
+  /** Translate localized digits, signs and decimal point to ASCII; false if
+   * the text holds anything else. */
+  bool toAscii(const QString& text, QString& plain) const;
   QString format(double value, const QLocale& locale) const;
   QLocale numberLocale() const;
   QString stripAffixes(const QString& text) const;

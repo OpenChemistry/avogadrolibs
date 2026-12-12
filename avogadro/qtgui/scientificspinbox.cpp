@@ -7,9 +7,11 @@
 
 #include <QtCore/QLocale>
 #include <QtCore/QRegularExpression>
+#include <QtWidgets/QStyle>
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace Avogadro::QtGui {
 
@@ -54,6 +56,25 @@ void ScientificSpinBox::updateDecimals()
   // The internal rounding must keep every displayed digit of the smallest
   // value that is shown.
   setDecimals(std::clamp(m_precision - m_minimumExponent, 0, maxDecimals));
+  // Keep the bounds and the value on displayed numbers at the new precision.
+  setRange(minimum(), maximum());
+  setValue(roundToDisplay(value()));
+}
+
+void ScientificSpinBox::setMinimum(double minimum)
+{
+  QDoubleSpinBox::setMinimum(displayedBound(minimum, false));
+}
+
+void ScientificSpinBox::setMaximum(double maximum)
+{
+  QDoubleSpinBox::setMaximum(displayedBound(maximum, true));
+}
+
+void ScientificSpinBox::setRange(double minimum, double maximum)
+{
+  QDoubleSpinBox::setRange(displayedBound(minimum, false),
+                           displayedBound(maximum, true));
 }
 
 ScientificSpinBox::Parts ScientificSpinBox::split(double value) const
@@ -93,17 +114,59 @@ ScientificSpinBox::Parts ScientificSpinBox::split(double value) const
   return parts;
 }
 
-double ScientificSpinBox::roundToDisplay(double value) const
+double ScientificSpinBox::compose(Parts parts) const
 {
-  const Parts parts = split(value);
   if (parts.mantissa == 0.0)
     return 0.0;
   // Going through text gives the double nearest to the displayed number.
-  const QString text = QString::number(parts.mantissa, 'f', m_precision) +
-                       QLatin1Char('e') + QString::number(parts.exponent);
-  bool ok = false;
-  const double result = text.toDouble(&ok);
-  return ok && std::isfinite(result) ? result : 0.0;
+  for (int attempt = 0; attempt < 2; ++attempt) {
+    const QString text = QString::number(parts.mantissa, 'f', m_precision) +
+                         QLatin1Char('e') + QString::number(parts.exponent);
+    bool ok = false;
+    const double result = text.toDouble(&ok);
+    if (ok && std::isfinite(result))
+      return result;
+    // The text is well formed, and its smallest magnitude (1e-315) parses, so
+    // only overflow gets here: a value near the largest double rounded up
+    // past it. Use the displayed number one unit closer to zero instead.
+    parts.mantissa -= std::copysign(pow10(-m_precision), parts.mantissa);
+  }
+  return std::copysign(std::numeric_limits<double>::max(), parts.mantissa);
+}
+
+double ScientificSpinBox::roundToDisplay(double value) const
+{
+  if (!std::isfinite(value))
+    return 0.0;
+  return compose(split(value));
+}
+
+double ScientificSpinBox::displayedBound(double value, bool below) const
+{
+  if (std::isnan(value))
+    return 0.0;
+  if (std::isinf(value))
+    value = std::copysign(std::numeric_limits<double>::max(), value);
+
+  Parts parts = split(value);
+  const double nearest = compose(parts);
+  if (below ? nearest <= value : nearest >= value)
+    return nearest;
+
+  // The nearest displayed number is on the wrong side: take its neighbor.
+  const double unit = pow10(-m_precision);
+  const double edge = below ? 1.0 : -1.0;
+  if (parts.mantissa == 0.0) {
+    parts.exponent = m_minimumExponent;
+    parts.mantissa = below ? -unit : unit;
+  } else if (parts.mantissa == edge && parts.exponent > m_minimumExponent) {
+    // 1.00e-3 steps down to 9.99e-4, not 0.99e-3.
+    --parts.exponent;
+    parts.mantissa = below ? 10.0 - unit : unit - 10.0;
+  } else {
+    parts.mantissa += below ? -unit : unit;
+  }
+  return compose(parts);
 }
 
 QString ScientificSpinBox::format(double value, const QLocale& locale) const
@@ -146,32 +209,63 @@ QString ScientificSpinBox::stripAffixes(const QString& text) const
   return result.trimmed();
 }
 
+bool ScientificSpinBox::toAscii(const QString& text, QString& plain) const
+{
+  const QLocale loc = numberLocale();
+  // Whole locale tokens first: signs can carry a direction mark (U+061C "-"
+  // in Arabic, U+200E U+2212 in Persian).
+  const QString tokens[] = { loc.negativeSign(), loc.positiveSign(),
+                             loc.decimalPoint() };
+  const QLatin1Char ascii[] = { QLatin1Char('-'), QLatin1Char('+'),
+                                QLatin1Char('.') };
+  const QList<uint> zeroDigit = loc.zeroDigit().toUcs4();
+  const char32_t zero = zeroDigit.isEmpty() ? U'0' : zeroDigit.front();
+
+  const QString input = stripAffixes(text);
+  plain.clear();
+  qsizetype i = 0;
+  while (i < input.size()) {
+    bool matched = false;
+    for (int t = 0; t < 3; ++t) {
+      if (!tokens[t].isEmpty() &&
+          QStringView(input).sliced(i).startsWith(tokens[t])) {
+        plain += ascii[t];
+        i += tokens[t].size();
+        matched = true;
+        break;
+      }
+    }
+    if (matched)
+      continue;
+
+    char32_t code = input.at(i).unicode();
+    qsizetype length = 1;
+    if (input.at(i).isHighSurrogate() && i + 1 < input.size() &&
+        input.at(i + 1).isLowSurrogate()) {
+      code = QChar::surrogateToUcs4(input.at(i), input.at(i + 1));
+      length = 2;
+    }
+    if (code >= U'0' && code <= U'9')
+      plain += QChar(static_cast<char16_t>(code));
+    else if (code >= zero && code <= zero + 9)
+      plain += QLatin1Char(static_cast<char>('0' + (code - zero)));
+    else if (code == U'e' || code == U'E')
+      plain += QLatin1Char('e');
+    else if (code == U'-' || code == U'+')
+      plain += QChar(static_cast<char16_t>(code));
+    else
+      return false; // group separators, "inf", "nan", ...
+    i += length;
+  }
+  return true;
+}
+
 QValidator::State ScientificSpinBox::parse(const QString& text,
                                            double& value) const
 {
-  const QLocale loc = numberLocale();
-  // These are strings in Qt 6; only single-character ones are supported.
-  const QChar point = loc.decimalPoint().front();
-  const QChar minus = loc.negativeSign().front();
-  const QChar plus = loc.positiveSign().front();
-
-  // Translate to a plain ASCII form, rejecting anything else (digit
-  // separators, "inf", "nan", ...).
   QString plain;
-  for (const QChar ch : stripAffixes(text)) {
-    if (ch >= QLatin1Char('0') && ch <= QLatin1Char('9'))
-      plain += ch;
-    else if (ch == point)
-      plain += QLatin1Char('.');
-    else if (ch == QLatin1Char('e') || ch == QLatin1Char('E'))
-      plain += QLatin1Char('e');
-    else if (ch == QLatin1Char('-') || ch == minus)
-      plain += QLatin1Char('-');
-    else if (ch == QLatin1Char('+') || ch == plus)
-      plain += QLatin1Char('+');
-    else
-      return QValidator::Invalid;
-  }
+  if (!toAscii(text, plain))
+    return QValidator::Invalid;
 
   static const QRegularExpression complete(
     QStringLiteral("\\A[+-]?(\\d+\\.?\\d*|\\.\\d+)(e[+-]?\\d+)?\\z"));
@@ -226,22 +320,22 @@ void ScientificSpinBox::stepBy(int steps)
   interpretText(); // commit anything typed but not yet applied
 
   const double current = value();
-  const double floorValue = pow10(m_minimumExponent);
-  const double magnitude = std::fabs(current);
-  // Stepping toward zero from exactly the floor (1.00e-12 down) also uses the
-  // floor step, so it gives 0.90e-12 rather than 0.99e-12.
-  const bool towardZero = (current > 0.0) != (steps > 0);
-  const bool atFloor = std::fabs(magnitude - floorValue) <= 1e-9 * floorValue;
-  if (current == 0.0 || magnitude < floorValue || (atFloor && towardZero)) {
-    // One tenth of a mantissa unit at the floor (or one unit if the
-    // mantissa has no more than a single digit after the point).
-    const double step = pow10(m_minimumExponent - std::min(m_precision, 1));
-    setValue(roundToDisplay(current + steps * step));
-    return;
+  const Parts parts = split(current);
+  int exponent = parts.exponent;
+  if (parts.mantissa == 0.0) {
+    exponent = m_minimumExponent; // zero, or rounds to it, below the floor
+  } else if (std::fabs(parts.mantissa) == 1.0 && exponent > m_minimumExponent &&
+             (current > 0.0) != (steps > 0)) {
+    // Toward zero from a power of ten: 1.00e-3 down gives 9.90e-4.
+    --exponent;
   }
-
-  QDoubleSpinBox::stepBy(steps);
-  setValue(roundToDisplay(value()));
+  // Change the first digit after the point, or the leading digit when no
+  // decimals are shown, so every step changes the displayed text.
+  const double step = pow10(exponent - std::min(m_precision, 1));
+  // Qt clamps to the range, whose bounds are displayed numbers.
+  setValue(roundToDisplay(current + steps * step));
+  if (style()->styleHint(QStyle::SH_SpinBox_SelectOnStep, nullptr, this))
+    selectAll();
 }
 
 } // namespace Avogadro::QtGui

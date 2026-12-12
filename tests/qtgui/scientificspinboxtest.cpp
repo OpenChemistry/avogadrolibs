@@ -48,7 +48,15 @@ protected:
   {
     if (QApplication::instance() == nullptr)
       GTEST_SKIP() << "No QApplication available.";
+    // Widgets take the default locale when built: pin it so the expected
+    // text does not depend on the machine running the tests.
+    m_savedLocale = QLocale();
+    QLocale::setDefault(QLocale::c());
   }
+
+  void TearDown() override { QLocale::setDefault(m_savedLocale); }
+
+  QLocale m_savedLocale;
 };
 
 TEST_F(ScientificSpinBoxTest, DisplayNormalized)
@@ -230,4 +238,88 @@ TEST_F(ScientificSpinBoxTest, SizeHintFitsWidestText)
   const QFontMetrics fm(box.font());
   EXPECT_GE(box.sizeHint().width(),
             fm.horizontalAdvance(box.textFromValue(-9.99e19)));
+}
+
+TEST_F(ScientificSpinBoxTest, SteppingWithoutDecimals)
+{
+  ScientificSpinBox box;
+  box.setPrecision(0);
+  box.setMinimumExponent(-12);
+  box.setRange(-1.0, 1.0);
+  box.setValue(3.0e-5);
+  box.stepBy(1);
+  EXPECT_DOUBLE_EQ(4.0e-5, box.value());
+  box.setValue(9.0e-4);
+  box.stepBy(1);
+  EXPECT_DOUBLE_EQ(1.0e-3, box.value());
+  box.stepBy(-1);
+  EXPECT_DOUBLE_EQ(9.0e-4, box.value());
+  box.setValue(0.0);
+  box.stepBy(1);
+  EXPECT_DOUBLE_EQ(1.0e-12, box.value());
+  EXPECT_EQ("1e-12", text(box, box.value()));
+}
+
+TEST_F(ScientificSpinBoxTest, RoundingNeverOverflows)
+{
+  ScientificSpinBox box;
+  configure(box);
+  const double largest = std::numeric_limits<double>::max();
+  // 1.797...e308 rounds to 1.80e308, past the largest double.
+  EXPECT_DOUBLE_EQ(1.79e308, box.roundToDisplay(largest));
+  EXPECT_DOUBLE_EQ(-1.79e308, box.roundToDisplay(-largest));
+  EXPECT_EQ("1.79e308", text(box, box.roundToDisplay(largest)));
+}
+
+TEST_F(ScientificSpinBoxTest, NativeDigitLocales)
+{
+  for (const QLocale& locale :
+       { QLocale(QLocale::Arabic, QLocale::Egypt),
+         QLocale(QLocale::Persian, QLocale::Iran),
+         QLocale(QLocale::Bengali, QLocale::Bangladesh) }) {
+    ScientificSpinBox box;
+    configure(box);
+    box.setLocale(locale);
+    // The box must accept its own text, digits and signs included.
+    for (double value : { -1.23e-5, 4.56e7 }) {
+      QString shown = box.textFromValue(value);
+      int pos = 0;
+      EXPECT_EQ(QValidator::Acceptable, box.validate(shown, pos))
+        << locale.name().toStdString() << " " << shown.toStdString();
+      EXPECT_DOUBLE_EQ(value, box.valueFromText(shown))
+        << locale.name().toStdString();
+    }
+    // ASCII digits still work (the decimal point stays the locale's own).
+    EXPECT_DOUBLE_EQ(2.5e-5, box.valueFromText(QStringLiteral("25e-6")))
+      << locale.name().toStdString();
+  }
+}
+
+TEST_F(ScientificSpinBoxTest, RangeBoundsAreDisplayed)
+{
+  ScientificSpinBox box;
+  configure(box, -12, 0.0, 0.12345);
+  EXPECT_DOUBLE_EQ(0.123, box.maximum());
+  // Clamping lands on the displayed bound, so text and value agree.
+  box.setScientificValue(0.1235);
+  EXPECT_DOUBLE_EQ(0.123, box.value());
+  EXPECT_EQ("1.23e-1", text(box, box.value()));
+  box.setValue(0.12);
+  box.stepBy(5);
+  EXPECT_DOUBLE_EQ(0.123, box.value());
+
+  // Rounded inward on both sides, across a decade, and kept when exact.
+  box.setMinimum(-0.12345);
+  EXPECT_DOUBLE_EQ(-0.123, box.minimum());
+  box.setMaximum(0.9999e-3);
+  EXPECT_DOUBLE_EQ(9.99e-4, box.maximum());
+  box.setMaximum(0.123);
+  EXPECT_DOUBLE_EQ(0.123, box.maximum());
+
+  // A coarser precision re-rounds the bounds.
+  box.setPrecision(4);
+  box.setRange(0.0, 0.12345);
+  EXPECT_DOUBLE_EQ(0.12345, box.maximum());
+  box.setPrecision(2);
+  EXPECT_DOUBLE_EQ(0.123, box.maximum());
 }

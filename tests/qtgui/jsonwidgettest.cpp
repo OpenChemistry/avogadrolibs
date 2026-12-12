@@ -16,6 +16,7 @@
 #include <QtCore/QEvent>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonObject>
+#include <QtCore/QLocale>
 #include <QtCore/QPointer>
 #include <QtCore/QSettings>
 #include <QtWidgets/QApplication>
@@ -684,10 +685,23 @@ TEST_F(JsonWidgetTest, EachCommandKeepsItsOwnValues)
             "factory.example");
 }
 
+// Pins the default locale while a scientific test builds and reads widgets,
+// so the expected text does not depend on the machine running the tests.
+class CLocaleScope
+{
+public:
+  CLocaleScope() { QLocale::setDefault(QLocale::c()); }
+  ~CLocaleScope() { QLocale::setDefault(m_saved); }
+
+private:
+  QLocale m_saved;
+};
+
 // "scientific" options build a ScientificSpinBox, apply the default rounded to
 // the displayed digits, and hand back a plain double.
 TEST_F(JsonWidgetTest, ScientificOptionDefaultAndCollect)
 {
+  const CLocaleScope cLocale;
   QJsonObject option;
   option.insert(QStringLiteral("type"), QStringLiteral("scientific"));
   option.insert(QStringLiteral("minimum"), 0.0);
@@ -716,6 +730,7 @@ TEST_F(JsonWidgetTest, ScientificOptionDefaultAndCollect)
 // Templates get the displayed digits as a clean C-locale string.
 TEST_F(JsonWidgetTest, ScientificOptionValueString)
 {
+  const CLocaleScope cLocale;
   QJsonObject option;
   option.insert(QStringLiteral("type"), QStringLiteral("scientific"));
   option.insert(QStringLiteral("minimum"), 0.0);
