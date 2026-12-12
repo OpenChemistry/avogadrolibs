@@ -3,6 +3,8 @@
   This source code is released under the 3-Clause BSD License, (see "LICENSE").
 ******************************************************************************/
 
+#include "commandtestharness.h"
+
 #include <gtest/gtest.h>
 
 #include <vibrationframes.h>
@@ -379,4 +381,246 @@ TEST_F(VibrationsPluginTest, AmplitudeChangeKeepsTheShownIndex)
   ASSERT_EQ(shown.size(), rest.size());
   for (size_t i = 0; i < rest.size(); ++i)
     EXPECT_NEAR((shown[i] - (rest[i] + lx[i] * scale)).norm(), 0.0, 1e-12);
+}
+
+namespace {
+
+using Avogadro::QtPlugins::Vibrations;
+using Avogadro::QtPluginsTests::CommandOutcome;
+using Avogadro::QtPluginsTests::CommandStatus;
+using Avogadro::QtPluginsTests::CommandTestHarness;
+using Avogadro::QtPluginsTests::describe;
+
+struct VibrationsHarnessContext
+{
+  QWidget parent;
+  Vibrations plugin{ &parent };
+  CommandTestHarness harness;
+
+  void initEmpty()
+  {
+    harness.buildEmpty();
+    harness.attach(&plugin);
+    harness.registerCommands();
+  }
+
+  void initWithVibrations()
+  {
+    harness.buildEmpty();
+    auto* mol = harness.molecule();
+    mol->addAtom(6);
+    mol->addAtom(8);
+    mol->setAtomPosition3d(0, Vector3(0.0, 0.0, 0.0));
+    mol->setAtomPosition3d(1, Vector3(1.2, 0.0, 0.0));
+
+    Array<double> freqs;
+    freqs.push_back(500.0);
+    freqs.push_back(1200.0);
+    freqs.push_back(2100.0);
+    Array<Array<Vector3>> lx;
+    for (int m = 0; m < 3; ++m)
+      lx.push_back(pair(Vector3(0.0, 0.0, 0.1 * (m + 1)),
+                        Vector3(0.0, 0.0, -0.1 * (m + 1))));
+    mol->setVibrationFrequencies(freqs);
+    mol->setVibrationLx(lx);
+
+    harness.attach(&plugin);
+    harness.registerCommands();
+    if (auto* dlg = parent.findChild<QDialog*>())
+      dlg->hide();
+  }
+};
+
+} // namespace
+
+TEST(VibrationsCommandTest, RegistersDocumentedCommands)
+{
+  VibrationsHarnessContext ctx;
+  ctx.initEmpty();
+  const auto registered = ctx.harness.registerCommands();
+  EXPECT_TRUE(ctx.harness.registrationViolations().isEmpty())
+    << ctx.harness.registrationViolations().join("; ").toStdString();
+  EXPECT_EQ(
+    registered.keys(),
+    QStringList({ "generateDisplacedCoordinates", "setVibrationalAmplitude",
+                  "setVibrationalMode", "showVibrations",
+                  "startVibrationAnimation", "stopVibrationAnimation" }));
+}
+
+TEST(VibrationsCommandTest, UnknownCommandIsNotClaimed)
+{
+  VibrationsHarnessContext ctx;
+  ctx.initEmpty();
+  for (const char* name : { "notACommand", "SHOWVIBRATIONS" }) {
+    const CommandOutcome out = ctx.harness.run(name);
+    EXPECT_FALSE(out.claimed) << name;
+    EXPECT_TRUE(out.clean()) << name << ": " << describe(out);
+  }
+}
+
+TEST(VibrationsCommandTest, NoMoleculeFailsAllCommands)
+{
+  VibrationsHarnessContext ctx;
+  ctx.initEmpty();
+  ctx.harness.setPluginMolecule(nullptr);
+
+  for (const char* name :
+       { "showVibrations", "setVibrationalMode", "setVibrationalAmplitude",
+         "startVibrationAnimation", "stopVibrationAnimation",
+         "generateDisplacedCoordinates" }) {
+    const CommandOutcome out = ctx.harness.run(name);
+    EXPECT_TRUE(out.claimed) << name;
+    EXPECT_EQ(out.status, CommandStatus::Failed)
+      << name << ": " << describe(out);
+    EXPECT_TRUE(out.clean()) << name << ": " << describe(out);
+  }
+}
+
+TEST(VibrationsCommandTest, ShowVibrationsRequiresVibrationalData)
+{
+  VibrationsHarnessContext ctx;
+  ctx.initEmpty();
+  CommandOutcome out = ctx.harness.run("showVibrations");
+  EXPECT_TRUE(out.claimed);
+  EXPECT_EQ(out.status, CommandStatus::Failed) << describe(out);
+  EXPECT_TRUE(out.clean()) << describe(out);
+
+  VibrationsHarnessContext withModes;
+  withModes.initWithVibrations();
+  out = withModes.harness.run("showVibrations");
+  EXPECT_TRUE(out.claimed);
+  EXPECT_EQ(out.status, CommandStatus::Finished) << describe(out);
+  EXPECT_TRUE(out.clean()) << describe(out);
+  EXPECT_EQ(out.result.value("mode").toInt(), 0);
+  EXPECT_EQ(out.result.value("amplitude").toInt(), 20);
+  if (auto* dlg = withModes.parent.findChild<QDialog*>())
+    dlg->hide();
+}
+
+TEST(VibrationsCommandTest, SetVibrationalModeValidatesRangeAndReturnsState)
+{
+  VibrationsHarnessContext ctx;
+  ctx.initWithVibrations();
+
+  // Missing, negative, out-of-range, and unknown options all fail.
+  for (const QVariantMap& opts :
+       { QVariantMap{}, QVariantMap{ { "mode", -1 } },
+         QVariantMap{ { "mode", 3 } }, QVariantMap{ { "mode", "1" } },
+         QVariantMap{ { "mode", 1 }, { "extra", 1 } } }) {
+    const CommandOutcome out = ctx.harness.run("setVibrationalMode", opts);
+    EXPECT_TRUE(out.claimed);
+    EXPECT_EQ(out.status, CommandStatus::Failed) << describe(out);
+    EXPECT_TRUE(out.clean()) << describe(out);
+  }
+
+  const CommandOutcome out =
+    ctx.harness.run("setVibrationalMode", { { "mode", 2 } });
+  EXPECT_TRUE(out.claimed);
+  EXPECT_EQ(out.status, CommandStatus::Finished) << describe(out);
+  EXPECT_TRUE(out.clean()) << describe(out);
+  EXPECT_EQ(out.result.value("mode").toInt(), 2);
+  EXPECT_EQ(out.result.value("amplitude").toInt(), 20);
+}
+
+TEST(VibrationsCommandTest,
+     SetVibrationalAmplitudeValidatesRangeAndReturnsState)
+{
+  VibrationsHarnessContext ctx;
+  ctx.initWithVibrations();
+
+  for (const QVariantMap& opts :
+       { QVariantMap{}, QVariantMap{ { "amplitude", -1 } },
+         QVariantMap{ { "amplitude", 100 } },
+         QVariantMap{ { "amplitude", "20" } },
+         QVariantMap{ { "amplitude", 30 }, { "extra", 1 } } }) {
+    const CommandOutcome out = ctx.harness.run("setVibrationalAmplitude", opts);
+    EXPECT_TRUE(out.claimed);
+    EXPECT_EQ(out.status, CommandStatus::Failed) << describe(out);
+    EXPECT_TRUE(out.clean()) << describe(out);
+  }
+
+  const CommandOutcome out =
+    ctx.harness.run("setVibrationalAmplitude", { { "amplitude", 45 } });
+  EXPECT_TRUE(out.claimed);
+  EXPECT_EQ(out.status, CommandStatus::Finished) << describe(out);
+  EXPECT_TRUE(out.clean()) << describe(out);
+  EXPECT_EQ(out.result.value("mode").toInt(), 0);
+  EXPECT_EQ(out.result.value("amplitude").toInt(), 45);
+}
+
+TEST(VibrationsCommandTest, StartAndStopAnimationValidateAndReturnState)
+{
+  VibrationsHarnessContext empty;
+  empty.initEmpty();
+  CommandOutcome out = empty.harness.run("startVibrationAnimation");
+  EXPECT_TRUE(out.claimed);
+  EXPECT_EQ(out.status, CommandStatus::Failed) << describe(out);
+  EXPECT_TRUE(out.clean()) << describe(out);
+
+  VibrationsHarnessContext ctx;
+  ctx.initWithVibrations();
+  out = ctx.harness.run("startVibrationAnimation");
+  EXPECT_TRUE(out.claimed);
+  EXPECT_EQ(out.status, CommandStatus::Finished) << describe(out);
+  EXPECT_TRUE(out.clean()) << describe(out);
+  EXPECT_EQ(out.result.value("mode").toInt(), 0);
+  EXPECT_EQ(out.result.value("amplitude").toInt(), 20);
+
+  out = ctx.harness.run("stopVibrationAnimation");
+  EXPECT_TRUE(out.claimed);
+  EXPECT_EQ(out.status, CommandStatus::Finished) << describe(out);
+  EXPECT_TRUE(out.clean()) << describe(out);
+  EXPECT_EQ(out.result.value("mode").toInt(), 0);
+  EXPECT_EQ(out.result.value("amplitude").toInt(), 20);
+}
+
+TEST(VibrationsCommandTest, GenerateDisplacedCoordinatesValidatesAndGenerates)
+{
+  VibrationsHarnessContext ctx;
+  ctx.initWithVibrations();
+
+  // Bad option combinations all fail cleanly without adding coordinate sets.
+  for (const QVariantMap& opts :
+       { QVariantMap{}, QVariantMap{ { "mode", -1 } },
+         QVariantMap{ { "mode", 5 } },
+         QVariantMap{ { "mode", 0 }, { "scale", 0.0 } },
+         QVariantMap{ { "mode", 0 }, { "scale", -1.0 } },
+         QVariantMap{ { "mode", 0 }, { "structures", 0 } },
+         QVariantMap{ { "mode", 0 }, { "extra", 1 } },
+         QVariantMap{ { "mode", 0 }, { "modes", QVariantList{ 1 } } },
+         QVariantMap{ { "modes", QVariantList{} } },
+         QVariantMap{ { "modes", QVariantList{ "bad" } } },
+         QVariantMap{ { "modes", QVariantList{ 0, 9 } } },
+         QVariantMap{ { "modes", QVariantList{ 0 } }, { "extra", 1 } } }) {
+    const CommandOutcome out =
+      ctx.harness.run("generateDisplacedCoordinates", opts);
+    EXPECT_TRUE(out.claimed);
+    EXPECT_EQ(out.status, CommandStatus::Failed) << describe(out);
+    EXPECT_TRUE(out.clean()) << describe(out);
+  }
+  EXPECT_EQ(ctx.harness.molecule()->coordinate3dCount(), 0u);
+
+  // Single mode with scale and structures.
+  CommandOutcome out =
+    ctx.harness.run("generateDisplacedCoordinates",
+                    { { "mode", 1 }, { "scale", 0.5 }, { "structures", 2 } });
+  EXPECT_TRUE(out.claimed);
+  EXPECT_EQ(out.status, CommandStatus::Finished) << describe(out);
+  EXPECT_TRUE(out.clean()) << describe(out);
+  EXPECT_EQ(out.result.value("structures").toInt(), 2);
+  EXPECT_DOUBLE_EQ(out.result.value("scale").toDouble(), 0.5);
+  EXPECT_EQ(out.result.value("coordinateSetCount").toInt(), 3);
+  EXPECT_EQ(ctx.harness.molecule()->coordinate3dCount(), 3u);
+
+  // Switch back to conformer 0 (which owns the modes) and test 'modes' list.
+  ctx.plugin.goToFrame(0);
+  out = ctx.harness.run("generateDisplacedCoordinates",
+                        { { "modes", QVariantList{ 0, 2 } },
+                          { "scale", 1.0 },
+                          { "structures", 1 } });
+  EXPECT_TRUE(out.claimed);
+  EXPECT_EQ(out.status, CommandStatus::Finished) << describe(out);
+  EXPECT_TRUE(out.clean()) << describe(out);
+  EXPECT_EQ(out.result.value("coordinateSetCount").toInt(), 4);
+  EXPECT_EQ(ctx.harness.molecule()->coordinate3dCount(), 4u);
 }

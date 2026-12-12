@@ -10,6 +10,7 @@
 #include <avogadro/core/array.h>
 #include <avogadro/core/variant.h>
 #include <avogadro/core/vector.h>
+#include <avogadro/qtgui/commandregistry.h>
 #include <avogadro/qtgui/molecule.h>
 
 #include <QAction>
@@ -19,6 +20,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <vector>
 
 namespace Avogadro::QtPlugins {
@@ -32,6 +34,8 @@ Vibrations::Vibrations(QObject* p)
   action->setText(tr("Vibrational Modes…"));
   connect(action, &QAction::triggered, this, &Vibrations::openDialog);
   m_actions.push_back(action);
+
+  registerVibrationsCommands();
 }
 
 Vibrations::~Vibrations() {}
@@ -50,9 +54,6 @@ QStringList Vibrations::menuPath(QAction*) const
 
 void Vibrations::setMolecule(QtGui::Molecule* mol)
 {
-  if (mol == nullptr)
-    return;
-
   if (m_molecule != nullptr) {
     // Frames belong to the molecule they were built from.
     resetAnimation();
@@ -60,6 +61,13 @@ void Vibrations::setMolecule(QtGui::Molecule* mol)
   }
 
   m_molecule = mol;
+  if (m_molecule == nullptr) {
+    m_haveModes = false;
+    m_modeConformer = -1;
+    m_actions[0]->setEnabled(false);
+    return;
+  }
+
   m_modeConformer = -1; // force the modes to be re-read for the new molecule
   refreshModes();
 
@@ -184,87 +192,251 @@ void Vibrations::moleculeChanged(unsigned int changes)
   }
 }
 
-void Vibrations::registerCommands()
+QVariantMap Vibrations::currentStateResult() const
 {
-  emit registerCommand("showVibrations",
-                       tr("Show the vibrational modes dialog."));
-  emit registerCommand("setVibrationalMode", tr("Set the vibrational mode."));
-  emit registerCommand("setVibrationalAmplitude",
-                       tr("Set the vibrational amplitude."));
-  emit registerCommand("startVibrationAnimation",
-                       tr("Start the vibrational animation."));
-  emit registerCommand("stopVibrationAnimation",
-                       tr("Stop the vibrational animation."));
-  emit registerCommand(
-    "generateDisplacedCoordinates",
-    tr("Add coordinate sets displaced along one or more vibrational modes."));
+  return { { QStringLiteral("mode"), m_mode },
+           { QStringLiteral("amplitude"), m_amplitude } };
+}
+
+void Vibrations::registerVibrationsCommands()
+{
+  using QtGui::CommandArguments;
+  using QtGui::CommandArgumentSpec;
+  using QtGui::CommandSpec;
+
+  {
+    CommandSpec spec;
+    spec.name = QStringLiteral("showVibrations");
+    spec.description = tr("Show the vibrational modes dialog.");
+    spec.handler = [this](const CommandArguments&) {
+      if (!m_molecule->hasAnyVibrations()) {
+        emit commandFailed(tr("No vibrational modes"));
+        return;
+      }
+      openDialog();
+      emit commandFinished(tr("Opened vibrational modes dialog."),
+                           currentStateResult());
+    };
+    commandRegistry().add(std::move(spec));
+  }
+
+  {
+    CommandSpec spec;
+    spec.name = QStringLiteral("setVibrationalMode");
+    spec.description = tr("Set the vibrational mode.");
+    spec.arguments = { CommandArgumentSpec::integer(
+                         QStringLiteral("mode"),
+                         tr("Zero-based vibrational mode index."))
+                         .withRequired()
+                         .withRange(0, std::nullopt) };
+    spec.handler = [this](const CommandArguments& args) {
+      const auto modeCount =
+        static_cast<int>(m_molecule->vibrationFrequencies().size());
+      if (modeCount == 0) {
+        emit commandFailed(tr("No vibrational modes"));
+        return;
+      }
+      const int mode = static_cast<int>(args.integer(QStringLiteral("mode")));
+      if (mode < 0 || mode >= modeCount) {
+        emit commandFailed(tr("Vibrational mode %1 is out of range (0 to %2).")
+                             .arg(mode)
+                             .arg(modeCount - 1));
+        return;
+      }
+      setMode(mode);
+      emit commandFinished(tr("Set vibrational mode to %1.").arg(m_mode),
+                           currentStateResult());
+    };
+    commandRegistry().add(std::move(spec));
+  }
+
+  {
+    CommandSpec spec;
+    spec.name = QStringLiteral("setVibrationalAmplitude");
+    spec.description = tr("Set the vibrational amplitude.");
+    spec.arguments = {
+      CommandArgumentSpec::integer(
+        QStringLiteral("amplitude"),
+        tr("Amplitude slider value (0-99; peak displacement is "
+           "lx * 0.001 * amplitude^2, force arrows scale as 0.1 * amplitude)."))
+        .withRequired()
+        .withRange(0, 99)
+    };
+    spec.handler = [this](const CommandArguments& args) {
+      const int amplitude =
+        static_cast<int>(args.integer(QStringLiteral("amplitude")));
+      setAmplitude(amplitude);
+      emit commandFinished(
+        tr("Set vibrational amplitude to %1.").arg(m_amplitude),
+        currentStateResult());
+    };
+    commandRegistry().add(std::move(spec));
+  }
+
+  {
+    CommandSpec spec;
+    spec.name = QStringLiteral("startVibrationAnimation");
+    spec.description = tr("Start the vibrational animation.");
+    spec.handler = [this](const CommandArguments&) {
+      if (!m_molecule->hasVibrations()) {
+        emit commandFailed(tr("No vibrational modes"));
+        return;
+      }
+      startVibrationAnimation();
+      emit commandFinished(tr("Started vibrational animation."),
+                           currentStateResult());
+    };
+    commandRegistry().add(std::move(spec));
+  }
+
+  {
+    CommandSpec spec;
+    spec.name = QStringLiteral("stopVibrationAnimation");
+    spec.description = tr("Stop the vibrational animation.");
+    spec.handler = [this](const CommandArguments&) {
+      stopVibrationAnimation();
+      emit commandFinished(tr("Stopped vibrational animation."),
+                           currentStateResult());
+    };
+    commandRegistry().add(std::move(spec));
+  }
+
+  {
+    CommandSpec spec;
+    spec.name = QStringLiteral("generateDisplacedCoordinates");
+    spec.description =
+      tr("Add coordinate sets displaced along one or more vibrational modes.");
+    spec.arguments = {
+      CommandArgumentSpec::integer(
+        QStringLiteral("mode"),
+        tr("Zero-based vibrational mode index (or pass 'modes' as a list of "
+           "indices)."))
+        .withRange(0, std::nullopt),
+      CommandArgumentSpec::real(QStringLiteral("scale"),
+                                tr("Positive displacement scale factor."))
+        .withRange(0.0, std::nullopt)
+        .withDefault(1.0),
+      CommandArgumentSpec::integer(
+        QStringLiteral("structures"),
+        tr("Number of displaced coordinate sets to generate (at least 1)."))
+        .withRange(1, std::nullopt)
+        .withDefault(1)
+    };
+    spec.handler = [this](const CommandArguments& args) {
+      const double scale = args.real(QStringLiteral("scale"));
+      if (scale <= 0.0) {
+        emit commandFailed(tr("'scale' must be greater than 0."));
+        return;
+      }
+
+      const auto modeCount =
+        static_cast<int>(m_molecule->vibrationFrequencies().size());
+      if (modeCount == 0) {
+        emit commandFailed(tr("No vibrational modes"));
+        return;
+      }
+
+      QList<int> modes = m_pendingDisplacedModes;
+      if (modes.isEmpty()) {
+        if (!args.has(QStringLiteral("mode"))) {
+          emit commandFailed(
+            tr("generateDisplacedCoordinates requires 'mode' or 'modes'."));
+          return;
+        }
+        modes.append(static_cast<int>(args.integer(QStringLiteral("mode"))));
+      }
+
+      const size_t atomCount = restGeometry().size();
+      for (int mode : modes) {
+        if (mode < 0 || mode >= modeCount) {
+          emit commandFailed(
+            tr("Vibrational mode %1 is out of range (0 to %2).")
+              .arg(mode)
+              .arg(modeCount - 1));
+          return;
+        }
+        if (m_molecule->vibrationLx(mode).size() != atomCount) {
+          emit commandFailed(
+            tr("Vibrational mode %1 does not match the molecule's atom count.")
+              .arg(mode));
+          return;
+        }
+      }
+
+      const int structures =
+        static_cast<int>(args.integer(QStringLiteral("structures")));
+      generateDisplacedCoordinates(modes, scale, structures);
+
+      QVariantMap result = currentStateResult();
+      result[QStringLiteral("scale")] = scale;
+      result[QStringLiteral("structures")] = structures;
+      result[QStringLiteral("coordinateSetCount")] =
+        static_cast<int>(m_molecule->coordinate3dCount());
+      emit commandFinished(
+        tr("Generated %1 displaced coordinate set(s).").arg(structures),
+        result);
+    };
+    commandRegistry().add(std::move(spec));
+  }
 }
 
 bool Vibrations::handleCommand(const QString& command,
                                const QVariantMap& options)
 {
-  static const QStringList knownCommands = {
-    "showVibrations",          "setVibrationalMode",
-    "setVibrationalAmplitude", "startVibrationAnimation",
-    "stopVibrationAnimation",  "generateDisplacedCoordinates"
-  };
+  if (command == QLatin1String("generateDisplacedCoordinates") &&
+      options.contains(QStringLiteral("modes"))) {
+    if (m_molecule == nullptr)
+      return commandRegistry().handle(command, QVariantMap(), m_molecule);
 
-  if (!knownCommands.contains(command))
-    return false; // not one of our commands
+    if (options.contains(QStringLiteral("mode"))) {
+      emit commandFailed(tr("Cannot specify both 'mode' and 'modes'."));
+      return true;
+    }
 
-  if (m_molecule == nullptr) {
-    emit commandFailed(tr("No molecule"));
-    return true;
+    const QVariant rawModes = options.value(QStringLiteral("modes"));
+    if (rawModes.typeId() != QMetaType::QVariantList) {
+      emit commandFailed(tr("'modes' must be a list of mode indices."));
+      return true;
+    }
+
+    const QVariantList list = rawModes.toList();
+    if (list.isEmpty()) {
+      emit commandFailed(tr("'modes' must not be empty."));
+      return true;
+    }
+
+    QList<int> parsedModes;
+    parsedModes.reserve(list.size());
+    for (const QVariant& item : list) {
+      if (item.typeId() == QMetaType::Bool ||
+          item.typeId() == QMetaType::QString) {
+        emit commandFailed(tr("Each entry in 'modes' must be an integer."));
+        return true;
+      }
+      bool ok = false;
+      const double asDouble = item.toDouble(&ok);
+      if (!ok || !std::isfinite(asDouble) || std::floor(asDouble) != asDouble) {
+        emit commandFailed(tr("Each entry in 'modes' must be an integer."));
+        return true;
+      }
+      if (asDouble < 0.0 ||
+          asDouble > static_cast<double>(std::numeric_limits<int>::max())) {
+        emit commandFailed(tr("Vibrational mode index is out of range."));
+        return true;
+      }
+      parsedModes.append(static_cast<int>(asDouble));
+    }
+
+    QVariantMap forwarded = options;
+    forwarded.remove(QStringLiteral("modes"));
+    m_pendingDisplacedModes = parsedModes;
+    const bool handled =
+      commandRegistry().handle(command, forwarded, m_molecule);
+    m_pendingDisplacedModes.clear();
+    return handled;
   }
 
-  if (command == "showVibrations") {
-    if (!m_molecule->hasAnyVibrations()) {
-      emit commandFailed(tr("No vibrational modes"));
-      return true;
-    }
-    openDialog();
-    return true;
-  } else if (command == "setVibrationalMode") {
-    if (options.contains("mode")) {
-      setMode(options["mode"].toInt());
-      return true;
-    }
-  } else if (command == "setVibrationalAmplitude") {
-    if (options.contains("amplitude")) {
-      setAmplitude(options["amplitude"].toInt());
-      return true;
-    }
-  } else if (command == "startVibrationAnimation") {
-    startVibrationAnimation();
-    return true;
-  } else if (command == "stopVibrationAnimation") {
-    stopVibrationAnimation();
-    return true;
-  } else if (command == "generateDisplacedCoordinates") {
-    QList<int> modes;
-    if (options.contains("modes")) {
-      const QVariantList list = options["modes"].toList();
-      for (const QVariant& mode : list)
-        modes.append(mode.toInt());
-    } else if (options.contains("mode")) {
-      modes.append(options["mode"].toInt());
-    }
-    if (modes.isEmpty())
-      return false;
-
-    const double scale =
-      options.contains("scale") ? options["scale"].toDouble() : 1.0;
-    const int structures =
-      options.contains("structures") ? options["structures"].toInt() : 1;
-    // Report a scale that cannot displace anything as unhandled, rather than
-    // returning success for a call that does nothing.
-    if (std::fabs(scale) < 1e-9 || structures < 1)
-      return false;
-
-    generateDisplacedCoordinates(modes, scale, structures);
-    return true;
-  }
-  return false;
+  return commandRegistry().handle(command, options, m_molecule);
 }
 
 void Vibrations::setMode(int mode)

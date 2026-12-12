@@ -48,8 +48,6 @@ public:
   bool handleCommand(const QString& command,
                      const QVariantMap& options) override;
 
-  void registerCommands() override;
-
 public slots:
   void setMode(int mode);
   void setAmplitude(int amplitude);
@@ -125,6 +123,12 @@ private:
    */
   Core::Array<Vector3> restGeometry() const;
 
+  /// Add every scripting command to the command registry.
+  void registerVibrationsCommands();
+
+  /// Build the standard result payload carrying the active mode and amplitude.
+  QVariantMap currentStateResult() const;
+
   QList<QAction*> m_actions;
 
   QtGui::Molecule* m_molecule;
@@ -144,6 +148,9 @@ private:
   int m_currentFrame = 0;
   int m_mode;
   int m_amplitude;
+  /// Validated 'modes' list extracted in handleCommand() for
+  /// generateDisplacedCoordinates, cleared immediately after dispatch.
+  QList<int> m_pendingDisplacedModes;
 };
 
 } // namespace Avogadro::QtPlugins
