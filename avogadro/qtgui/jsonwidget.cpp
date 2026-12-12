@@ -7,6 +7,7 @@
 
 #include <avogadro/qtgui/filebrowsewidget.h>
 #include <avogadro/qtgui/molecule.h>
+#include <avogadro/qtgui/scientificspinbox.h>
 
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
@@ -609,6 +610,8 @@ QWidget* JsonWidget::createOptionWidget(const QJsonValue& option)
     return createIntegerWidget(obj);
   else if (type == u"float"_s)
     return createFloatWidget(obj);
+  else if (type == u"scientific"_s)
+    return createScientificWidget(obj);
   else if (type == u"boolean"_s)
     return createBooleanWidget(obj);
   else if (type == u"text"_s)
@@ -737,6 +740,38 @@ QWidget* JsonWidget::createFloatWidget(const QJsonObject& obj)
   }
   if (obj.contains(u"precision"_s) && obj[u"precision"_s].isDouble()) {
     spin->setDecimals(static_cast<int>(obj[u"precision"_s].toDouble()));
+  }
+  if (obj.contains(u"prefix"_s) && obj[u"prefix"_s].isString()) {
+    spin->setPrefix(obj[u"prefix"_s].toString());
+  }
+  if (obj.contains(u"suffix"_s) && obj[u"suffix"_s].isString()) {
+    spin->setSuffix(obj[u"suffix"_s].toString());
+  }
+  if (obj.contains(u"toolTip"_s) && obj[u"toolTip"_s].isString()) {
+    spin->setToolTip(obj[u"toolTip"_s].toString());
+  }
+  connect(spin, &QDoubleSpinBox::valueChanged, this,
+          &JsonWidget::updatePreviewText);
+  return spin;
+}
+
+QWidget* JsonWidget::createScientificWidget(const QJsonObject& obj)
+{
+  auto* spin = new ScientificSpinBox(this);
+  // Precision and exponent first: they set the internal rounding that the
+  // range is stored with.
+  if (obj.contains(u"precision"_s) && obj[u"precision"_s].isDouble()) {
+    spin->setPrecision(static_cast<int>(obj[u"precision"_s].toDouble()));
+  }
+  if (obj.contains(u"minExponent"_s) && obj[u"minExponent"_s].isDouble()) {
+    spin->setMinimumExponent(
+      static_cast<int>(obj[u"minExponent"_s].toDouble()));
+  }
+  if (obj.contains(u"minimum"_s) && obj[u"minimum"_s].isDouble()) {
+    spin->setMinimum(obj[u"minimum"_s].toDouble());
+  }
+  if (obj.contains(u"maximum"_s) && obj[u"maximum"_s].isDouble()) {
+    spin->setMaximum(obj[u"maximum"_s].toDouble());
   }
   if (obj.contains(u"prefix"_s) && obj[u"prefix"_s].isString()) {
     spin->setPrefix(obj[u"prefix"_s].toString());
@@ -895,6 +930,19 @@ QWidget* JsonWidget::createEditableTableWidget(const QJsonObject& obj)
             continue;
           }
           spin->setValue(defaultValue.toDouble(0.0));
+          spin->setEnabled(editable);
+          tableWidget->setCellWidget(row, column, spin);
+        } else if (type == u"scientific"_s) {
+          auto* spin =
+            qobject_cast<ScientificSpinBox*>(createScientificWidget(current));
+          if (!spin) {
+            qWarning()
+              << tr("Failed to create scientific widget for row %1 column %2")
+                   .arg(row)
+                   .arg(column);
+            continue;
+          }
+          spin->setScientificValue(defaultValue.toDouble(0.0));
           spin->setEnabled(editable);
           tableWidget->setCellWidget(row, column, spin);
         } else if (type == u"filePath"_s) {
@@ -1148,6 +1196,8 @@ void JsonWidget::setOption(const QString& name, const QJsonValue& defaultValue)
     return setIntegerOption(name, defaultValue);
   else if (type == u"float"_s)
     return setFloatOption(name, defaultValue);
+  else if (type == u"scientific"_s)
+    return setFloatOption(name, defaultValue);
   else if (type == u"boolean"_s)
     return setBooleanOption(name, defaultValue);
   else if (type == u"text"_s)
@@ -1360,7 +1410,10 @@ void JsonWidget::setFloatOption(const QString& name, const QJsonValue& value)
     return;
   }
 
-  spin->setValue(value.toDouble());
+  if (auto* scientific = qobject_cast<ScientificSpinBox*>(spin))
+    scientific->setScientificValue(value.toDouble());
+  else
+    spin->setValue(value.toDouble());
 }
 
 void JsonWidget::setBooleanOption(const QString& name, const QJsonValue& value)
@@ -1420,7 +1473,11 @@ bool JsonWidget::optionString(const QString& option, QString& value) const
     value = QString::number(spinbox->value());
   } else if (auto* dspinbox = qobject_cast<QDoubleSpinBox*>(widget)) {
     retval = true;
-    value = QString::number(dspinbox->value());
+    // Scientific boxes give the displayed digits, e.g. "1.00e-6".
+    if (auto* scientific = qobject_cast<ScientificSpinBox*>(dspinbox))
+      value = scientific->valueString();
+    else
+      value = QString::number(dspinbox->value());
   } else if (auto* fileBrowse =
                qobject_cast<QtGui::FileBrowseWidget*>(widget)) {
     retval = true;

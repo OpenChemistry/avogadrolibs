@@ -10,6 +10,7 @@
 #include <avogadro/qtgui/interfacewidget.h>
 #endif
 #include <avogadro/qtgui/jsonwidget.h>
+#include <avogadro/qtgui/scientificspinbox.h>
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QEvent>
@@ -681,4 +682,52 @@ TEST_F(JsonWidgetTest, EachCommandKeepsItsOwnValues)
               .toString()
               .toStdString(),
             "factory.example");
+}
+
+// "scientific" options build a ScientificSpinBox, apply the default rounded to
+// the displayed digits, and hand back a plain double.
+TEST_F(JsonWidgetTest, ScientificOptionDefaultAndCollect)
+{
+  QJsonObject option;
+  option.insert(QStringLiteral("type"), QStringLiteral("scientific"));
+  option.insert(QStringLiteral("minimum"), 0.0);
+  option.insert(QStringLiteral("maximum"), 1.0);
+  option.insert(QStringLiteral("minExponent"), -8);
+  option.insert(QStringLiteral("precision"), 2);
+  option.insert(QStringLiteral("default"), 1.2345e-6);
+  QJsonObject userOptions;
+  userOptions.insert(QStringLiteral("Tolerance"), option);
+
+  TestableJsonWidget widget;
+  build(widget, userOptions);
+
+  auto* spin = qobject_cast<Avogadro::QtGui::ScientificSpinBox*>(
+    widget.widgetFor(QStringLiteral("Tolerance")));
+  ASSERT_NE(nullptr, spin);
+  EXPECT_EQ(-8, spin->minimumExponent());
+  EXPECT_EQ(QStringLiteral("1.23e-6"), spin->text());
+
+  const QJsonObject collected = widget.collectOptions();
+  ASSERT_TRUE(collected.value(QStringLiteral("Tolerance")).isDouble());
+  EXPECT_DOUBLE_EQ(1.23e-6,
+                   collected.value(QStringLiteral("Tolerance")).toDouble());
+}
+
+// Templates get the displayed digits as a clean C-locale string.
+TEST_F(JsonWidgetTest, ScientificOptionValueString)
+{
+  QJsonObject option;
+  option.insert(QStringLiteral("type"), QStringLiteral("scientific"));
+  option.insert(QStringLiteral("minimum"), 0.0);
+  option.insert(QStringLiteral("maximum"), 1.0);
+  option.insert(QStringLiteral("default"), 1.0e-6);
+  QJsonObject userOptions;
+  userOptions.insert(QStringLiteral("Tolerance"), option);
+
+  TestableJsonWidget widget;
+  build(widget, userOptions);
+  auto* spin = qobject_cast<Avogadro::QtGui::ScientificSpinBox*>(
+    widget.widgetFor(QStringLiteral("Tolerance")));
+  ASSERT_NE(nullptr, spin);
+  EXPECT_EQ(QStringLiteral("1.00e-6"), spin->valueString());
 }
