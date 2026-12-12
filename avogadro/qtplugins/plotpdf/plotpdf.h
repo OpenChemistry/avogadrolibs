@@ -39,8 +39,6 @@ public:
   bool handleCommand(const QString& command,
                      const QVariantMap& options) override;
 
-  void registerCommands() override;
-
 public slots:
   void setMolecule(QtGui::Molecule* mol) override;
 
@@ -67,6 +65,9 @@ private:
   QScopedPointer<PdfOptionsDialog> m_pdfOptionsDialog;
   QScopedPointer<QAction> m_displayDialogAction;
   QScopedPointer<QtGui::ChartDialog> m_chartDialog;
+
+  /// Add every scripting command to the command registry.
+  void registerPlotPdfCommands();
 };
 
 inline QString PlotPdf::description() const
