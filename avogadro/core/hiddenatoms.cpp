@@ -7,6 +7,7 @@
 
 #include "molecule.h"
 #include "moleculeinfo.h"
+#include "spacegroups.h"
 
 #include <algorithm>
 
@@ -45,6 +46,24 @@ bool layerHidden(const MoleculeInfo& info, size_t layer)
   return layer < info.visible.size() && !info.visible[layer];
 }
 
+// Drop a stored spin multiplicity whose parity does not fit the electron
+// count of @p copy (its atoms minus its total charge), so the default applies.
+void dropMisfitSpin(Molecule* copy)
+{
+  if (copy->hasData("totalSpinMultiplicity")) {
+    long electrons = 0;
+    for (Index i = 0; i < copy->atomCount(); ++i)
+      electrons += copy->atomicNumber(i);
+    electrons -= copy->totalCharge();
+    const long multiplicity = copy->data("totalSpinMultiplicity").toInt();
+    // An even number of electrons needs an odd multiplicity and vice versa.
+    const bool fits =
+      multiplicity >= 1 && (multiplicity - 1) % 2 == ((electrons % 2) + 2) % 2;
+    if (!fits)
+      copy->dataMap().remove("totalSpinMultiplicity");
+  }
+}
+
 // The copy still carries the data entries of the whole molecule. Charge and
 // spin are the ones that describe the atoms, so they have to follow them.
 void adjustChargeAndSpin(const Molecule& full, const std::vector<bool>& hidden,
@@ -61,18 +80,7 @@ void adjustChargeAndSpin(const Molecule& full, const std::vector<bool>& hidden,
     copy->setData("totalCharge", static_cast<int>(charge));
   }
 
-  if (copy->hasData("totalSpinMultiplicity")) {
-    long electrons = 0;
-    for (Index i = 0; i < copy->atomCount(); ++i)
-      electrons += copy->atomicNumber(i);
-    electrons -= copy->totalCharge();
-    const long multiplicity = copy->data("totalSpinMultiplicity").toInt();
-    // An even number of electrons needs an odd multiplicity and vice versa.
-    const bool fits =
-      multiplicity >= 1 && (multiplicity - 1) % 2 == ((electrons % 2) + 2) % 2;
-    if (!fits)
-      copy->dataMap().remove("totalSpinMultiplicity");
-  }
+  dropMisfitSpin(copy);
 }
 
 } // namespace
@@ -200,8 +208,9 @@ Eigen::VectorXd gatherCoordinates(const Eigen::VectorXd& full,
   return reduced;
 }
 
-Molecule moleculeWithoutHiddenAtoms(const Molecule& molecule,
-                                    std::vector<Index>* indexMap)
+Molecule moleculeWithoutAtoms(const Molecule& molecule,
+                              const std::vector<bool>& remove,
+                              std::vector<Index>* indexMap)
 {
   Molecule result(molecule);
   const Index count = molecule.atomCount();
@@ -211,13 +220,11 @@ Molecule moleculeWithoutHiddenAtoms(const Molecule& molecule,
   for (Index i = 0; i < count; ++i)
     origin[i] = i;
 
-  const std::vector<bool> hidden = hiddenAtomMask(molecule);
-
   // removeAtom() swaps the last atom into the hole, so go from the back: the
-  // atom swapped in has already been judged and is visible.
+  // atom swapped in has already been judged and is kept.
   for (Index i = count; i > 0; --i) {
     const Index index = i - 1;
-    if (!hidden[index])
+    if (index >= remove.size() || !remove[index])
       continue;
     if (index >= result.atomCount() || index >= origin.size())
       continue;
@@ -256,12 +263,44 @@ Molecule moleculeWithoutHiddenAtoms(const Molecule& molecule,
     // had.
     for (Index i = 0; i < origin.size(); ++i)
       result.layer().addAtom(molecule.layer().getLayerID(origin[i]), i);
-
-    adjustChargeAndSpin(molecule, hidden, &result);
   }
 
   if (indexMap != nullptr)
     *indexMap = origin;
+  return result;
+}
+
+Molecule moleculeWithoutHiddenAtoms(const Molecule& molecule,
+                                    std::vector<Index>* indexMap)
+{
+  const std::vector<bool> hidden = hiddenAtomMask(molecule);
+  Molecule result = moleculeWithoutAtoms(molecule, hidden, indexMap);
+  if (result.atomCount() != molecule.atomCount())
+    adjustChargeAndSpin(molecule, hidden, &result);
+  return result;
+}
+
+Molecule moleculeWithoutPeriodicImages(const Molecule& molecule,
+                                       std::vector<Index>* indexMap)
+{
+  const Index count = molecule.atomCount();
+  std::vector<bool> remove(count, false);
+  if (molecule.unitCell() != nullptr) {
+    const Array<Index> unique = SpaceGroups::translationalUniqueAtoms(molecule);
+    // An empty result would mean "remove every atom"; keep everything instead.
+    if (!unique.empty()) {
+      remove.assign(count, true);
+      for (const Index index : unique) {
+        if (index < count)
+          remove[index] = false;
+      }
+    }
+  }
+  Molecule result = moleculeWithoutAtoms(molecule, remove, indexMap);
+  // The images are not extra atoms, so the total charge (copied with the data)
+  // describes the unique cell unchanged. Only the spin parity can stop fitting.
+  if (result.atomCount() != count)
+    dropMisfitSpin(&result);
   return result;
 }
 

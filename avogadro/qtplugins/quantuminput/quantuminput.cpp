@@ -201,6 +201,10 @@ void QuantumInput::menuActivated()
         theSender->property("packageHiddenAtoms").toString();
       if (!hiddenAtoms.isEmpty())
         opts.insert("hiddenAtoms", hiddenAtoms);
+      const QString periodicImages =
+        theSender->property("packagePeriodicImages").toString();
+      if (!periodicImages.isEmpty())
+        opts.insert("periodicImages", periodicImages);
 
       QString userOptionsRel =
         theSender->property("packageUserOptions").toString();
@@ -321,6 +325,8 @@ void QuantumInput::registerFeature(const QString& type,
                       metadata.value("input-format").toString());
   action->setProperty("packageHiddenAtoms",
                       metadata.value("hidden-atoms").toString());
+  action->setProperty("packagePeriodicImages",
+                      metadata.value("periodic-images").toString());
   action->setProperty("packageHighlightStyles",
                       metadata.value("highlight-styles").toString());
   // Default to &Input menu path

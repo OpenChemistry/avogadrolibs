@@ -413,3 +413,125 @@ TEST(HiddenAtomsTest, AtomInNoLayerIsNotLocked)
   mol.layerInfo()->locked = { true };
   EXPECT_FALSE(Core::isAtomLocked(mol, 1)); // layer 1 is past the list
 }
+
+TEST(HiddenAtomsTest, MoleculeWithoutAtomsKeepsOrderBondsAndCell)
+{
+  Molecule mol = makeChain();
+  mol.setUnitCell(new Core::UnitCell(Vector3(10, 0, 0), Vector3(0, 10, 0),
+                                     Vector3(0, 0, 10)));
+  mol.setData("totalCharge", 2);
+
+  // Remove atoms 1 and 2; the mask is shorter than the molecule, so atoms
+  // past its end are kept.
+  std::vector<bool> remove = { false, true, true, false };
+  std::vector<Index> map;
+  Molecule copy = Core::moleculeWithoutAtoms(mol, remove, &map);
+  ASSERT_EQ(copy.atomCount(), 3u);
+  ASSERT_EQ(map.size(), 3u);
+  EXPECT_EQ(map[0], 0u);
+  EXPECT_EQ(map[1], 3u);
+  EXPECT_EQ(map[2], 4u);
+  EXPECT_EQ(copy.atomicNumber(0), 6);
+  EXPECT_EQ(copy.atomicNumber(1), 16);
+  EXPECT_EQ(copy.atomicNumber(2), 9);
+  EXPECT_DOUBLE_EQ(copy.atomPosition3d(1).x(), 3.0);
+  EXPECT_EQ(copy.bondCount(), 1u);
+  EXPECT_TRUE(copy.bond(1, 2).isValid());
+  EXPECT_NE(copy.unitCell(), nullptr);
+  // The structural function leaves the stored charge alone.
+  EXPECT_EQ(copy.totalCharge(), 2);
+
+  // Nothing flagged: plain copy, identity map
+  Molecule same = Core::moleculeWithoutAtoms(mol, {}, &map);
+  EXPECT_EQ(same.atomCount(), 5u);
+  ASSERT_EQ(map.size(), 5u);
+  for (Index i = 0; i < 5; ++i)
+    EXPECT_EQ(map[i], i);
+}
+
+namespace {
+
+// Na, Na image, Cl, Na image, Na image in a 10 A cubic cell. Only atoms 0 and
+// 2 are unique: the others sit at fractional 1.0 in one or more directions.
+Molecule makeCellWithImages()
+{
+  Molecule mol;
+  mol.setUnitCell(new Core::UnitCell(Vector3(10, 0, 0), Vector3(0, 10, 0),
+                                     Vector3(0, 0, 10)));
+  mol.addAtom(11).setPosition3d(Vector3(0, 0, 0));
+  mol.addAtom(11).setPosition3d(Vector3(10, 0, 0));
+  mol.addAtom(17).setPosition3d(Vector3(5, 5, 5));
+  mol.addAtom(11).setPosition3d(Vector3(0, 10, 0));
+  mol.addAtom(11).setPosition3d(Vector3(10, 10, 10));
+  mol.addBond(0, 2, 1);
+  mol.addBond(1, 2, 1);
+  return mol;
+}
+
+} // namespace
+
+TEST(HiddenAtomsTest, PeriodicImagesAreDropped)
+{
+  Molecule mol = makeCellWithImages();
+  std::vector<Index> map;
+  Molecule copy = Core::moleculeWithoutPeriodicImages(mol, &map);
+  ASSERT_EQ(copy.atomCount(), 2u);
+  ASSERT_EQ(map.size(), 2u);
+  EXPECT_EQ(map[0], 0u);
+  EXPECT_EQ(map[1], 2u);
+  EXPECT_EQ(copy.atomicNumber(0), 11);
+  EXPECT_EQ(copy.atomicNumber(1), 17);
+  // Positions are not wrapped or moved
+  EXPECT_DOUBLE_EQ(copy.atomPosition3d(1).x(), 5.0);
+  EXPECT_NE(copy.unitCell(), nullptr);
+  EXPECT_TRUE(copy.bond(0, 1).isValid());
+  EXPECT_EQ(mol.atomCount(), 5u);
+}
+
+TEST(HiddenAtomsTest, PeriodicImagesNeedAUnitCell)
+{
+  Molecule mol = makeChain();
+  std::vector<Index> map;
+  Molecule copy = Core::moleculeWithoutPeriodicImages(mol, &map);
+  EXPECT_EQ(copy.atomCount(), 5u);
+  EXPECT_EQ(map.size(), 5u);
+
+  // Nothing to drop in a cell with no duplicates either
+  Molecule cell;
+  cell.setUnitCell(new Core::UnitCell(Vector3(10, 0, 0), Vector3(0, 10, 0),
+                                      Vector3(0, 0, 10)));
+  cell.addAtom(11).setPosition3d(Vector3(1, 1, 1));
+  cell.addAtom(17).setPosition3d(Vector3(5, 5, 5));
+  EXPECT_EQ(Core::moleculeWithoutPeriodicImages(cell).atomCount(), 2u);
+}
+
+TEST(HiddenAtomsTest, PeriodicImagesKeepChargeUnchanged)
+{
+  Molecule mol = makeCellWithImages();
+  // Images carry no formal charge of their own that is subtracted: the stored
+  // total applies to the unique cell as it is.
+  mol.setData("totalCharge", 1);
+  mol.setData("totalSpinMultiplicity", 2); // Na + Cl = 28 e, minus 1 = 27
+  Molecule copy = Core::moleculeWithoutPeriodicImages(mol);
+  ASSERT_EQ(copy.atomCount(), 2u);
+  EXPECT_TRUE(copy.hasData("totalCharge"));
+  EXPECT_EQ(copy.totalCharge(), 1);
+  EXPECT_TRUE(copy.hasData("totalSpinMultiplicity"));
+  EXPECT_EQ(copy.totalSpinMultiplicity(), 2);
+}
+
+TEST(HiddenAtomsTest, PeriodicImagesDropSpinThatDoesNotFit)
+{
+  Molecule mol = makeCellWithImages();
+  mol.setData("totalCharge", 0);
+  mol.setData("totalSpinMultiplicity", 2); // 28 electrons need an odd value
+  Molecule copy = Core::moleculeWithoutPeriodicImages(mol);
+  ASSERT_EQ(copy.atomCount(), 2u);
+  EXPECT_EQ(copy.totalCharge(), 0);
+  EXPECT_FALSE(copy.hasData("totalSpinMultiplicity"));
+
+  // No stored charge stays unstored
+  Molecule plain = makeCellWithImages();
+  Molecule plainCopy = Core::moleculeWithoutPeriodicImages(plain);
+  EXPECT_FALSE(plainCopy.hasData("totalCharge"));
+}
