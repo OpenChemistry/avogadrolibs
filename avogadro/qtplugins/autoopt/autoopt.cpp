@@ -164,6 +164,20 @@ void AutoOpt::startWorker()
   if (calc == nullptr)
     return;
 
+  // Apply the model's user options (e.g. a script model's executable path or
+  // solvent), as saved by the Force Field dialog. Read on every start so an
+  // edit there takes effect without restarting Avogadro.
+  QSettings settings;
+  const QString modelOptions = settings.value("forcefield/modelUserOptions")
+                                 .toMap()
+                                 .value(QString::fromStdString(m_currentMethod))
+                                 .toString();
+  if (!modelOptions.trimmed().isEmpty() &&
+      !calc->setUserOptions(modelOptions.toStdString())) {
+    qWarning() << "Failed to parse user options for energy model"
+               << QString::fromStdString(m_currentMethod);
+  }
+
   Core::Molecule snapshot =
     static_cast<const Core::Molecule&>(m_molecule->molecule());
 
