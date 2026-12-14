@@ -9,6 +9,7 @@
 
 #include <avogadro/core/elements.h>
 
+#include <avogadro/qtgui/elementtranslator.h>
 #include <avogadro/qtgui/insertfragmentdialog.h>
 #include <avogadro/qtgui/periodictableview.h>
 
@@ -600,7 +601,9 @@ void TemplateToolWidget::updateElementCombo()
   m_ui->elementComboBox->clear();
   foreach (unsigned char atomicNum, allElements) {
     m_ui->elementComboBox->addItem(
-      QString("%1 (%2)").arg(Core::Elements::name(atomicNum)).arg(atomicNum),
+      QString("%1 (%2)")
+        .arg(QtGui::ElementTranslator::name(atomicNum))
+        .arg(atomicNum),
       atomicNum);
   }
   m_ui->elementComboBox->insertSeparator(m_ui->elementComboBox->count());
