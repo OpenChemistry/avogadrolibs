@@ -35,6 +35,7 @@ set(plugins
   OpenBabel
   PlayerTool
   PropertyTables
+  QTAIMExtension
   ResetView
   ScriptFileFormats
   Select
@@ -167,6 +168,10 @@ foreach(plugin ${testNames})
   elseif(plugin STREQUAL "PlayerTool")
     # playertooltest.cpp also defines PlayerToolSourceTest.
     set(filter "PlayerToolCommandTest.*:PlayerToolSourceTest.*")
+  elseif(plugin STREQUAL "QTAIMExtension")
+    # qtaimextensiontest.cpp defines QTAIMWavefunctionTest and
+    # QTAIMCriticalPointTest.
+    set(filter "QTAIMWavefunctionTest.*:QTAIMCriticalPointTest.*")
   elseif(plugin STREQUAL "Vibrations")
     # vibrationstest.cpp also defines VibrationsPluginTest.
     set(filter "VibrationsCommandTest.*:VibrationsPluginTest.*")
@@ -189,6 +194,14 @@ foreach(plugin ${testNames})
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
     TIMEOUT 120)
 endforeach()
+
+# Reads the QTAIM reference wavefunction from the test data. The numerical
+# code runs at -O0 with gcov counters in the coverage build.
+if("QTAIMExtension" IN_LIST testNames)
+  target_compile_definitions(AvogadroQtPluginsTests PRIVATE
+    AVOGADRO_DATA_ROOT="${AVOGADRO_DATA_ROOT}")
+  set_tests_properties("QtPlugins-QTAIMExtension" PROPERTIES TIMEOUT 600)
+endif()
 
 # Under the coverage build (-O0, atomic gcov counters) the Surfaces tests run
 # several hundred times slower than optimized, so they are split to run in
