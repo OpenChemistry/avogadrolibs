@@ -9,6 +9,7 @@
 
 #include <avogadro/core/cube.h>
 #include <avogadro/core/molecule.h>
+#include <avogadro/core/unitcell.h>
 #include <avogadro/qtgui/generichighlighter.h>
 #include <avogadro/qtgui/interfacescript.h>
 #include <avogadro/qtgui/molecule.h>
@@ -859,4 +860,146 @@ TEST(InterfaceScriptTest, GeneratorMoleculeLeavesOutHiddenAtoms)
     << interface.errorList().join(QLatin1Char('\n')).toStdString();
   EXPECT_EQ(interface.fileContents(QStringLiteral("job.inp")),
             QStringLiteral("3 [2]"));
+}
+
+namespace {
+
+// A cubic 10 A cell with Na at the origin and three images of it, plus Cl in
+// the middle: two atoms are unique, five are displayed.
+void makePeriodicWithImages(Avogadro::Core::Molecule& molecule)
+{
+  using Avogadro::Vector3;
+  molecule.setUnitCell(new Avogadro::Core::UnitCell(
+    Vector3(10, 0, 0), Vector3(0, 10, 0), Vector3(0, 0, 10)));
+  molecule.addAtom(11).setPosition3d(Vector3(0, 0, 0));
+  molecule.addAtom(11).setPosition3d(Vector3(10, 0, 0));
+  molecule.addAtom(11).setPosition3d(Vector3(0, 10, 0));
+  molecule.addAtom(17).setPosition3d(Vector3(5, 5, 5));
+  molecule.addAtom(11).setPosition3d(Vector3(10, 10, 10));
+}
+
+// Run a generator that reports the number of CJSON atoms and the selection.
+QString countAtomsAndSelection(const Avogadro::Core::Molecule& molecule,
+                               const char* periodicImages,
+                               const char* hiddenAtoms = nullptr)
+{
+  QTemporaryDir temporaryDirectory;
+  if (!temporaryDirectory.isValid())
+    return QString();
+  QFile script(temporaryDirectory.filePath("count.py"));
+  if (!script.open(QIODevice::WriteOnly | QIODevice::Text))
+    return QString();
+  const QByteArray source(
+    "import json, sys\n"
+    "opts = json.load(sys.stdin)\n"
+    "n = len(opts['cjson']['atoms']['elements']['number'])\n"
+    "print(json.dumps({'files': [{'filename': 'job.inp',"
+    " 'contents': '%d %s\\n$$atomCount$$' % (n, opts['selectedAtoms'])}]}))\n");
+  script.write(source);
+  script.close();
+
+  InterfaceScript interface(script.fileName());
+  QJsonObject settings = hiddenTestOptions(hiddenAtoms);
+  if (periodicImages != nullptr)
+    settings.insert(QStringLiteral("periodicImages"),
+                    QString::fromLatin1(periodicImages));
+  interface.setOptionsJson(settings);
+  if (!interface.generateInput(QJsonObject(), molecule))
+    return QStringLiteral("error: ") +
+           interface.errorList().join(QLatin1Char('\n'));
+  return interface.fileContents(QStringLiteral("job.inp"));
+}
+
+} // namespace
+
+// Duplicate images are left out of the CJSON, the keywords and the selection.
+TEST(InterfaceScriptTest, GeneratorLeavesOutPeriodicImages)
+{
+  Avogadro::Core::Molecule molecule;
+  makePeriodicWithImages(molecule);
+  molecule.setAtomSelected(3, true);
+  EXPECT_EQ(countAtomsAndSelection(molecule, nullptr),
+            QStringLiteral("2 [1]\n2"));
+  EXPECT_EQ(molecule.atomCount(), 5u);
+}
+
+TEST(InterfaceScriptTest, GeneratorCanOptInToPeriodicImages)
+{
+  Avogadro::Core::Molecule molecule;
+  makePeriodicWithImages(molecule);
+  molecule.setAtomSelected(3, true);
+  EXPECT_EQ(countAtomsAndSelection(molecule, "include"),
+            QStringLiteral("5 [3]\n5"));
+  // Any other value is not an opt-in
+  EXPECT_EQ(countAtomsAndSelection(molecule, "yes"),
+            QStringLiteral("2 [1]\n2"));
+}
+
+TEST(InterfaceScriptTest, GeneratorKeepsNonPeriodicMoleculeAsIs)
+{
+  Avogadro::Core::Molecule molecule;
+  makeChainWithHiddenAtoms(molecule);
+  molecule.layerInfo()->visible = { true, true };
+  // Two atoms at the same place, but no unit cell: both are kept.
+  molecule.addAtom(6).setPosition3d(Avogadro::Vector3(0, 0, 0));
+  EXPECT_EQ(countAtomsAndSelection(molecule, nullptr),
+            QStringLiteral("6 []\n6"));
+}
+
+// Hidden atoms go first, then the images among what is left.
+TEST(InterfaceScriptTest, GeneratorLeavesOutHiddenAtomsAndPeriodicImages)
+{
+  Avogadro::Core::Molecule molecule;
+  makePeriodicWithImages(molecule);
+  // Hide the Cl; the Na atoms reduce to one.
+  molecule.setLayer(3, 1);
+  molecule.layerInfo()->visible = { true, false };
+  molecule.setAtomSelected(4, true);
+  EXPECT_EQ(countAtomsAndSelection(molecule, nullptr),
+            QStringLiteral("1 []\n1"));
+}
+
+// The hidden-atom step sees an odd electron count and would drop a triplet,
+// but the cell the script gets has an even count, so the triplet stands.
+TEST(InterfaceScriptTest, GeneratorChecksSpinAgainstTheFinalCell)
+{
+  QTemporaryDir temporaryDirectory;
+  ASSERT_TRUE(temporaryDirectory.isValid());
+  QFile script(temporaryDirectory.filePath("spin.py"));
+  ASSERT_TRUE(script.open(QIODevice::WriteOnly | QIODevice::Text));
+  const QByteArray source(
+    "import json, sys\n"
+    "opts = json.load(sys.stdin)\n"
+    "c = opts['cjson']\n"
+    "print(json.dumps({'files': [{'filename': 'job.inp', 'contents': '%d %d'"
+    " % (len(c['atoms']['elements']['number']),"
+    " c['properties']['totalSpinMultiplicity'])}]}))\n");
+  ASSERT_EQ(script.write(source), source.size());
+  script.close();
+
+  Avogadro::Core::Molecule molecule;
+  makePeriodicWithImages(molecule);
+  // Hide two Na images: Na, Cl, Na (39 electrons) are visible, Na + Cl (28)
+  // are unique.
+  molecule.setLayer(1, 1);
+  molecule.setLayer(2, 1);
+  molecule.layerInfo()->visible = { true, false };
+  molecule.setData("totalCharge", 0);
+  molecule.setData("totalSpinMultiplicity", 3);
+
+  InterfaceScript interface(script.fileName());
+  interface.setOptionsJson(hiddenTestOptions());
+  ASSERT_TRUE(interface.generateInput(QJsonObject(), molecule))
+    << interface.errorList().join(QLatin1Char('\n')).toStdString();
+  EXPECT_EQ(interface.fileContents(QStringLiteral("job.inp")),
+            QStringLiteral("2 3"));
+
+  // A triplet that does not fit the final cell is still dropped.
+  molecule.setLayer(1, 0);
+  molecule.setLayer(2, 0);
+  molecule.setLayer(3, 1); // hide the Cl: one Na is left, 11 electrons
+  ASSERT_TRUE(interface.generateInput(QJsonObject(), molecule))
+    << interface.errorList().join(QLatin1Char('\n')).toStdString();
+  EXPECT_EQ(interface.fileContents(QStringLiteral("job.inp")),
+            QStringLiteral("1 2"));
 }

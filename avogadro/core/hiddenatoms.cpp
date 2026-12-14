@@ -7,6 +7,7 @@
 
 #include "molecule.h"
 #include "moleculeinfo.h"
+#include "unitcell.h"
 
 #include <algorithm>
 
@@ -45,6 +46,50 @@ bool layerHidden(const MoleculeInfo& info, size_t layer)
   return layer < info.visible.size() && !info.visible[layer];
 }
 
+// Two atoms closer than this (in Angstrom) once a lattice translation is
+// taken out are the same atom. Absolute, so it does not grow with the cell:
+// far below any bond, well above the rounding in coordinate files.
+constexpr Real periodicImageTolerance = 0.01;
+
+// One flag per atom, true for an atom that is a lattice translation of an
+// earlier atom of the same element. All false if any atom lacks a position:
+// a missing coordinate cannot show that two atoms are images.
+std::vector<bool> periodicImageMask(const Molecule& molecule)
+{
+  const Index count = molecule.atomCount();
+  std::vector<bool> image(count, false);
+  const UnitCell* cell = molecule.unitCell();
+  const Array<Vector3>& positions = molecule.atomPositions3d();
+  if (cell == nullptr || positions.size() != count)
+    return image;
+
+  std::vector<Vector3> fractional(count);
+  for (Index i = 0; i < count; ++i)
+    fractional[i] = cell->toFractional(positions[i]);
+
+  // Rounding the fractional difference takes out a lattice translation
+  // exactly. It may not find the shortest image in a skewed cell, but it never
+  // reports a distance shorter than the real one, so distinct atoms stay.
+  const Real toleranceSquared = periodicImageTolerance * periodicImageTolerance;
+  std::vector<Index> kept;
+  for (Index i = 0; i < count; ++i) {
+    const unsigned char element = molecule.atomicNumber(i);
+    for (const Index j : kept) {
+      if (molecule.atomicNumber(j) != element)
+        continue;
+      const Vector3 offset = cell->toCartesian(
+        UnitCell::minimumImageFractional(fractional[i] - fractional[j]));
+      if (offset.squaredNorm() < toleranceSquared) {
+        image[i] = true;
+        break;
+      }
+    }
+    if (!image[i])
+      kept.push_back(i);
+  }
+  return image;
+}
+
 // The copy still carries the data entries of the whole molecule. Charge and
 // spin are the ones that describe the atoms, so they have to follow them.
 void adjustChargeAndSpin(const Molecule& full, const std::vector<bool>& hidden,
@@ -61,21 +106,26 @@ void adjustChargeAndSpin(const Molecule& full, const std::vector<bool>& hidden,
     copy->setData("totalCharge", static_cast<int>(charge));
   }
 
-  if (copy->hasData("totalSpinMultiplicity")) {
+  dropMisfitSpin(*copy);
+}
+
+} // namespace
+
+void dropMisfitSpin(Molecule& molecule)
+{
+  if (molecule.hasData("totalSpinMultiplicity")) {
     long electrons = 0;
-    for (Index i = 0; i < copy->atomCount(); ++i)
-      electrons += copy->atomicNumber(i);
-    electrons -= copy->totalCharge();
-    const long multiplicity = copy->data("totalSpinMultiplicity").toInt();
+    for (Index i = 0; i < molecule.atomCount(); ++i)
+      electrons += molecule.atomicNumber(i);
+    electrons -= molecule.totalCharge();
+    const long multiplicity = molecule.data("totalSpinMultiplicity").toInt();
     // An even number of electrons needs an odd multiplicity and vice versa.
     const bool fits =
       multiplicity >= 1 && (multiplicity - 1) % 2 == ((electrons % 2) + 2) % 2;
     if (!fits)
-      copy->dataMap().remove("totalSpinMultiplicity");
+      molecule.dataMap().remove("totalSpinMultiplicity");
   }
 }
-
-} // namespace
 
 bool isAtomHidden(const Molecule& molecule, Index atom)
 {
@@ -200,8 +250,9 @@ Eigen::VectorXd gatherCoordinates(const Eigen::VectorXd& full,
   return reduced;
 }
 
-Molecule moleculeWithoutHiddenAtoms(const Molecule& molecule,
-                                    std::vector<Index>* indexMap)
+Molecule moleculeWithoutAtoms(const Molecule& molecule,
+                              const std::vector<bool>& remove,
+                              std::vector<Index>* indexMap)
 {
   Molecule result(molecule);
   const Index count = molecule.atomCount();
@@ -211,13 +262,11 @@ Molecule moleculeWithoutHiddenAtoms(const Molecule& molecule,
   for (Index i = 0; i < count; ++i)
     origin[i] = i;
 
-  const std::vector<bool> hidden = hiddenAtomMask(molecule);
-
   // removeAtom() swaps the last atom into the hole, so go from the back: the
-  // atom swapped in has already been judged and is visible.
+  // atom swapped in has already been judged and is kept.
   for (Index i = count; i > 0; --i) {
     const Index index = i - 1;
-    if (!hidden[index])
+    if (index >= remove.size() || !remove[index])
       continue;
     if (index >= result.atomCount() || index >= origin.size())
       continue;
@@ -256,12 +305,33 @@ Molecule moleculeWithoutHiddenAtoms(const Molecule& molecule,
     // had.
     for (Index i = 0; i < origin.size(); ++i)
       result.layer().addAtom(molecule.layer().getLayerID(origin[i]), i);
-
-    adjustChargeAndSpin(molecule, hidden, &result);
   }
 
   if (indexMap != nullptr)
     *indexMap = origin;
+  return result;
+}
+
+Molecule moleculeWithoutHiddenAtoms(const Molecule& molecule,
+                                    std::vector<Index>* indexMap)
+{
+  const std::vector<bool> hidden = hiddenAtomMask(molecule);
+  Molecule result = moleculeWithoutAtoms(molecule, hidden, indexMap);
+  if (result.atomCount() != molecule.atomCount())
+    adjustChargeAndSpin(molecule, hidden, &result);
+  return result;
+}
+
+Molecule moleculeWithoutPeriodicImages(const Molecule& molecule,
+                                       std::vector<Index>* indexMap)
+{
+  const Index count = molecule.atomCount();
+  const std::vector<bool> remove = periodicImageMask(molecule);
+  Molecule result = moleculeWithoutAtoms(molecule, remove, indexMap);
+  // The images are not extra atoms, so the total charge (copied with the data)
+  // describes the unique cell unchanged. Only the spin parity can stop fitting.
+  if (result.atomCount() != count)
+    dropMisfitSpin(result);
   return result;
 }
 

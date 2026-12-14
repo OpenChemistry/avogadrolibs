@@ -78,6 +78,58 @@ AVOGADROCORE_EXPORT Eigen::VectorXd activeCoordinateMask(
   const Molecule& molecule);
 
 /**
+ * @brief Copy @p molecule without the atoms flagged in @p remove.
+ *
+ * This is the structural part of moleculeWithoutHiddenAtoms(): the copy keeps
+ * everything Molecule::removeAtom() keeps (the bonds among the remaining
+ * atoms, the unit cell, the per-atom data), drops results calculated for the
+ * full molecule and any residue or constraint that named a removed atom, and
+ * keeps the remaining atoms in their relative order and on their layers.
+ *
+ * It does not touch the stored total charge or spin multiplicity: the copy
+ * carries the molecule's values as they were. Callers decide what they mean
+ * for the atoms that are left.
+ *
+ * @param remove One flag per atom, true for the atoms to leave out. Atoms
+ * past the end of the list are kept.
+ * @param indexMap Optional. Receives, for every atom of the returned molecule,
+ * the index of the atom it came from in @p molecule (new -> old).
+ */
+AVOGADROCORE_EXPORT Molecule
+moleculeWithoutAtoms(const Molecule& molecule, const std::vector<bool>& remove,
+                     std::vector<Index>* indexMap = nullptr);
+
+/**
+ * Remove the stored spin multiplicity of @p molecule if its parity does not
+ * fit the electron count (the atomic numbers minus the total charge), so the
+ * default applies. A molecule without a stored multiplicity is left alone.
+ */
+AVOGADROCORE_EXPORT void dropMisfitSpin(Molecule& molecule);
+
+/**
+ * @brief Copy @p molecule without its translational duplicates.
+ *
+ * A periodic structure can show the same atom more than once, such as an atom
+ * at fractional coordinate 0.0 and its image at 1.0. This leaves out every
+ * atom that sits within 0.01 Angstrom of a lattice translation of an earlier
+ * atom of the same element, keeping the first of each. The tolerance is a
+ * distance, so it does not grow with the cell. The positions of the kept atoms
+ * are not changed or wrapped into the cell. A molecule without a unit cell, or
+ * with any atom lacking a 3D position, is copied as it is.
+ *
+ * The images are not extra atoms, so a stored total charge describes the
+ * unique cell and is carried over unchanged. A stored spin multiplicity is
+ * carried over too, unless its parity does not fit the electron count of the
+ * copy (atoms minus that charge), in which case it is dropped and the default
+ * applies.
+ *
+ * @param indexMap Optional. Receives the index in @p molecule of each atom of
+ * the returned molecule (new -> old).
+ */
+AVOGADROCORE_EXPORT Molecule moleculeWithoutPeriodicImages(
+  const Molecule& molecule, std::vector<Index>* indexMap = nullptr);
+
+/**
  * @brief Copy @p molecule without its hidden atoms.
  *
  * The copy keeps everything Molecule::removeAtom() keeps: the bonds among the
