@@ -874,8 +874,7 @@ bool InterfaceScript::parseJson(const QByteArray& json,
   if (error.error != QJsonParseError::NoError) {
     m_errors << tr("Parse error at offset %L1: '%2'\nRaw JSON:\n\n%3")
                   .arg(error.offset)
-                  .arg(error.errorString())
-                  .arg(QString(json));
+                  .arg(error.errorString(), QString(json));
     return false;
   }
   return true;
@@ -954,8 +953,7 @@ bool InterfaceScript::insertMolecule(QJsonObject& json,
     m_errors << tr("Error generating cjson object: Parse error at offset %1: "
                    "%2\nRaw JSON:\n\n%3")
                   .arg(error.offset)
-                  .arg(error.errorString())
-                  .arg(QString::fromStdString(str));
+                  .arg(error.errorString(), QString::fromStdString(str));
     return false;
   }
 

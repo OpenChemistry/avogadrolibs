@@ -781,7 +781,7 @@ void Cp2kInputDialog::updatePreviewText()
         file += QString(
           "        ! XXX you may have to manually modify/append '-qn' suffix, "
           "where n is the number of valence electrons\n");
-        file += QString("        POTENTIAL GTH-%1%2\n").arg(gfunc).arg(suffix);
+        file += QString("        POTENTIAL GTH-%1%2\n").arg(gfunc, suffix);
         file += QString("    &END KIND\n");
       }
     }
