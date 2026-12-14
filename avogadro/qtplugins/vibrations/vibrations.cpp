@@ -231,19 +231,19 @@ void Vibrations::registerVibrationsCommands()
                          .withRange(0, std::nullopt) };
     spec.handler = [this](const CommandArguments& args) {
       const auto modeCount =
-        static_cast<int>(m_molecule->vibrationFrequencies().size());
+        static_cast<qlonglong>(m_molecule->vibrationFrequencies().size());
       if (modeCount == 0) {
         emit commandFailed(tr("No vibrational modes"));
         return;
       }
-      const int mode = static_cast<int>(args.integer(QStringLiteral("mode")));
+      const qlonglong mode = args.integer(QStringLiteral("mode"));
       if (mode < 0 || mode >= modeCount) {
         emit commandFailed(tr("Vibrational mode %1 is out of range (0 to %2).")
                              .arg(mode)
                              .arg(modeCount - 1));
         return;
       }
-      setMode(mode);
+      setMode(static_cast<int>(mode));
       emit commandFinished(tr("Set vibrational mode to %1.").arg(m_mode),
                            currentStateResult());
     };
@@ -312,25 +312,26 @@ void Vibrations::registerVibrationsCommands()
         tr("Zero-based vibrational mode index (or pass 'modes' as a list of "
            "indices)."))
         .withRange(0, std::nullopt),
-      CommandArgumentSpec::real(QStringLiteral("scale"),
-                                tr("Positive displacement scale factor."))
-        .withRange(0.0, std::nullopt)
+      CommandArgumentSpec::real(
+        QStringLiteral("scale"),
+        tr("Non-zero displacement scale factor (-10 to 10)."))
+        .withRange(-10.0, 10.0)
         .withDefault(1.0),
       CommandArgumentSpec::integer(
         QStringLiteral("structures"),
-        tr("Number of displaced coordinate sets to generate (at least 1)."))
-        .withRange(1, std::nullopt)
+        tr("Number of displaced coordinate sets to generate (1-999)."))
+        .withRange(1, 999)
         .withDefault(1)
     };
     spec.handler = [this](const CommandArguments& args) {
       const double scale = args.real(QStringLiteral("scale"));
-      if (scale <= 0.0) {
-        emit commandFailed(tr("'scale' must be greater than 0."));
+      if (std::fabs(scale) < 1e-9) {
+        emit commandFailed(tr("'scale' must be non-zero."));
         return;
       }
 
       const auto modeCount =
-        static_cast<int>(m_molecule->vibrationFrequencies().size());
+        static_cast<qlonglong>(m_molecule->vibrationFrequencies().size());
       if (modeCount == 0) {
         emit commandFailed(tr("No vibrational modes"));
         return;
@@ -343,12 +344,20 @@ void Vibrations::registerVibrationsCommands()
             tr("generateDisplacedCoordinates requires 'mode' or 'modes'."));
           return;
         }
-        modes.append(static_cast<int>(args.integer(QStringLiteral("mode"))));
+        const qlonglong mode = args.integer(QStringLiteral("mode"));
+        if (mode < 0 || mode >= modeCount) {
+          emit commandFailed(
+            tr("Vibrational mode %1 is out of range (0 to %2).")
+              .arg(mode)
+              .arg(modeCount - 1));
+          return;
+        }
+        modes.append(static_cast<int>(mode));
       }
 
       const size_t atomCount = restGeometry().size();
       for (int mode : modes) {
-        if (mode < 0 || mode >= modeCount) {
+        if (mode < 0 || static_cast<qlonglong>(mode) >= modeCount) {
           emit commandFailed(
             tr("Vibrational mode %1 is out of range (0 to %2).")
               .arg(mode)
@@ -383,6 +392,9 @@ void Vibrations::registerVibrationsCommands()
 bool Vibrations::handleCommand(const QString& command,
                                const QVariantMap& options)
 {
+  // TODO: remove this special case once CommandRegistry supports an
+  // integer-list argument type so 'modes' can be declared directly in the
+  // command spec and exported in the schema.
   if (command == QLatin1String("generateDisplacedCoordinates") &&
       options.contains(QStringLiteral("modes"))) {
     if (m_molecule == nullptr)

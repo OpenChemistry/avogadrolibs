@@ -148,8 +148,8 @@ private:
   int m_currentFrame = 0;
   int m_mode;
   int m_amplitude;
-  /// Validated 'modes' list extracted in handleCommand() for
-  /// generateDisplacedCoordinates, cleared immediately after dispatch.
+  // TODO: remove once CommandRegistry supports an integer-list argument type
+  // and 'modes' can be declared directly in the command spec.
   QList<int> m_pendingDisplacedModes;
 };
 

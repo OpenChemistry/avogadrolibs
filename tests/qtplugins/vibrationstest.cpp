@@ -502,10 +502,13 @@ TEST(VibrationsCommandTest, SetVibrationalModeValidatesRangeAndReturnsState)
   VibrationsHarnessContext ctx;
   ctx.initWithVibrations();
 
-  // Missing, negative, out-of-range, and unknown options all fail.
+  // Missing, negative, out-of-range (including 64-bit values that would
+  // truncate to a valid int), and unknown options all fail.
   for (const QVariantMap& opts :
        { QVariantMap{}, QVariantMap{ { "mode", -1 } },
-         QVariantMap{ { "mode", 3 } }, QVariantMap{ { "mode", "1" } },
+         QVariantMap{ { "mode", 3 } },
+         QVariantMap{ { "mode", QVariant(4294967298LL) } },
+         QVariantMap{ { "mode", "1" } },
          QVariantMap{ { "mode", 1 }, { "extra", 1 } } }) {
     const CommandOutcome out = ctx.harness.run("setVibrationalMode", opts);
     EXPECT_TRUE(out.claimed);
@@ -583,9 +586,14 @@ TEST(VibrationsCommandTest, GenerateDisplacedCoordinatesValidatesAndGenerates)
   for (const QVariantMap& opts :
        { QVariantMap{}, QVariantMap{ { "mode", -1 } },
          QVariantMap{ { "mode", 5 } },
+         QVariantMap{ { "mode", QVariant(4294967298LL) } },
          QVariantMap{ { "mode", 0 }, { "scale", 0.0 } },
-         QVariantMap{ { "mode", 0 }, { "scale", -1.0 } },
+         QVariantMap{ { "mode", 0 }, { "scale", 1e-12 } },
+         QVariantMap{ { "mode", 0 }, { "scale", -10.1 } },
+         QVariantMap{ { "mode", 0 }, { "scale", 10.1 } },
          QVariantMap{ { "mode", 0 }, { "structures", 0 } },
+         QVariantMap{ { "mode", 0 }, { "structures", 1000 } },
+         QVariantMap{ { "mode", 0 }, { "structures", QVariant(4294967299LL) } },
          QVariantMap{ { "mode", 0 }, { "extra", 1 } },
          QVariantMap{ { "mode", 0 }, { "modes", QVariantList{ 1 } } },
          QVariantMap{ { "modes", QVariantList{} } },
@@ -612,15 +620,17 @@ TEST(VibrationsCommandTest, GenerateDisplacedCoordinatesValidatesAndGenerates)
   EXPECT_EQ(out.result.value("coordinateSetCount").toInt(), 3);
   EXPECT_EQ(ctx.harness.molecule()->coordinate3dCount(), 3u);
 
-  // Switch back to conformer 0 (which owns the modes) and test 'modes' list.
+  // Switch back to conformer 0 (which owns the modes) and test 'modes' list
+  // with a negative scale (valid: selects the opposite displacement direction).
   ctx.plugin.goToFrame(0);
   out = ctx.harness.run("generateDisplacedCoordinates",
                         { { "modes", QVariantList{ 0, 2 } },
-                          { "scale", 1.0 },
+                          { "scale", -1.0 },
                           { "structures", 1 } });
   EXPECT_TRUE(out.claimed);
   EXPECT_EQ(out.status, CommandStatus::Finished) << describe(out);
   EXPECT_TRUE(out.clean()) << describe(out);
+  EXPECT_DOUBLE_EQ(out.result.value("scale").toDouble(), -1.0);
   EXPECT_EQ(out.result.value("coordinateSetCount").toInt(), 4);
   EXPECT_EQ(ctx.harness.molecule()->coordinate3dCount(), 4u);
 }
