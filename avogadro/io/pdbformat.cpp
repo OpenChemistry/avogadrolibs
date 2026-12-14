@@ -345,7 +345,7 @@ bool PdbFormat::read(std::istream& in, Core::Molecule& mol)
         while (!element.empty() && std::isdigit(element.back()))
           element.pop_back();
 
-        if (element == "SE") // For Sulphur
+        if (element == "SE") // For Sulfur
           element = 'S';
 
         atomicNum = Elements::atomicNumberFromSymbol(element);
