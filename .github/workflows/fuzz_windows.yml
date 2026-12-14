@@ -2,7 +2,7 @@ name: Windows Fuzz Tests
 
 # Section 4.4 of the 2.1 bug-hunt plan. The Linux fuzz job (fuzz_linux.yml)
 # is the one that finds bugs; this one exists because the same undefined
-# behaviour can present differently under MSVC codegen and the Windows heap,
+# behavior can present differently under MSVC codegen and the Windows heap,
 # and Windows is where most of the crash reports come from.
 #
 # Marginal value per run is therefore low, so it is scheduled and never a PR
@@ -220,7 +220,7 @@ jobs:
         # ASan job in build_windows.yml settled on for the same reason.
         #
         # Release, not a made-up configuration name: one MSVC does not
-        # recognise leaves CMAKE_CXX_FLAGS_<CONFIG> empty for every subproject
+        # recognize leaves CMAKE_CXX_FLAGS_<CONFIG> empty for every subproject
         # on CMP0091 OLD, which is where /MD comes from, and the static CRT
         # then collides at link. See section 4.3 of the bug-hunt plan.
         # Release rather than RelWithDebInfo so that an imported target
@@ -329,7 +329,7 @@ jobs:
         # -Z7 rather than -Zi: with Ninja there is no PDB server, and debug
         # info in the object files is what turns a libFuzzer stack into file
         # and line. -O1 is what ASan wants. -DNDEBUG because release builds
-        # have it, and asserts are not the behaviour being fuzzed.
+        # have it, and asserts are not the behavior being fuzzed.
         SAN="-O1 -Z7 -DNDEBUG"
         if [ "${USE_ASAN}" = "true" ]; then
           # Qt, the vcpkg libraries and the superbuild's C dependencies are
@@ -423,7 +423,7 @@ jobs:
         # -Z7 rather than -Zi: with Ninja there is no PDB server, and debug
         # info in the object files is what turns a libFuzzer stack into file
         # and line. -O1 is what ASan wants. -DNDEBUG because release builds
-        # have it, and asserts are not the behaviour being fuzzed.
+        # have it, and asserts are not the behavior being fuzzed.
         SAN="-O1 -Z7 -DNDEBUG"
         if [ "${USE_ASAN}" = "true" ]; then
           # Qt is gone, but the vcpkg libraries and spglib are still

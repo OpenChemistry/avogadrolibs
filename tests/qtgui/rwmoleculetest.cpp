@@ -1511,7 +1511,7 @@ TEST(RWMoleculeTest, setAtomSelectedMixedBatchIsOneStep)
 }
 
 // Renumbering swaps atoms that are bonded to each other, which used to leave
-// Graph's adjacency list naming those vertices as their own neighbours. The
+// Graph's adjacency list naming those vertices as their own neighbors. The
 // edge between them could then no longer be found, so removeEdge() returned
 // without removing anything while the caller dropped the matching bond
 // order -- and the molecule crashed later, in unrelated bond bookkeeping.
@@ -2669,7 +2669,7 @@ TEST(RWMoleculeTest, shadowModelSurvivesUndoRedo)
           const auto z = static_cast<unsigned char>(pickInt(1, 10));
           mol.setAtomicNumber(i, z);
           model.atoms[i].atomicNumber = z;
-          model.atoms[i].color.reset(); // setAtomicNumber() resets the colour
+          model.atoms[i].color.reset(); // setAtomicNumber() resets the color
           break;
         }
         case 8: {
@@ -3469,8 +3469,8 @@ TEST(RWMoleculeTest, removeBondUndoWithoutLabelDoesNotGrowLabels)
   EXPECT_TRUE(m.bondLabels().empty());
 }
 
-// Changing the element resets the atom's colour, so undo has to put back a
-// colour the user chose.
+// Changing the element resets the atom's color, so undo has to put back a
+// color the user chose.
 TEST(RWMoleculeTest, setAtomicNumberUndoRestoresUserColor)
 {
   Molecule m;

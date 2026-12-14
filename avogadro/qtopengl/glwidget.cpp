@@ -1075,7 +1075,7 @@ QImage GLWidget::renderImage(const RenderOptions& options, QString* error)
                    "image may be too large for the available memory."));
   }
 
-  // An opaque image is drawn straight over the real background colour, exactly
+  // An opaque image is drawn straight over the real background color, exactly
   // as the window is. A transparent one is drawn over (0, 0, 0, 0), which
   // leaves a premultiplied image in the framebuffer.
   const Vector4ub background = restore.background;
@@ -1110,7 +1110,7 @@ QImage GLWidget::renderImage(const RenderOptions& options, QString* error)
   if (!options.transparentBackground)
     return image.convertToFormat(QImage::Format_RGB32);
 
-  // The framebuffer holds premultiplied colour. Qt labels the image that way,
+  // The framebuffer holds premultiplied color. Qt labels the image that way,
   // so converting un-premultiplies it.
   return image.convertToFormat(QImage::Format_ARGB32);
 }

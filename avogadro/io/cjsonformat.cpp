@@ -125,7 +125,7 @@ const json& member(const json& parent, const char* key)
 
 // A checked json-to-integer conversion. nlohmann's own numeric conversion is
 // a bare static_cast: a double outside the target type's range is undefined
-// behaviour, and reading the wrong json type throws rather than returning
+// behavior, and reading the wrong json type throws rather than returning
 // something a caller can skip. CJSON is hand-editable, so both are routine
 // here, and a malformed field must be skipped rather than crash the reader.
 template <typename T>
@@ -157,7 +157,7 @@ std::optional<T> toInteger(const json& j)
   }
 
   // is_number_float(): truncate toward zero, matching the existing
-  // static_cast<int>(1.5) == 1 behaviour for values already in range -- this
+  // static_cast<int>(1.5) == 1 behavior for values already in range -- this
   // is not the place to start rejecting non-integral input. The range test
   // has to be exact for a 64-bit T, so compare against ldexp(1, digits)
   // rather than numeric_limits<T>::max() widened to double, which would round
@@ -199,7 +199,7 @@ std::optional<std::vector<T>> toIntegerArray(const json& arr)
 // The std::vector<float> that Cube::setData() takes, built explicitly and
 // clamped the way lexicalCast<float> (avogadro/core/utilities.h) is: nlohmann
 // converts a double to float with a bare static_cast, which is undefined
-// behaviour once the magnitude exceeds what float can hold, so a value beyond
+// behavior once the magnitude exceeds what float can hold, so a value beyond
 // the representable range is saturated instead of passed through.
 float toClampedFloat(const json& value)
 {
@@ -735,8 +735,8 @@ bool CjsonFormat::deserialize(std::istream& file, Molecule& molecule)
     json colors = atoms["colors"];
     if (colors.is_array() && colors.size() == 3 * atomCount) {
       for (Index i = 0; i < atomCount; ++i) {
-        // Only set the colour when all three channels convert; a partial
-        // colour is worse than the default one the atom already has.
+        // Only set the color when all three channels convert; a partial
+        // color is worse than the default one the atom already has.
         auto r = toInteger<unsigned char>(colors[3 * i]);
         auto g = toInteger<unsigned char>(colors[3 * i + 1]);
         auto b = toInteger<unsigned char>(colors[3 * i + 2]);
@@ -972,7 +972,7 @@ bool CjsonFormat::deserialize(std::istream& file, Molecule& molecule)
           toInteger<int>(member(residue, "secStruct")).value_or(-1);
         // Residue::SecondaryStructure has no fixed underlying type, so
         // casting an arbitrary int to it (an out-of-range value from a
-        // hand-edited file) is undefined behaviour. Only actual enumerators
+        // hand-edited file) is undefined behavior. Only actual enumerators
         // may be cast; -1 ("undefined") is the default and is left alone, as
         // before.
         switch (secStruct) {
@@ -1006,7 +1006,7 @@ bool CjsonFormat::deserialize(std::istream& file, Molecule& molecule)
         if (residue.contains("color") && residue["color"].is_array() &&
             residue["color"].size() == 3) {
           const json& color = residue["color"];
-          // Only set the colour when all three channels convert.
+          // Only set the color when all three channels convert.
           auto r = toInteger<unsigned char>(color[0]);
           auto g = toInteger<unsigned char>(color[1]);
           auto b = toInteger<unsigned char>(color[2]);
@@ -1081,7 +1081,7 @@ bool CjsonFormat::deserialize(std::istream& file, Molecule& molecule)
         // check for Hall number if present
         if (unitCell["hallNumber"].is_number()) {
           // A value present but out of int's range would otherwise be a bare,
-          // undefined-behaviour static_cast; toInteger() rejects it instead,
+          // undefined-behavior static_cast; toInteger() rejects it instead,
           // and it simply fails the range check right below like it always
           // did for any other out-of-range hallNumber.
           if (auto hallNumber = toInteger<int>(unitCell["hallNumber"])) {
@@ -1736,7 +1736,7 @@ bool CjsonFormat::deserialize(std::istream& file, Molecule& molecule)
       // Cube::setData() as json, clamping the way lexicalCast<float> does:
       // scalarsOk above only proved these are numeric, not that they fit in
       // a float, and nlohmann's implicit double-to-float narrowing is
-      // undefined behaviour once a value's magnitude does not.
+      // undefined behavior once a value's magnitude does not.
       std::vector<float> data;
       data.reserve(scalars.size());
       for (const auto& v : scalars)

@@ -463,7 +463,7 @@ Index valueToIndex(double value)
   constexpr double maxExactInteger = 9007199254740992.0; // 2^53
   // Both comparisons are written so that NaN, which compares false against
   // everything, and infinity fail them rather than reaching the cast below,
-  // where they would be undefined behaviour.
+  // where they would be undefined behavior.
   if (!(value >= 0.0) || !(value <= maxExactInteger))
     return MaxIndex;
 
@@ -879,7 +879,7 @@ namespace {
 // are the ones this list is apt to miss. m_residues is residue-indexed but
 // the Atom proxies in its name maps store atom indices; m_constraints names
 // up to four atoms per constraint; and m_basisSet records the atom each basis
-// function is centred on. All three need reindexing all the same, and
+// function is centered on. All three need reindexing all the same, and
 // swapAtom() handles them explicitly at its end. So do the scan coordinates,
 // which name atoms as constraints do but live in the property map rather than
 // in a member of their own. removeAtom() handles the constraints and the scan
@@ -1127,7 +1127,7 @@ void Molecule::swapAtom(Index a, Index b)
   // helpers above: the array is residue-indexed, and it is the Atom proxies
   // inside each residue's name map that carry an atom index. Left alone, a
   // residue's atom names go on pointing at indices that now hold different
-  // atoms -- the residue silently adopts its neighbours.
+  // atoms -- the residue silently adopts its neighbors.
   for (auto& residue : m_residues) {
     for (auto& entry : residue.m_atomNameMap) {
       const Index index = entry.second.index();
@@ -1153,7 +1153,7 @@ void Molecule::swapAtom(Index a, Index b)
   remapAtomReferences(m_constraints, reindex);
   remapScanCoordinates(*this, reindex);
 
-  // A basis set records which atom each basis function is centred on. Only
+  // A basis set records which atom each basis function is centered on. Only
   // those recorded indices move: the basis functions keep their order, so
   // molecular orbital coefficients, which are indexed by basis function,
   // remain valid.
@@ -1212,7 +1212,7 @@ bool Molecule::removeAtom(Index index)
   // Losing an atom makes this a different molecule, so anything calculated
   // from the old one goes rather than being reindexed. Contrast the members
   // above, which are either the structure itself or user state about it
-  // (labels, colours, selection, frozen atoms) and do follow their atoms.
+  // (labels, colors, selection, frozen atoms) and do follow their atoms.
   //
   // swapAtom() reindexes instead, and is right to: swapping two indices
   // relabels the same structure rather than changing it.
@@ -2861,7 +2861,7 @@ void Molecule::updateVelocityProperties()
 
 double Molecule::atomMass(Index atomId) const
 {
-  // A labelled atom weighs what its isotope weighs, which is the difference
+  // A labeled atom weighs what its isotope weighs, which is the difference
   // between a C-H and a C-D stretch -- and, here, between the right
   // temperature and one several percent out. Same rule as mass().
   if (isotope(atomId) > 0)

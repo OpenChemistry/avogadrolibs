@@ -762,7 +762,7 @@ void SpaceGroup::reduceToAsymmetricUnit()
   if (reply == QMessageBox::No)
     hallNumber = selectSpaceGroup();
 
-  // If 0 was set, that means the user cancelled
+  // If 0 was set, that means the user canceled
   if (hallNumber == 0)
     return;
 
@@ -819,7 +819,7 @@ bool SpaceGroup::checkPrimitiveCell(unsigned short hallNumber, bool mayPrompt,
   // a centered cell. This can cause unexpected atom duplication.
   std::string hallSymbol = Core::SpaceGroups::hallSymbol(hallNumber);
   if (!hallSymbol.empty()) {
-    // Centred lattices (F, I, A, B, C) expect a conventional cell. Whether
+    // Centered lattices (F, I, A, B, C) expect a conventional cell. Whether
     // the angles look wrong depends on the crystal system.
     Core::UnitCell* uc = m_molecule->unitCell();
     if (uc) {

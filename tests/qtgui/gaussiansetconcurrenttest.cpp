@@ -44,8 +44,8 @@ void setUpCube(Cube& cube)
   cube.setLimits(Vector3(-2.0, -2.0, -2.0), Vector3i(9, 9, 9), 0.5f);
 }
 
-// The value at the centre of a cube set up by setUpCube().
-float centre(const Cube& cube)
+// The value at the center of a cube set up by setUpCube().
+float center(const Cube& cube)
 {
   return cube.value(4, 4, 4);
 }
@@ -88,7 +88,7 @@ TEST(GaussianSetConcurrentTest, handleKeepsTheBasisSetAliveForTheJob)
   setUpCube(cube);
   ASSERT_TRUE(calculator.calculateMolecularOrbital(&cube, 0));
   calculator.watcher().waitForFinished();
-  EXPECT_GT(centre(cube), 0.0f);
+  EXPECT_GT(center(cube), 0.0f);
 }
 
 // The handle is released when the job finishes, so holding nothing between
@@ -107,7 +107,7 @@ TEST(GaussianSetConcurrentTest, laterCalculationsSetUpAgain)
   calculator.setMolecule(&live);
   ASSERT_TRUE(calculator.calculateMolecularOrbital(&first, 0));
   ASSERT_TRUE(finished.wait(5000));
-  EXPECT_GT(centre(first), 0.0f);
+  EXPECT_GT(center(first), 0.0f);
 
   // No longer holding the basis set, the next mutable access does not copy.
   const BasisSet* own = std::as_const(live).basisSet();
@@ -124,7 +124,7 @@ TEST(GaussianSetConcurrentTest, laterCalculationsSetUpAgain)
   setUpCube(second);
   ASSERT_TRUE(calculator.calculateMolecularOrbital(&second, 0));
   ASSERT_TRUE(finished.wait(5000));
-  EXPECT_FLOAT_EQ(centre(second), centre(first));
+  EXPECT_FLOAT_EQ(center(second), center(first));
 
   Cube density;
   setUpCube(density);

@@ -168,10 +168,10 @@ public:
   /** @} */
 
   /**
-   * How a cylinder with two different end colours is coloured. Gradient (the
-   * default) interpolates the colour along the cylinder, as on screen. Split
-   * makes two single-colour tubes, each covering half of the cylinder, so
-   * that every triangle has a uniform colour.
+   * How a cylinder with two different end colors is colored. Gradient (the
+   * default) interpolates the color along the cylinder, as on screen. Split
+   * makes two single-color tubes, each covering half of the cylinder, so
+   * that every triangle has a uniform color.
    * @{
    */
   enum class CylinderColoring

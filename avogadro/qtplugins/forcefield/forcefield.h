@@ -198,7 +198,7 @@ private:
   // guessing from "converged" alone. "optimizerStopped" means the worker's
   // own converged flag was set -- not a discovered minimum: CalcWorker only
   // sets it when it could not run the chunk at all (no calculator, or
-  // cancelled), or (defensively) for a malformed chunk size, never on
+  // canceled), or (defensively) for a malformed chunk size, never on
   // finding one. "stalled" means L-BFGS could no longer lower the energy
   // (line search failing at the model's numerical noise floor) before either
   // tolerance was met. "gradient" and "energy" are converged: true;

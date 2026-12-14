@@ -122,7 +122,7 @@ TEST(EnergyUnitsTest, symbolsParseBack)
   EXPECT_TRUE(ok);
 }
 
-// An unrecognised unit must say so rather than passing for the default: a
+// An unrecognized unit must say so rather than passing for the default: a
 // silent fall back to Hartree would scale a kcal/mol energy by 627.
 TEST(EnergyUnitsTest, unknownSymbolIsReported)
 {
@@ -159,7 +159,7 @@ TEST(EnergyUnitsTest, moleculeUnitBeatsTheSetting)
   EXPECT_EQ(units->sourceUnit(), Unit::KcalPerMol);
 }
 
-TEST(EnergyUnitsTest, unrecognisedMoleculeUnitFallsBackToTheSetting)
+TEST(EnergyUnitsTest, unrecognizedMoleculeUnitFallsBackToTheSetting)
 {
   auto* units = EnergyUnits::instance();
   units->setUnits(Unit::ElectronVolt, Unit::KcalPerMol);
@@ -268,7 +268,7 @@ TEST(EnergyUnitsTest, unitFromComboRoundTripsEveryUnit)
   }
 }
 
-// An empty combo, an item whose data names nothing this recognises, and a
+// An empty combo, an item whose data names nothing this recognizes, and a
 // null pointer are all the same case to the caller: nothing usable to read,
 // so the fallback stands rather than the code guessing or crashing.
 TEST(EnergyUnitsTest, unitFromComboFallsBackWhenNothingUsableIsSelected)

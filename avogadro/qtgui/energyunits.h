@@ -82,7 +82,7 @@ public:
    * the same unit goes by are accepted ("au" and "a.u." for Hartree, "kcal"
    * for kcal/mol) -- because the string may have come out of a file.
    * @param ok set to whether @p symbol named a unit at all; a name that is
-   * not recognised must not be silently treated as the default.
+   * not recognized must not be silently treated as the default.
    */
   static Unit fromSymbol(const QString& symbol, bool* ok = nullptr);
 
@@ -100,7 +100,7 @@ public:
 
   /**
    * @return the unit named by @p combo's current item, or @p fallback when
-   * that item carries no recognised unit -- including when @p combo is null
+   * that item carries no recognized unit -- including when @p combo is null
    * or empty.
    */
   static Unit unitFromCombo(const QComboBox* combo, Unit fallback);

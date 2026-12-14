@@ -1074,7 +1074,7 @@ void Forcefield::onOptimizeChunkDone(Eigen::VectorXd positions,
 
   // CalcWorker sets its "converged" flag with an empty gradient (and a
   // placeholder energy of 0.0) when it could not run this chunk at all --
-  // no calculator, or the run was cancelled (see
+  // no calculator, or the run was canceled (see
   // CalcWorker::runOptimizeChunk). That is not a discovered minimum:
   // Calc::optimizeSteps only returns false for a malformed chunk size or an
   // unrecognized algorithm, and the two real optimizers (L-BFGS, FIRE)
@@ -1562,7 +1562,7 @@ void Forcefield::onBatchDone(std::vector<double> energies,
   const auto n = m_molecule->atomCount();
   const auto coordCount = m_molecule->coordinate3dCount();
 
-  // A cancelled batch finishes with only the chunks completed so far. Storing
+  // A canceled batch finishes with only the chunks completed so far. Storing
   // those would leave "energies"/"forces" out of step with the coordinate
   // sets, so only persist a result that covers every conformer.
   const bool energiesComplete = (energies.size() == coordCount);

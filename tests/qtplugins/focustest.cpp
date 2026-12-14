@@ -97,7 +97,7 @@ TEST_F(FocusCommandTest, focusSelectionAimsAtTheSelectionCentroid)
 }
 
 // unfocus resets the view the way GLRenderer::resetCamera() does: focus on
-// the scene centre, eye 1.5 scene radii back along +z. Those are rendering
+// the scene center, eye 1.5 scene radii back along +z. Those are rendering
 // quantities (an empty scene here), so they are taken from the scene rather
 // than derived from the molecule.
 TEST_F(FocusCommandTest, unfocusResetsToTheScene)
