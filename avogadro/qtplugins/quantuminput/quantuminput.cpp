@@ -109,7 +109,8 @@ void QuantumInput::moleculeChanged(unsigned int change)
 void QuantumInput::updateActionStates()
 {
   bool isPeriodic = m_molecule && m_molecule->unitCell() != nullptr;
-  for (QAction* action : m_packageActions.values()) {
+  const QList<QAction*> actions = m_packageActions.values();
+  for (QAction* action : actions) {
     // Default: supports molecules (true), does not support periodic (false)
     bool supportsMolecular = action->property("supportMolecular").isValid()
                                ? action->property("supportMolecular").toBool()
@@ -265,8 +266,23 @@ void QuantumInput::menuActivated()
           }
         }
       }
-      if (!opts.isEmpty())
-        dlg->widget().inputGenerator().setOptionsJson(opts);
+      // periodic-images alone must not stand in for the options the script
+      // prints with --print-options (which may ask for a molecule), so with
+      // nothing else to set, load those and add it to them.
+      const QString periodicImages =
+        theSender->property("packagePeriodicImages").toString();
+      QtGui::InterfaceScript& generator = dlg->widget().inputGenerator();
+      if (!opts.isEmpty()) {
+        if (!periodicImages.isEmpty())
+          opts.insert("periodicImages", periodicImages);
+        generator.setOptionsJson(opts);
+      } else if (!periodicImages.isEmpty()) {
+        QJsonObject printed = generator.options();
+        if (!generator.hasErrors()) {
+          printed.insert("periodicImages", periodicImages);
+          generator.setOptionsJson(printed);
+        }
+      }
     }
 
     dlg->widget().reloadOptions();
@@ -320,6 +336,8 @@ void QuantumInput::registerFeature(const QString& type,
                       metadata.value("input-format").toString());
   action->setProperty("packageHiddenAtoms",
                       metadata.value("hidden-atoms").toString());
+  action->setProperty("packagePeriodicImages",
+                      metadata.value("periodic-images").toString());
   action->setProperty("packageHighlightStyles",
                       metadata.value("highlight-styles").toString());
   // Default to &Input menu path

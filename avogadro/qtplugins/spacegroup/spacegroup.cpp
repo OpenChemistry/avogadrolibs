@@ -271,7 +271,7 @@ const QString SpaceGroup::toleranceToString()
   if (exponent < 0)
     expStr += superscriptMinus;
 
-  QString digits = QString::number(absExp);
+  const QString digits = QString::number(absExp);
   for (const QChar& c : digits) {
     expStr += superscriptDigits[c.digitValue()];
   }
@@ -328,7 +328,7 @@ const QString SpaceGroup::hallSymbolToString(unsigned short hallNumber)
   QString htmlOverline("<span style=\"text-decoration: overline;\">%1</span>");
 
   // Split by spaces and process each token
-  QStringList tokens = symbol.split(' ');
+  const QStringList tokens = symbol.split(' ');
   bool firstToken = true;
 
   for (const QString& token : tokens) {

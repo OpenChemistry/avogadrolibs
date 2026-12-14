@@ -298,7 +298,7 @@ Real OBMMEnergy::value(const Eigen::VectorXd& x)
   result = writeAndRead(input);
 
   // go through lines in result until we see "total energy"
-  QStringList lines = QString(result).remove('\r').split('\n');
+  const QStringList lines = QString(result).remove('\r').split('\n');
   double energy = 0.0;
   for (const auto& line : lines) {
     if (line.contains("total energy =")) {
@@ -343,7 +343,7 @@ void OBMMEnergy::gradient(const Eigen::VectorXd& x, Eigen::VectorXd& grad)
   result = writeAndRead(input);
 
   // go through lines in result until we see "gradient "
-  QStringList lines = QString(result).remove('\r').split('\n');
+  const QStringList lines = QString(result).remove('\r').split('\n');
   bool readingGradient = false;
   bool validGradient = true;
   const Eigen::Index atomCount = m_molecule->atomCount();

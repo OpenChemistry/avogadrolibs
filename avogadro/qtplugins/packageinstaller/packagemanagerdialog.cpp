@@ -39,6 +39,8 @@
 
 #include <nlohmann/json.hpp>
 
+#include <utility>
+
 namespace Avogadro::QtPlugins {
 
 // The bug tracker comes from the online index or from a plugin's own
@@ -737,7 +739,7 @@ void PackageManagerDialog::removeSelected()
   bool deleteFiles = (msgBox.clickedButton() == deleteBtn);
 
   QStringList unsafePaths;
-  for (int row : toRemove) {
+  for (int row : std::as_const(toRemove)) {
     PackageModel::PackageEntry& e = m_model->entry(row);
     const QString packageKey = e.packageKey.isEmpty() ? e.name : e.packageKey;
     QtGui::PackageManager::instance()->unregisterPackage(packageKey);

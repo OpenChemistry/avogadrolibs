@@ -12,6 +12,8 @@
 #include <QtGui/QFont>
 #include <QtGui/QIcon>
 
+#include <utility>
+
 namespace Avogadro::QtGui {
 
 MoleculeModel::MoleculeModel(QObject* p)
@@ -176,7 +178,7 @@ void MoleculeModel::clear()
   // molecule's parent. Views must hear about the reset, or they keep rows
   // for molecules that are gone.
   beginResetModel();
-  for (auto* mol : m_molecules)
+  for (auto* mol : std::as_const(m_molecules))
     mol->deleteLater();
   m_molecules.clear();
   endResetModel();

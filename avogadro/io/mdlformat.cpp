@@ -272,8 +272,8 @@ bool MdlFormat::read(std::istream& in, Core::Molecule& mol)
       if (charge == 4) // doublet radical
         spinMultiplicity += 1;
 
-      charge = (charge > 4) ? ((charge <= 7) ? 4 - charge : 0)
-                            : ((charge < 4) ? charge : 0);
+      // CTfile: 1 = +3, 2 = +2, 3 = +1, 5 = -1, 6 = -2, 7 = -3
+      charge = (charge >= 1 && charge <= 7 && charge != 4) ? 4 - charge : 0;
       if (charge)
         chargeList.emplace_back(newAtom.index(), charge);
 
@@ -369,6 +369,7 @@ bool MdlFormat::read(std::istream& in, Core::Molecule& mol)
   // Property lines count is not used, as it it now unsupported.
   bool foundEnd(false);
   bool foundChgProperty(false);
+  bool foundRadProperty(false);
   while (Core::getLine(in, buffer)) {
     if (!in.good() || buffer.size() < 5) {
       break;
@@ -378,8 +379,10 @@ bool MdlFormat::read(std::istream& in, Core::Molecule& mol)
       foundEnd = true;
       break;
     } else if (buffer.size() >= 6 && buffer.substr(0, 6) == "M  CHG") {
+      // The first M  CHG line supersedes the atom block; later lines add to it
       if (!foundChgProperty)
         chargeList.clear(); // Forget old-style charges
+      foundChgProperty = true;
       size_t entryCount(lexicalCast<int>(buffer.substr(6, 3), ok));
       if (buffer.length() < 17 + 8 * (entryCount - 1)) {
         appendError("Error parsing charge block.");
@@ -405,7 +408,10 @@ bool MdlFormat::read(std::istream& in, Core::Molecule& mol)
       }
     } else if (buffer.size() >= 6 && buffer.substr(0, 6) == "M  RAD") {
       // radical center
-      spinMultiplicity = 1; // reset and count
+      // The first M  RAD line supersedes the atom block; later lines add to it
+      if (!foundRadProperty)
+        spinMultiplicity = 1; // reset and count
+      foundRadProperty = true;
       size_t entryCount(lexicalCast<int>(buffer.substr(6, 3), ok));
       if (buffer.length() < 17 + 8 * (entryCount - 1)) {
         appendError("Error parsing radical block.");
@@ -1112,8 +1118,9 @@ bool MdlFormat::write(std::ostream& out, const Core::Molecule& mol)
     signed int charge = atom.formalCharge();
     if (charge)
       chargeList.emplace_back(atom.index(), charge);
-    unsigned int chargeField = (charge < 0) ? ((charge >= -3) ? 4 - charge : 0)
-                                            : ((charge <= 3) ? charge : 0);
+    // CTfile: 1 = +3, 2 = +2, 3 = +1, 5 = -1, 6 = -2, 7 = -3, 0 = other
+    unsigned int chargeField =
+      (charge != 0 && charge >= -3 && charge <= 3) ? 4 - charge : 0;
     out << setw(10) << std::right << std::fixed << setprecision(4)
         << atom.position3d().x() << setw(10) << atom.position3d().y()
         << setw(10) << atom.position3d().z() << ' ' << setw(3) << std::left

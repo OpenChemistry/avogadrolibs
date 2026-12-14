@@ -154,7 +154,7 @@ void OBProcess::queryReadFormatsPrepare()
 
   QString output = QString::fromLatin1(m_process->readAllStandardOutput());
 
-  QRegularExpression parser(R"(\s*([^\s]+)\s+--\s+([^\n]+)\n)");
+  static const QRegularExpression parser(R"(\s*([^\s]+)\s+--\s+([^\n]+)\n)");
   QRegularExpressionMatch match;
   int pos = 0;
   while ((match = parser.match(output, pos)).hasMatch()) {
@@ -183,7 +183,7 @@ void OBProcess::queryWriteFormatsPrepare()
 
   QString output = QString::fromLatin1(m_process->readAllStandardOutput());
 
-  QRegularExpression parser(R"(\s*([^\s]+)\s+--\s+([^\n]+)\n)");
+  static const QRegularExpression parser(R"(\s*([^\s]+)\s+--\s+([^\n]+)\n)");
   QRegularExpressionMatch match;
   int pos = 0;
   while ((match = parser.match(output, pos)).hasMatch()) {
@@ -253,9 +253,10 @@ void OBProcess::convertPrepareOutput()
 
   // Check for errors.
   QString errorOutput = QString::fromLatin1(m_process->readAllStandardError());
-  QRegularExpression errorChecker("\\b0 molecules converted\\b"
-                                  "|"
-                                  "obabel: cannot read input format!");
+  static const QRegularExpression errorChecker(
+    "\\b0 molecules converted\\b"
+    "|"
+    "obabel: cannot read input format!");
   if (!errorOutput.contains(errorChecker)) {
     if (m_process->exitStatus() == QProcess::NormalExit)
       output = m_process->readAllStandardOutput();
@@ -295,7 +296,8 @@ void OBProcess::queryForceFieldsPrepare()
 
   QString output = QString::fromLatin1(m_process->readAllStandardOutput());
 
-  QRegularExpression parser(R"(([^\s]+)\s+(\S[^\n]*[^\n\.]+)\.?\n)");
+  static const QRegularExpression parser(
+    R"(([^\s]+)\s+(\S[^\n]*[^\n\.]+)\.?\n)");
   QRegularExpressionMatch match;
   int pos = 0;
   while ((match = parser.match(output, pos)).hasMatch()) {
@@ -337,7 +339,8 @@ void OBProcess::queryChargesPrepare()
 
   QString output = QString::fromLatin1(m_process->readAllStandardOutput());
 
-  QRegularExpression parser(R"(([^\s]+)\s+(\S[^\n]*[^\n\.]+)\.?\n)");
+  static const QRegularExpression parser(
+    R"(([^\s]+)\s+(\S[^\n]*[^\n\.]+)\.?\n)");
   QRegularExpressionMatch match;
   int pos = 0;
   while ((match = parser.match(output, pos)).hasMatch()) {
@@ -389,9 +392,10 @@ void OBProcess::chargesPrepareOutput()
 
   // Check for errors.
   QString errorOutput = QString::fromLatin1(m_process->readAllStandardError());
-  QRegularExpression errorChecker("\\b0 molecules converted\\b"
-                                  "|"
-                                  "obabel: cannot read input format!");
+  static const QRegularExpression errorChecker(
+    "\\b0 molecules converted\\b"
+    "|"
+    "obabel: cannot read input format!");
   if (!errorOutput.contains(errorChecker)) {
     if (m_process->exitStatus() == QProcess::NormalExit)
       output = m_process->readAllStandardOutput();
@@ -568,7 +572,7 @@ void OBProcess::optimizeGeometryReadLog()
 
   // Search for the maximum number of steps if we haven't found it yet
   if (m_optimizeGeometryMaxSteps < 0) {
-    QRegularExpression maxStepsParser("\nSTEPS = ([0-9]+)\n\n");
+    static const QRegularExpression maxStepsParser("\nSTEPS = ([0-9]+)\n\n");
     QRegularExpressionMatch match;
     if ((match = maxStepsParser.match(m_optimizeGeometryLog)).hasMatch()) {
       m_optimizeGeometryMaxSteps = match.captured(1).toInt();
@@ -579,7 +583,7 @@ void OBProcess::optimizeGeometryReadLog()
 
   // Emit the last printed step
   if (m_optimizeGeometryMaxSteps >= 0) {
-    QRegularExpression lastStepParser(
+    static const QRegularExpression lastStepParser(
       R"(\n\s*([0-9]+)\s+([-0-9.]+)\s+([-0-9.]+)\n)");
     QRegularExpressionMatchIterator matchIterator =
       lastStepParser.globalMatch(m_optimizeGeometryLog);
@@ -606,7 +610,7 @@ void OBProcess::conformerReadLog()
 
   // Search for the maximum number of steps if we haven't found it yet
   if (m_optimizeGeometryMaxSteps < 0) {
-    QRegularExpression maxStepsParser("\nSTEPS = ([0-9]+)\n\n");
+    static const QRegularExpression maxStepsParser("\nSTEPS = ([0-9]+)\n\n");
     QRegularExpressionMatch match;
     if ((match = maxStepsParser.match(m_optimizeGeometryLog)).hasMatch()) {
       m_optimizeGeometryMaxSteps = match.captured(1).toInt();
@@ -617,7 +621,7 @@ void OBProcess::conformerReadLog()
 
   // Emit the last printed step
   if (m_optimizeGeometryMaxSteps >= 0) {
-    QRegularExpression lastStepParser(
+    static const QRegularExpression lastStepParser(
       R"(\n\s*([0-9]+)\s+([-0-9.]+)\s+([-0-9.]+)\n)");
     QRegularExpressionMatch match;
     if ((match = lastStepParser.match(m_optimizeGeometryLog)).hasMatch()) {

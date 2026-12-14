@@ -181,8 +181,9 @@ std::vector<const Io::FileFormat*> FileFormatDialog::formatsFromFilter(
   if (close >= 0)
     patterns.truncate(close);
   QStringList displayed;
-  for (QString token :
-       patterns.split(QRegularExpression("\\s+"), Qt::SkipEmptyParts)) {
+  const QStringList tokens =
+    patterns.split(QRegularExpression("\\s+"), Qt::SkipEmptyParts);
+  for (QString token : tokens) {
     if (token.startsWith(QLatin1String("*.")))
       token.remove(0, 2);
     displayed << token.toLower();

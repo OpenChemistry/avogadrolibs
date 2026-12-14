@@ -873,7 +873,7 @@ void GLWidget::drawFrameStats(bool windowRolled)
     const QFontMetrics metrics(font);
     const int pad = 6;
     int textWidth = 0;
-    for (const QString& line : lines)
+    for (const QString& line : std::as_const(lines))
       textWidth = std::max(textWidth, metrics.horizontalAdvance(line));
     const int lineHeight = metrics.lineSpacing();
     const QRect box(8, 8, textWidth + 2 * pad,
@@ -884,7 +884,7 @@ void GLWidget::drawFrameStats(bool windowRolled)
     painter.drawRect(box);
     painter.setPen(QColor(255, 255, 255));
     int y = box.top() + pad + metrics.ascent();
-    for (const QString& line : lines) {
+    for (const QString& line : std::as_const(lines)) {
       painter.drawText(box.left() + pad, y, line);
       y += lineHeight;
     }

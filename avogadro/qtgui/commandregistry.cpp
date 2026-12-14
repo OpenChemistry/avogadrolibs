@@ -272,7 +272,7 @@ bool parseVector3(const QVariant& value, const CommandArgumentSpec& spec,
     return false;
   }
   out.clear();
-  for (const QVariant& component : components)
+  for (const QVariant& component : std::as_const(components))
     out << component.toDouble();
   return true;
 }
@@ -807,7 +807,7 @@ bool CommandRegistry::add(CommandSpec spec)
   for (const auto& argument : spec.arguments) {
     QStringList keys{ argument.name };
     keys << argument.aliases;
-    for (const auto& key : keys) {
+    for (const auto& key : std::as_const(keys)) {
       if (key.isEmpty()) {
         qWarning() << "CommandRegistry: command" << spec.name
                    << "has an option with an empty name or alias.";
@@ -1109,7 +1109,7 @@ QJsonObject CommandRegistry::schema(const QString& name) const
       if (argument.required) {
         // exactly one of the keys
         QJsonArray alternatives;
-        for (const auto& key : keys) {
+        for (const auto& key : std::as_const(keys)) {
           QJsonObject alternative;
           alternative[QStringLiteral("required")] = QJsonArray{ key };
           alternatives.append(alternative);

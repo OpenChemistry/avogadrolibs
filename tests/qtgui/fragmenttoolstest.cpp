@@ -250,6 +250,40 @@ TEST(FragmentToolsTest, setDistanceCarriesTheFragment)
               1e-9);
 }
 
+// Atoms on a locked layer cannot move, and a fragment moves rigidly, so one
+// locked atom pins all of it: nothing moves and the result says so.
+TEST(FragmentToolsTest, lockedAtomInFragmentRefusesTheMove)
+{
+  Molecule m;
+  RWMolecule mol(m);
+  buildEthane(mol);
+  m.setLayer(6, 1); // a hydrogen on the moving side
+  m.layerInfo()->visible = { true, true };
+  m.layerInfo()->locked = { false, true };
+
+  std::vector<Vector3> before;
+  for (Index i = 0; i < mol.atomCount(); ++i)
+    before.push_back(mol.atomPosition3d(i));
+
+  Eigen::Affine3d shift = Eigen::Affine3d::Identity();
+  shift.translate(Vector3(0.0, 0.0, 1.0));
+  const Array<Index> fragment = FragmentTools::fragmentUniqueIds(mol, 0, 1);
+  ASSERT_GT(fragment.size(), 1u);
+
+  EXPECT_FALSE(FragmentTools::transformAtoms(mol, fragment, shift));
+  EXPECT_FALSE(FragmentTools::transformAtoms(mol, fragment, shift, "Shift"));
+  EXPECT_FALSE(FragmentTools::setDistance(mol, 1, 0, 2.0));
+  EXPECT_FALSE(FragmentTools::setDistance(mol, 1, 0, 2.0, fragment));
+
+  for (Index i = 0; i < mol.atomCount(); ++i)
+    EXPECT_EQ(before[i], mol.atomPosition3d(i)) << "atom " << i;
+
+  // The other side of the bond is free to move.
+  EXPECT_TRUE(FragmentTools::setDistance(mol, 0, 1, 2.0));
+  EXPECT_NEAR(2.0, distance(mol.atomPosition3d(0), mol.atomPosition3d(1)),
+              1e-9);
+}
+
 // The sign of the rotation is the whole question here: an angle edit that
 // turns the wrong way still leaves a valid geometry, just not the one asked
 // for, so the test compares the resulting angle against the request.

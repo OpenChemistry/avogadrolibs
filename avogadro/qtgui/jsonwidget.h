@@ -116,6 +116,7 @@ protected:
   QWidget* createFilePathWidget(const QJsonObject& obj);
   QWidget* createIntegerWidget(const QJsonObject& obj);
   QWidget* createFloatWidget(const QJsonObject& obj);
+  QWidget* createScientificWidget(const QJsonObject& obj);
   QWidget* createBooleanWidget(const QJsonObject& obj);
   QWidget* createTextWidget(const QJsonObject& obj);
   QWidget* createEditableTableWidget(const QJsonObject& obj);

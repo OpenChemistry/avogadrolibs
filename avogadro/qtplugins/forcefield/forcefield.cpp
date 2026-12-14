@@ -36,9 +36,11 @@
 #include <avogadro/calc/lennardjones.h>
 
 #include <avogadro/core/conformerquantity.h>
+#include <avogadro/core/hiddenatoms.h>
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace Avogadro::QtPlugins {
 
@@ -774,14 +776,8 @@ void Forcefield::setupConstraints()
   if (m_molecule == nullptr || m_method == nullptr)
     return; // nothing to do
 
-  auto n = m_molecule->atomCount();
-
   // first set the frozen coordinate mask
-  auto mask = m_molecule->frozenAtomMask();
-  if (mask.rows() != static_cast<Eigen::Index>(3 * n)) {
-    // set the mask to all ones
-    mask = Eigen::VectorXd::Ones(static_cast<Eigen::Index>(3 * n));
-  }
+  auto mask = Core::frozenCoordinateMask(*m_molecule);
   m_method->setMolecule(m_molecule);
   m_method->setMask(mask);
 
@@ -843,12 +839,8 @@ void Forcefield::startWorker(const std::string& methodId)
 {
   cleanupWorker();
 
-  auto n = m_molecule->atomCount();
-
   // Build the frozen atom mask
-  auto mask = m_molecule->frozenAtomMask();
-  if (mask.rows() != static_cast<Eigen::Index>(3 * n))
-    mask = Eigen::VectorXd::Ones(static_cast<Eigen::Index>(3 * n));
+  auto mask = Core::frozenCoordinateMask(*m_molecule);
 
   auto constraints = m_molecule->constraints();
 
@@ -1757,13 +1749,13 @@ void Forcefield::refreshScripts()
 
 void Forcefield::unregisterScripts()
 {
-  for (auto* script : m_scripts)
+  for (auto* script : std::as_const(m_scripts))
     Calc::EnergyManager::unregisterModel(script->identifier());
 }
 
 void Forcefield::registerScripts()
 {
-  for (auto* script : m_scripts) {
+  for (auto* script : std::as_const(m_scripts)) {
     qDebug() << " register " << script->identifier().c_str();
 
     if (!Calc::EnergyManager::registerModel(script->newInstance())) {

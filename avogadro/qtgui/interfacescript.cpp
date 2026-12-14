@@ -280,6 +280,12 @@ bool InterfaceScript::includesHiddenAtoms() const
          QLatin1String("include");
 }
 
+bool InterfaceScript::includesPeriodicImages() const
+{
+  return m_options.value(QStringLiteral("periodicImages")).toString() ==
+         QLatin1String("include");
+}
+
 const Core::Molecule* InterfaceScript::visibleMolecule(
   const Core::Molecule& mol, Core::Molecule& copy, bool skipIfNoMolecule)
 {
@@ -636,9 +642,29 @@ bool InterfaceScript::generateInput(const QJsonObject& options_,
   if (source == nullptr)
     return false;
 
+  // A periodic structure displays translational duplicates (an atom at
+  // fractional 0.0 and its image at 1.0). The script gets the cell without
+  // them, unless it asked for every atom. Nothing below may use @p mol for
+  // geometry: everything goes through @p source.
+  Core::Molecule uniqueCopy;
+  if (source->unitCell() != nullptr && !includesPeriodicImages()) {
+    uniqueCopy = Core::moleculeWithoutPeriodicImages(*source);
+    if (uniqueCopy.atomCount() < source->atomCount())
+      source = &uniqueCopy;
+  }
+
+  // Each step above checks the stored spin against its own atoms, so the
+  // hidden-atom step can drop a multiplicity that fits the final cell. Check
+  // the user's value once, against the atoms and charge the script gets.
+  if (source != &mol && mol.hasData("totalSpinMultiplicity")) {
+    Core::Molecule& sent = source == &uniqueCopy ? uniqueCopy : visibleCopy;
+    sent.setData("totalSpinMultiplicity", mol.data("totalSpinMultiplicity"));
+    Core::dropMisfitSpin(sent);
+  }
+
   // Input generators get no molecule unless they ask for one with
   // inputMoleculeFormat, as with MoleQueue::InputGenerator; the geometry
-  // keywords below are filled in from @p mol either way.
+  // keywords below are filled in from @p source either way.
   QJsonObject allOptions(options_);
   if (m_options.value(QStringLiteral("inputMoleculeFormat")).isString() &&
       !insertMolecule(allOptions, *source, false))

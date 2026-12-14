@@ -293,8 +293,12 @@ bool GAMESSUSOutput::readEigenvectors(std::istream& in)
 
   while (!Core::contains(buffer, "END OF") ||
          Core::contains(buffer, "--------")) {
-    // Any line with actual information in it will contain >= 5 parts.
-    if (parts.size() > 5 && buffer.substr(0, 16) != "                ") {
+    // A coefficient row has four label columns (index, element, atom, shell)
+    // and one column per MO, so a block with a single MO has five parts. The
+    // header lines (MO numbers, energies, symmetries) are indented and never
+    // start with an index followed by an element.
+    if (parts.size() >= 5 && buffer.substr(0, 16) != "                " &&
+        Core::lexicalCast<int>(parts[0]).has_value()) {
       if (newBlock) {
         // Reorder the columns/rows, add them and then prepare
         if (!appendBlock())
@@ -313,7 +317,8 @@ bool GAMESSUSOutput::readEigenvectors(std::istream& in)
       for (size_t i = 0; i < parts.size() - 4; ++i) {
         eigenvectors[i].push_back(Core::lexicalCast<double>(parts[i + 4], ok));
         if (!ok)
-          appendError("Failed to cast to double for eigenvector: " + parts[i]);
+          appendError("Failed to cast to double for eigenvector: " +
+                      parts[i + 4]);
       }
     } else {
       // Note that we are either ending or entering a new block of orbitals.
@@ -411,7 +416,7 @@ bool GAMESSUSOutput::reorderMOs()
       // The angular momentum of the shell
       // determines the number of primitive GTOs.
       // GAMESS always prints the full cartesian set.
-      double yyy, zzz, xxy, xxz, yyx, yyz, zzx, zzy, xyz;
+      double xxy, xxz, xyy, yyz, xzz, yzz;
       unsigned int nPrimGTOs = 0;
       switch (m_shellType) {
         case GaussianSet::S:
@@ -422,7 +427,11 @@ bool GAMESSUSOutput::reorderMOs()
           nPrimGTOs = 3;
           GTOcounter += nPrimGTOs;
           break;
-        // L?
+        case GaussianSet::SP:
+          // An L shell prints S, X, Y, Z (load() unrolls it into S and P).
+          nPrimGTOs = 4;
+          GTOcounter += nPrimGTOs;
+          break;
         case GaussianSet::D:
           nPrimGTOs = 6;
           GTOcounter += nPrimGTOs;
@@ -433,27 +442,22 @@ bool GAMESSUSOutput::reorderMOs()
             appendError("Too few MO coefficients for the basis set.");
             return false;
           }
-          // f functions are the first set to be reordered.
-          // double xxx = m_MOcoeffs[GTOcounter];
-          yyy = m_MOcoeffs[GTOcounter + 1];
-          zzz = m_MOcoeffs[GTOcounter + 2];
+          // f functions are the first set to be reordered. GAMESS prints
+          // XXX YYY ZZZ XXY XXZ XYY YYZ XZZ YZZ XYZ; GaussianSetTools expects
+          // the Molden order XXX YYY ZZZ XYY XXY XXZ XZZ YZZ YYZ XYZ.
+          // xxx, yyy, zzz and xyz are unchanged.
           xxy = m_MOcoeffs[GTOcounter + 3];
           xxz = m_MOcoeffs[GTOcounter + 4];
-          yyx = m_MOcoeffs[GTOcounter + 5];
+          xyy = m_MOcoeffs[GTOcounter + 5];
           yyz = m_MOcoeffs[GTOcounter + 6];
-          zzx = m_MOcoeffs[GTOcounter + 7];
-          zzy = m_MOcoeffs[GTOcounter + 8];
-          xyz = m_MOcoeffs[GTOcounter + 9];
-          // xxx is unchanged
-          m_MOcoeffs[GTOcounter + 1] = xxy; // xxy
-          m_MOcoeffs[GTOcounter + 2] = xxz; // xxz
-          m_MOcoeffs[GTOcounter + 3] = yyx; // xyy
-          m_MOcoeffs[GTOcounter + 4] = xyz; // xyz
-          m_MOcoeffs[GTOcounter + 5] = zzx; // xzz
-          m_MOcoeffs[GTOcounter + 6] = yyy; // yyy
-          m_MOcoeffs[GTOcounter + 7] = yyz; // yyz
-          m_MOcoeffs[GTOcounter + 8] = zzy; // yzz
-          m_MOcoeffs[GTOcounter + 9] = zzz; // zzz
+          xzz = m_MOcoeffs[GTOcounter + 7];
+          yzz = m_MOcoeffs[GTOcounter + 8];
+          m_MOcoeffs[GTOcounter + 3] = xyy;
+          m_MOcoeffs[GTOcounter + 4] = xxy;
+          m_MOcoeffs[GTOcounter + 5] = xxz;
+          m_MOcoeffs[GTOcounter + 6] = xzz;
+          m_MOcoeffs[GTOcounter + 7] = yzz;
+          m_MOcoeffs[GTOcounter + 8] = yyz;
 
           GTOcounter += nPrimGTOs;
           break;
