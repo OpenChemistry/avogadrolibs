@@ -7,14 +7,19 @@
 
 #include <gtest/gtest.h>
 
+#include <avogadro/core/avogadrocore.h>
+#include <avogadro/core/cube.h>
 #include <avogadro/core/gaussianset.h>
+#include <avogadro/core/gaussiansettools.h>
 #include <avogadro/core/molecule.h>
 
 #include <avogadro/quantumio/gamessus.h>
 
+#include <cmath>
 #include <string>
 
 using Avogadro::Core::GaussianSet;
+using Avogadro::Core::GaussianSetTools;
 using Avogadro::Core::Molecule;
 using Avogadro::QuantumIO::GAMESSUSOutput;
 
@@ -231,4 +236,173 @@ TEST(GAMESSUSTest, laterAtomBlockWithMoreAtomsIsRefused)
               0.5 * Avogadro::BOHR_TO_ANGSTROM_D, 1e-12);
   EXPECT_NE(format.error().find("more atoms than the first"), std::string::npos)
     << format.error();
+}
+
+namespace {
+
+// The integral of |psi|^2 over a grid, in electrons. This does not depend on
+// how the reader orders the coefficients, so it catches a wrong permutation:
+// the Cartesian functions of one shell are not normalized to the same value
+// as each other, and a coefficient on the wrong function changes the norm.
+double orbitalNorm(Molecule& molecule, int mo, float spacing, float padding)
+{
+  Avogadro::Core::Cube cube;
+  EXPECT_TRUE(cube.setLimits(molecule, spacing, padding));
+  GaussianSetTools tools(&molecule);
+  EXPECT_TRUE(tools.calculateMolecularOrbital(cube, mo));
+  double sum = 0.0;
+  for (float value : *cube.data())
+    sum += static_cast<double>(value) * value;
+  const double voxel = static_cast<double>(cube.spacing().x()) *
+                       static_cast<double>(cube.spacing().y()) *
+                       static_cast<double>(cube.spacing().z()) *
+                       std::pow(Avogadro::ANGSTROM_TO_BOHR, 3.0);
+  return sum * voxel;
+}
+
+double electronCount(Molecule& molecule, float spacing, float padding)
+{
+  Avogadro::Core::Cube cube;
+  EXPECT_TRUE(cube.setLimits(molecule, spacing, padding));
+  GaussianSetTools tools(&molecule);
+  EXPECT_TRUE(tools.calculateElectronDensity(cube));
+  double sum = 0.0;
+  for (float value : *cube.data())
+    sum += static_cast<double>(value);
+  const double voxel = static_cast<double>(cube.spacing().x()) *
+                       static_cast<double>(cube.spacing().y()) *
+                       static_cast<double>(cube.spacing().z()) *
+                       std::pow(Avogadro::ANGSTROM_TO_BOHR, 3.0);
+  return sum * voxel;
+}
+
+// Every doubly occupied MO of a closed-shell basis-set file integrates to one
+// and the density to the electron count.
+void expectNormalized(const std::string& file)
+{
+  GAMESSUSOutput format;
+  Molecule molecule;
+  ASSERT_TRUE(format.readFile(AVOGADRO_DATA "/data/gamess/" + file, molecule))
+    << format.error();
+  auto* basis = dynamic_cast<GaussianSet*>(molecule.basisSet());
+  ASSERT_NE(basis, nullptr);
+  const int occupied = static_cast<int>(basis->electronCount()) / 2;
+  ASSERT_GT(occupied, 0);
+  for (int mo = 0; mo < occupied; ++mo)
+    EXPECT_NEAR(orbitalNorm(molecule, mo, 0.15f, 4.0f), 1.0, 5e-3)
+      << file << " MO " << mo + 1;
+  EXPECT_NEAR(electronCount(molecule, 0.15f, 4.0f),
+              static_cast<double>(basis->electronCount()), 0.05)
+    << file;
+}
+
+} // namespace
+
+// GAMESS prints the Cartesian f functions as XXX YYY ZZZ XXY XXZ XYY YYZ XZZ
+// YZZ XYZ (the AO labels of f-only.gamess); GaussianSetTools evaluates XXX YYY
+// ZZZ XYY XXY XXZ XZZ YZZ YYZ XYZ. The occupied MOs of a basis made only of f
+// functions integrate to 1.4 and 0.85 (and so on) with the wrong order.
+TEST(GAMESSUSTest, cartesianFOrderMatchesGaussianSetTools)
+{
+  expectNormalized("f-only.gamess");
+}
+
+// GAMESS and GaussianSetTools both use XX YY ZZ XY XZ YZ for d.
+TEST(GAMESSUSTest, cartesianDOrderMatchesGaussianSetTools)
+{
+  expectNormalized("d-only.gamess");
+}
+
+// An L shell prints four rows (S, X, Y, Z), so the f reordering that follows
+// it starts four coefficients later. The MO column here is also the only one
+// in its block (four label columns and one coefficient).
+TEST(GAMESSUSTest, fShellAfterLShellAndSingleColumnBlock)
+{
+  const std::string shells =
+    "      1   L       1             2.9412494   -0.099967229187    "
+    "0.155916274999\n"
+    "\n"
+    "      2   F       1             0.6834831    1.000000000000\n";
+  const std::string rows = "    1  C  1  S     1.000000\n"
+                           "    2  C  1  X     2.000000\n"
+                           "    3  C  1  Y     3.000000\n"
+                           "    4  C  1  Z     4.000000\n"
+                           "    5  C  1 XXX    5.000000\n"
+                           "    6  C  1 YYY    6.000000\n"
+                           "    7  C  1 ZZZ    7.000000\n"
+                           "    8  C  1 XXY    8.000000\n"
+                           "    9  C  1 XXZ    9.000000\n"
+                           "   10  C  1 XYY   10.000000\n"
+                           "   11  C  1 YYZ   11.000000\n"
+                           "   12  C  1 XZZ   12.000000\n"
+                           "   13  C  1 YZZ   13.000000\n"
+                           "   14  C  1 XYZ   14.000000\n";
+  GAMESSUSOutput format;
+  Molecule molecule;
+  ASSERT_TRUE(format.readString(
+    kCoordinates + kBasisHeader + " C\n\n" + shells + kBasisEnd +
+      "          ------------\n"
+      "          EIGENVECTORS\n"
+      "          ------------\n"
+      "\n"
+      "                      1\n"
+      "                   -2.3155\n"
+      "                     A\n" +
+      rows + " ...... END OF RHF CALCULATION ......\n",
+    molecule))
+    << format.error();
+  auto* basis = dynamic_cast<GaussianSet*>(molecule.basisSet());
+  ASSERT_NE(basis, nullptr);
+  ASSERT_EQ(basis->molecularOrbitalCount(), 1u);
+  const auto& moMatrix = basis->moMatrix();
+  ASSERT_EQ(moMatrix.rows(), 14);
+  // S, X, Y, Z, then XXX YYY ZZZ XYY XXY XXZ XZZ YZZ YYZ XYZ.
+  const double expected[14] = { 1, 2, 3, 4, 5, 6, 7, 10, 8, 9, 12, 13, 11, 14 };
+  for (int i = 0; i < 14; ++i)
+    EXPECT_DOUBLE_EQ(moMatrix(i, 0), expected[i]) << "coefficient " << i;
+}
+
+// A final block of one MO follows full blocks of five.
+TEST(GAMESSUSTest, finalBlockWithOneMOIsRead)
+{
+  const std::string shells =
+    "      1   S       1             2.9412494    1.000000000000\n"
+    "\n"
+    "      2   P       2             0.6834831    1.000000000000\n";
+  const std::string header5 =
+    "                      1          2          3          4          5\n"
+    "                   -2.3155    -0.7371     0.1000     0.2000     0.3000\n"
+    "                     A          A          A          A          A\n";
+  const std::string rows5 =
+    "    1  C  1 S     0.100000   0.200000   0.300000   0.400000   0.500000\n"
+    "    2  C  1 X     0.110000   0.210000   0.310000   0.410000   0.510000\n"
+    "    3  C  1 Y     0.120000   0.220000   0.320000   0.420000   0.520000\n"
+    "    4  C  1 Z     0.130000   0.230000   0.330000   0.430000   0.530000\n";
+  const std::string header1 = "\n                      6\n"
+                              "                    0.4000\n"
+                              "                     A\n";
+  const std::string rows1 = "    1  C  1 S     0.600000\n"
+                            "    2  C  1 X     0.610000\n"
+                            "    3  C  1 Y     0.620000\n"
+                            "    4  C  1 Z     0.630000\n";
+  GAMESSUSOutput format;
+  Molecule molecule;
+  ASSERT_TRUE(format.readString(kCoordinates + kBasisHeader + " C\n\n" +
+                                  shells + kBasisEnd +
+                                  "          ------------\n"
+                                  "          EIGENVECTORS\n"
+                                  "          ------------\n"
+                                  "\n" +
+                                  header5 + rows5 + header1 + rows1 +
+                                  " ...... END OF RHF CALCULATION ......\n",
+                                molecule))
+    << format.error();
+  auto* basis = dynamic_cast<GaussianSet*>(molecule.basisSet());
+  ASSERT_NE(basis, nullptr);
+  ASSERT_EQ(basis->molecularOrbitalCount(), 6u);
+  const auto& moMatrix = basis->moMatrix();
+  ASSERT_EQ(moMatrix.rows(), 4);
+  EXPECT_DOUBLE_EQ(moMatrix(0, 4), 0.5);
+  EXPECT_DOUBLE_EQ(moMatrix(0, 5), 0.6);
+  EXPECT_DOUBLE_EQ(moMatrix(3, 5), 0.63);
 }
