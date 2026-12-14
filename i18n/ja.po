@@ -12,7 +12,7 @@ msgstr ""
 "Project-Id-Version: avogadro\n"
 "Report-Msgid-Bugs-To: avogadro-devel@lists.sourceforge.net\n"
 "POT-Creation-Date: 2026-12-13 14:29+0000\n"
-"PO-Revision-Date: 2026-11-15 19:04+0000\n"
+"PO-Revision-Date: 2026-12-14 17:16+0000\n"
 "Last-Translator: Eisuke Kawashima <e-kwsm@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Japanese <https://hosted.weblate.org/projects/avogadro/"
 "avogadrolibs/ja/>\n"
@@ -21,7 +21,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
-"X-Generator: Weblate 2026.12.dev0\n"
+"X-Generator: Weblate 2027.1.0.dev0\n"
 "X-Launchpad-Export-Date: 2018-04-13 16:02+0000\n"
 
 #: molequeue/batchjob.cpp:66
@@ -2684,7 +2684,7 @@ msgstr ""
 #: qtplugins/applycolors/applycolors.cpp:909
 #: qtplugins/applycolors/applycolors.cpp:941
 msgid "Molecule has no atoms."
-msgstr ""
+msgstr "分子には原子がありません。"
 
 #: qtplugins/applycolors/applycolors.cpp:407
 #, qt-format
@@ -2807,13 +2807,13 @@ msgstr ""
 #: qtplugins/applycolors/applycolors.cpp:895
 #: qtplugins/applycolors/applycolors.cpp:927
 #: qtplugins/applycolors/applycolors.cpp:954
-#, qt-format
+#, fuzzy, qt-format
 msgid "Unknown colormap \"%1\"."
-msgstr ""
+msgstr "不明なカラーマップ \"%1\""
 
 #: qtplugins/applycolors/applycolors.cpp:914
 msgid "Molecule does not have 3D coordinates."
-msgstr ""
+msgstr "分子には3次元座標がありません。"
 
 #: qtplugins/applycolors/applycolors.cpp:985
 #, qt-format
@@ -2821,8 +2821,9 @@ msgid "Unknown or unavailable charge model \"%1\"."
 msgstr ""
 
 #: qtplugins/applycolors/applycolors.cpp:994
+#, fuzzy
 msgid "No charge models available for this molecule."
-msgstr ""
+msgstr "この分子で利用できる電荷モデルはありません。"
 
 #: qtplugins/applycolors/applycolors.h:31
 #, fuzzy
@@ -3599,7 +3600,7 @@ msgstr ""
 
 #: qtplugins/coordinateeditor/coordinateeditordialog.cpp:653
 msgid "XYZ format (atomic numbers)"
-msgstr ""
+msgstr "XYZ形式（原子番号）"
 
 #: qtplugins/coordinateeditor/coordinateeditordialog.cpp:654
 msgid "Lattice coordinates (symbols)"
@@ -3611,7 +3612,7 @@ msgstr ""
 
 #: qtplugins/coordinateeditor/coordinateeditordialog.cpp:656
 msgid "Lattice coordinates (atomic numbers)"
-msgstr ""
+msgstr "格子座標（原子番号）"
 
 #: qtplugins/coordinateeditor/coordinateeditordialog.cpp:658
 msgid "GAMESS format (symbols)"
@@ -3654,8 +3655,9 @@ msgid "Atom Mapped SMILES"
 msgstr ""
 
 #: qtplugins/copypaste/copypaste.cpp:114
+#, fuzzy
 msgid "Other Format…"
-msgstr ""
+msgstr "他の形式…"
 
 #. i18n: file: qtplugins/coordinateeditor/coordinateeditordialog.ui:101
 #. i18n: ectx: property (text), widget (QToolButton, cut)
@@ -4732,7 +4734,7 @@ msgstr "ファイルを保存"
 
 #: qtplugins/gltf/gltf.cpp:130
 msgid "glTF Binary (*.glb)"
-msgstr ""
+msgstr "glTFバイナリー (*.glb)"
 
 #: qtplugins/gltf/gltf.cpp:141
 msgid "Split at midpoint"
@@ -4748,7 +4750,7 @@ msgstr ""
 
 #: qtplugins/gltf/gltf.cpp:145
 msgid "Bond colors:"
-msgstr ""
+msgstr "結合の色:"
 
 #: qtplugins/gltf/gltf.cpp:168
 msgid ""
@@ -4774,7 +4776,7 @@ msgstr ""
 
 #: qtplugins/gltf/gltf.h:24
 msgid "GLTF"
-msgstr ""
+msgstr "GLTF"
 
 #: qtplugins/gltf/gltf.h:28
 msgid "Export the scene as a glTF binary (.glb) file."
@@ -4812,7 +4814,7 @@ msgstr "水素を取り除く"
 
 #: qtplugins/hydrogens/hydrogens.cpp:197
 msgid "Remove All Hydrogens"
-msgstr ""
+msgstr "水素を全て取り除く"
 
 #: qtplugins/hydrogens/hydrogens.cpp:223
 msgid "Add any missing hydrogen atoms on atoms that have incomplete octets."
@@ -6491,8 +6493,9 @@ msgid "Record…"
 msgstr "録画…"
 
 #: qtplugins/playertool/playertool.cpp:212
+#, fuzzy
 msgid "Keep This Frame"
-msgstr ""
+msgstr "このフレームを保持"
 
 #: qtplugins/playertool/playertool.cpp:214
 msgid "Add the displayed geometry as a new coordinate set"
@@ -6623,7 +6626,7 @@ msgstr ""
 
 #: qtplugins/playertool/playertool.cpp:1142
 msgid "The frame cannot be shown."
-msgstr ""
+msgstr "フレームを表示できません。"
 
 #: qtplugins/playertool/playertool.cpp:1155
 msgid "index is required."
@@ -7211,7 +7214,7 @@ msgstr ""
 #: qtplugins/resetview/resetview.cpp:78
 #, qt-format
 msgid "Invalid axis: %1"
-msgstr ""
+msgstr "不正な軸: %1"
 
 #: qtplugins/resetview/resetview.h:25
 msgid "Reset view"
@@ -7903,7 +7906,7 @@ msgstr ""
 #: qtplugins/surfacerender/surfacerender.cpp:242
 #: qtplugins/surfacerender/surfacerender.cpp:328
 msgid "Transparency of the surface"
-msgstr ""
+msgstr "表面の透過度"
 
 #: qtplugins/surfacerender/surfacerender.cpp:313
 msgid "Surface"
@@ -8183,7 +8186,7 @@ msgstr "MP4動画 (*.mp4);;AVI動画 (*.avi);;GIF (*.gif)"
 
 #: qtplugins/surfaces/surfaces.cpp:1412
 msgid "Movie AVI (*.avi);;GIF (*.gif)"
-msgstr ""
+msgstr "AVI動画 (*.avi);;GIF (*.gif)"
 
 #: qtplugins/surfaces/surfaces.cpp:1483
 msgid "Couldn't find the active render widget, failing."
@@ -8234,7 +8237,7 @@ msgstr "解析する分子がありません。"
 
 #: qtplugins/symmetry/symmetry.cpp:228 qtplugins/symmetry/symmetry.cpp:396
 msgid "The molecule has no 3D coordinates."
-msgstr ""
+msgstr "分子に3次元座標がありません。"
 
 #: qtplugins/symmetry/symmetry.cpp:233
 msgid "The molecule has no atoms."
@@ -8259,8 +8262,9 @@ msgid "Detect the point group of the molecule."
 msgstr "分子の点群を検出"
 
 #: qtplugins/symmetry/symmetry.cpp:447 qtplugins/symmetry/symmetry.cpp:472
+#, fuzzy
 msgid "Symmetry detection tolerance."
-msgstr ""
+msgstr "対称性を検出する際の許容値"
 
 #: qtplugins/symmetry/symmetry.cpp:461
 #, qt-format
@@ -8388,7 +8392,7 @@ msgstr ""
 #: qtplugins/vibrations/vibrationdialog.cpp:137
 #, qt-format
 msgid "Go to frame %1"
-msgstr ""
+msgstr "フレーム%1に移動"
 
 #: qtplugins/vibrations/vibrationdialog.cpp:189
 msgid "Generate Displaced Coordinates…"
@@ -8434,12 +8438,12 @@ msgstr ""
 
 #: qtplugins/vibrations/vibrations.cpp:222
 msgid "No vibrational modes"
-msgstr ""
+msgstr "振動モードがありません"
 
 #: qtplugins/vibrations/vibrations.cpp:377
-#, qt-format
+#, fuzzy, qt-format
 msgid "Vibration: mode %1, %2 cm⁻¹"
-msgstr ""
+msgstr "振動モード: モード%1、%2 cm⁻¹"
 
 #: qtplugins/vibrations/vibrations.h:35
 msgid "Vibrations"
@@ -8481,7 +8485,7 @@ msgstr "&Yaehmop"
 
 #: qtplugins/yaehmop/yaehmop.cpp:211 qtplugins/yaehmop/yaehmop.cpp:436
 msgid "Cannot calculate band structure: no unit cell!"
-msgstr ""
+msgstr "バンド構造を計算できません: ユニットセルがありません"
 
 #: qtplugins/yaehmop/yaehmop.cpp:301
 #, qt-format
