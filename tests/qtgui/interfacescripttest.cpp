@@ -958,3 +958,48 @@ TEST(InterfaceScriptTest, GeneratorLeavesOutHiddenAtomsAndPeriodicImages)
   EXPECT_EQ(countAtomsAndSelection(molecule, nullptr),
             QStringLiteral("1 []\n1"));
 }
+
+// The hidden-atom step sees an odd electron count and would drop a triplet,
+// but the cell the script gets has an even count, so the triplet stands.
+TEST(InterfaceScriptTest, GeneratorChecksSpinAgainstTheFinalCell)
+{
+  QTemporaryDir temporaryDirectory;
+  ASSERT_TRUE(temporaryDirectory.isValid());
+  QFile script(temporaryDirectory.filePath("spin.py"));
+  ASSERT_TRUE(script.open(QIODevice::WriteOnly | QIODevice::Text));
+  const QByteArray source(
+    "import json, sys\n"
+    "opts = json.load(sys.stdin)\n"
+    "c = opts['cjson']\n"
+    "print(json.dumps({'files': [{'filename': 'job.inp', 'contents': '%d %d'"
+    " % (len(c['atoms']['elements']['number']),"
+    " c['properties']['totalSpinMultiplicity'])}]}))\n");
+  ASSERT_EQ(script.write(source), source.size());
+  script.close();
+
+  Avogadro::Core::Molecule molecule;
+  makePeriodicWithImages(molecule);
+  // Hide two Na images: Na, Cl, Na (39 electrons) are visible, Na + Cl (28)
+  // are unique.
+  molecule.setLayer(1, 1);
+  molecule.setLayer(2, 1);
+  molecule.layerInfo()->visible = { true, false };
+  molecule.setData("totalCharge", 0);
+  molecule.setData("totalSpinMultiplicity", 3);
+
+  InterfaceScript interface(script.fileName());
+  interface.setOptionsJson(hiddenTestOptions());
+  ASSERT_TRUE(interface.generateInput(QJsonObject(), molecule))
+    << interface.errorList().join(QLatin1Char('\n')).toStdString();
+  EXPECT_EQ(interface.fileContents(QStringLiteral("job.inp")),
+            QStringLiteral("2 3"));
+
+  // A triplet that does not fit the final cell is still dropped.
+  molecule.setLayer(1, 0);
+  molecule.setLayer(2, 0);
+  molecule.setLayer(3, 1); // hide the Cl: one Na is left, 11 electrons
+  ASSERT_TRUE(interface.generateInput(QJsonObject(), molecule))
+    << interface.errorList().join(QLatin1Char('\n')).toStdString();
+  EXPECT_EQ(interface.fileContents(QStringLiteral("job.inp")),
+            QStringLiteral("1 2"));
+}

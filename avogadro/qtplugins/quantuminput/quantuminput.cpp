@@ -201,10 +201,6 @@ void QuantumInput::menuActivated()
         theSender->property("packageHiddenAtoms").toString();
       if (!hiddenAtoms.isEmpty())
         opts.insert("hiddenAtoms", hiddenAtoms);
-      const QString periodicImages =
-        theSender->property("packagePeriodicImages").toString();
-      if (!periodicImages.isEmpty())
-        opts.insert("periodicImages", periodicImages);
 
       QString userOptionsRel =
         theSender->property("packageUserOptions").toString();
@@ -270,8 +266,23 @@ void QuantumInput::menuActivated()
           }
         }
       }
-      if (!opts.isEmpty())
-        dlg->widget().inputGenerator().setOptionsJson(opts);
+      // periodic-images alone must not stand in for the options the script
+      // prints with --print-options (which may ask for a molecule), so with
+      // nothing else to set, load those and add it to them.
+      const QString periodicImages =
+        theSender->property("packagePeriodicImages").toString();
+      QtGui::InterfaceScript& generator = dlg->widget().inputGenerator();
+      if (!opts.isEmpty()) {
+        if (!periodicImages.isEmpty())
+          opts.insert("periodicImages", periodicImages);
+        generator.setOptionsJson(opts);
+      } else if (!periodicImages.isEmpty()) {
+        QJsonObject printed = generator.options();
+        if (!generator.hasErrors()) {
+          printed.insert("periodicImages", periodicImages);
+          generator.setOptionsJson(printed);
+        }
+      }
     }
 
     dlg->widget().reloadOptions();

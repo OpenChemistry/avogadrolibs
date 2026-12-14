@@ -535,3 +535,50 @@ TEST(HiddenAtomsTest, PeriodicImagesDropSpinThatDoesNotFit)
   Molecule plainCopy = Core::moleculeWithoutPeriodicImages(plain);
   EXPECT_FALSE(plainCopy.hasData("totalCharge"));
 }
+
+TEST(HiddenAtomsTest, PeriodicImagesKeepBondedAtomsInLongCells)
+{
+  // In a 2000 Angstrom cell a fractional tolerance of 0.001 would span 2
+  // Angstrom and merge the two bonded carbons. Only the image goes.
+  Molecule mol;
+  mol.setUnitCell(new Core::UnitCell(Vector3(2000, 0, 0), Vector3(0, 10, 0),
+                                     Vector3(0, 0, 10)));
+  mol.addAtom(6).setPosition3d(Vector3(100.0, 5, 5));
+  mol.addAtom(6).setPosition3d(Vector3(101.5, 5, 5));
+  mol.addBond(0, 1);
+  mol.addAtom(6).setPosition3d(Vector3(2101.5, 5, 5)); // image of atom 1
+  std::vector<Index> map;
+  Molecule copy = Core::moleculeWithoutPeriodicImages(mol, &map);
+  ASSERT_EQ(copy.atomCount(), 2u);
+  EXPECT_EQ(map[0], 0u);
+  EXPECT_EQ(map[1], 1u);
+  EXPECT_TRUE(copy.bond(0, 1).isValid());
+}
+
+TEST(HiddenAtomsTest, PeriodicImagesAcrossTheCellFace)
+{
+  // An atom just inside the far face is an image of one just past the near
+  // face; distinct atoms near opposite faces are not.
+  Molecule mol;
+  mol.setUnitCell(new Core::UnitCell(Vector3(10, 0, 0), Vector3(0, 10, 0),
+                                     Vector3(0, 0, 10)));
+  mol.addAtom(8).setPosition3d(Vector3(0.001, 5, 5));
+  mol.addAtom(8).setPosition3d(Vector3(10.001, 5, 5)); // image
+  mol.addAtom(8).setPosition3d(Vector3(9.5, 5, 5));    // 0.5 A away, distinct
+  Molecule copy = Core::moleculeWithoutPeriodicImages(mol);
+  EXPECT_EQ(copy.atomCount(), 2u);
+}
+
+TEST(HiddenAtomsTest, PeriodicImagesNeedEveryPosition)
+{
+  // Without a position an atom reads as the origin, which must not make it
+  // an image of an atom that really is there.
+  Molecule mol;
+  mol.setUnitCell(new Core::UnitCell(Vector3(10, 0, 0), Vector3(0, 10, 0),
+                                     Vector3(0, 0, 10)));
+  mol.addAtom(11).setPosition3d(Vector3(0, 0, 0));
+  mol.addAtom(11).setPosition3d(Vector3(10, 0, 0));
+  mol.addAtom(11);
+  ASSERT_LT(mol.atomPositions3d().size(), mol.atomCount());
+  EXPECT_EQ(Core::moleculeWithoutPeriodicImages(mol).atomCount(), 3u);
+}

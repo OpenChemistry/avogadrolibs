@@ -7,7 +7,7 @@
 
 #include "molecule.h"
 #include "moleculeinfo.h"
-#include "spacegroups.h"
+#include "unitcell.h"
 
 #include <algorithm>
 
@@ -46,22 +46,48 @@ bool layerHidden(const MoleculeInfo& info, size_t layer)
   return layer < info.visible.size() && !info.visible[layer];
 }
 
-// Drop a stored spin multiplicity whose parity does not fit the electron
-// count of @p copy (its atoms minus its total charge), so the default applies.
-void dropMisfitSpin(Molecule* copy)
+// Two atoms closer than this (in Angstrom) once a lattice translation is
+// taken out are the same atom. Absolute, so it does not grow with the cell:
+// far below any bond, well above the rounding in coordinate files.
+constexpr Real periodicImageTolerance = 0.01;
+
+// One flag per atom, true for an atom that is a lattice translation of an
+// earlier atom of the same element. All false if any atom lacks a position:
+// a missing coordinate cannot show that two atoms are images.
+std::vector<bool> periodicImageMask(const Molecule& molecule)
 {
-  if (copy->hasData("totalSpinMultiplicity")) {
-    long electrons = 0;
-    for (Index i = 0; i < copy->atomCount(); ++i)
-      electrons += copy->atomicNumber(i);
-    electrons -= copy->totalCharge();
-    const long multiplicity = copy->data("totalSpinMultiplicity").toInt();
-    // An even number of electrons needs an odd multiplicity and vice versa.
-    const bool fits =
-      multiplicity >= 1 && (multiplicity - 1) % 2 == ((electrons % 2) + 2) % 2;
-    if (!fits)
-      copy->dataMap().remove("totalSpinMultiplicity");
+  const Index count = molecule.atomCount();
+  std::vector<bool> image(count, false);
+  const UnitCell* cell = molecule.unitCell();
+  const Array<Vector3>& positions = molecule.atomPositions3d();
+  if (cell == nullptr || positions.size() != count)
+    return image;
+
+  std::vector<Vector3> fractional(count);
+  for (Index i = 0; i < count; ++i)
+    fractional[i] = cell->toFractional(positions[i]);
+
+  // Rounding the fractional difference takes out a lattice translation
+  // exactly. It may not find the shortest image in a skewed cell, but it never
+  // reports a distance shorter than the real one, so distinct atoms stay.
+  const Real toleranceSquared = periodicImageTolerance * periodicImageTolerance;
+  std::vector<Index> kept;
+  for (Index i = 0; i < count; ++i) {
+    const unsigned char element = molecule.atomicNumber(i);
+    for (const Index j : kept) {
+      if (molecule.atomicNumber(j) != element)
+        continue;
+      const Vector3 offset = cell->toCartesian(
+        UnitCell::minimumImageFractional(fractional[i] - fractional[j]));
+      if (offset.squaredNorm() < toleranceSquared) {
+        image[i] = true;
+        break;
+      }
+    }
+    if (!image[i])
+      kept.push_back(i);
   }
+  return image;
 }
 
 // The copy still carries the data entries of the whole molecule. Charge and
@@ -80,10 +106,26 @@ void adjustChargeAndSpin(const Molecule& full, const std::vector<bool>& hidden,
     copy->setData("totalCharge", static_cast<int>(charge));
   }
 
-  dropMisfitSpin(copy);
+  dropMisfitSpin(*copy);
 }
 
 } // namespace
+
+void dropMisfitSpin(Molecule& molecule)
+{
+  if (molecule.hasData("totalSpinMultiplicity")) {
+    long electrons = 0;
+    for (Index i = 0; i < molecule.atomCount(); ++i)
+      electrons += molecule.atomicNumber(i);
+    electrons -= molecule.totalCharge();
+    const long multiplicity = molecule.data("totalSpinMultiplicity").toInt();
+    // An even number of electrons needs an odd multiplicity and vice versa.
+    const bool fits =
+      multiplicity >= 1 && (multiplicity - 1) % 2 == ((electrons % 2) + 2) % 2;
+    if (!fits)
+      molecule.dataMap().remove("totalSpinMultiplicity");
+  }
+}
 
 bool isAtomHidden(const Molecule& molecule, Index atom)
 {
@@ -284,23 +326,12 @@ Molecule moleculeWithoutPeriodicImages(const Molecule& molecule,
                                        std::vector<Index>* indexMap)
 {
   const Index count = molecule.atomCount();
-  std::vector<bool> remove(count, false);
-  if (molecule.unitCell() != nullptr) {
-    const Array<Index> unique = SpaceGroups::translationalUniqueAtoms(molecule);
-    // An empty result would mean "remove every atom"; keep everything instead.
-    if (!unique.empty()) {
-      remove.assign(count, true);
-      for (const Index index : unique) {
-        if (index < count)
-          remove[index] = false;
-      }
-    }
-  }
+  const std::vector<bool> remove = periodicImageMask(molecule);
   Molecule result = moleculeWithoutAtoms(molecule, remove, indexMap);
   // The images are not extra atoms, so the total charge (copied with the data)
   // describes the unique cell unchanged. Only the spin parity can stop fitting.
   if (result.atomCount() != count)
-    dropMisfitSpin(&result);
+    dropMisfitSpin(result);
   return result;
 }
 

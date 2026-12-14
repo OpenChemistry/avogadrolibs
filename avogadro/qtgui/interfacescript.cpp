@@ -653,6 +653,15 @@ bool InterfaceScript::generateInput(const QJsonObject& options_,
       source = &uniqueCopy;
   }
 
+  // Each step above checks the stored spin against its own atoms, so the
+  // hidden-atom step can drop a multiplicity that fits the final cell. Check
+  // the user's value once, against the atoms and charge the script gets.
+  if (source != &mol && mol.hasData("totalSpinMultiplicity")) {
+    Core::Molecule& sent = source == &uniqueCopy ? uniqueCopy : visibleCopy;
+    sent.setData("totalSpinMultiplicity", mol.data("totalSpinMultiplicity"));
+    Core::dropMisfitSpin(sent);
+  }
+
   // Input generators get no molecule unless they ask for one with
   // inputMoleculeFormat, as with MoleQueue::InputGenerator; the geometry
   // keywords below are filled in from @p source either way.

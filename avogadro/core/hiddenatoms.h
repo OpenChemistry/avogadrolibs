@@ -100,13 +100,22 @@ moleculeWithoutAtoms(const Molecule& molecule, const std::vector<bool>& remove,
                      std::vector<Index>* indexMap = nullptr);
 
 /**
+ * Remove the stored spin multiplicity of @p molecule if its parity does not
+ * fit the electron count (the atomic numbers minus the total charge), so the
+ * default applies. A molecule without a stored multiplicity is left alone.
+ */
+AVOGADROCORE_EXPORT void dropMisfitSpin(Molecule& molecule);
+
+/**
  * @brief Copy @p molecule without its translational duplicates.
  *
  * A periodic structure can show the same atom more than once, such as an atom
- * at fractional coordinate 0.0 and its image at 1.0. This leaves out the
- * images that SpaceGroups::translationalUniqueAtoms() identifies, keeping the
- * first of each. The positions of the kept atoms are not changed or wrapped
- * into the cell. A molecule without a unit cell is copied as it is.
+ * at fractional coordinate 0.0 and its image at 1.0. This leaves out every
+ * atom that sits within 0.01 Angstrom of a lattice translation of an earlier
+ * atom of the same element, keeping the first of each. The tolerance is a
+ * distance, so it does not grow with the cell. The positions of the kept atoms
+ * are not changed or wrapped into the cell. A molecule without a unit cell, or
+ * with any atom lacking a 3D position, is copied as it is.
  *
  * The images are not extra atoms, so a stored total charge describes the
  * unique cell and is carried over unchanged. A stored spin multiplicity is
