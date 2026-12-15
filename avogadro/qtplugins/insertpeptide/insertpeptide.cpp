@@ -129,8 +129,6 @@ void InsertPeptide::showDialog()
   dirs << QCoreApplication::applicationDirPath() + "/../share/avogadro2";
 #endif
 
-  QDir dir;
-
   foreach (const QString& dirStr, dirs) {
     qDebug() << "Checking for " << directory << " data in" << dirStr;
     QDir testdir(dirStr + '/' + directory);

@@ -585,25 +585,14 @@ void Cp2kInputDialog::updatePreviewText()
   // Generate text.
   //   Variables:
   QString runTyp;
-  QString scfTyp;
   QString gbasis;
   QString gfunc;
   QString gmethod;
-  QString mult;
   QString ewaldtype;
   QString lsd;
 
   QString scfGuess;
   QString otMinimizer;
-
-  // Extra options for lines
-  QString extraBasis;
-  QString extraContrl;
-
-  // Optional lines
-  QString statPt;
-  QString force;
-  QString pcm;
 
   runTyp = fromCalcEnum(calculate);
 
