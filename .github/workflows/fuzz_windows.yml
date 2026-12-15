@@ -122,11 +122,18 @@ jobs:
           exit 1
         fi
 
-        # .../lib/clang/<major>/lib/windows/. The version directory moves with
-        # every LLVM release, so find it rather than hard-coding it.
-        fuzzer_lib="$(find "${llvm_root}/lib/clang" -name 'clang_rt.fuzzer-x86_64.lib' | head -1)"
-        fuzzer_nomain="$(find "${llvm_root}/lib/clang" -name 'clang_rt.fuzzer_no_main-x86_64.lib' | head -1)"
-        fdp="$(find "${llvm_root}/lib/clang" -path '*/fuzzer/FuzzedDataProvider.h' | head -1)"
+        # .../lib/clang/<major>/lib/windows/. Use the directory of the clang
+        # that compiles the targets: upgrading LLVM in place leaves the old
+        # release's directory behind, and runtimes from another release fail
+        # at startup (missing __asan_wrap_* exports from the ASan DLL).
+        clang_rt_root="${llvm_root}/lib/clang/${clang_major}"
+        if [ ! -d "${clang_rt_root}" ]; then
+          echo "::error::${clang_rt_root} is missing; lib/clang has: $(ls "${llvm_root}/lib/clang" | tr '\n' ' ')"
+          exit 1
+        fi
+        fuzzer_lib="$(find "${clang_rt_root}" -name 'clang_rt.fuzzer-x86_64.lib' | head -1)"
+        fuzzer_nomain="$(find "${clang_rt_root}" -name 'clang_rt.fuzzer_no_main-x86_64.lib' | head -1)"
+        fdp="$(find "${clang_rt_root}" -path '*/fuzzer/FuzzedDataProvider.h' | head -1)"
 
         if [ -z "${fuzzer_lib}" ] || [ -z "${fuzzer_nomain}" ] || [ -z "${fdp}" ]; then
           echo "::error::This LLVM install has no libFuzzer; the fuzz targets cannot be built."
