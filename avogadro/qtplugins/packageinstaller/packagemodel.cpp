@@ -673,7 +673,8 @@ QString PackageModel::issueTrackerUrl(const QVariantMap& urls,
   QHash<QString, QString> normalized;
   for (auto it = urls.constBegin(); it != urls.constEnd(); ++it) {
     QString label = it.key().toLower();
-    label.remove(QRegularExpression(QStringLiteral("[-_. ]+")));
+    static const QRegularExpression separators(QStringLiteral("[-_. ]+"));
+    label.remove(separators);
     const QString url = it.value().toString();
     if (!url.isEmpty())
       normalized.insert(label, url);

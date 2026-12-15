@@ -62,7 +62,8 @@ QString moleculeFilenameBase(const QtGui::Molecule* molecule)
     // Unlike a file name, this is free-form text, so replace anything that
     // does not belong in a file name.
     QString name(QString::fromStdString(molecule->data("name").toString()));
-    name.replace(QRegularExpression("[^A-Za-z0-9._-]+"), "_");
+    static const QRegularExpression invalidChars("[^A-Za-z0-9._-]+");
+    name.replace(invalidChars, "_");
     // Avoid a leading '.' or '-', which some tools treat specially.
     while (!name.isEmpty() && (name.startsWith('.') || name.startsWith('-')))
       name.remove(0, 1);

@@ -111,7 +111,8 @@ void MolecularProperties::updateName(bool checkDialog)
   std::string smiles;
   Io::FileFormatManager::instance().writeString(*m_molecule, smiles, "smi");
   QString smilesString = QString::fromStdString(smiles);
-  smilesString.remove(QRegularExpression("\\s+.*"));
+  static const QRegularExpression trailingText("\\s+.*");
+  smilesString.remove(trailingText);
   QString requestURL =
     QString("https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/smiles/" +
             QUrl::toPercentEncoding(smilesString) + "/json");

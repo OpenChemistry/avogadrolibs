@@ -201,7 +201,7 @@ GamessHighlighter::GamessHighlighter(QTextDocument* parent_)
 void GamessHighlighter::highlightBlock(const QString& text)
 {
   // Single line comments
-  QRegularExpression pattern("![^\n]*");
+  static const QRegularExpression pattern("![^\n]*");
   QRegularExpressionMatch commentMatch = pattern.match(text);
   if (commentMatch.hasMatch())
     setFormat(commentMatch.capturedStart(), commentMatch.capturedLength(),
@@ -226,8 +226,8 @@ void GamessHighlighter::highlightBlock(const QString& text)
   }
 
   while (startIndex >= 0) {
-    QRegularExpression endExpression(R"(\s\$END\b)",
-                                     QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression endExpression(
+      R"(\s\$END\b)", QRegularExpression::CaseInsensitiveOption);
     QRegularExpressionMatch match = endExpression.match(text, startIndex);
     int endIndex = match.capturedStart();
     int blockLength;
