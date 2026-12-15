@@ -59,7 +59,7 @@ runs:
   # CMake superbuild: each ExternalProject (Open Babel, libarchive, spglib,
   # avogadrolibs, avogadroapp...) is configured during the *build* step, and
   # the superbuild does not forward -D...LAUNCHER flags to its subprojects.
-  # CMake >= 3.17 initialises CMAKE_<LANG>_COMPILER_LAUNCHER from the
+  # CMake >= 3.17 initializes CMAKE_<LANG>_COMPILER_LAUNCHER from the
   # environment, so every subproject picks the launcher up. That is also why
   # restore mode must run before the Configure step.
   #

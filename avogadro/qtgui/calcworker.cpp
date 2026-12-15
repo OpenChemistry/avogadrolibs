@@ -36,7 +36,7 @@ void CalcWorker::initCalculator(Calc::EnergyCalculator* calculator,
                                 Eigen::VectorXd mask,
                                 std::vector<Core::Constraint> constraints)
 {
-  m_cancelled = false;
+  m_canceled = false;
   m_calc.reset(calculator);
   m_optState.reset();
 
@@ -136,7 +136,7 @@ Eigen::VectorXd CalcWorker::scatterGradient(const Eigen::VectorXd& reduced,
 void CalcWorker::runOptimizeChunk(Eigen::VectorXd positions,
                                   Calc::OptimizationOptions options)
 {
-  if (!m_calc || m_cancelled) {
+  if (!m_calc || m_canceled) {
     emit optimizeFinished(positions, Eigen::VectorXd(), 0.0, true, 0, false);
     return;
   }
@@ -158,7 +158,7 @@ void CalcWorker::runOptimizeChunk(Eigen::VectorXd positions,
 
   bool ok = Calc::optimizeSteps(*m_calc, positions, options, &m_optState);
 
-  if (m_cancelled) {
+  if (m_canceled) {
     // The iterations did run before the cancellation arrived.
     const int ran = ok ? static_cast<int>(m_optState.iterationsRun) : 0;
     emit optimizeFinished(reduce ? scatterPositions(positions, fullPositions)
@@ -194,7 +194,7 @@ void CalcWorker::runOptimizeChunk(Eigen::VectorXd positions,
 
 void CalcWorker::runEvaluate(Eigen::VectorXd positions, bool computeGradient)
 {
-  if (!m_calc || m_cancelled) {
+  if (!m_calc || m_canceled) {
     emit evaluateFinished(Eigen::VectorXd(), 0.0);
     return;
   }
@@ -226,7 +226,7 @@ void CalcWorker::runEvaluate(Eigen::VectorXd positions, bool computeGradient)
 
 void CalcWorker::runGradient(Eigen::VectorXd positions)
 {
-  if (!m_calc || m_cancelled) {
+  if (!m_calc || m_canceled) {
     emit evaluateFinished(Eigen::VectorXd(), 0.0);
     return;
   }
@@ -252,7 +252,7 @@ void CalcWorker::runEvaluateBatch(std::vector<Eigen::VectorXd> coordsList,
   std::vector<double> energies;
   std::vector<Eigen::VectorXd> gradients;
 
-  if (!m_calc || coordsList.empty() || m_cancelled) {
+  if (!m_calc || coordsList.empty() || m_canceled) {
     emit evaluateBatchFinished(energies, gradients);
     return;
   }
@@ -300,7 +300,7 @@ void CalcWorker::runEvaluateBatch(std::vector<Eigen::VectorXd> coordsList,
 
   for (std::size_t start = 0; start < coordsList.size();
        start += static_cast<std::size_t>(chunkSize)) {
-    if (m_cancelled)
+    if (m_canceled)
       break;
 
     const std::size_t end =
@@ -335,7 +335,7 @@ void CalcWorker::runEvaluateBatch(std::vector<Eigen::VectorXd> coordsList,
 
 void CalcWorker::cancel()
 {
-  m_cancelled = true;
+  m_canceled = true;
 }
 
 } // namespace Avogadro::QtGui

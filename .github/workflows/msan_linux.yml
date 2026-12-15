@@ -36,10 +36,10 @@ env:
   GTEST_TAG: v1.17.0
   AVOGADRO_DATA_ROOT: ${{ github.workspace }}/openchemistry/avogadrodata
 
-# Never cancel a master run: a cancelled run never saves its compiler cache.
+# Never cancel a master run: a canceled run never saves its compiler cache.
 # The group still allows only one running and one pending master run, so
 # master runs queue one after another instead of stacking up. Pull requests
-# and other branches keep cancelling superseded runs.
+# and other branches keep canceling superseded runs.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}

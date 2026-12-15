@@ -126,7 +126,7 @@ public:
 
   /**
    * Exchange the atom indices @a a and @a b wherever this basis set records
-   * which atom a basis function is centred on.
+   * which atom a basis function is centered on.
    *
    * Called when a molecule renumbers its atoms. Only the recorded indices
    * change: the basis functions keep their order, so molecular orbital

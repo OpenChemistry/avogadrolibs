@@ -132,7 +132,7 @@ TEST(TessellatingVisitorTest, sphereCacheSurvivesLevelChange)
   EXPECT_TRUE(visitor.meshes().empty());
 }
 
-TEST(TessellatingVisitorTest, twoColourCylinder)
+TEST(TessellatingVisitorTest, twoColorCylinder)
 {
   CylinderGeometry cylinders;
   const Vector3ub red(255, 0, 0), blue(0, 0, 255);
@@ -209,7 +209,7 @@ TEST(TessellatingVisitorTest, splitCylinderHasUniformTriangles)
   EXPECT_TRUE(mesh.closed);
   EXPECT_EQ(countMixedTriangles(mesh), static_cast<size_t>(0));
 
-  // Same extent along the axis; the colour changes at the midpoint.
+  // Same extent along the axis; the color changes at the midpoint.
   Vector3f lo, hi, glo, ghi;
   ASSERT_TRUE(split.bounds(lo, hi));
   ASSERT_TRUE(gradient.bounds(glo, ghi));
@@ -230,7 +230,7 @@ TEST(TessellatingVisitorTest, splitCylinderHasUniformTriangles)
   // second half's rings: 2 * 12 side triangles per half.
   EXPECT_EQ(mesh.indices.size(), g.indices.size() + 12 * 2 * 3);
 
-  // A single-colour cylinder is unaffected by the setting.
+  // A single-color cylinder is unaffected by the setting.
   CylinderGeometry same;
   same.addCylinder(Vector3f(0, 0, 0), Vector3f(0, 0, 2), 0.5f, red, red);
   TessellatingVisitor a, b;
@@ -344,7 +344,7 @@ TEST(TessellatingVisitorTest, meshOutOfRangeTrianglesDropped)
   EXPECT_EQ(visitor.meshes()[0].indices.size(), static_cast<size_t>(3));
 }
 
-TEST(TessellatingVisitorTest, meshDataIsSanitised)
+TEST(TessellatingVisitorTest, meshDataIsSanitized)
 {
   const float nan = std::nanf("");
   Array<Vector3f> vertices, normals;
@@ -537,7 +537,7 @@ TEST(TessellatingVisitorTest, lineRadiusScalesTubes)
   float maxRadius = 0.0f;
   for (const auto& p : visitor.meshes()[0].positions)
     maxRadius = std::max(maxRadius, std::hypot(p[0], p[1]));
-  EXPECT_NEAR(maxRadius, 0.1f, 1e-5f); // the cap centres lie on the axis
+  EXPECT_NEAR(maxRadius, 0.1f, 1e-5f); // the cap centers lie on the axis
 }
 #if defined(__clang__) || defined(__GNUC__)
 #pragma GCC diagnostic pop
@@ -726,7 +726,7 @@ TEST(TessellatingVisitorTest, adaptiveCylinderSides)
     last = n;
   }
 
-  // The exported cylinder uses it: 2 rings plus two caps (centre + ring).
+  // The exported cylinder uses it: 2 rings plus two caps (center + ring).
   CylinderGeometry cylinders;
   cylinders.addCylinder(Vector3f(0, 0, 0), Vector3f(0, 0, 2), 1.0f,
                         Vector3ub(1, 2, 3));

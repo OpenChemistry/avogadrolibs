@@ -295,7 +295,7 @@ TEST(PLYVisitorTest, centerAndScaleBinary)
       EXPECT_EQ(readF32(data, body + v * 28 + 12 + 4 * k), normals[v][k]);
     }
   }
-  // Scale and centre do not change the face data.
+  // Scale and center do not change the face data.
   const size_t faces = body + 4 * 28;
   EXPECT_EQ(readU32(data, faces + 1), 0u);
   EXPECT_EQ(readU32(data, faces + 13 + 9), 3u);

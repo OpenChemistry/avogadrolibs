@@ -237,8 +237,8 @@ TEST_F(SpaceGroupCommandTest, fillWithHallNumber)
   expectFilled("fillTranslationalCell", options, 8u, NaClHall);
 
   // fillUnitCell also copies the atoms on the cell boundary: Na (0,0,0) gets
-  // 7 copies, the three Na at a face centre 1 each, the three Cl on an edge
-  // centre 3 each, and Cl (1/2,1/2,1/2) none: 8 + 7 + 3 + 9 = 27.
+  // 7 copies, the three Na at a face center 1 each, the three Cl on an edge
+  // center 3 each, and Cl (1/2,1/2,1/2) none: 8 + 7 + 3 + 9 = 27.
   buildNaCl();
   expectFilled("fillUnitCell", options, 27u, NaClHall);
 
@@ -522,7 +522,7 @@ TEST_F(SpaceGroupCommandTest, selectDialogListsOnlyTheKnownNumber)
     EXPECT_GT(watcher.typedRows.size(), 6u);
     EXPECT_NE(watcher.typedRows, watcher.initialRows);
   }
-  // cancelled: nothing was filled
+  // canceled: nothing was filled
   EXPECT_EQ(atomCount(), 2u);
   EXPECT_EQ(m_harness.molecule()->hallNumber(), 0);
 

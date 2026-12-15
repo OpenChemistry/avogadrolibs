@@ -189,7 +189,7 @@ EnergyUnits::Unit EnergyUnits::sourceUnit(const Core::Molecule& molecule) const
       return unit;
   }
 
-  // Nothing recorded, or recorded as something unrecognised: the user's
+  // Nothing recorded, or recorded as something unrecognized: the user's
   // setting is all there is to go on.
   return m_sourceUnit;
 }

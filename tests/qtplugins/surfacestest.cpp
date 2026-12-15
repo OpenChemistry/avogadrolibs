@@ -176,7 +176,7 @@ protected:
   }
 
   // Ethanol with all hydrogens, staggered, roughly relaxed (Angstrom). The
-  // neighbouring atoms are 1-1.5 A apart, so their spheres overlap heavily.
+  // neighboring atoms are 1-1.5 A apart, so their spheres overlap heavily.
   void buildEthanol()
   {
     auto* mol = m_harness.molecule();
@@ -731,7 +731,7 @@ private:
 
 // Two s functions, on the two carbons, and a bonding/antibonding pair of
 // orbitals: the second has a positive and a negative lobe.
-void addTwoCentreBasis(Avogadro::QtGui::Molecule* mol)
+void addTwoCenterBasis(Avogadro::QtGui::Molecule* mol)
 {
   auto* basis = new Avogadro::Core::GaussianSet;
   basis->setMolecule(mol);
@@ -792,7 +792,7 @@ TEST_F(SurfacesCommandTest, copyMidCalculationSeesNoPartialSurface)
 TEST_F(SurfacesCommandTest, copyMidOrbitalSeesNoPartialSurface)
 {
   auto* mol = m_harness.molecule();
-  addTwoCentreBasis(mol);
+  addTwoCenterBasis(mol);
   m_surfaces.setMolecule(mol); // pick up the basis set
 
   PublishProbe probe(mol, 2);
@@ -843,7 +843,7 @@ TEST_F(SurfacesCommandTest, editMidCalculationInterruptsCommand)
     auto* mol = m_harness.molecule();
     const bool orbital = QByteArray(command) == "renderMO";
     if (orbital)
-      addTwoCentreBasis(mol);
+      addTwoCenterBasis(mol);
     m_surfaces.setMolecule(mol);
 
     PublishProbe probe(mol, orbital ? 2 : 1, [mol]() {

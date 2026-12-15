@@ -44,7 +44,7 @@ using std::string;
 namespace {
 // Element symbols are case-sensitive in the element table, but many files
 // (e.g. RCSB Chemical Component Dictionary SDFs) write them in upper case
-// ("FE", "CL"). Normalise to first upper, rest lower. This also makes "d" and
+// ("FE", "CL"). Normalize to first upper, rest lower. This also makes "d" and
 // "t" match the deuterium / tritium checks. Only A-Z / a-z change, whatever
 // the C locale: std::tolower() under a Turkish LC_CTYPE turns the "I" of "SI"
 // into a dotless i, and the lookup then fails.
@@ -1100,7 +1100,7 @@ bool MdlFormat::write(std::ostream& out, const Core::Molecule& mol)
   out << "  Avogadro" << std::put_time(local_time, "%m%d%y%H%M") << "3D\n\n";
 
   // Counts line.
-  // The V3000 variants always write V3000; the plain formats honour the option
+  // The V3000 variants always write V3000; the plain formats honor the option
   bool useV3000 = false;
   boolOption("v3000", useV3000);
   if (m_writeV3000 || useV3000 || mol.atomCount() > 999 ||

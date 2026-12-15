@@ -181,7 +181,7 @@ signals:
   void lookupJobResponse(int localId, QJsonObject jobInfo);
 
   /**
-   * Emitted when a job is successfully cancelled.
+   * Emitted when a job is successfully canceled.
    */
   void cancelJobResponse(unsigned int moleQueueId);
 

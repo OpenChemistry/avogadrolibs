@@ -482,7 +482,7 @@ TEST(MdlTest, upperCaseSymbolsV3000)
 }
 
 // Under a Turkish LC_CTYPE (e.g. glibc's tr_TR.ISO-8859-9) std::tolower('I')
-// is a dotless i, so a locale-dependent normalisation would read "SI" as
+// is a dotless i, so a locale-dependent normalization would read "SI" as
 // "S\xFD" and lose the silicon. Skipped where no such locale is installed.
 TEST(MdlTest, upperCaseSymbolsTurkishLocale)
 {
@@ -808,7 +808,7 @@ TEST(MdlTest, writeSdfV3000MultiRecord)
   EXPECT_EQ(data, static_cast<size_t>(2));
   EXPECT_EQ(text.find("V2000"), std::string::npos);
 
-  // the plain SDF writer honours the option for every record too
+  // the plain SDF writer honors the option for every record too
   SdfFormat plain;
   plain.setOptions("{ \"v3000\": true }");
   std::ostringstream out2;
@@ -846,7 +846,7 @@ TEST(MdlTest, v3000VariantIgnoresV3000FalseOption)
   EXPECT_NE(sdfOut.find("V3000"), std::string::npos);
   EXPECT_EQ(sdfOut.find("V2000"), std::string::npos);
 
-  // the plain format still honours the option
+  // the plain format still honors the option
   MdlFormat plain;
   plain.setOptions("{ \"v3000\": false }");
   std::string plainOut;

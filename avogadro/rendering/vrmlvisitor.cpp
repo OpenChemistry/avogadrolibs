@@ -53,11 +53,11 @@ VRMLVisitor::~VRMLVisitor() {}
 void VRMLVisitor::begin()
 {
 
-  // Initialise the VRML scene
+  // Initialize the VRML scene
   Vector3f cameraT = -(m_camera.modelView().linear().adjoint() *
                        m_camera.modelView().translation());
 
-  // Output the POV-Ray initialisation code
+  // Output the POV-Ray initialization code
   // orientation should be set
   // http://cgvr.informatik.uni-bremen.de/teaching/vr_literatur/Calculating%20VRML%20Viewpoints.html
   ostringstream str;

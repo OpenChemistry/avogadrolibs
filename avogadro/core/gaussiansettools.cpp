@@ -1274,7 +1274,7 @@ inline void GaussianSetTools::pointD5(const ShellInfo& shell,
   // d0 is the real solid harmonic (3z^2 - r^2)/2. It was previously written
   // as (zz - dr2), which is -(xx + yy): no z dependence at all, so it was
   // not a d function -- it had a non-zero overlap with an s function on the
-  // same centre and a norm of sqrt(8/3) rather than 1. The other four
+  // same center and a norm of sqrt(8/3) rather than 1. The other four
   // components were and remain correct.
   double componentsD[5] = { (3.0 * zz - dr2) / 2.0, // 0
                             xz,                     // 1p

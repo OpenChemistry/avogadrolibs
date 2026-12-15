@@ -139,7 +139,7 @@ public:
 
 private:
   /**
-   * Strip common Avogadro prefixes and normalise separators so that e.g.
+   * Strip common Avogadro prefixes and normalize separators so that e.g.
    * "avogenerators" and "generators" map to the same key.
    */
   static QString normalizePackageName(const QString& name);

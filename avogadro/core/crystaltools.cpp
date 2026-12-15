@@ -652,7 +652,7 @@ Array<CrystalTools::PeriodicBond> CrystalTools::perceivePeriodicBonds(
   const Vector3 cVec = cell->cVector();
   const double volume = std::abs(aVec.dot(bVec.cross(cVec)));
   if (volume <= 0.0)
-    return bonds; // A degenerate cell has no meaningful periodic neighbours.
+    return bonds; // A degenerate cell has no meaningful periodic neighbors.
 
   // Perpendicular width of the cell along each axis - the distance between the
   // two faces, which is what actually limits how far a bond can reach, not the
@@ -662,7 +662,7 @@ Array<CrystalTools::PeriodicBond> CrystalTools::perceivePeriodicBonds(
                        volume / aVec.cross(bVec).norm());
 
   // A cell thinner than the bonding cutoff needs images beyond its immediate
-  // neighbours. The cap keeps a near-degenerate cell from generating an
+  // neighbors. The cap keeps a near-degenerate cell from generating an
   // unbounded number of images.
   constexpr int maxDepth = 5;
   std::array<int, 3> depth;

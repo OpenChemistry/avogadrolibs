@@ -502,7 +502,7 @@ TEST(EnergyOptimizerTest, OptimizeStepsAbcFireReducesEnergy)
 TEST(EnergyOptimizerTest, OptimizeStepsFireAtMinimumStaysPut)
 {
   // Gradient is zero at x = 0; FIRE should leave the position alone instead
-  // of dividing by zero in the bias-correction term or the force normaliser.
+  // of dividing by zero in the bias-correction term or the force normalizer.
   SizedGradientCalculator calculator;
   Eigen::VectorXd x = Eigen::VectorXd::Zero(3);
 

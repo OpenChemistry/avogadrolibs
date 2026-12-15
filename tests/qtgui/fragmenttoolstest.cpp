@@ -904,7 +904,7 @@ TEST(FragmentToolsTest, fragmentContainingTheFixedReferenceIsRefused)
       << "atom " << i;
 }
 
-// Two ring atoms with a common bonded neighbour, but not bonded to each
+// Two ring atoms with a common bonded neighbor, but not bonded to each
 // other: the vertex's side of the bonded arm cannot reach the far atom
 // without going the other way around the ring, so there is no bond-side
 // fragment that works.

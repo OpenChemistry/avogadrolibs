@@ -45,7 +45,7 @@ POVRayVisitor::~POVRayVisitor() {}
 
 void POVRayVisitor::begin()
 {
-  // Initialise our POV-Ray scene
+  // Initialize our POV-Ray scene
   // The POV-Ray camera basically has the same matrix elements - we just need to
   // translate
   // FIXME Still working on getting the translation to POV-Ray right...
@@ -63,7 +63,7 @@ void POVRayVisitor::begin()
   Vector3f light0pos =
     huge * (m_camera.modelView().linear().adjoint() * Vector3f(0, 1, 0));
 
-  // Output the POV-Ray initialisation code
+  // Output the POV-Ray initialization code
   ostringstream str;
   str << "global_settings {\n"
       << "\tambient_light rgb <" << m_ambientColor << ">\n"

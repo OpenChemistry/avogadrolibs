@@ -98,7 +98,7 @@ QJsonObject PackageManager::loadOptionsFromFile(const QString& userOptionsPath)
     return {};
   }
   // Accept either a bare array (new style, multiple tabs) or a wrapping
-  // object (old style, with a "userOptions" key).  A bare array is normalised
+  // object (old style, with a "userOptions" key).  A bare array is normalized
   // to {"userOptions": <array>} so the rest of the code sees a uniform object.
   if (doc.isArray()) {
     QJsonObject wrapped;
@@ -418,7 +418,7 @@ static bool hasNonExecutablePixiPython(const QString& packageDir)
 }
 
 // ---------------------------------------------------------------------------
-// QSettings serialisation helpers (features stored as JSON)
+// QSettings serialization helpers (features stored as JSON)
 // ---------------------------------------------------------------------------
 
 QJsonObject PackageManager::featureEntryToJson(const FeatureEntry& entry)

@@ -160,7 +160,7 @@ struct Options
   bool edgeSupersample = true;
   // Device pixels per logical pixel; --size is in logical pixels.
   double pixelRatio = 1.0;
-  // "" keeps the scene's default; otherwise an RGBA colour.
+  // "" keeps the scene's default; otherwise an RGBA color.
   bool backgroundSet = false;
   Avogadro::Vector4ub background = Avogadro::Vector4ub(0, 0, 0, 0);
   bool listStyles = false;
@@ -313,9 +313,9 @@ bool parseSize(const std::string& text, std::size_t& w, std::size_t& h)
          h <= static_cast<std::size_t>(std::numeric_limits<int>::max());
 }
 
-// black, white, transparent or #RRGGBB[AA]. Opaque unless a colour says
+// black, white, transparent or #RRGGBB[AA]. Opaque unless a color says
 // otherwise. A transparent background is (0, 0, 0, 0), the premultiplied
-// colour the application draws transparent images over.
+// color the application draws transparent images over.
 bool parseBackground(const std::string& text, Avogadro::Vector4ub& out)
 {
   const std::string lower = toLower(text);

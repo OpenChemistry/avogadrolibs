@@ -24,12 +24,12 @@ namespace Avogadro::Rendering {
  * The scene is tessellated by TessellatingVisitor; write() outputs one glTF
  * node and mesh per drawable (named after the kind of drawable: "spheres",
  * "cylinders", "mesh", "cartoon", ...). Triangles whose three vertices share
- * one colour are grouped by colour into primitives without COLOR_0, whose
- * material carries the colour as baseColorFactor (linear, as glTF requires;
+ * one color are grouped by color into primitives without COLOR_0, whose
+ * material carries the color as baseColorFactor (linear, as glTF requires;
  * BLEND if translucent, else OPAQUE), so that viewers that ignore vertex
- * colours still show it. Materials are shared across the file and named after
- * their sRGB colour ("#3050F8", plus the alpha "80" if translucent). Triangles
- * with differing vertex colours (gradients, coloured surfaces) share one more
+ * colors still show it. Materials are shared across the file and named after
+ * their sRGB color ("#3050F8", plus the alpha "80" if translucent). Triangles
+ * with differing vertex colors (gradients, colored surfaces) share one more
  * primitive per mesh with a COLOR_0 attribute (normalized unsigned shorts,
  * linear) and a white "opaque" or "translucent" material. The primitives of a
  * mesh share its POSITION and NORMAL accessors. Everything but closed meshes

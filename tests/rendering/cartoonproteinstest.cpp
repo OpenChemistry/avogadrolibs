@@ -87,7 +87,7 @@ TEST(CartoonProteinsTest, tessellationIsFiniteAndCountedAtEveryLevel)
           continue;
         }
         // a ring at every sample of the n segments (including both ends);
-        // rings are only repeated where the colour changes
+        // rings are only repeated where the color changes
         const size_t frames = n * level.segments + 1;
         EXPECT_GE(v.size(), frames * level.sides) << "n=" << n;
         EXPECT_LE(v.size(), (frames + n - 1) * level.sides) << "n=" << n;
@@ -122,17 +122,17 @@ TEST(CartoonProteinsTest, curveIsContinuousAndAligned)
       worstRatio = std::max(worstRatio, checkChain(chain.pos, r));
 
       size_t previousOwner = 0;
-      for (size_t i = 0; i < r.centre.size(); ++i) {
+      for (size_t i = 0; i < r.center.size(); ++i) {
         ASSERT_LT(r.owner[i], n);
         EXPECT_GE(r.owner[i], previousOwner);
         previousOwner = r.owner[i];
         size_t nearest = 0;
         for (size_t m = 1; m < n; ++m)
-          if ((chain.pos[m] - r.centre[i]).squaredNorm() <
-              (chain.pos[nearest] - r.centre[i]).squaredNorm())
+          if ((chain.pos[m] - r.center[i]).squaredNorm() <
+              (chain.pos[nearest] - r.center[i]).squaredNorm())
             nearest = m;
-        const float excess = (chain.pos[r.owner[i]] - r.centre[i]).norm() -
-                             (chain.pos[nearest] - r.centre[i]).norm();
+        const float excess = (chain.pos[r.owner[i]] - r.center[i]).norm() -
+                             (chain.pos[nearest] - r.center[i]).norm();
         worstExcess = std::max(worstExcess, excess);
         exact += nearest == r.owner[i];
         ++rows;

@@ -1037,7 +1037,7 @@ TEST(CjsonTest, cubeDimensionsMustMatchScalars)
 }
 
 // nlohmann's numeric conversion is a bare static_cast, so a double outside
-// the target integer's range is undefined behaviour rather than an error --
+// the target integer's range is undefined behavior rather than an error --
 // UBSan (which CI runs this suite under) would catch it if toInteger() let
 // one through.
 TEST(CjsonTest, outOfRangeNumbersAreSkipped)

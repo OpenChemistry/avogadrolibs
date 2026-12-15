@@ -487,7 +487,7 @@ PYBIND11_MODULE(calc, m)
     "models(). Call set_molecule(), then energy(), gradient() and "
     "energy_and_gradient(). Energies are in kJ/mol, gradients in "
     "kJ/(mol*Angstrom) and positions in Angstrom, as (N, 3) arrays.\n\n"
-    "The calculator keeps the Molecule alive, but it analyses the molecule "
+    "The calculator keeps the Molecule alive, but it analyzes the molecule "
     "(atom types, non-bonded pairs) when set_molecule() is called. If you "
     "add or remove atoms or bonds afterwards, evaluations raise "
     "RuntimeError until you call set_molecule() again; it cannot see changes "
@@ -523,7 +523,7 @@ PYBIND11_MODULE(calc, m)
       "molecule", [](const Calculator& c) { return c.molecule; },
       "The Molecule given to set_molecule(), or None")
     .def("set_molecule", &setMolecule, py::arg("molecule"),
-         "Bind a molecule (or re-analyse it after editing it). ValueError if "
+         "Bind a molecule (or re-analyze it after editing it). ValueError if "
          "the model cannot handle its elements, charge, spin or unit cell. "
          "Resets the mask to the molecule's frozen atoms (every atom free "
          "if none are frozen); existing constraints must still be valid "

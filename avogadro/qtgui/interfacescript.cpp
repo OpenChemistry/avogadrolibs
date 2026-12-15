@@ -675,7 +675,7 @@ bool InterfaceScript::generateInput(const QJsonObject& options_,
   QStringList generateArgs;
   if (!m_interpreter->isPackageMode()) {
     // Deprecated: single-file input generator scripts are being phased out
-    // in favour of packages.
+    // in favor of packages.
     static QSet<QString> warnedScripts;
     const QString scriptPath(scriptFilePath());
     if (firstTimeSeen(warnedScripts, scriptPath)) {

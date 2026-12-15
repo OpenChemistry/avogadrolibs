@@ -47,8 +47,8 @@ const auto settingsGroup = u"commandOptions"_s;
  * Whether a widget's value may be written to disk.
  *
  * Any line edit not echoing normally is a password, however it got that way:
- * createStringWidget() honours "password", and addOptionRow() also switches
- * on a field labelled "Password". Asking the widget rather than re-reading
+ * createStringWidget() honors "password", and addOptionRow() also switches
+ * on a field labeled "Password". Asking the widget rather than re-reading
  * the JSON means the two can never drift apart.
  *
  * Tables are excluded too. A picker's chosen row may not exist next time, and

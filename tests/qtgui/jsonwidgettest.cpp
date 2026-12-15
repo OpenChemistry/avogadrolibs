@@ -150,7 +150,7 @@ class JsonWidgetTest : public ::testing::Test
 protected:
   void SetUp() override
   {
-    // QSettings needs an organisation to file anything under; match the
+    // QSettings needs an organization to file anything under; match the
     // application so a stray key is at least in the expected place.
     if (QCoreApplication::organizationName().isEmpty())
       QCoreApplication::setOrganizationName(QStringLiteral("OpenChemistry"));
@@ -274,9 +274,9 @@ TEST_F(JsonWidgetTest, SelectableTableCollectsSelectedRow)
   EXPECT_EQ(collectedJob(widget), "1963205\tCH3F\tNMR");
 }
 
-// A selectable table honours a custom delimiter, so a script can pick one that
+// A selectable table honors a custom delimiter, so a script can pick one that
 // cannot occur in its own data.
-TEST_F(JsonWidgetTest, SelectableTableHonoursDelimiter)
+TEST_F(JsonWidgetTest, SelectableTableHonorsDelimiter)
 {
   QJsonObject table;
   table.insert(QStringLiteral("selectable"), true);
@@ -441,7 +441,7 @@ TEST_F(JsonWidgetTest, SortableTableKeepsItsDefaultIntact)
 // a later applyOptions() (forcefielddialog, or InputGeneratorWidget reverting
 // to its cached options) refills the table. Sorting has to be suspended for
 // that, or QTableWidget shuffles rows between setItem() calls and each row
-// ends up holding cells that belong to its neighbours.
+// ends up holding cells that belong to its neighbors.
 TEST_F(JsonWidgetTest, SortedTableSurvivesANewDefault)
 {
   QJsonObject table;

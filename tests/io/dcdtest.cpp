@@ -67,7 +67,7 @@ std::string headerWithNtitle(int32_t ntitle)
 
 using Frame = std::vector<std::array<float, 3>>;
 
-// Builds a DCD file in memory, in either byte order and either flavour, so the
+// Builds a DCD file in memory, in either byte order and either flavor, so the
 // reader can be tested against layouts we have no real files for.
 struct DcdBuilder
 {
@@ -353,7 +353,7 @@ TEST(DcdTest, timeStepsInPicoseconds)
   Molecule molecule;
   ASSERT_TRUE(dcd.readFile(villinPath(), molecule)) << dcd.error();
 
-  // This file is the CHARMM flavour, so its header DELTA is in AKMA time
+  // This file is the CHARMM flavor, so its header DELTA is in AKMA time
   // units: 0.04090966 AKMA is the 2 fs integration step it was run with. Every
   // thousandth step was written (NSAVC = 1000), which puts the frames 2 ps
   // apart, and it starts at step zero.

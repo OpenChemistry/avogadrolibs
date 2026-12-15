@@ -107,7 +107,7 @@ FileFormatDialog::FormatFilePair FileFormatDialog::fileToWrite(
           .arg(tr("writers", "File writers"),
                tr("write", "e.g. file writers that can 'write' this file.")),
         writeSettingsKey(fileName));
-      if (!format) // user cancelled the chooser
+      if (!format) // user canceled the chooser
         return result;
     } else {
       format = findFileFormat(parentWidget, caption, fileName,
