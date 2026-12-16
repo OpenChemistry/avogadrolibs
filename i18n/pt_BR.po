@@ -14,13 +14,15 @@
 # croomfolk <croomfolk@proton.me>, 2026.
 # Pedro Moreira <pedroltmoreira@gmail.com>, 2026.
 # "Henrique C. S. Junior" <henriquecsj@outlook.com>, 2026.
+# Alexandre R Soares <alexandrersoares@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: avogadro\n"
 "Report-Msgid-Bugs-To: avogadro-devel@lists.sourceforge.net\n"
 "POT-Creation-Date: 2026-12-13 14:29+0000\n"
-"PO-Revision-Date: 2026-09-25 15:04+0000\n"
-"Last-Translator: Alexandre R Soares <ntegti@zipmail.com.br>\n"
+"PO-Revision-Date: 2026-12-17 16:51+0000\n"
+"Last-Translator: Alexandre R Soares "
+"<alexandrersoares@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Portuguese (Brazil) <https://hosted.weblate.org/projects/"
 "avogadro/avogadrolibs/pt_BR/>\n"
 "Language: pt_BR\n"
@@ -28,7 +30,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n > 1;\n"
-"X-Generator: Weblate 2026.10.dev0\n"
+"X-Generator: Weblate 2027.1.0.dev0\n"
 "X-Launchpad-Export-Date: 2018-04-13 16:00+0000\n"
 
 #: molequeue/batchjob.cpp:66
@@ -1595,15 +1597,15 @@ msgstr ""
 
 #: qtgui/jsonwidget.cpp:1018
 msgid "Can not set both columns and rows!"
-msgstr ""
+msgstr "Não é possível definir colunas e linhas simultaneamente!"
 
 #: qtgui/jsonwidget.cpp:1022
 msgid "Must supply columns or rows!"
-msgstr ""
+msgstr "É necessário fornecer colunas ou linhas!"
 
 #: qtgui/jsonwidget.cpp:1035
 msgid "Neither columns nor rows are objects!"
-msgstr ""
+msgstr "Nem colunas nem linhas são objetos!"
 
 #: qtgui/jsonwidget.cpp:1221
 #, qt-format
@@ -4880,21 +4882,23 @@ msgstr "Remover Hidrogênios"
 
 #: qtplugins/hydrogens/hydrogens.cpp:197
 msgid "Remove All Hydrogens"
-msgstr ""
+msgstr "Remover Todos os Hidrogênios"
 
 #: qtplugins/hydrogens/hydrogens.cpp:223
 msgid "Add any missing hydrogen atoms on atoms that have incomplete octets."
-msgstr ""
+msgstr "Adicionar hidrogênios para completar os octetos dos átomos."
 
 #: qtplugins/hydrogens/hydrogens.cpp:227
 msgid "Remove any extra hydrogen atoms on atoms with overfull octets."
-msgstr ""
+msgstr "Remover hidrogênios extras em átomos com octetos acima da capacidade."
 
 #: qtplugins/hydrogens/hydrogens.cpp:231
 msgid ""
 "Add any missing hydrogen atoms, and remove any extra hydrogen atoms on any "
 "atoms that violate the octet rule."
 msgstr ""
+"Adicionar os átomos de hidrogênio faltantes e remover os átomos de "
+"hidrogênio extras nos átomos que violem a regra do octeto."
 
 #: qtplugins/hydrogens/hydrogens.cpp:235
 msgid "Remove all hydrogen atoms in the molecule."
