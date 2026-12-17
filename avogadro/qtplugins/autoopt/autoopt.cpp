@@ -164,6 +164,20 @@ void AutoOpt::startWorker()
   if (calc == nullptr)
     return;
 
+  // Apply the model's user options (e.g. a script model's executable path or
+  // solvent), as saved by the Force Field dialog. Read on every start so an
+  // edit there takes effect without restarting Avogadro.
+  QSettings settings;
+  const QString modelOptions = settings.value("forcefield/modelUserOptions")
+                                 .toMap()
+                                 .value(QString::fromStdString(m_currentMethod))
+                                 .toString();
+  if (!modelOptions.trimmed().isEmpty() &&
+      !calc->setUserOptions(modelOptions.toStdString())) {
+    qWarning() << "Failed to parse user options for energy model"
+               << QString::fromStdString(m_currentMethod);
+  }
+
   Core::Molecule snapshot =
     static_cast<const Core::Molecule&>(m_molecule->molecule());
 
@@ -269,6 +283,16 @@ void AutoOpt::setMolecule(QtGui::Molecule* mol)
     connect(mol, &QtGui::Molecule::changed, this, &AutoOpt::moleculeChanged);
     setMasses(m_masses, mol);
   }
+}
+
+void AutoOpt::registerCommands()
+{
+  ToolPlugin::registerCommands();
+  emit registerCommand(
+    "startAutoOptimize",
+    tr("Start auto optimization. The 'method' option names the energy method "
+       "(e.g., UFF)."));
+  emit registerCommand("stopAutoOptimize", tr("Stop auto optimization."));
 }
 
 bool AutoOpt::handleCommand(const QString& command, const QVariantMap& options)
@@ -627,6 +651,18 @@ void AutoOpt::onOptimizeStepDone(Eigen::VectorXd positions,
     Core::Array<Vector3> pos(n);
     Eigen::Map<Eigen::VectorXd>(pos[0].data(), 3 * n) = positions;
 
+    // The chunk was computed from positions taken before any drag in
+    // progress, so keep the dragged atoms where the user put them.
+    if (m_dragging) {
+      for (Index i = 0; i < static_cast<Index>(n); ++i) {
+        if (isDragged(i))
+          pos[i] = m_molecule->atomPosition3d(i);
+      }
+    }
+
+    // Other code (e.g., a mouse release) may have cleared the interactive
+    // flag; without it each step would add a new undo command.
+    m_molecule->setInteractive(true);
     m_molecule->setAtomPositions3d(
       pos, m_preRelaxing ? tr("Relax for Dynamics") : tr("Optimize Geometry"));
     Molecule::MoleculeChanges changes = Molecule::Atoms | Molecule::Moved;
@@ -740,6 +776,7 @@ void AutoOpt::dynamicsStep()
   // Update molecule positions immediately (visual feedback)
   Core::Array<Vector3> newPos(n);
   Eigen::Map<Eigen::VectorXd>(newPos[0].data(), 3 * n) = newPositions;
+  m_molecule->setInteractive(true); // keep merging (see onOptimizeStepDone)
   m_molecule->setAtomPositions3d(newPos, tr("Molecular Dynamics"));
   Molecule::MoleculeChanges changes = Molecule::Atoms | Molecule::Moved;
   m_molecule->emitChanged(changes);
@@ -915,7 +952,7 @@ QUndoCommand* AutoOpt::keyPressEvent(QKeyEvent* e)
   if (handled) {
     e->accept();
     if (moved)
-      m_molecule->emitChanged(Molecule::Atoms | Molecule::Modified);
+      commitMove();
   } else {
     e->ignore();
   }
@@ -964,9 +1001,11 @@ QUndoCommand* AutoOpt::mouseReleaseEvent(QMouseEvent* e)
     return nullptr;
 
   updatePressedButtons(e, true);
+  m_dragging = false;
 
-  // The press always set this, even when it hit nothing movable.
-  if (m_molecule)
+  // The press always set this, even when it hit nothing movable. A run keeps
+  // merging its coordinate updates until it stops.
+  if (m_molecule && !m_running)
     m_molecule->setInteractive(false);
 
   if (m_object.type == Rendering::InvalidType)
@@ -1009,10 +1048,10 @@ QUndoCommand* AutoOpt::mouseMoveEvent(QMouseEvent* e)
       m_object.molecule == &m_molecule->molecule() &&
       m_object.index < m_molecule->atomCount()) {
     // translate single atom position
-    RWAtom atom = m_molecule->atom(m_object.index);
-    Vector3f oldPos(atom.position3d().cast<float>());
+    Vector3f oldPos(
+      m_molecule->atomPosition3d(m_object.index).cast<float>());
     Vector3f newPos = m_renderer->camera().unProject(windowPos, oldPos);
-    atom.setPosition3d(newPos.cast<double>());
+    writePosition(m_object.index, newPos.cast<double>());
   } else if (!mol->isSelectionEmpty()) {
     // update all selected atoms
     Vector3f newPos = m_renderer->camera().unProject(windowPos);
@@ -1048,9 +1087,48 @@ QUndoCommand* AutoOpt::mouseMoveEvent(QMouseEvent* e)
     m_lastMouse3D = newPos;
   }
 
-  m_molecule->emitChanged(Molecule::Atoms | Molecule::Modified);
+  m_dragging = m_running;
+  commitMove();
   e->accept();
   return nullptr;
+}
+
+void AutoOpt::writePosition(Index i, const Vector3& position)
+{
+  if (!m_running) {
+    m_molecule->setAtomPosition3d(i, position);
+    return;
+  }
+  // During a run, collect the move and write the whole array in commitMove()
+  // so it merges with the run's own coordinate updates.
+  if (m_movedPositions.size() != m_molecule->atomCount())
+    m_movedPositions = m_molecule->atomPositions3d();
+  if (i < m_movedPositions.size())
+    m_movedPositions[i] = position;
+}
+
+void AutoOpt::commitMove()
+{
+  if (m_running && m_movedPositions.size() == m_molecule->atomCount()) {
+    m_molecule->setInteractive(true);
+    m_molecule->setAtomPositions3d(m_movedPositions, tr("Optimize Geometry"));
+    m_movedPositions.clear();
+    // A position-only change must not restart the run (see moleculeChanged).
+    m_molecule->emitChanged(Molecule::Atoms | Molecule::Moved);
+    return;
+  }
+  // Nothing was collected while running: there is no change to report, and
+  // Atoms|Modified would restart the run.
+  m_movedPositions.clear();
+  if (!m_running)
+    m_molecule->emitChanged(Molecule::Atoms | Molecule::Modified);
+}
+
+bool AutoOpt::isDragged(Index i) const
+{
+  if (!m_molecule->molecule().isSelectionEmpty())
+    return m_molecule->atomSelected(i);
+  return m_object.type == Rendering::AtomType && m_object.index == i;
 }
 
 bool AutoOpt::translate(Vector3 delta, const std::vector<bool>& locked,
@@ -1066,7 +1144,7 @@ bool AutoOpt::translate(Vector3 delta, const std::vector<bool>& locked,
       continue;
 
     Vector3 currentPos = m_molecule->atomPosition3d(i);
-    m_molecule->setAtomPosition3d(i, currentPos + delta.cast<double>());
+    writePosition(i, currentPos + delta.cast<double>());
     moved = true;
   }
   return moved;
@@ -1101,8 +1179,7 @@ void AutoOpt::rotate(Vector3 delta, Vector3 centroid,
       continue;
 
     Vector3 currentPos = m_molecule->atomPosition3d(i);
-    m_molecule->setAtomPosition3d(
-      i, (fragmentRotation * currentPos.homogeneous()).head<3>());
+    writePosition(i, (fragmentRotation * currentPos.homogeneous()).head<3>());
   }
 }
 
@@ -1135,8 +1212,7 @@ void AutoOpt::axisRotate(Vector3 delta, Vector3 centroid,
       Eigen::AngleAxisd(delta[2], Vector3(0.0, 0.0, 1.0)));
 
     fragmentRotation.translate(-centroid);
-    m_molecule->setAtomPosition3d(
-      i, (fragmentRotation * currentPos.homogeneous()).head<3>());
+    writePosition(i, (fragmentRotation * currentPos.homogeneous()).head<3>());
   }
 }
 
@@ -1161,8 +1237,7 @@ void AutoOpt::tilt(Vector3 delta, Vector3 centroid,
       continue;
 
     Vector3 currentPos = m_molecule->atomPosition3d(i);
-    m_molecule->setAtomPosition3d(
-      i, (fragmentRotation * currentPos.homogeneous()).head<3>());
+    writePosition(i, (fragmentRotation * currentPos.homogeneous()).head<3>());
   }
 }
 
