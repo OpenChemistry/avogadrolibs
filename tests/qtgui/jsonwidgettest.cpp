@@ -15,11 +15,18 @@
 #include <QtCore/QCoreApplication>
 #include <QtCore/QEvent>
 #include <QtCore/QJsonArray>
+#include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
 #include <QtCore/QLocale>
 #include <QtCore/QPointer>
 #include <QtCore/QSettings>
+#include <QtCore/QtMessageHandler>
 #include <QtWidgets/QApplication>
+#include <QtWidgets/QCheckBox>
+#include <QtWidgets/QComboBox>
+#include <QtWidgets/QDoubleSpinBox>
+#include <QtWidgets/QFormLayout>
+#include <QtWidgets/QSpinBox>
 #include <QtWidgets/QTableWidget>
 
 #ifdef AVOGADRO_USE_SUBPROCESS
@@ -58,6 +65,15 @@ public:
   QWidget* widgetFor(const QString& name) const
   {
     return m_widgets.value(name, nullptr);
+  }
+
+  /// The form that holds @a name's widget, or nullptr.
+  QFormLayout* formFor(const QString& name) const
+  {
+    QWidget* widget = m_widgets.value(name, nullptr);
+    if (widget == nullptr || widget->parentWidget() == nullptr)
+      return nullptr;
+    return qobject_cast<QFormLayout*>(widget->parentWidget()->layout());
   }
 
   QTableWidget* table(const QString& name) const
@@ -745,4 +761,399 @@ TEST_F(JsonWidgetTest, ScientificOptionValueString)
     widget.widgetFor(QStringLiteral("Tolerance")));
   ASSERT_NE(nullptr, spin);
   EXPECT_EQ(QStringLiteral("1.00e-6"), spin->valueString());
+}
+
+namespace {
+
+/// Collects qWarning() output while it is in scope.
+QStringList* g_warnings = nullptr;
+void collectWarnings(QtMsgType type, const QMessageLogContext&,
+                     const QString& message)
+{
+  if (type == QtWarningMsg && g_warnings != nullptr)
+    g_warnings->append(message);
+}
+class WarningCapture
+{
+public:
+  WarningCapture() : m_previous(qInstallMessageHandler(collectWarnings))
+  {
+    g_warnings = &warnings;
+  }
+  ~WarningCapture()
+  {
+    g_warnings = nullptr;
+    qInstallMessageHandler(m_previous);
+  }
+  QStringList warnings;
+
+private:
+  QtMessageHandler m_previous;
+};
+
+QJsonObject condition(const QString& key, const QString& op,
+                      const QJsonValue& operand)
+{
+  QJsonObject c;
+  c.insert(QStringLiteral("key"), key);
+  c.insert(op, operand);
+  return c;
+}
+
+QJsonObject listOption(const QStringList& values, int def = 0)
+{
+  QJsonObject o;
+  o.insert(QStringLiteral("type"), QStringLiteral("stringList"));
+  o.insert(QStringLiteral("values"), toArray(values));
+  o.insert(QStringLiteral("default"), def);
+  return o;
+}
+
+QJsonObject typedOption(const QString& type, const QJsonValue& def)
+{
+  QJsonObject o;
+  o.insert(QStringLiteral("type"), type);
+  o.insert(QStringLiteral("default"), def);
+  return o;
+}
+
+QJsonObject withCondition(QJsonObject option, const QString& when,
+                          const QJsonValue& cond)
+{
+  option.insert(when, cond);
+  return option;
+}
+
+const QString vis = QStringLiteral("visibleWhen");
+const QString ena = QStringLiteral("enabledWhen");
+
+/// "Model" stringList plus "Solvent" shown when Model != None.
+QJsonObject solventOptions()
+{
+  QJsonObject o;
+  o.insert(QStringLiteral("Model"), listOption({ "None", "PCM", "SMD" }));
+  o.insert(QStringLiteral("Extra"),
+           withCondition(stringOption(), vis,
+                         condition(QStringLiteral("Model"),
+                                   QStringLiteral("notEquals"),
+                                   QStringLiteral("None"))));
+  return o;
+}
+
+void selectItem(QWidget* w, const QString& text)
+{
+  auto* combo = qobject_cast<QComboBox*>(w);
+  ASSERT_NE(nullptr, combo);
+  combo->setCurrentText(text);
+}
+
+} // namespace
+
+TEST_F(JsonWidgetTest, VisibleWhenNotEqualsFollowsTheCombo)
+{
+  TestableJsonWidget widget;
+  build(widget, solventOptions());
+  QWidget* extra = widget.widgetFor(QStringLiteral("Extra"));
+  QFormLayout* form = widget.formFor(QStringLiteral("Extra"));
+  ASSERT_NE(nullptr, extra);
+  ASSERT_NE(nullptr, form);
+  QWidget* label = form->labelForField(extra);
+  ASSERT_NE(nullptr, label);
+
+  EXPECT_TRUE(extra->isHidden());
+  EXPECT_TRUE(label->isHidden());
+  selectItem(widget.widgetFor(QStringLiteral("Model")), QStringLiteral("PCM"));
+  EXPECT_FALSE(extra->isHidden());
+  EXPECT_FALSE(label->isHidden());
+  selectItem(widget.widgetFor(QStringLiteral("Model")), QStringLiteral("None"));
+  EXPECT_TRUE(extra->isHidden());
+  EXPECT_TRUE(label->isHidden());
+}
+
+TEST_F(JsonWidgetTest, EnabledWhenInOnCombo)
+{
+  QJsonObject o;
+  o.insert(QStringLiteral("Type"), listOption({ "SP", "TD-DFT", "EOM-CCSD" }));
+  QJsonArray in;
+  in.append(QStringLiteral("TD-DFT"));
+  in.append(QStringLiteral("EOM-CCSD"));
+  o.insert(
+    QStringLiteral("States"),
+    withCondition(typedOption(QStringLiteral("integer"), 3), ena,
+                  condition(QStringLiteral("Type"), QStringLiteral("in"), in)));
+  TestableJsonWidget widget;
+  build(widget, o);
+  QWidget* states = widget.widgetFor(QStringLiteral("States"));
+  QWidget* label =
+    widget.formFor(QStringLiteral("States"))->labelForField(states);
+  ASSERT_NE(nullptr, label);
+  EXPECT_FALSE(states->isEnabled());
+  EXPECT_FALSE(label->isEnabled());
+  EXPECT_FALSE(states->isHidden()) << "disabled is not hidden";
+  selectItem(widget.widgetFor(QStringLiteral("Type")),
+             QStringLiteral("TD-DFT"));
+  EXPECT_TRUE(states->isEnabled());
+  EXPECT_TRUE(label->isEnabled());
+  selectItem(widget.widgetFor(QStringLiteral("Type")), QStringLiteral("SP"));
+  EXPECT_FALSE(states->isEnabled());
+}
+
+TEST_F(JsonWidgetTest, NotInAndEqualsTrueOnBoolean)
+{
+  QJsonObject o;
+  o.insert(QStringLiteral("Repeat"),
+           typedOption(QStringLiteral("boolean"), false));
+  o.insert(QStringLiteral("Count"),
+           withCondition(typedOption(QStringLiteral("integer"), 1), ena,
+                         condition(QStringLiteral("Repeat"),
+                                   QStringLiteral("equals"), true)));
+  TestableJsonWidget widget;
+  build(widget, o);
+  auto* repeat =
+    qobject_cast<QCheckBox*>(widget.widgetFor(QStringLiteral("Repeat")));
+  QWidget* count = widget.widgetFor(QStringLiteral("Count"));
+  ASSERT_NE(nullptr, repeat);
+  EXPECT_FALSE(count->isEnabled());
+  repeat->setChecked(true);
+  EXPECT_TRUE(count->isEnabled());
+  repeat->setChecked(false);
+  EXPECT_FALSE(count->isEnabled());
+}
+
+TEST_F(JsonWidgetTest, NumericComparisons)
+{
+  QJsonObject o;
+  o.insert(QStringLiteral("N"), typedOption(QStringLiteral("integer"), 2));
+  o.insert(QStringLiteral("X"), typedOption(QStringLiteral("float"), 0.5));
+  o.insert(QStringLiteral("Big"),
+           withCondition(
+             stringOption(), ena,
+             condition(QStringLiteral("N"), QStringLiteral("greaterThan"), 2)));
+  o.insert(QStringLiteral("Small"),
+           withCondition(
+             stringOption(), ena,
+             condition(QStringLiteral("X"), QStringLiteral("lessThan"), 1.0)));
+  o.insert(QStringLiteral("EqInt"),
+           withCondition(
+             stringOption(), ena,
+             condition(QStringLiteral("N"), QStringLiteral("equals"), 2.0)));
+  o.insert(QStringLiteral("EqFloat"),
+           withCondition(
+             stringOption(), ena,
+             condition(QStringLiteral("X"), QStringLiteral("equals"), 0.5)));
+  TestableJsonWidget widget;
+  build(widget, o);
+  auto on = [&](const char* name) {
+    return widget.widgetFor(QString::fromLatin1(name))->isEnabled();
+  };
+  EXPECT_FALSE(on("Big"));
+  EXPECT_TRUE(on("Small"));
+  EXPECT_TRUE(on("EqInt")) << "integer 2 equals operand 2.0";
+  EXPECT_TRUE(on("EqFloat"));
+
+  auto* n = qobject_cast<QSpinBox*>(widget.widgetFor(QStringLiteral("N")));
+  auto* x =
+    qobject_cast<QDoubleSpinBox*>(widget.widgetFor(QStringLiteral("X")));
+  ASSERT_NE(nullptr, n);
+  ASSERT_NE(nullptr, x);
+  n->setValue(3);
+  x->setValue(1.0);
+  EXPECT_TRUE(on("Big"));
+  EXPECT_FALSE(on("Small")) << "lessThan is strict";
+  EXPECT_FALSE(on("EqInt"));
+  EXPECT_FALSE(on("EqFloat"));
+}
+
+TEST_F(JsonWidgetTest, ConditionsCompareValuesNotLabels)
+{
+  TestableJsonWidget widget;
+  build(widget, solventOptions());
+  auto* model =
+    qobject_cast<QComboBox*>(widget.widgetFor(QStringLiteral("Model")));
+  ASSERT_NE(nullptr, model);
+  // A translated label: the item data still carries the script's spelling.
+  model->setItemText(0, QStringLiteral("Aucun"));
+  model->setItemText(1, QStringLiteral("None"));
+  model->setCurrentIndex(1); // shows "None" but the value is "PCM"
+  EXPECT_FALSE(widget.widgetFor(QStringLiteral("Extra"))->isHidden());
+  model->setCurrentIndex(0); // shows "Aucun" but the value is "None"
+  EXPECT_TRUE(widget.widgetFor(QStringLiteral("Extra"))->isHidden());
+}
+
+TEST_F(JsonWidgetTest, HiddenAndDisabledControlsAreStillCollected)
+{
+  QJsonObject o = solventOptions();
+  QJsonObject d =
+    withCondition(typedOption(QStringLiteral("integer"), 7), ena,
+                  condition(QStringLiteral("Model"), QStringLiteral("equals"),
+                            QStringLiteral("SMD")));
+  o.insert(QStringLiteral("Dis"), d);
+  QJsonObject ex = o.value(QStringLiteral("Extra")).toObject();
+  ex.insert(QStringLiteral("default"), QStringLiteral("kept"));
+  o.insert(QStringLiteral("Extra"), ex);
+  TestableJsonWidget widget;
+  build(widget, o);
+  EXPECT_TRUE(widget.widgetFor(QStringLiteral("Extra"))->isHidden());
+  EXPECT_FALSE(widget.widgetFor(QStringLiteral("Dis"))->isEnabled());
+  const QJsonObject got = widget.collectOptions();
+  EXPECT_EQ(QStringLiteral("kept"),
+            got.value(QStringLiteral("Extra")).toString());
+  EXPECT_EQ(7, got.value(QStringLiteral("Dis")).toInt());
+}
+
+TEST_F(JsonWidgetTest, InvalidConditionsAreUnsatisfiableAndWarnOnce)
+{
+  const QString M = QStringLiteral("Model");
+  QJsonObject noKey;
+  noKey.insert(QStringLiteral("equals"), 1);
+  QJsonObject noOp;
+  noOp.insert(QStringLiteral("key"), M);
+  QJsonObject two = condition(M, QStringLiteral("equals"), QStringLiteral("a"));
+  two.insert(QStringLiteral("notEquals"), QStringLiteral("b"));
+  QJsonObject combinator =
+    condition(M, QStringLiteral("equals"), QStringLiteral("None"));
+  combinator.insert(QStringLiteral("anyOf"), QJsonArray());
+
+  const QList<QJsonValue> bad = {
+    QJsonValue(QStringLiteral("nonsense")),
+    QJsonValue(noKey),
+    QJsonValue(condition(QStringLiteral("Nope"), QStringLiteral("equals"), 1)),
+    QJsonValue(noOp),
+    QJsonValue(two),
+    QJsonValue(condition(M, QStringLiteral("in"), QStringLiteral("None"))),
+    QJsonValue(condition(M, QStringLiteral("notIn"), 3)),
+    QJsonValue(
+      condition(M, QStringLiteral("greaterThan"), QStringLiteral("1"))),
+    QJsonValue(condition(M, QStringLiteral("lessThan"), true)),
+    QJsonValue(combinator)
+  };
+  for (const QString& when : { vis, ena }) {
+    for (const QJsonValue& cond : bad) {
+      QJsonObject o;
+      o.insert(M, listOption({ "None", "PCM" }));
+      o.insert(QStringLiteral("T"), withCondition(stringOption(), when, cond));
+      WarningCapture capture;
+      TestableJsonWidget widget;
+      build(widget, o);
+      QWidget* t = widget.widgetFor(QStringLiteral("T"));
+      ASSERT_NE(nullptr, t);
+      if (when == vis)
+        EXPECT_TRUE(t->isHidden());
+      else
+        EXPECT_FALSE(t->isEnabled());
+      selectItem(widget.widgetFor(M), QStringLiteral("PCM"));
+      widget.collectOptions();
+      ASSERT_EQ(1, capture.warnings.size())
+        << qPrintable(QJsonDocument(QJsonArray{ cond }).toJson());
+      EXPECT_TRUE(capture.warnings.first().contains(QStringLiteral("'T'")));
+    }
+  }
+}
+
+TEST_F(JsonWidgetTest, ConditionsWorkAcrossTabs)
+{
+  QJsonObject o;
+  QJsonObject model = listOption({ "None", "PCM" });
+  model.insert(QStringLiteral("tab"), QStringLiteral("One"));
+  QJsonObject extra =
+    withCondition(stringOption(), vis,
+                  condition(QStringLiteral("Model"), QStringLiteral("equals"),
+                            QStringLiteral("PCM")));
+  extra.insert(QStringLiteral("tab"), QStringLiteral("Two"));
+  o.insert(QStringLiteral("Model"), model);
+  o.insert(QStringLiteral("Extra"), extra);
+  o.insert(QStringLiteral("tabs"), toArray({ "One", "Two" }));
+  TestableJsonWidget widget;
+  build(widget, o);
+  QWidget* e = widget.widgetFor(QStringLiteral("Extra"));
+  ASSERT_NE(nullptr, e);
+  EXPECT_NE(widget.formFor(QStringLiteral("Extra")),
+            widget.formFor(QStringLiteral("Model")));
+  EXPECT_TRUE(e->isHidden());
+  selectItem(widget.widgetFor(QStringLiteral("Model")), QStringLiteral("PCM"));
+  EXPECT_FALSE(e->isHidden());
+}
+
+TEST_F(JsonWidgetTest, ApplyOptionsReevaluatesConditions)
+{
+  TestableJsonWidget widget;
+  build(widget, solventOptions());
+  QWidget* e = widget.widgetFor(QStringLiteral("Extra"));
+  EXPECT_TRUE(e->isHidden());
+  QJsonObject opts;
+  opts.insert(QStringLiteral("Model"), QStringLiteral("SMD"));
+  widget.applyOptions(opts);
+  EXPECT_FALSE(e->isHidden());
+}
+
+TEST_F(JsonWidgetTest, StaticHideAndVisibleWhen)
+{
+  QJsonObject plain = stringOption();
+  plain.insert(QStringLiteral("hide"), true);
+  QJsonObject o = solventOptions();
+  QJsonObject cond =
+    withCondition(stringOption(), vis,
+                  condition(QStringLiteral("Model"), QStringLiteral("equals"),
+                            QStringLiteral("None")));
+  cond.insert(QStringLiteral("hide"), true);
+  o.insert(QStringLiteral("Plain"), plain);
+  o.insert(QStringLiteral("Both"), cond);
+  TestableJsonWidget widget;
+  build(widget, o);
+  EXPECT_TRUE(widget.widgetFor(QStringLiteral("Plain"))->isHidden());
+  EXPECT_FALSE(widget.widgetFor(QStringLiteral("Both"))->isHidden());
+}
+
+TEST_F(JsonWidgetTest, ConditionalOptionGetsItsOwnRow)
+{
+  QJsonObject o;
+  o.insert(QStringLiteral("Solvation Model"), listOption({ "None", "PCM" }));
+  o.insert(QStringLiteral("Solvent"),
+           withCondition(listOption({ "Water", "Benzene" }), vis,
+                         condition(QStringLiteral("Solvation Model"),
+                                   QStringLiteral("notEquals"),
+                                   QStringLiteral("None"))));
+  TestableJsonWidget widget;
+  build(widget, o);
+  QWidget* solvent = widget.widgetFor(QStringLiteral("Solvent"));
+  QWidget* model = widget.widgetFor(QStringLiteral("Solvation Model"));
+  ASSERT_NE(nullptr, widget.formFor(QStringLiteral("Solvent")));
+  EXPECT_NE(nullptr,
+            widget.formFor(QStringLiteral("Solvent"))->labelForField(solvent));
+  ASSERT_NE(nullptr, widget.formFor(QStringLiteral("Solvation Model")));
+  EXPECT_NE(
+    nullptr,
+    widget.formFor(QStringLiteral("Solvation Model"))->labelForField(model));
+  EXPECT_TRUE(solvent->isHidden());
+  EXPECT_FALSE(model->isHidden());
+
+  // Without a condition the pair still shares a row.
+  QJsonObject s = o.value(QStringLiteral("Solvent")).toObject();
+  s.remove(vis);
+  o.insert(QStringLiteral("Solvent"), s);
+  TestableJsonWidget plain;
+  build(plain, o);
+  QWidget* shared = plain.widgetFor(QStringLiteral("Solvent"));
+  ASSERT_NE(nullptr, shared);
+  ASSERT_NE(nullptr, plain.formFor(QStringLiteral("Solvent")));
+  EXPECT_EQ(nullptr,
+            plain.formFor(QStringLiteral("Solvent"))->labelForField(shared));
+}
+
+TEST_F(JsonWidgetTest, RebuildDropsOldConditions)
+{
+  TestableJsonWidget widget;
+  build(widget, solventOptions());
+  QJsonObject o;
+  o.insert(QStringLiteral("Model"), listOption({ "None", "PCM" }));
+  o.insert(QStringLiteral("Extra"), stringOption());
+  widget.setOptions(o);
+  for (const char* name : { "Model", "Extra" }) {
+    QWidget* w = widget.widgetFor(QString::fromLatin1(name));
+    ASSERT_NE(nullptr, w);
+    EXPECT_FALSE(w->isHidden());
+    EXPECT_TRUE(w->isEnabled());
+  }
+  selectItem(widget.widgetFor(QStringLiteral("Model")), QStringLiteral("PCM"));
+  EXPECT_FALSE(widget.widgetFor(QStringLiteral("Extra"))->isHidden());
 }
