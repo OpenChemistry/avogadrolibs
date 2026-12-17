@@ -170,14 +170,12 @@ bool checkRange(const CommandArgumentSpec& spec, double number, QString& error)
 {
   if (spec.minimum && number < *spec.minimum) {
     error = CommandRegistry::tr("%1 must be at least %2.")
-              .arg(spec.name)
-              .arg(formatQuantity(*spec.minimum, spec.unit));
+              .arg(spec.name, formatQuantity(*spec.minimum, spec.unit));
     return false;
   }
   if (spec.maximum && number > *spec.maximum) {
     error = CommandRegistry::tr("%1 must be at most %2.")
-              .arg(spec.name)
-              .arg(formatQuantity(*spec.maximum, spec.unit));
+              .arg(spec.name, formatQuantity(*spec.maximum, spec.unit));
     return false;
   }
   return true;
@@ -267,8 +265,7 @@ bool parseVector3(const QVariant& value, const CommandArgumentSpec& spec,
                   .arg(spec.name)
               : CommandRegistry::tr("%1 must be a list of 3 finite numbers "
                                     "[x, y, z] in %2.")
-                  .arg(spec.name)
-                  .arg(spec.unit);
+                  .arg(spec.name, spec.unit);
     return false;
   }
   out.clear();
@@ -440,9 +437,9 @@ bool convert(const CommandArgumentSpec& spec, const QVariant& value,
     case CommandArgumentType::Enum: {
       if (value.typeId() != QMetaType::QString ||
           !spec.allowedValues.contains(value.toString())) {
-        error = CommandRegistry::tr("%1 must be one of: %2.")
-                  .arg(spec.name)
-                  .arg(spec.allowedValues.join(QStringLiteral(", ")));
+        error =
+          CommandRegistry::tr("%1 must be one of: %2.")
+            .arg(spec.name, spec.allowedValues.join(QStringLiteral(", ")));
         return false;
       }
       scalars[spec.name] = value.toString();
@@ -912,8 +909,7 @@ bool CommandRegistry::validate(const CommandSpec& command,
     for (auto it = options.constBegin(); it != options.constEnd(); ++it) {
       if (!isKnownOption(command, it.key())) {
         error = tr("unknown option \"%1\" for command \"%2\".")
-                  .arg(it.key())
-                  .arg(command.name);
+                  .arg(it.key(), command.name);
         return false;
       }
     }
@@ -938,8 +934,7 @@ bool CommandRegistry::validate(const CommandSpec& command,
     if (extra != nullptr) {
       error = tr("options \"%1\" and \"%2\" are the same option; give only "
                  "\"%1\".")
-                .arg(argument.name)
-                .arg(*extra);
+                .arg(argument.name, *extra);
       return false;
     }
 

@@ -1003,8 +1003,7 @@ QWidget* JsonWidget::createEditableTableWidget(const QJsonObject& obj)
         } else {
           qWarning() << tr("Error setting type for table row/column '%1'. "
                            "Unknown type '%2'.")
-                          .arg(key)
-                          .arg(type);
+                          .arg(key, type);
           continue;
         }
       }
@@ -1218,7 +1217,7 @@ void JsonWidget::setOption(const QString& name, const QJsonValue& defaultValue)
     return setTableOption(name, defaultValue);
 
   qWarning()
-    << tr("Unrecognized option type '%1' for option '%2'.").arg(type).arg(name);
+    << tr("Unrecognized option type '%1' for option '%2'.").arg(type, name);
 }
 
 void JsonWidget::setStringListOption(const QString& name,
@@ -1580,10 +1579,9 @@ QString JsonWidget::generateJobTitle() const
   QString formula(m_molecule ? QString::fromStdString(m_molecule->formula())
                              : tr("[no molecule]"));
 
-  return QString("%1%2%3")
-    .arg(formula)
-    .arg(haveCalculation ? " | " + calculation : QString())
-    .arg(haveTheory ? " | " + theory : QString());
+  return QString("%1%2%3").arg(
+    formula, haveCalculation ? " | " + calculation : QString(),
+    haveTheory ? " | " + theory : QString());
 }
 
 } // namespace Avogadro::QtGui

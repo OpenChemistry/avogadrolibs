@@ -128,9 +128,8 @@ QVariant MoleculeModel::data(const QModelIndex& idx, int role) const
                    .toStdString();
         }
         if (mol)
-          return QString("%1 (%2)")
-            .arg(QString::fromStdString(name))
-            .arg(mol->formattedFormula());
+          return QString("%1 (%2)").arg(QString::fromStdString(name),
+                                        mol->formattedFormula());
         else
           return tr("Edit molecule");
       }

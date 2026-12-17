@@ -295,8 +295,7 @@ QByteArray PythonScript::execute(const QStringList& args,
     if (len != static_cast<qint64>(scriptStdin.size()) && m_debug) {
       m_errors << tr("Error running script '%1 %2': failed to write to stdin "
                      "(len=%3, wrote %4 bytes, QProcess error: %5).")
-                    .arg(program)
-                    .arg(realArgs.join(QStringLiteral(" ")))
+                    .arg(program, realArgs.join(QStringLiteral(" ")))
                     .arg(scriptStdin.size())
                     .arg(len)
                     .arg(processErrorString(proc));
@@ -319,13 +318,11 @@ QByteArray PythonScript::execute(const QStringList& args,
     if (m_debug)
       m_errors << tr("Error running script '%1 %2': Abnormal exit status %3 "
                      "(%4: %5)\n\nOutput:\n%6")
-                    .arg(program)
-                    .arg(realArgs.join(QStringLiteral(" ")))
+                    .arg(program, realArgs.join(QStringLiteral(" ")))
                     .arg(proc.exitCode())
-                    .arg(processErrorString(proc))
-                    .arg(proc.errorString())
-                    .arg(QString(proc.readAllStandardOutput()) +
-                         QString(proc.readAllStandardError()));
+                    .arg(processErrorString(proc), proc.errorString(),
+                         QString(proc.readAllStandardOutput()) +
+                           QString(proc.readAllStandardError()));
     else
       m_errors << tr("Warning '%1'").arg(proc.errorString());
     return QByteArray();
@@ -418,8 +415,7 @@ bool PythonScript::asyncExecute(const QStringList& args,
     if (len != static_cast<qint64>(scriptStdin.size())) {
       m_errors << tr("Error running script '%1 %2': failed to write to stdin "
                      "(len=%3, wrote %4 bytes, QProcess error: %5).")
-                    .arg(program)
-                    .arg(realArgs.join(QStringLiteral(" ")))
+                    .arg(program, realArgs.join(QStringLiteral(" ")))
                     .arg(scriptStdin.size())
                     .arg(len)
                     .arg(processErrorString(*m_process));
