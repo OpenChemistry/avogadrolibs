@@ -28,8 +28,6 @@ public:
   bool handleCommand(const QString& command,
                      const QVariantMap& options) override;
 
-  void registerCommands() override;
-
 public slots:
   void setMolecule(QtGui::Molecule* mol) override;
 
@@ -64,7 +62,8 @@ private:
   // then says why.
   bool performFill(bool allCopies, FillSource source,
                    unsigned short requestedHall = 0,
-                   QString* errorMessage = nullptr);
+                   QString* errorMessage = nullptr,
+                   QString* warningMessage = nullptr);
 
   // Pop up a dialog box and ask the user to select a space group.
   // Returns the hall number for the selected space group.
@@ -79,7 +78,9 @@ private:
   // Asks the user only if @p mayPrompt. Without one, a command goes ahead
   // and an automatic fill does not.
   bool checkPrimitiveCell(unsigned short hallNumber, bool mayPrompt,
-                          FillSource source);
+                          FillSource source, QString* warningMessage = nullptr);
+
+  void registerSpaceGroupCommands();
 
   QList<QAction*> m_actions;
   QtGui::Molecule* m_molecule;
