@@ -32,6 +32,7 @@
 
 #include <QRegularExpression>
 
+#include <algorithm>
 #include <utility>
 
 using namespace Qt::StringLiterals;
@@ -288,6 +289,8 @@ void JsonWidget::buildOptionGui()
     return;
 
   m_widgets.clear();
+  m_visibleWhen.clear();
+  m_enabledWhen.clear();
   delete m_centralWidget->layout();
   m_currentLayout = nullptr;
 
@@ -493,6 +496,11 @@ void JsonWidget::buildOptionGui()
     addOptions(userOptions);
   }
 
+  // Widgets emit change signals while the form is built, before the
+  // conditions are validated; settle every row now rather than rely on the
+  // caller to apply defaults next.
+  validateConditions();
+  updateConditions();
   m_empty = m_widgets.isEmpty();
 }
 
@@ -505,7 +513,13 @@ void JsonWidget::combinedOptionRow(const QString& label1, const QString& label2,
 
   bool option1 = options.contains(label1);
   bool option2 = options.contains(label2);
-  if (option1 && option2) {
+  // A row shared by two options has no way to hide or disable just one half
+  // cleanly, so an option with a condition gets a row of its own.
+  auto hasCondition = [&options](const QString& name) {
+    const QJsonObject obj = options.value(name).toObject();
+    return obj.contains(u"visibleWhen"_s) || obj.contains(u"enabledWhen"_s);
+  };
+  if (option1 && option2 && !hasCondition(label1) && !hasCondition(label2)) {
     QWidget* widget1 = createOptionWidget(options.take(label1));
     QWidget* widget2 = createOptionWidget(options.take(label2));
     auto* hbox = new QHBoxLayout;
@@ -574,9 +588,24 @@ void JsonWidget::addOptionRow(const QString& key, const QString& name,
   form->addRow(label + ":", widget);
   m_widgets.insert(key, widget);
 
+  // Conditions are checked once the whole form exists, since they refer to
+  // other options by name.
+  const bool hasVisibleWhen = obj.contains(u"visibleWhen"_s);
+  if (hasVisibleWhen) {
+    Condition condition;
+    condition.raw = obj[u"visibleWhen"_s];
+    m_visibleWhen.insert(key, condition);
+  }
+  if (obj.contains(u"enabledWhen"_s)) {
+    Condition condition;
+    condition.raw = obj[u"enabledWhen"_s];
+    m_enabledWhen.insert(key, condition);
+  }
+
   // optionally hide rows .. can be shown by the script later
+  // (a "visibleWhen" condition takes over from the static "hide")
   bool hide = false;
-  if (obj.contains(u"hide"_s) && obj[u"hide"_s].isBool()) {
+  if (!hasVisibleWhen && obj.contains(u"hide"_s) && obj[u"hide"_s].isBool()) {
     hide = obj[u"hide"_s].toBool();
   }
   if (hide) {
@@ -654,7 +683,7 @@ QWidget* JsonWidget::createStringListWidget(const QJsonObject& obj)
       qDebug() << "Cannot convert value to string for stringList:" << *vit;
   }
   connect(combo, &QComboBox::currentIndexChanged, this,
-          &JsonWidget::updatePreviewText);
+          &JsonWidget::optionChanged);
 
   if (obj.contains(u"toolTip"_s) && obj[u"toolTip"_s].isString()) {
     combo->setToolTip(obj[u"toolTip"_s].toString());
@@ -666,7 +695,7 @@ QWidget* JsonWidget::createStringListWidget(const QJsonObject& obj)
 QWidget* JsonWidget::createStringWidget(const QJsonObject& obj)
 {
   auto* edit = new QLineEdit(this);
-  connect(edit, &QLineEdit::textChanged, this, &JsonWidget::updatePreviewText);
+  connect(edit, &QLineEdit::textChanged, this, &JsonWidget::optionChanged);
   if (obj.contains(u"toolTip"_s) && obj[u"toolTip"_s].isString()) {
     edit->setToolTip(obj[u"toolTip"_s].toString());
   }
@@ -699,7 +728,7 @@ QWidget* JsonWidget::createFilePathWidget(const QJsonObject& obj)
 {
   auto* fileBrowse = new QtGui::FileBrowseWidget(this);
   connect(fileBrowse, &FileBrowseWidget::fileNameChanged, this,
-          &JsonWidget::updatePreviewText);
+          &JsonWidget::optionChanged);
 
   if (obj.contains(u"toolTip"_s) && obj[u"toolTip"_s].isString()) {
     fileBrowse->setToolTip(obj[u"toolTip"_s].toString());
@@ -736,7 +765,7 @@ QWidget* JsonWidget::createIntegerWidget(const QJsonObject& obj)
   if (obj.contains(u"toolTip"_s) && obj[u"toolTip"_s].isString()) {
     spin->setToolTip(obj[u"toolTip"_s].toString());
   }
-  connect(spin, &QSpinBox::valueChanged, this, &JsonWidget::updatePreviewText);
+  connect(spin, &QSpinBox::valueChanged, this, &JsonWidget::optionChanged);
   return spin;
 }
 
@@ -762,7 +791,7 @@ QWidget* JsonWidget::createFloatWidget(const QJsonObject& obj)
     spin->setToolTip(obj[u"toolTip"_s].toString());
   }
   connect(spin, &QDoubleSpinBox::valueChanged, this,
-          &JsonWidget::updatePreviewText);
+          &JsonWidget::optionChanged);
   return spin;
 }
 
@@ -794,14 +823,14 @@ QWidget* JsonWidget::createScientificWidget(const QJsonObject& obj)
     spin->setToolTip(obj[u"toolTip"_s].toString());
   }
   connect(spin, &QDoubleSpinBox::valueChanged, this,
-          &JsonWidget::updatePreviewText);
+          &JsonWidget::optionChanged);
   return spin;
 }
 
 QWidget* JsonWidget::createBooleanWidget(const QJsonObject& obj)
 {
   auto* checkBox = new QCheckBox(this);
-  connect(checkBox, &QCheckBox::toggled, this, &JsonWidget::updatePreviewText);
+  connect(checkBox, &QCheckBox::toggled, this, &JsonWidget::optionChanged);
 
   if (obj.contains(u"toolTip"_s) && obj[u"toolTip"_s].isString()) {
     checkBox->setToolTip(obj[u"toolTip"_s].toString());
@@ -813,7 +842,7 @@ QWidget* JsonWidget::createEditableTableWidget(const QJsonObject& obj)
 {
   auto* tableWidget = new QTableWidget(this);
   connect(tableWidget, &QTableWidget::cellChanged, this,
-          &JsonWidget::updatePreviewText);
+          &JsonWidget::optionChanged);
 
   tableWidget->setProperty("type", u"editable"_s);
   if (obj.contains(u"toolTip"_s) && obj[u"toolTip"_s].isString()) {
@@ -1042,7 +1071,7 @@ QWidget* JsonWidget::createTableWidget(const QJsonObject& obj)
 {
   auto* tableWidget = new QTableWidget(this);
   connect(tableWidget, &QTableWidget::cellChanged, this,
-          &JsonWidget::updatePreviewText);
+          &JsonWidget::optionChanged);
 
   tableWidget->setProperty("type", u"basic"_s);
   if (obj.contains(u"toolTip"_s) && obj[u"toolTip"_s].isString()) {
@@ -1069,7 +1098,7 @@ QWidget* JsonWidget::createTableWidget(const QJsonObject& obj)
     tableWidget->setSelectionMode(QAbstractItemView::SingleSelection);
     tableWidget->verticalHeader()->setVisible(false);
     connect(tableWidget, &QTableWidget::itemSelectionChanged, this,
-            &JsonWidget::updatePreviewText);
+            &JsonWidget::optionChanged);
   }
 
   // Data may be supplied either as columns or as rows: both are arrays of
@@ -1136,6 +1165,7 @@ void JsonWidget::setOptionDefaults()
   // second, so a saved value that has gone stale - an entry dropped from a
   // stringList, say - leaves the default in place rather than nothing.
   restoreOptionValues();
+  updateConditions();
 }
 
 bool JsonWidget::optionIsSaveable(const QString& name) const
@@ -1498,42 +1528,52 @@ bool JsonWidget::optionString(const QString& option, QString& value) const
   return retval;
 }
 
+QJsonValue JsonWidget::optionValue(const QString& key) const
+{
+  QWidget* widget = m_widgets.value(key, nullptr);
+  if (auto* combo = qobject_cast<QComboBox*>(widget))
+    return comboValue(combo);
+  if (auto* lineEdit = qobject_cast<QLineEdit*>(widget))
+    return lineEdit->text();
+  if (auto* spinBox = qobject_cast<QSpinBox*>(widget))
+    return spinBox->value();
+  if (auto* doubleSpinBox = qobject_cast<QDoubleSpinBox*>(widget))
+    return doubleSpinBox->value();
+  if (auto* checkBox = qobject_cast<QCheckBox*>(widget))
+    return checkBox->isChecked();
+  if (auto* fileBrowse = qobject_cast<QtGui::FileBrowseWidget*>(widget))
+    return fileBrowse->fileName();
+  if (auto* table = qobject_cast<QTableWidget*>(widget)) {
+    const QString tableType = table->property("type").toString();
+    if (tableType == u"basic"_s)
+      return tableToString(table);
+    if (tableType == u"editable"_s)
+      return tableToObject(table);
+  }
+  return QJsonValue(QJsonValue::Undefined);
+}
+
 QJsonObject JsonWidget::collectOptions() const
 {
   QJsonObject ret;
 
   foreach (QString label, m_widgets.keys()) {
     QWidget* widget = m_widgets.value(label, nullptr);
-    if (auto* combo = qobject_cast<QComboBox*>(widget)) {
-      ret.insert(label, comboValue(combo));
-    } else if (auto* lineEdit = qobject_cast<QLineEdit*>(widget)) {
-      QString value(lineEdit->text());
-      if (value.isEmpty() && label == u"Title"_s)
-        value = generateJobTitle();
-      ret.insert(label, value);
-    } else if (auto* spinBox = qobject_cast<QSpinBox*>(widget)) {
-      ret.insert(label, spinBox->value());
-    } else if (auto* doubleSpinBox = qobject_cast<QDoubleSpinBox*>(widget)) {
-      ret.insert(label, doubleSpinBox->value());
-    } else if (auto* checkBox = qobject_cast<QCheckBox*>(widget)) {
-      ret.insert(label, checkBox->isChecked());
-    } else if (auto* fileBrowse =
-                 qobject_cast<QtGui::FileBrowseWidget*>(widget)) {
-      ret.insert(label, fileBrowse->fileName());
-    } else if (auto* table = qobject_cast<QTableWidget*>(widget)) {
-      const QString tableType = table->property("type").toString();
-      if (tableType == u"basic"_s) {
-        ret.insert(label, tableToString(table));
-      } else if (tableType == u"editable"_s) {
-        ret.insert(label, tableToObject(table));
+    QJsonValue value = optionValue(label);
+    if (value.isUndefined()) {
+      if (auto* table = qobject_cast<QTableWidget*>(widget)) {
+        qWarning() << tr("Unhandled table type %1 in collectOptions!")
+                        .arg(table->property("type").toString());
       } else {
-        qWarning()
-          << tr("Unhandled table type %1 in collectOptions!").arg(tableType);
+        qWarning() << tr("Unhandled widget in collectOptions for option '%1'.")
+                        .arg(label);
       }
-    } else {
-      qWarning()
-        << tr("Unhandled widget in collectOptions for option '%1'.").arg(label);
+      continue;
     }
+    if (label == u"Title"_s && value.toString().isEmpty() &&
+        qobject_cast<QLineEdit*>(widget))
+      value = generateJobTitle();
+    ret.insert(label, value);
   }
 
   return ret;
@@ -1546,6 +1586,155 @@ void JsonWidget::applyOptions(const QJsonObject& opts)
 
     qDebug() << "Setting option" << label << "to" << opts[label];
   }
+  updateConditions();
+}
+
+QString JsonWidget::parseCondition(Condition& condition)
+{
+  static const QList<std::pair<QString, Condition::Op>> ops = {
+    { u"equals"_s, Condition::Op::Equals },
+    { u"notEquals"_s, Condition::Op::NotEquals },
+    { u"in"_s, Condition::Op::In },
+    { u"notIn"_s, Condition::Op::NotIn },
+    { u"greaterThan"_s, Condition::Op::GreaterThan },
+    { u"lessThan"_s, Condition::Op::LessThan }
+  };
+
+  if (!condition.raw.isObject())
+    return u"not an object"_s;
+  const QJsonObject obj = condition.raw.toObject();
+  if (obj.contains(u"allOf"_s) || obj.contains(u"anyOf"_s))
+    return u"\"allOf\" and \"anyOf\" are reserved"_s;
+  if (!obj.value(u"key"_s).isString())
+    return u"\"key\" missing or not a string"_s;
+  condition.key = obj.value(u"key"_s).toString();
+
+  int found = 0;
+  for (const auto& [name, op] : ops) {
+    if (obj.contains(name)) {
+      ++found;
+      condition.op = op;
+      condition.operand = obj.value(name);
+    }
+  }
+  if (found != 1)
+    return u"expected exactly one operator, found %1"_s.arg(found);
+
+  const Condition::Op op = condition.op;
+  if ((op == Condition::Op::In || op == Condition::Op::NotIn) &&
+      !condition.operand.isArray())
+    return u"\"in\"/\"notIn\" needs an array"_s;
+  if ((op == Condition::Op::GreaterThan || op == Condition::Op::LessThan) &&
+      !condition.operand.isDouble())
+    return u"\"greaterThan\"/\"lessThan\" needs a number"_s;
+  return {};
+}
+
+void JsonWidget::validateConditions()
+{
+  for (auto* conditions : { &m_visibleWhen, &m_enabledWhen }) {
+    const QString kind =
+      conditions == &m_visibleWhen ? u"visibleWhen"_s : u"enabledWhen"_s;
+    for (auto it = conditions->begin(); it != conditions->end(); ++it) {
+      Condition& condition = it.value();
+      QString error = parseCondition(condition);
+      if (error.isEmpty() && !m_widgets.contains(condition.key))
+        error = u"unknown key '%1'"_s.arg(condition.key);
+      condition.valid = error.isEmpty();
+      if (!condition.valid) {
+        qWarning().noquote()
+          << u"Option '%1': %2 condition ignored (always false): %3"_s.arg(
+               it.key(), kind, error);
+      }
+    }
+  }
+}
+
+namespace {
+/// Equality across JSON types: numbers by value, anything else only against
+/// its own type.
+bool jsonValuesEqual(const QJsonValue& a, const QJsonValue& b)
+{
+  if (a.isDouble() && b.isDouble())
+    return a.toDouble() == b.toDouble();
+  if (a.isString() && b.isString())
+    return a.toString() == b.toString();
+  if (a.isBool() && b.isBool())
+    return a.toBool() == b.toBool();
+  return false;
+}
+} // namespace
+
+bool JsonWidget::evaluateCondition(const Condition& condition) const
+{
+  if (!condition.valid)
+    return false;
+
+  const QJsonValue value = optionValue(condition.key);
+  if (value.isUndefined())
+    return false;
+
+  switch (condition.op) {
+    case Condition::Op::Equals:
+      return jsonValuesEqual(value, condition.operand);
+    case Condition::Op::NotEquals:
+      return !jsonValuesEqual(value, condition.operand);
+    case Condition::Op::In:
+    case Condition::Op::NotIn: {
+      const QJsonArray array = condition.operand.toArray();
+      const bool found =
+        std::any_of(array.begin(), array.end(), [&value](const auto& item) {
+          return jsonValuesEqual(value, item);
+        });
+      return condition.op == Condition::Op::In ? found : !found;
+    }
+    case Condition::Op::GreaterThan:
+    case Condition::Op::LessThan: {
+      if (!value.isDouble())
+        return false;
+      const double v = value.toDouble();
+      const double operand = condition.operand.toDouble();
+      return condition.op == Condition::Op::GreaterThan ? v > operand
+                                                        : v < operand;
+    }
+  }
+  return false;
+}
+
+void JsonWidget::updateConditions()
+{
+  // A row's form is its field's parent layout (one form per tab).
+  auto formOf =
+    [this](const QString& key) -> std::pair<QWidget*, QFormLayout*> {
+    QWidget* widget = m_widgets.value(key, nullptr);
+    if (widget == nullptr || widget->parentWidget() == nullptr)
+      return { nullptr, nullptr };
+    return { widget,
+             qobject_cast<QFormLayout*>(widget->parentWidget()->layout()) };
+  };
+
+  for (auto it = m_visibleWhen.constBegin(); it != m_visibleWhen.constEnd();
+       ++it) {
+    const auto [widget, form] = formOf(it.key());
+    if (form != nullptr)
+      form->setRowVisible(widget, evaluateCondition(it.value()));
+  }
+  for (auto it = m_enabledWhen.constBegin(); it != m_enabledWhen.constEnd();
+       ++it) {
+    const auto [widget, form] = formOf(it.key());
+    if (form == nullptr)
+      continue;
+    const bool enabled = evaluateCondition(it.value());
+    widget->setEnabled(enabled);
+    if (QWidget* label = form->labelForField(widget))
+      label->setEnabled(enabled);
+  }
+}
+
+void JsonWidget::optionChanged()
+{
+  updateConditions();
+  updatePreviewText();
 }
 
 QString JsonWidget::generateJobTitle() const
