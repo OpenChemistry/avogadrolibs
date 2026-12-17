@@ -87,8 +87,6 @@ InputGeneratorWidget::InputGeneratorWidget(QWidget* parent_)
   // by dragging, so the preview button always matches the preview state.
   m_ui->splitter->setCollapsible(0, false);
   m_ui->splitter->setCollapsible(1, false);
-  m_ui->splitter->setStretchFactor(0, 0);
-  m_ui->splitter->setStretchFactor(1, 1);
   m_ui->warningTextButton->setIcon(QIcon::fromTheme("dialog-warning"));
 
   connectButtons();
