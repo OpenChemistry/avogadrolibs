@@ -66,7 +66,7 @@ static void stripLeadingNonJson(QByteArray& data)
                         : (jsonArr < 0) ? jsonObj
                                         : qMin(jsonObj, jsonArr);
   if (jsonStart > 0) {
-    if (!qgetenv("AVO_PYTHON_SCRIPT_DEBUG").isEmpty()) {
+    if (!qEnvironmentVariableIsEmpty("AVO_PYTHON_SCRIPT_DEBUG")) {
       qDebug() << "InterfaceScript: stripping leading non-JSON output:\n"
                << data.left(jsonStart);
     }

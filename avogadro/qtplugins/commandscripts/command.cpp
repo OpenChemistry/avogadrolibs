@@ -209,7 +209,7 @@ void Command::setMolecule(QtGui::Molecule* mol)
     connect(m_molecule, &QtGui::Molecule::changed, this,
             &Command::moleculeChanged);
 
-  foreach (InterfaceWidget* dlg, m_dialogs.values())
+  foreach (InterfaceWidget* dlg, m_dialogs)
     dlg->setMolecule(mol);
 }
 

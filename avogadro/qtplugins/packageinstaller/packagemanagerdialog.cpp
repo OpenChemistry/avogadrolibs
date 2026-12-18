@@ -785,7 +785,7 @@ void PackageManagerDialog::installFromDirectory()
   if (dir.isEmpty())
     return;
 
-  if (!QFileInfo(dir + QStringLiteral("/pyproject.toml")).exists()) {
+  if (!QFileInfo::exists(dir + QStringLiteral("/pyproject.toml"))) {
     QMessageBox::warning(
       this, tr("Invalid Directory"),
       tr("The selected directory does not contain a pyproject.toml file."));

@@ -94,7 +94,7 @@ void QuantumInput::setMolecule(QtGui::Molecule* mol)
     connect(m_molecule, &QtGui::Molecule::changed, this,
             &QuantumInput::moleculeChanged);
 
-  foreach (InputGeneratorDialog* dlg, m_dialogs.values())
+  foreach (InputGeneratorDialog* dlg, m_dialogs)
     dlg->setMolecule(mol);
 
   updateActionStates();

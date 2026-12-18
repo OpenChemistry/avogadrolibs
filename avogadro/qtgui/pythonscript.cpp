@@ -49,14 +49,16 @@ static bool hasDefaultPixiManifest(const QString& pluginDir)
 }
 
 PythonScript::PythonScript(const QString& scriptFilePath_, QObject* parent_)
-  : QObject(parent_), m_debug(!qgetenv("AVO_PYTHON_SCRIPT_DEBUG").isEmpty()),
+  : QObject(parent_),
+    m_debug(!qEnvironmentVariableIsEmpty("AVO_PYTHON_SCRIPT_DEBUG")),
     m_scriptFilePath(scriptFilePath_), m_process(nullptr)
 {
   setDefaultPythonInterpreter();
 }
 
 PythonScript::PythonScript(QObject* parent_)
-  : QObject(parent_), m_debug(!qgetenv("AVO_PYTHON_SCRIPT_DEBUG").isEmpty()),
+  : QObject(parent_),
+    m_debug(!qEnvironmentVariableIsEmpty("AVO_PYTHON_SCRIPT_DEBUG")),
     m_process(nullptr)
 {
   setDefaultPythonInterpreter();
