@@ -38,7 +38,7 @@ OBProcess::OBProcess(QObject* parent_)
     // If not overridden, look for an obabel next to the executable.
     QDir baseDir(QCoreApplication::applicationDirPath());
     if (!baseDir.absolutePath().startsWith("/usr/") &&
-        QFileInfo(baseDir.absolutePath() + '/' + m_obabelExecutable).exists()) {
+        QFileInfo::exists(baseDir.absolutePath() + '/' + m_obabelExecutable)) {
       m_obabelExecutable = baseDir.absolutePath() + '/' + m_obabelExecutable;
       QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
 

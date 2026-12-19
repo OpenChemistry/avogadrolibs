@@ -79,8 +79,9 @@ void LineFormatInput::showDialog()
   QStringList availableFormats;
   FileFormatManager& ffm = FileFormatManager::instance();
   const FileFormat::Operations ops = FileFormat::Read | FileFormat::String;
-  foreach (const QString& ident, m_formats.keys()) {
-    const std::string& ext = m_formats[ident];
+  for (auto it = m_formats.constBegin(); it != m_formats.constEnd(); ++it) {
+    const QString& ident = it.key();
+    const std::string& ext = it.value();
     if (!ffm.fileFormatsFromFileExtension(ext, ops).empty())
       availableFormats.push_back(ident);
   }

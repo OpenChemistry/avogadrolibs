@@ -1502,8 +1502,9 @@ QJsonObject JsonWidget::collectOptions() const
 {
   QJsonObject ret;
 
-  foreach (QString label, m_widgets.keys()) {
-    QWidget* widget = m_widgets.value(label, nullptr);
+  for (auto it = m_widgets.constBegin(); it != m_widgets.constEnd(); ++it) {
+    const QString& label = it.key();
+    QWidget* widget = it.value();
     if (auto* combo = qobject_cast<QComboBox*>(widget)) {
       ret.insert(label, comboValue(combo));
     } else if (auto* lineEdit = qobject_cast<QLineEdit*>(widget)) {
