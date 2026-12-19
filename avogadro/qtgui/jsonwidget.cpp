@@ -1564,7 +1564,8 @@ QString JsonWidget::generateJobTitle() const
     if (haveTheory)
       theory += "/";
     theory += basis;
-    theory.replace(QRegularExpression("\\s+"), "");
+    static const QRegularExpression whitespace("\\s+");
+    theory.replace(whitespace, "");
     haveTheory = true;
   }
 

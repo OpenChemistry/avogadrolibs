@@ -1087,8 +1087,8 @@ QString OpenBabel::autoDetectForceField() const
   // See discussion at
   // http://forums.openbabel.org/Heuristic-for-selecting-best-forcefield-td4655917.html
   QString formula = QString::fromStdString(m_molecule->formula());
-  QStringList elementTypes =
-    formula.split(QRegularExpression("\\d+"), Qt::SkipEmptyParts);
+  static const QRegularExpression digits("\\d+");
+  QStringList elementTypes = formula.split(digits, Qt::SkipEmptyParts);
   bool mmff94Valid = true;
   bool gaffValid = true;
   QStringList::const_iterator eleIter = elementTypes.constBegin();
