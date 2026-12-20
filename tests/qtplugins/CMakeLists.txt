@@ -32,6 +32,7 @@ set(plugins
   GLTF
   Hydrogens
   MeasureTool
+  MolecularProperties
   Navigator
   NetworkDatabases
   OpenBabel
