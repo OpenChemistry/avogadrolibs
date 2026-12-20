@@ -18,6 +18,9 @@
 #include <QMessageBox>
 #include <QProgressDialog>
 
+#include <memory>
+#include <string>
+
 using Avogadro::Io::FileFormat;
 using Avogadro::Io::FileFormatManager;
 using Avogadro::QtGui::FileFormatDialog;
@@ -26,8 +29,7 @@ using namespace std::string_literals;
 namespace Avogadro::QtPlugins {
 
 LineFormatInput::LineFormatInput(QObject* parent_)
-  : Avogadro::QtGui::ExtensionPlugin(parent_), m_molecule(nullptr),
-    m_reader(nullptr)
+  : Avogadro::QtGui::ExtensionPlugin(parent_), m_molecule(nullptr)
 {
   auto* action = new QAction(tr("SMILES…"), this);
   action->setProperty("menu priority", 710);
@@ -47,10 +49,7 @@ LineFormatInput::LineFormatInput(QObject* parent_)
   m_formats.insert(tr("SMILES"), "smi"s);
 }
 
-LineFormatInput::~LineFormatInput()
-{
-  delete m_reader;
-}
+LineFormatInput::~LineFormatInput() = default;
 
 QList<QAction*> LineFormatInput::actions() const
 {
@@ -117,8 +116,8 @@ void LineFormatInput::showDialog()
     return;
   }
 
-  m_reader = fmt->newInstance();
-  m_descriptor = dlg.descriptor().toStdString();
+  std::unique_ptr<FileFormat> reader(fmt->newInstance());
+  const std::string descriptor = dlg.descriptor().toStdString();
 
   QProgressDialog progDlg(parentAsWidget);
   progDlg.setModal(true);
@@ -129,7 +128,7 @@ void LineFormatInput::showDialog()
   progDlg.show();
 
   QtGui::Molecule newMol;
-  m_reader->readString(m_descriptor, newMol);
+  reader->readString(descriptor, newMol);
 
   // check to make sure the coordinates of newMol are non-zero
   bool allZero = true;
@@ -145,17 +144,12 @@ void LineFormatInput::showDialog()
     QMessageBox::warning(parentAsWidget, tr("No coordinates found!"),
                          tr("Unable to generate 3D coordinates."),
                          QMessageBox::Ok);
-    delete m_reader;
     return;
   }
 
   m_molecule->undoMolecule()->appendMolecule(newMol, "Insert Molecule");
   emit requestActiveTool("Manipulator");
   dlg.hide();
-
-  m_descriptor.clear();
-  delete m_reader;
-  m_reader = nullptr;
 }
 
 } // namespace Avogadro::QtPlugins
