@@ -36,6 +36,7 @@ set(plugins
   NetworkDatabases
   OpenBabel
   PlayerTool
+  PlotPdf
   PropertyTables
   QTAIMExtension
   ResetView
