@@ -9,7 +9,7 @@ cmake_language(DEFER CALL avogadro_fail_on_empty_gtest)
 # this needs BUILD_STATIC_PLUGINS; tests/CMakeLists.txt skips the directory
 # otherwise.
 
-find_package(Qt${QT_VERSION} COMPONENTS Widgets Test REQUIRED)
+find_package(Qt${QT_VERSION} COMPONENTS Widgets Network Test REQUIRED)
 
 # Plugin targets under test, and the test file for each (lowercased name).
 # Only plugins that need nothing but a molecule (and, for Focus, a plain
@@ -32,6 +32,7 @@ set(plugins
   Hydrogens
   MeasureTool
   Navigator
+  NetworkDatabases
   OpenBabel
   PlayerTool
   PropertyTables
@@ -115,7 +116,7 @@ target_link_libraries(AvogadroQtPluginsTests
   ${pluginTargets}
   Avogadro::QtGui Avogadro::Calc
   ${GTEST_LIBRARIES} ${EXTRA_LINK_LIB}
-  Qt${QT_VERSION}::Widgets Qt${QT_VERSION}::Test)
+  Qt${QT_VERSION}::Widgets Qt${QT_VERSION}::Network Qt${QT_VERSION}::Test)
 
 if(haveGLWidgetTest)
   target_link_libraries(AvogadroQtPluginsTests Avogadro::QtOpenGL)
