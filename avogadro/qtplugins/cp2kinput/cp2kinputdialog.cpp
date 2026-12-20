@@ -124,8 +124,10 @@ void Cp2kInputDialog::setMolecule(QtGui::Molecule* mol)
 
   m_molecule = mol;
 
-  connect(mol, SIGNAL(changed(unsigned int)), SLOT(updatePreviewText()));
-  connect(mol, SIGNAL(changed(unsigned int)), SLOT(updateTitlePlaceholder()));
+  connect(mol, &QtGui::Molecule::changed, this,
+          &Cp2kInputDialog::updatePreviewText);
+  connect(mol, &QtGui::Molecule::changed, this,
+          &Cp2kInputDialog::updateTitlePlaceholder);
 
   updateTitlePlaceholder();
   updatePreviewText();
@@ -138,62 +140,66 @@ void Cp2kInputDialog::showEvent(QShowEvent* e)
   // Update the preview text if an update was requested while hidden. Use a
   // single shot to allow the dialog to show before popping up any warnings.
   if (m_updatePending)
-    QTimer::singleShot(0, this, SLOT(updatePreviewText()));
+    QTimer::singleShot(0, this, &Cp2kInputDialog::updatePreviewText);
 }
 
 void Cp2kInputDialog::connectBasic()
 {
-  connect(ui.titleEdit, SIGNAL(textChanged(QString)), this,
-          SLOT(updatePreviewText()));
-  connect(ui.calculateCombo, SIGNAL(currentIndexChanged(int)), this,
-          SLOT(updatePreviewText()));
-  connect(ui.calculateCombo, SIGNAL(currentIndexChanged(int)), this,
-          SLOT(updateTitlePlaceholder()));
-  connect(ui.functionalCombo, SIGNAL(currentIndexChanged(int)), this,
-          SLOT(updatePreviewText()));
-  connect(ui.functionalCombo, SIGNAL(currentIndexChanged(int)), this,
-          SLOT(updateTitlePlaceholder()));
-  connect(ui.basisCombo, SIGNAL(currentIndexChanged(int)), this,
-          SLOT(updatePreviewText()));
-  connect(ui.basisCombo, SIGNAL(currentIndexChanged(int)), this,
-          SLOT(updateTitlePlaceholder()));
-  connect(ui.methodCombo, SIGNAL(currentIndexChanged(int)), this,
-          SLOT(updatePreviewText()));
-  connect(ui.ewaldtypeCombo, SIGNAL(currentIndexChanged(int)), this,
-          SLOT(updatePreviewText()));
-  connect(ui.emaxSplineSpin, SIGNAL(valueChanged(double)), this,
-          SLOT(updatePreviewText()));
-  connect(ui.rcutnbSplineSpin, SIGNAL(valueChanged(double)), this,
-          SLOT(updatePreviewText()));
-  connect(ui.ewaldalphaSpin, SIGNAL(valueChanged(double)), this,
-          SLOT(updatePreviewText()));
-  connect(ui.ewaldgmaxSpin, SIGNAL(valueChanged(double)), this,
-          SLOT(updatePreviewText()));
+  connect(ui.titleEdit, &QLineEdit::textChanged, this,
+          &Cp2kInputDialog::updatePreviewText);
+  connect(ui.calculateCombo, &QComboBox::currentIndexChanged, this,
+          &Cp2kInputDialog::updatePreviewText);
+  connect(ui.calculateCombo, &QComboBox::currentIndexChanged, this,
+          &Cp2kInputDialog::updateTitlePlaceholder);
+  connect(ui.functionalCombo, &QComboBox::currentIndexChanged, this,
+          &Cp2kInputDialog::updatePreviewText);
+  connect(ui.functionalCombo, &QComboBox::currentIndexChanged, this,
+          &Cp2kInputDialog::updateTitlePlaceholder);
+  connect(ui.basisCombo, &QComboBox::currentIndexChanged, this,
+          &Cp2kInputDialog::updatePreviewText);
+  connect(ui.basisCombo, &QComboBox::currentIndexChanged, this,
+          &Cp2kInputDialog::updateTitlePlaceholder);
+  connect(ui.methodCombo, &QComboBox::currentIndexChanged, this,
+          &Cp2kInputDialog::updatePreviewText);
+  connect(ui.ewaldtypeCombo, &QComboBox::currentIndexChanged, this,
+          &Cp2kInputDialog::updatePreviewText);
+  connect(ui.emaxSplineSpin, &QDoubleSpinBox::valueChanged, this,
+          &Cp2kInputDialog::updatePreviewText);
+  connect(ui.rcutnbSplineSpin, &QDoubleSpinBox::valueChanged, this,
+          &Cp2kInputDialog::updatePreviewText);
+  connect(ui.ewaldalphaSpin, &QDoubleSpinBox::valueChanged, this,
+          &Cp2kInputDialog::updatePreviewText);
+  connect(ui.ewaldgmaxSpin, &QSpinBox::valueChanged, this,
+          &Cp2kInputDialog::updatePreviewText);
   connect(ui.lsdcheckBox, &QCheckBox::toggled, this,
           &Cp2kInputDialog::updatePreviewText);
-  connect(ui.maxscfspinBox, SIGNAL(valueChanged(int)), this,
-          SLOT(updatePreviewText()));
-  connect(ui.epsscfSpinBox, SIGNAL(valueChanged(double)), this,
-          SLOT(updatePreviewText()));
-  connect(ui.outerMaxscfSpinBox, SIGNAL(valueChanged(int)), this,
-          SLOT(updatePreviewText()));
-  connect(ui.outerEpsscfSpinBox, SIGNAL(valueChanged(double)), this,
-          SLOT(updatePreviewText()));
-  connect(ui.scfguessComboBox, SIGNAL(currentIndexChanged(int)), this,
-          SLOT(updatePreviewText()));
-  connect(ui.otminimizerComboBox, SIGNAL(currentIndexChanged(int)), this,
-          SLOT(updatePreviewText()));
+  connect(ui.maxscfspinBox, &QSpinBox::valueChanged, this,
+          &Cp2kInputDialog::updatePreviewText);
+  connect(ui.epsscfSpinBox, &QDoubleSpinBox::valueChanged, this,
+          &Cp2kInputDialog::updatePreviewText);
+  connect(ui.outerMaxscfSpinBox, &QSpinBox::valueChanged, this,
+          &Cp2kInputDialog::updatePreviewText);
+  connect(ui.outerEpsscfSpinBox, &QDoubleSpinBox::valueChanged, this,
+          &Cp2kInputDialog::updatePreviewText);
+  connect(ui.scfguessComboBox, &QComboBox::currentIndexChanged, this,
+          &Cp2kInputDialog::updatePreviewText);
+  connect(ui.otminimizerComboBox, &QComboBox::currentIndexChanged, this,
+          &Cp2kInputDialog::updatePreviewText);
 }
 
 void Cp2kInputDialog::connectPreview() {}
 
 void Cp2kInputDialog::connectButtons()
 {
-  connect(ui.resetAllButton, SIGNAL(clicked()), SLOT(resetClicked()));
-  connect(ui.defaultsButton, SIGNAL(clicked()), SLOT(defaultsClicked()));
-  connect(ui.generateButton, SIGNAL(clicked()), SLOT(generateClicked()));
-  connect(ui.computeButton, SIGNAL(clicked()), SLOT(computeClicked()));
-  connect(ui.closeButton, SIGNAL(clicked()), SLOT(close()));
+  connect(ui.resetAllButton, &QPushButton::clicked, this,
+          &Cp2kInputDialog::resetClicked);
+  connect(ui.defaultsButton, &QPushButton::clicked, this,
+          &Cp2kInputDialog::defaultsClicked);
+  connect(ui.generateButton, &QPushButton::clicked, this,
+          &Cp2kInputDialog::generateClicked);
+  connect(ui.computeButton, &QPushButton::clicked, this,
+          &Cp2kInputDialog::computeClicked);
+  connect(ui.closeButton, &QPushButton::clicked, this, &Cp2kInputDialog::close);
 }
 
 void Cp2kInputDialog::buildOptions()
