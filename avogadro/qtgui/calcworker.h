@@ -190,6 +190,9 @@ private:
   // correction history, the Hybrid sticky-switch flag, and the (energy,
   // gradient) cache that lets us skip the per-chunk convergence-probe evaluate.
   Calc::OptimizerState m_optState;
+  // Full-length positions last returned by runOptimizeChunk; the state above
+  // is only valid when the next chunk starts from exactly these.
+  Eigen::VectorXd m_lastOptimized;
 };
 
 } // namespace Avogadro::QtGui

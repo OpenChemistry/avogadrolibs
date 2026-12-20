@@ -230,6 +230,75 @@ TEST(CalcWorkerTest, optimizeChunk)
   thread->wait(2000);
 }
 
+// Optimizer state is only valid where the last chunk ended. After the caller
+// moves an atom (a user drag), the next chunk must match a fresh worker.
+TEST(CalcWorkerTest, optimizeChunkResetsStateWhenPositionsChange)
+{
+  Molecule mol = buildH2();
+  Eigen::VectorXd mask = Eigen::VectorXd::Ones(6);
+
+  auto runChunks = [&](const std::vector<Eigen::VectorXd>& starts,
+                       Eigen::VectorXd& finalPositions, double& finalEnergy) {
+    auto* thread = new QThread;
+    auto* worker = new CalcWorker;
+    worker->moveToThread(thread);
+    QObject::connect(thread, &QThread::finished, worker,
+                     &QObject::deleteLater);
+    QObject::connect(thread, &QThread::finished, thread,
+                     &QObject::deleteLater);
+    thread->start();
+
+    QSignalSpy readySpy(worker, &CalcWorker::calculatorReady);
+    QSignalSpy optSpy(worker, &CalcWorker::optimizeFinished);
+    QMetaObject::invokeMethod(
+      worker, "initCalculator", Qt::QueuedConnection,
+      Q_ARG(Avogadro::Calc::EnergyCalculator*, new LennardJones()),
+      Q_ARG(Avogadro::Core::Molecule, mol), Q_ARG(Eigen::VectorXd, mask),
+      Q_ARG(std::vector<Avogadro::Core::Constraint>,
+            std::vector<Avogadro::Core::Constraint>()));
+    bool ok = waitForSignal(readySpy);
+
+    OptimizationOptions options;
+    options.chunkIterations = 3;
+    for (size_t i = 0; ok && i < starts.size(); ++i) {
+      const Eigen::VectorXd& start = starts[i];
+      optSpy.clear();
+      QMetaObject::invokeMethod(
+        worker, "runOptimizeChunk", Qt::QueuedConnection,
+        Q_ARG(Eigen::VectorXd, start),
+        Q_ARG(Avogadro::Calc::OptimizationOptions, options));
+      ok = waitForSignal(optSpy);
+      if (ok) {
+        finalPositions = optSpy.first().at(0).value<Eigen::VectorXd>();
+        finalEnergy = optSpy.first().at(2).toDouble();
+      }
+    }
+    thread->quit();
+    thread->wait(2000);
+    return ok;
+  };
+
+  Eigen::VectorXd start(6);
+  start << 0.0, 0.0, 0.0, 0.0, 0.0, 1.5;
+
+  // Worker A: one chunk, then the same result with atom 1 moved by hand.
+  Eigen::VectorXd positionsA;
+  double energyA = 0.0;
+  ASSERT_TRUE(runChunks({ start }, positionsA, energyA));
+  Eigen::VectorXd displaced = positionsA;
+  displaced[5] += 0.4;
+  Eigen::VectorXd continuedA;
+  ASSERT_TRUE(runChunks({ start, displaced }, continuedA, energyA));
+
+  // Worker B: fresh, started directly from the displaced positions.
+  Eigen::VectorXd positionsB;
+  double energyB = 0.0;
+  ASSERT_TRUE(runChunks({ displaced }, positionsB, energyB));
+
+  EXPECT_NEAR(energyA, energyB, 1e-10);
+  EXPECT_NEAR((continuedA - positionsB).norm(), 0.0, 1e-10);
+}
+
 TEST(CalcWorkerTest, optimizeChunkReportsStall)
 {
   Molecule mol = buildH2();

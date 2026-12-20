@@ -542,9 +542,9 @@ void PackageManagerDialog::handleRedirect()
       downloadNext();
     }
   } else {
-    m_ui->readmeBrowser->append(tr("Failed to download from %1: %2\n")
-                                  .arg(reply->url().toString())
-                                  .arg(reply->errorString()));
+    m_ui->readmeBrowser->append(
+      tr("Failed to download from %1: %2\n")
+        .arg(reply->url().toString(), reply->errorString()));
     reply->deleteLater();
     m_downloadQueue.removeLast();
     downloadNext();
@@ -577,7 +577,7 @@ void PackageManagerDialog::unzipPlugin(QNetworkReply* reply)
   const QString absolutePath = m_filePath + '/' + filename;
 
   m_ui->readmeBrowser->append(
-    tr("Downloading %1 to %2\n").arg(filename).arg(m_filePath));
+    tr("Downloading %1 to %2\n").arg(filename, m_filePath));
 
   QFile out(absolutePath);
   if (!out.open(QIODevice::WriteOnly)) {
@@ -623,8 +623,7 @@ void PackageManagerDialog::unzipPlugin(QNetworkReply* reply)
         QFile::remove(source);
       m_ui->readmeBrowser->append(
         tr("Error: could not move extracted package %1 to %2\n")
-          .arg(source)
-          .arg(dest));
+          .arg(source, dest));
       out.remove();
       m_downloadQueue.removeLast();
       downloadNext();
@@ -642,8 +641,7 @@ void PackageManagerDialog::unzipPlugin(QNetworkReply* reply)
       if (!QDir().rename(source, dest)) {
         m_ui->readmeBrowser->append(
           tr("Error: could not move extracted package %1 to %2\n")
-            .arg(source)
-            .arg(dest));
+            .arg(source, dest));
         out.remove();
         m_downloadQueue.removeLast();
         downloadNext();
@@ -829,7 +827,7 @@ void PackageManagerDialog::installFromDirectory()
   bool linked = QFile::link(dir, linkPath);
   if (linked) {
     m_ui->readmeBrowser->append(
-      tr("Created symlink: %1 → %2\n").arg(linkPath).arg(dir));
+      tr("Created symlink: %1 → %2\n").arg(linkPath, dir));
   } else {
     m_ui->readmeBrowser->append(
       tr("Symlink creation failed; copying files instead…\n"));
