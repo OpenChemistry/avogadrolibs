@@ -1557,9 +1557,11 @@ QJsonObject JsonWidget::collectOptions() const
 {
   QJsonObject ret;
 
-  foreach (QString label, m_widgets.keys()) {
-    QWidget* widget = m_widgets.value(label, nullptr);
+  for (auto it = m_widgets.constBegin(); it != m_widgets.constEnd(); ++it) {
+    const QString& label = it.key();
+    QWidget* widget = it.value();
     QJsonValue value = optionValue(label);
+
     if (value.isUndefined()) {
       if (auto* table = qobject_cast<QTableWidget*>(widget)) {
         qWarning() << tr("Unhandled table type %1 in collectOptions!")
