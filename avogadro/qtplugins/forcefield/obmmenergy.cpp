@@ -253,7 +253,7 @@ void OBMMEnergy::setMolecule(Core::Molecule* mol)
     return;
   }
 
-  QByteArray input, line, result;
+  QByteArray input, result;
   m_process->waitForReadyRead();
   result.clear();
   while (!result.contains("command >")) {

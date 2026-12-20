@@ -406,10 +406,6 @@ void OpenBabel::onConfigureConformerSearch()
     return;
   }
 
-  QSettings settings;
-  QStringList options =
-    settings.value("openbabel/conformerSearch/lastOptions").toStringList();
-
   if (m_conformerSearchDialog == nullptr) {
     m_conformerSearchDialog =
       new ConformerSearchDialog(qobject_cast<QWidget*>(parent()));

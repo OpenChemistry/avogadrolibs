@@ -777,8 +777,6 @@ void SpectraDialog::updatePlot()
   QString xTitle;
   QString yTitle;
   // TODO: switch units for electronic and CD
-  QString xWave = tr("Wavelength (nm)");
-  QString xFreq = tr("Frequency (Hz)");
 
   bool transmission = false;
   // get the raw data from the spectra map
