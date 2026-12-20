@@ -175,6 +175,63 @@ protected:
   QString m_settingsKey;
   QMap<QString, QWidget*> m_widgets;
   QMap<QString, QTextEdit*> m_textEdits;
+
+private:
+  /**
+   * A "visibleWhen" or "enabledWhen" condition, checked once when the form
+   * is built. A condition that failed the check is unsatisfiable: it
+   * evaluates false.
+   */
+  struct Condition
+  {
+    enum class Op
+    {
+      Equals,
+      NotEquals,
+      In,
+      NotIn,
+      GreaterThan,
+      LessThan
+    };
+    bool valid = false;
+    QString key;
+    Op op = Op::Equals;
+    QJsonValue operand;
+    QJsonValue raw; // as written in the options, until validated
+  };
+
+  /**
+   * Parse @a condition.raw into its key, operator and operand. Returns an
+   * empty string on success, else why the condition is unusable.
+   */
+  static QString parseCondition(Condition& condition);
+
+  /**
+   * The current value of the control named @a key, as collectOptions() would
+   * report it. Undefined if there is no such control or it holds no value.
+   */
+  QJsonValue optionValue(const QString& key) const;
+
+  /**
+   * Check every condition recorded while building the form. Called once all
+   * widgets exist; warns once for each condition that cannot be satisfied.
+   */
+  void validateConditions();
+
+  /** Whether @a condition holds for the current control values. */
+  bool evaluateCondition(const Condition& condition) const;
+
+  /**
+   * Re-evaluate every condition and show/hide or enable/disable rows to
+   * match. Safe to call on a partly built form.
+   */
+  void updateConditions();
+
+  /** Any option's value changed: re-check conditions, then the preview. */
+  void optionChanged();
+
+  QMap<QString, Condition> m_visibleWhen;
+  QMap<QString, Condition> m_enabledWhen;
 };
 
 } // namespace Avogadro::QtGui
