@@ -10,7 +10,7 @@ msgstr ""
 "Project-Id-Version: avogadro\n"
 "Report-Msgid-Bugs-To: avogadro-devel@lists.sourceforge.net\n"
 "POT-Creation-Date: 2026-12-13 14:29+0000\n"
-"PO-Revision-Date: 2026-12-04 16:21+0000\n"
+"PO-Revision-Date: 2026-12-20 12:00+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/avogadro/"
@@ -20,7 +20,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 2026.12.1.dev0\n"
+"X-Generator: Weblate 2027.1.0.dev0\n"
 "X-Launchpad-Export-Date: 2018-04-13 16:01+0000\n"
 
 #: molequeue/batchjob.cpp:66
@@ -1292,7 +1292,7 @@ msgstr "Välj körbar fil:"
 
 #: qtgui/filebrowsewidget.cpp:105
 msgid "Select directory:"
-msgstr ""
+msgstr "Välj katalog:"
 
 #: qtgui/fileformatdialog.cpp:54
 msgid "Unable to find a suitable file reader for the selected file."
@@ -1373,18 +1373,23 @@ msgid ""
 "Every atom is on a hidden layer, so there is nothing to send to the script. "
 "Show a layer and try again."
 msgstr ""
+"Alla atomer finns på dolda lager, så det finns inget att skicka till "
+"skriptet. Visa ett lager och försök igen."
 
 #: qtgui/interfacescript.cpp:331
 msgid ""
 "The molecule changed while the script was running, so its result was not "
 "applied."
 msgstr ""
+"Molekylen ändrades medan skriptet kördes, så resultatet tillämpades inte."
 
 #: qtgui/interfacescript.cpp:339
 msgid ""
 "The script changed the number of atoms while some atoms were hidden, so its "
 "result was not applied. Show all layers and run the command again."
 msgstr ""
+"Skriptet ändrade antalet atomer medan vissa atomer var dolda, så resultatet "
+"tillämpades inte. Visa alla lager och kör kommandot igen."
 
 #: qtgui/interfacescript.cpp:451
 #, qt-format
@@ -1410,6 +1415,8 @@ msgid ""
 "The script returned properties, but some atoms were hidden, so they describe "
 "only part of the molecule. Show all layers and run the command again."
 msgstr ""
+"Skriptet returnerade egenskaper, men vissa atomer var dolda, så egenskaperna "
+"beskriver bara en del av molekylen. Visa alla lager och kör kommandot igen."
 
 #: qtgui/interfacescript.cpp:595
 #, qt-format
@@ -1440,7 +1447,7 @@ msgstr "Fel vid skrivning av molekylrepresentation till sträng: %1"
 
 #: qtgui/jsonwidget.cpp:106
 msgid "Invalid widget encountered in editable table!"
-msgstr ""
+msgstr "En ogiltig grafisk komponent påträffades i den redigerbara tabellen!"
 
 #: qtgui/jsonwidget.cpp:254
 msgid "'userOptions' missing."
@@ -1518,59 +1525,62 @@ msgstr "Lösenord"
 #: qtgui/jsonwidget.cpp:715
 #, qt-format
 msgid "Unrecognize pathType '%1', defaulting to 'file'!"
-msgstr ""
+msgstr "Okänd pathType ”%1”. Använder ”file” som standard!"
 
 #: qtgui/jsonwidget.cpp:844
 msgid "Row/Column does not contain defaults or defaults are not an array!"
 msgstr ""
+"Raden eller kolumnen saknar defaults, eller så är defaults inte en array!"
 
 #: qtgui/jsonwidget.cpp:849
 msgid "Row/Column does not contain order or order is not a number!"
-msgstr ""
+msgstr "Raden eller kolumnen saknar order, eller så är order inte ett tal!"
 
 #: qtgui/jsonwidget.cpp:858
 msgid "Row/Column does not contain a type, defaulting to string!"
-msgstr ""
+msgstr "Raden eller kolumnen saknar type. Använder string som standard!"
 
 #: qtgui/jsonwidget.cpp:863
 #, qt-format
 msgid "Invalid or duplicate order for '%1'."
-msgstr ""
+msgstr "Ogiltig eller duplicerad order för ”%1”."
 
 #: qtgui/jsonwidget.cpp:901
 #, qt-format
 msgid "Failed to create string widget for row %1 column %2"
-msgstr ""
+msgstr "Det gick inte att skapa en strängkomponent för rad %1 kolumn %2"
 
 #: qtgui/jsonwidget.cpp:914
 #, qt-format
 msgid "Failed to create boolean widget for row %1 column %2"
-msgstr ""
+msgstr "Det gick inte att skapa en boolesk komponent för rad %1 kolumn %2"
 
 #: qtgui/jsonwidget.cpp:926
 #, qt-format
 msgid "Failed to create integer widget for row %1 column %2"
-msgstr ""
+msgstr "Det gick inte att skapa en heltalskomponent för rad %1 kolumn %2"
 
 #: qtgui/jsonwidget.cpp:939
 #, qt-format
 msgid "Failed to create float widget for row %1 column %2"
-msgstr ""
+msgstr "Det gick inte att skapa en flyttalskomponent för rad %1 kolumn %2"
 
 #: qtgui/jsonwidget.cpp:952
 #, qt-format
 msgid "Failed to create scientific widget for row %1 column %2"
 msgstr ""
+"Det gick inte att skapa en komponent för vetenskaplig notation för rad %1 "
+"kolumn %2"
 
 #: qtgui/jsonwidget.cpp:965
 #, qt-format
 msgid "Failed to create filePath widget for row %1 column %2"
-msgstr ""
+msgstr "Det gick inte att skapa en filePath-komponent för rad %1 kolumn %2"
 
 #: qtgui/jsonwidget.cpp:978
 #, qt-format
 msgid "Failed to create stringList widget for row %1 column %2"
-msgstr ""
+msgstr "Det gick inte att skapa en stringList-komponent för rad %1 kolumn %2"
 
 #: qtgui/jsonwidget.cpp:994
 #, qt-format
@@ -1578,23 +1588,26 @@ msgid ""
 "Error setting default for table row/column '%1'. Could not find valid combo "
 "entry index from value:"
 msgstr ""
+"Fel när standardvärdet för tabellrad eller -kolumn ”%1” skulle anges. Det "
+"gick inte att hitta ett giltigt index för kombinationsrutans värde:"
 
 #: qtgui/jsonwidget.cpp:1004
 #, qt-format
 msgid "Error setting type for table row/column '%1'. Unknown type '%2'."
 msgstr ""
+"Fel när typen för tabellrad eller -kolumn ”%1” skulle anges. Okänd typ ”%2”."
 
 #: qtgui/jsonwidget.cpp:1018
 msgid "Can not set both columns and rows!"
-msgstr ""
+msgstr "Det går inte att ange både kolumner och rader!"
 
 #: qtgui/jsonwidget.cpp:1022
 msgid "Must supply columns or rows!"
-msgstr ""
+msgstr "Kolumner eller rader måste anges!"
 
 #: qtgui/jsonwidget.cpp:1035
 msgid "Neither columns nor rows are objects!"
-msgstr ""
+msgstr "Varken kolumnerna eller raderna är objekt!"
 
 #: qtgui/jsonwidget.cpp:1221
 #, qt-format
@@ -1630,7 +1643,7 @@ msgstr ""
 #: qtgui/jsonwidget.cpp:1532
 #, qt-format
 msgid "Unhandled table type %1 in collectOptions!"
-msgstr ""
+msgstr "Tabelltypen %1 hanteras inte i collectOptions!"
 
 #: qtgui/jsonwidget.cpp:1536
 #, qt-format
@@ -1651,13 +1664,13 @@ msgstr "Lager %1"
 #, qt-format
 msgctxt "a crystallographic disorder group label from a CIF file"
 msgid "Disorder group %1, minor sites"
-msgstr ""
+msgstr "Oordningsgrupp %1, mindre positioner"
 
 #: qtgui/layermodel.cpp:185
 #, qt-format
 msgctxt "a crystallographic disorder group label from a CIF file"
 msgid "Disorder group %1"
-msgstr ""
+msgstr "Oordningsgrupp %1"
 
 #: qtgui/layermodel.cpp:198 qtplugins/ballandstick/ballandstick.h:38
 msgid "Ball and Stick"
@@ -4930,7 +4943,7 @@ msgstr "Ta bort väteatomer"
 
 #: qtplugins/hydrogens/hydrogens.cpp:197
 msgid "Remove All Hydrogens"
-msgstr ""
+msgstr "Ta bort alla väteatomer"
 
 #: qtplugins/hydrogens/hydrogens.cpp:223
 msgid "Add any missing hydrogen atoms on atoms that have incomplete octets."
