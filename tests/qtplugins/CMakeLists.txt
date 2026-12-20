@@ -26,6 +26,7 @@ set(plugins
   CopyPaste
   Crystal
   Editor
+  FetchPDB
   Focus
   Forcefield
   GLTF
