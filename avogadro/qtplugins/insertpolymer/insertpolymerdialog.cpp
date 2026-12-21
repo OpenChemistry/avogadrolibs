@@ -225,7 +225,7 @@ QString InsertPolymerDialog::chooseMonomerFile()
   treeView->setUniformRowHeights(true);
 
   // Filter
-  connect(filterEdit, &QLineEdit::textChanged,
+  connect(filterEdit, &QLineEdit::textChanged, &chooser,
           [proxy, treeView](const QString& text) {
             QRegularExpression reg(text,
                                    QRegularExpression::CaseInsensitiveOption);
@@ -236,7 +236,7 @@ QString InsertPolymerDialog::chooseMonomerFile()
 
   // Preview on selection change
   connect(treeView->selectionModel(), &QItemSelectionModel::currentChanged,
-          [preview](const QModelIndex& current, const QModelIndex&) {
+          &chooser, [preview](const QModelIndex& current, const QModelIndex&) {
             QString filePath =
               current.data(QFileSystemModel::FilePathRole).toString();
             QFileInfo info(filePath);
@@ -258,13 +258,14 @@ QString InsertPolymerDialog::chooseMonomerFile()
           });
 
   // Double-click to accept
-  connect(
-    treeView, &QTreeView::doubleClicked, [&chooser](const QModelIndex& idx) {
-      QString filePath = idx.data(QFileSystemModel::FilePathRole).toString();
-      QFileInfo info(filePath);
-      if (info.isFile())
-        chooser.accept();
-    });
+  connect(treeView, &QTreeView::doubleClicked, &chooser,
+          [&chooser](const QModelIndex& idx) {
+            QString filePath =
+              idx.data(QFileSystemModel::FilePathRole).toString();
+            QFileInfo info(filePath);
+            if (info.isFile())
+              chooser.accept();
+          });
 
   if (chooser.exec() != QDialog::Accepted)
     return QString();

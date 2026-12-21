@@ -374,7 +374,7 @@ QWidget* NonCovalent::setupWidget()
     angle_spin->setValue(m_angleTolerancesDegrees[i]);
     QObject::connect(
       angle_spin, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this,
-      [this, i](float tolerance) { return setAngleTolerance(tolerance, i); });
+      [this, i](float tolerance) { setAngleTolerance(tolerance, i); });
 
     // maximum distance
     auto* distance_spin = new QDoubleSpinBox;
@@ -385,7 +385,7 @@ QWidget* NonCovalent::setupWidget()
     distance_spin->setValue(m_maximumDistances[i]);
     QObject::connect(
       distance_spin, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this,
-      [this, i](float distance) { return setMaximumDistance(distance, i); });
+      [this, i](float distance) { setMaximumDistance(distance, i); });
 
     // line width
     auto* lineWidth_spin = new QDoubleSpinBox;
@@ -395,7 +395,7 @@ QWidget* NonCovalent::setupWidget()
     lineWidth_spin->setValue(m_lineWidths[i]);
     QObject::connect(lineWidth_spin,
                      QOverload<double>::of(&QDoubleSpinBox::valueChanged), this,
-                     [this, i](float width) { return setLineWidth(width, i); });
+                     [this, i](float width) { setLineWidth(width, i); });
 
     auto* form = new QFormLayout;
     form->addRow(QObject::tr("Angle tolerance:"), angle_spin);
