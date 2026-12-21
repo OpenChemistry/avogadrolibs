@@ -42,6 +42,8 @@ const std::map<char, std::string> threeLetterCodes = {
 
 class InsertPeptideDialog : public QDialog, public Ui::InsertPeptideDialog
 {
+  Q_OBJECT
+
 public:
   InsertPeptideDialog(QWidget* parent = nullptr) : QDialog(parent)
   {
@@ -549,3 +551,5 @@ void InsertPeptide::performInsert()
 }
 
 } // namespace Avogadro::QtPlugins
+
+#include "insertpeptide.moc"

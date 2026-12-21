@@ -38,6 +38,8 @@ namespace Avogadro::QtPlugins {
 // Local proxy model that shows .smi files but hides images and dev files
 class PolymerProxyModel : public QSortFilterProxyModel
 {
+  Q_OBJECT
+
 public:
   using QSortFilterProxyModel::QSortFilterProxyModel;
 
@@ -638,3 +640,5 @@ void InsertPolymerDialog::build()
 }
 
 } // namespace Avogadro::QtPlugins
+
+#include "insertpolymerdialog.moc"

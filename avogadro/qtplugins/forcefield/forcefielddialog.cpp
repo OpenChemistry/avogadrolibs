@@ -34,6 +34,8 @@ namespace {
 // wrapped in an outer object).
 class SchemaWidget : public QtGui::JsonWidget
 {
+  Q_OBJECT
+
 public:
   explicit SchemaWidget(const QJsonObject& schema, QWidget* parent = nullptr)
     : QtGui::JsonWidget(parent)
@@ -237,3 +239,5 @@ void ForceFieldDialog::updateOptionsButton()
 }
 
 } // namespace Avogadro::QtPlugins
+
+#include "forcefielddialog.moc"
