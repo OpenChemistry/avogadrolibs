@@ -45,7 +45,7 @@ uniform float inAoEnabled;
 // is the outline's half-width in pixels.
 uniform float inEdStrength;
 // 1.0 evaluates the edge term at four sub-pixel offsets and averages them;
-// 0.0 takes a single tap on the pixel centre.
+// 0.0 takes a single tap on the pixel center.
 uniform float inEdgeSupersample;
 // Fog: the fraction of the fog color mixed in at the back of the scene's depth
 // span (0.0 is off), and where the linear ramp starts, in scene radii from the
@@ -218,7 +218,7 @@ const vec2 DOF_KERNEL[DOF_TAPS] =
 
 // Depth of field by gathering: average the taps within the pixel's circle of
 // confusion, each weighted by whether its own circle reaches back to this
-// pixel. A sharp neighbour then does not smear over a blurred pixel, and the
+// pixel. A sharp neighbor then does not smear over a blurred pixel, and the
 // background (no geometry) contributes nothing. Pixels in focus are returned
 // as they are.
 vec4 applyBlur(vec2 texCoord, float viewDist, float centerDistance,
@@ -259,7 +259,7 @@ float computeEdgeLuminosity(vec3 normal)
 // Anti-aliased edge term. The test above is binary per pixel: at a silhouette
 // the depth jump swamps the z term, so the normal's z is about 0 and the cube
 // root in computeEdgeLuminosity() comes out as a hard 0 or 1. That makes the
-// outline stair-step on 1x screens. The taps normally land on texel centres, so
+// outline stair-step on 1x screens. The taps normally land on texel centers, so
 // this evaluates the term at four rotated-grid offsets within the pixel and
 // averages them. The depth texture is linearly filtered, so each sub-pixel tap
 // interpolates, and a pixel the silhouette only partly covers lands on one of
@@ -298,7 +298,7 @@ void main()
     // Below 1.0 the outline fades in at its original one-pixel width, which
     // is what the checkbox used to switch between. From 1.0 up it is fully
     // dark and the value becomes its half-width in pixels, so 2.5 draws a
-    // markedly bolder line than 1.0 without changing its colour.
+    // markedly bolder line than 1.0 without changing its color.
     float edgeFade = min(inEdStrength, 1.0);
     float edgeRadius = max(inEdStrength, 1.0);
     float edge = (inEdgeSupersample != 0.0)

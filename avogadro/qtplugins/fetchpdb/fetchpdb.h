@@ -42,7 +42,8 @@ public:
 
   QStringList menuPath(QAction*) const override;
 
-  void registerCommands() override;
+  /// Replace the QNetworkAccessManager used for requests (for tests).
+  void setNetworkAccessManager(QNetworkAccessManager* network);
 
 public slots:
   void setMolecule(QtGui::Molecule* mol) override;
@@ -77,6 +78,9 @@ private:
   /// commandFinished() with the @p pdbCode that was downloaded. No-op when
   /// not command-driven.
   void reportCommandSuccess(const QString& pdbCode);
+
+  /// Add every scripting command to the command registry.
+  void registerFetchPDBCommands();
 
   QAction* m_action;
   QtGui::Molecule* m_molecule;

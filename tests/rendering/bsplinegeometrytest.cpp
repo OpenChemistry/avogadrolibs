@@ -174,30 +174,30 @@ TEST(BSplineGeometryTest, helixIsContinuous)
   BSplineGeometry g(false);
   fill(g, pts, 0.1f);
   const Rings r = rings(g);
-  ASSERT_GT(r.centre.size(), 500u);
+  ASSERT_GT(r.center.size(), 500u);
   checkChain(pts, r);
 }
 
-TEST(BSplineGeometryTest, colourAndScaleBelongToTheNearestControlPoint)
+TEST(BSplineGeometryTest, colorAndScaleBelongToTheNearestControlPoint)
 {
   const auto pts = helix(60);
   ScaleProbe g;
   fill(g, pts, 0.1f);
   const Rings r = rings(g);
-  ASSERT_GT(r.centre.size(), 500u);
+  ASSERT_GT(r.center.size(), 500u);
   float worst = 0.0f;
   size_t exact = 0, previousOwner = 0, scaleMismatch = 0;
-  for (size_t i = 0; i < r.centre.size(); ++i) {
+  for (size_t i = 0; i < r.center.size(); ++i) {
     const size_t owner = r.owner[i];
     ASSERT_LT(owner, pts.size());
     EXPECT_GE(owner, previousOwner) << "owners must not go backwards";
     previousOwner = owner;
     size_t nearest;
-    const float e = excess(r.centre[i], owner, pts, &nearest);
+    const float e = excess(r.center[i], owner, pts, &nearest);
     worst = std::max(worst, e);
     exact += nearest == owner;
     // the width carries the same control point, except at the first ring
-    // of a stretch, which the strip before it colours with the previous one
+    // of a stretch, which the strip before it colors with the previous one
     const float index = (r.radius[i] - 0.05f) / 0.01f;
     const size_t scaleOwner = static_cast<size_t>(index + 1e-3f);
     if (scaleOwner != owner && scaleOwner != owner + 1)
@@ -205,19 +205,19 @@ TEST(BSplineGeometryTest, colourAndScaleBelongToTheNearestControlPoint)
   }
   std::printf("new: %zu of %zu rings have their owner as nearest control "
               "point, worst excess distance %.3f A\n",
-              exact, r.centre.size(), worst);
+              exact, r.center.size(), worst);
   EXPECT_LT(worst, 0.25f);
   EXPECT_EQ(scaleMismatch, 0u);
-  EXPECT_GT(exact, r.centre.size() * 9 / 10);
+  EXPECT_GT(exact, r.center.size() * 9 / 10);
 }
 
-TEST(BSplineGeometryTest, honoursSegmentAndSideCounts)
+TEST(BSplineGeometryTest, honorsSegmentAndSideCounts)
 {
   const auto pts = helix(30);
   for (size_t segments : { 1u, 6u, 15u }) {
     for (size_t sides : { 3u, 8u, 12u }) {
       BSplineGeometry g(false);
-      // one colour, so no ring is duplicated
+      // one color, so no ring is duplicated
       for (size_t i = 0; i < pts.size(); ++i)
         g.addPoint(pts[i], Vector3ub(9, 9, 9), 0.1f, 0, i);
       g.setSegmentsPerResidue(segments);
@@ -254,7 +254,7 @@ float meanDistanceToRing(const std::vector<ColorNormalVertex>& v, size_t first,
 }
 
 // The first and last ring (ringSize vertices each) of a tessellated chain are
-// centred on its end points.
+// centered on its end points.
 void expectReachesTheEnds(const std::vector<ColorNormalVertex>& v,
                           size_t ringSize, const std::vector<Vector3f>& pts,
                           float tolerance)
@@ -280,7 +280,7 @@ TEST(BSplineGeometryTest, everyStyleStartsAndEndsAtTheTermini)
       tube.tessellate(0, v, idx);
       expectReachesTheEnds(v, 12, pts, 1e-4f);
     }
-    // widths are tiny, so a ring is within a few thousandths of its centre
+    // widths are tiny, so a ring is within a few thousandths of its center
     {
       Cartoon c(0.001f, 0.001f);
       for (size_t i = 0; i < pts.size(); ++i)
@@ -331,7 +331,7 @@ TEST(BSplineGeometryTest, endRingsHaveASensibleFrame)
       const auto& x = v[ring * 12 + j];
       ASSERT_TRUE(x.vertex.allFinite());
       EXPECT_NEAR((x.vertex - c).norm(), 0.1f, 1e-4f);
-      // normals carry the scale; the shader normalises them
+      // normals carry the scale; the shader normalizes them
       EXPECT_NEAR(x.normal.norm(), 0.1f, 1e-4f);
     }
   }
@@ -375,10 +375,10 @@ TEST(BSplineGeometryTest, shortChains)
   BSplineGeometry g(false);
   fill(g, pts, 0.1f);
   const Rings r = rings(g);
-  ASSERT_GT(r.centre.size(), 10u);
+  ASSERT_GT(r.center.size(), 10u);
   checkChain(pts, r);
   const Vector3f axis = (pts[1] - pts[0]).normalized();
-  for (const auto& c : r.centre) {
+  for (const auto& c : r.center) {
     // within the capsule of the chord, and the sweep never goes backwards
     EXPECT_LT((c - pts[0] - axis * (c - pts[0]).dot(axis)).norm(), 1e-3f);
   }
@@ -450,7 +450,7 @@ std::vector<RingShape> ringShapes(const std::vector<ColorNormalVertex>& v)
 constexpr float kBody = 0.3f;     // 1.5 x the 0.2 minimum radius
 constexpr float kStrand = 0.975f; // 1.5 x (0.3 x 1.5 + 0.2)
 
-// widths of the rings owned by residue `owner` (colour = residue index)
+// widths of the rings owned by residue `owner` (color = residue index)
 std::vector<float> widthsOwnedBy(const std::vector<ColorNormalVertex>& v,
                                  size_t owner)
 {

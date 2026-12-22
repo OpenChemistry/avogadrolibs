@@ -77,7 +77,6 @@ InsertFragmentDialog::InsertFragmentDialog(QWidget* aParent, QString directory)
 #endif
 
   QString m_directory;
-  QDir dir;
 
   foreach (const QString& dirStr, dirs) {
     qDebug() << "Checking for " << directory << " data in" << dirStr;

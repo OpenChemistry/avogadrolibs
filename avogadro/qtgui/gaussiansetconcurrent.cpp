@@ -152,7 +152,7 @@ bool GaussianSetConcurrent::calculateSpinDensity(Core::Cube* cube)
 
 void GaussianSetConcurrent::calculationComplete()
 {
-  // A queued finished() from a cancelled run can arrive after the next
+  // A queued finished() from a canceled run can arrive after the next
   // calculation has already been set up. Never free that one's work items.
   if (m_future.isRunning())
     return;

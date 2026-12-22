@@ -93,8 +93,8 @@ unsigned int vertexCount(const TessellatedMesh& mesh)
   return static_cast<unsigned int>(mesh.positions.size());
 }
 
-// A tube with a circular cross-section along a polyline. The colour is
-// interpolated along the tube (as it is on screen for two-colour cylinders).
+// A tube with a circular cross-section along a polyline. The color is
+// interpolated along the tube (as it is on screen for two-color cylinders).
 // Rings are placed at each point, perpendicular to the averaged tangent, and
 // the ring frame is parallel-transported to avoid twisting. Consecutive
 // coincident points are dropped; fewer than two distinct points, or a
@@ -173,7 +173,7 @@ void appendTube(TessellatedMesh& mesh, const std::vector<Vector3f>& points,
     }
   }
 
-  // End caps: a centre vertex and a duplicated ring with the axis as normal.
+  // End caps: a center vertex and a duplicated ring with the axis as normal.
   auto addCap = [&](size_t pointIndex, const Vector3f& normal, bool outward) {
     const unsigned int ringStart =
       base + static_cast<unsigned int>(pointIndex) * sides;
@@ -301,7 +301,7 @@ void sanitize(TessellatedMesh& mesh)
 
   // The surface is no longer known to be closed, and vertices that only the
   // dropped triangles used (including the zeroed bad ones) must not stay: they
-  // would affect bounds() and the centre. Keep the order of the others.
+  // would affect bounds() and the center. Keep the order of the others.
   mesh.closed = false;
   std::vector<unsigned int> remap(count, 0);
   std::vector<bool> used(count, false);
@@ -388,7 +388,7 @@ void TessellatingVisitor::centerOn(const Core::Molecule* molecule)
 {
   Vector3f center = Vector3f::Zero();
   Vector3f minimum, maximum;
-  // A partial positions array keeps the centroid behaviour.
+  // A partial positions array keeps the centroid behavior.
   if (molecule != nullptr && molecule->atomCount() > 0 &&
       !molecule->atomPositions3d().empty())
     center = molecule->centerOfGeometry().cast<float>();
@@ -576,8 +576,8 @@ void TessellatingVisitor::visit(CylinderGeometry& geometry)
   mesh.closed = true; // appendTube() caps both ends
   // On screen the end1 ring has `color`, the end2 ring `color2`, and the GPU
   // interpolates between them. By default the same is done here by vertex
-  // colour; with CylinderColoring::Split a two-colour cylinder becomes two
-  // single-colour tubes that meet at the midpoint (which is not capped).
+  // color; with CylinderColoring::Split a two-color cylinder becomes two
+  // single-color tubes that meet at the midpoint (which is not capped).
   for (const auto& cylinder : geometry.cylinders()) {
     const Vector4ub c1 = withAlpha(cylinder.color, alpha);
     const Vector4ub c2 = withAlpha(cylinder.color2, alpha);
@@ -613,7 +613,7 @@ void TessellatingVisitor::visit(MeshGeometry& geometry)
   result.positions.reserve(vertices.size());
   result.normals.reserve(vertices.size());
   result.colors.reserve(vertices.size());
-  // The alpha channel of each vertex colour already includes the mesh
+  // The alpha channel of each vertex color already includes the mesh
   // opacity() (it is applied when the vertices are added), and the mesh
   // shader uses it unchanged.
   for (size_t i = 0; i < vertices.size(); ++i)
@@ -641,7 +641,7 @@ void TessellatingVisitor::visit(CurveGeometry& geometry)
 
     if (geometry.isFlatLine(i)) {
       // Drawn on screen as a GL line strip of -radius pixels: export a thin
-      // tube along the centre line.
+      // tube along the center line.
       std::vector<Vector3f> points;
       std::vector<Vector4ub> colors;
       for (const auto& vertex : vertices) {
@@ -696,7 +696,7 @@ void TessellatingVisitor::visit(LineStripGeometry& geometry)
 
 void TessellatingVisitor::visit(WideLineGeometry& geometry)
 {
-  // Four vertices per segment: this endpoint, the other end, colour, and
+  // Four vertices per segment: this endpoint, the other end, color, and
   // +-half-width in scene units (the shader offsets by it in view space, so
   // it is a true world-space width). Solid lines are extended by the half
   // width at both ends (square caps). Dashed lines carry lineParam =

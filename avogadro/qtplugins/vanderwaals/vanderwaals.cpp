@@ -114,8 +114,6 @@ struct LayerVdW : Core::LayerData
 VanDerWaals::VanDerWaals(QObject* p) : ScenePlugin(p)
 {
   m_layerManager = PluginLayerManager(m_name);
-
-  QSettings settings;
 }
 
 VanDerWaals::~VanDerWaals() {}

@@ -70,6 +70,16 @@ called_from_lib:libQt6Gui.so
 race:QtConcurrent::IterateKernel<QList<Avogadro::QtGui::GaussianShell>
 race:QtConcurrent::map<QList<Avogadro::QtGui::GaussianShell>
 
+# QTAIMCriticalPointLocator runs QtConcurrent::mapped over QList<QList<QVariant>>
+# work items (seen in QTAIMCriticalPointTest). The main thread builds the items
+# and the kernel, and pool threads read and tear them down; both hand-offs sync
+# inside uninstrumented libQt6Core. Each worker loads its own copy of the
+# wavefunction from a file, so the workers share no data. These two patterns
+# cover every report and match only this kernel's instantiation, so races in
+# the locator and worker code itself stay visible.
+race:QtConcurrent::IterateKernel<QList<QList<QVariant> >
+race:QtConcurrent::ThreadEngine<QList<QVariant> >
+
 # MeshGenerator is a QThread that fills a mesh the plugin owns; the plugin
 # publishes it once finished() arrives and isRunning() is false, which the
 # QThread's own (futex) mutex orders. The molecule frees it much later, and

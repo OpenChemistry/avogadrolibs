@@ -17,8 +17,8 @@ namespace Avogadro::Rendering {
 
 struct SphereColor
 {
-  SphereColor(Vector3f centre, float r, Vector3ub c)
-    : center(std::move(centre)), radius(r), color(std::move(c))
+  SphereColor(Vector3f centerPos, float r, Vector3ub c)
+    : center(std::move(centerPos)), radius(r), color(std::move(c))
   {
   }
   Vector3f center;

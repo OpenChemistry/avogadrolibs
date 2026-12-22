@@ -439,7 +439,7 @@ TEST(PdbTest, elementColumnWinsOverAtomName)
   // A name that would read as carbon by the column convention, but the file
   // says calcium, so calcium it is.
   contents += pdbAtomRecordWithElement(2, " CA ", "UNK", 1, 1.0, "CA", "  ");
-  // Lower case in the file is still a valid symbol once normalised.
+  // Lower case in the file is still a valid symbol once normalized.
   contents += pdbAtomRecordWithElement(3, "ZN  ", "UNK", 1, 2.0, "zn", "  ");
   contents += "END\n";
 

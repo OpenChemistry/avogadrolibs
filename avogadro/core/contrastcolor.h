@@ -13,10 +13,10 @@
 namespace Avogadro::Core {
 
 /**
- * @brief Relative luminance of an sRGB colour (WCAG 2).
- * @param rgb The colour, with 8-bit channels.
+ * @brief Relative luminance of an sRGB color (WCAG 2).
+ * @param rgb The color, with 8-bit channels.
  * @return Luminance from 0 (black) to 1 (white), computed from the
- * linearised sRGB channels as 0.2126 R + 0.7152 G + 0.0722 B.
+ * linearized sRGB channels as 0.2126 R + 0.7152 G + 0.0722 B.
  */
 inline double relativeLuminance(const Vector3ub& rgb)
 {
@@ -29,7 +29,7 @@ inline double relativeLuminance(const Vector3ub& rgb)
 }
 
 /**
- * @brief WCAG 2 contrast ratio between two colours.
+ * @brief WCAG 2 contrast ratio between two colors.
  * @return (L1 + 0.05) / (L2 + 0.05), with L1 the lighter luminance; always
  * between 1 (identical) and 21 (black on white).
  */
@@ -43,9 +43,9 @@ inline double contrastRatio(const Vector3ub& first, const Vector3ub& second)
 }
 
 /**
- * @brief Pick a legible text colour for a given background.
+ * @brief Pick a legible text color for a given background.
  * @return Pure black or pure white, whichever has the higher WCAG 2 contrast
- * ratio against @p rgb (at least 4.5:1 for every element colour).
+ * ratio against @p rgb (at least 4.5:1 for every element color).
  */
 inline Vector3ub contrastColor(const Vector3ub& rgb)
 {

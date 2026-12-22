@@ -6,6 +6,7 @@
 #include "manipulator.h"
 #include "ui_manipulatewidget.h"
 
+#include <avogadro/core/hiddenatoms.h>
 #include <avogadro/core/vector.h>
 
 #include <avogadro/qtgui/molecule.h>
@@ -112,13 +113,14 @@ void Manipulator::buttonClicked(QAbstractButton* button)
     return;
 
   bool moveSelected = (m_toolWidget->moveComboBox->currentIndex() == 0);
+  const std::vector<bool> locked = Core::lockedAtomMask(m_molecule->molecule());
 
   // apply values
   Vector3 delta(m_toolWidget->xTranslateSpinBox->value(),
                 m_toolWidget->yTranslateSpinBox->value(),
                 m_toolWidget->zTranslateSpinBox->value());
 
-  translate(delta, moveSelected);
+  translate(delta, locked, moveSelected);
 
   Vector3 rotation(m_toolWidget->xRotateSpinBox->value(),
                    m_toolWidget->yRotateSpinBox->value(),
@@ -146,7 +148,7 @@ void Manipulator::buttonClicked(QAbstractButton* button)
   }
 
   // Settings are in degrees
-  axisRotate(rotation * DEG_TO_RAD, center, moveSelected);
+  axisRotate(rotation * DEG_TO_RAD, center, locked, moveSelected);
 
   m_molecule->emitChanged(Molecule::Atoms | Molecule::Modified);
 }
@@ -173,6 +175,7 @@ QUndoCommand* Manipulator::keyPressEvent(QKeyEvent* e)
   }
 
   // Compute centroid for rotation center
+  const std::vector<bool> locked = Core::lockedAtomMask(m_molecule->molecule());
   Vector3 centroid(0.0, 0.0, 0.0);
   if (mods & (Qt::ShiftModifier | Qt::ControlModifier)) {
     unsigned long selectedAtomCount = 0;
@@ -180,6 +183,8 @@ QUndoCommand* Manipulator::keyPressEvent(QKeyEvent* e)
       if (moveSelected && !m_molecule->atomSelected(i))
         continue;
       else if (!moveSelected && m_molecule->atomSelected(i))
+        continue;
+      if (locked[i])
         continue;
 
       centroid += m_molecule->atomPosition3d(i);
@@ -189,16 +194,17 @@ QUndoCommand* Manipulator::keyPressEvent(QKeyEvent* e)
       centroid /= selectedAtomCount;
   }
 
+  bool handled = true;
   switch (e->key()) {
     case Qt::Key_Left:
     case Qt::Key_H:
     case Qt::Key_A:
       if (mods == Qt::NoModifier || mods == Qt::KeypadModifier)
-        translate(Vector3(-transStep, 0.0, 0.0), moveSelected);
+        translate(Vector3(-transStep, 0.0, 0.0), locked, moveSelected);
       else if ((mods & Qt::ControlModifier) && (mods & Qt::ShiftModifier))
-        axisRotate(Vector3(0.0, 0.0, -rotStep), centroid, moveSelected);
+        axisRotate(Vector3(0.0, 0.0, -rotStep), centroid, locked, moveSelected);
       else if (mods & Qt::ShiftModifier)
-        axisRotate(Vector3(0.0, -rotStep, 0.0), centroid, moveSelected);
+        axisRotate(Vector3(0.0, -rotStep, 0.0), centroid, locked, moveSelected);
       e->accept();
       break;
 
@@ -206,11 +212,11 @@ QUndoCommand* Manipulator::keyPressEvent(QKeyEvent* e)
     case Qt::Key_L:
     case Qt::Key_D:
       if (mods == Qt::NoModifier || mods == Qt::KeypadModifier)
-        translate(Vector3(+transStep, 0.0, 0.0), moveSelected);
+        translate(Vector3(+transStep, 0.0, 0.0), locked, moveSelected);
       else if ((mods & Qt::ControlModifier) && (mods & Qt::ShiftModifier))
-        axisRotate(Vector3(0.0, 0.0, +rotStep), centroid, moveSelected);
+        axisRotate(Vector3(0.0, 0.0, +rotStep), centroid, locked, moveSelected);
       else if (mods & Qt::ShiftModifier)
-        axisRotate(Vector3(0.0, +rotStep, 0.0), centroid, moveSelected);
+        axisRotate(Vector3(0.0, +rotStep, 0.0), centroid, locked, moveSelected);
       e->accept();
       break;
 
@@ -218,9 +224,9 @@ QUndoCommand* Manipulator::keyPressEvent(QKeyEvent* e)
     case Qt::Key_K:
     case Qt::Key_W:
       if (mods == Qt::NoModifier || mods == Qt::KeypadModifier)
-        translate(Vector3(0.0, +transStep, 0.0), moveSelected);
+        translate(Vector3(0.0, +transStep, 0.0), locked, moveSelected);
       else if (mods & Qt::ShiftModifier)
-        axisRotate(Vector3(-rotStep, 0.0, 0.0), centroid, moveSelected);
+        axisRotate(Vector3(-rotStep, 0.0, 0.0), centroid, locked, moveSelected);
       e->accept();
       break;
 
@@ -228,16 +234,18 @@ QUndoCommand* Manipulator::keyPressEvent(QKeyEvent* e)
     case Qt::Key_J:
     case Qt::Key_S:
       if (mods == Qt::NoModifier || mods == Qt::KeypadModifier)
-        translate(Vector3(0.0, -transStep, 0.0), moveSelected);
+        translate(Vector3(0.0, -transStep, 0.0), locked, moveSelected);
       else if (mods & Qt::ShiftModifier)
-        axisRotate(Vector3(+rotStep, 0.0, 0.0), centroid, moveSelected);
+        axisRotate(Vector3(+rotStep, 0.0, 0.0), centroid, locked, moveSelected);
       e->accept();
       break;
 
     default:
+      handled = false;
       e->ignore();
   }
-  m_molecule->emitChanged(Molecule::Atoms | Molecule::Modified);
+  if (handled)
+    m_molecule->emitChanged(Molecule::Atoms | Molecule::Modified);
   return nullptr;
 }
 
@@ -258,6 +266,13 @@ QUndoCommand* Manipulator::mousePressEvent(QMouseEvent* e)
   if (m_pressedButtons & Qt::LeftButton) {
     m_object = m_renderer->hit(e->pos().x(), e->pos().y());
 
+    // A locked atom can't be dragged: treat the click as a miss so the
+    // camera navigation still works.
+    if (m_object.type == Rendering::AtomType && m_molecule &&
+        m_molecule->molecule().isSelectionEmpty() &&
+        Core::isAtomLocked(m_molecule->molecule(), m_object.index))
+      m_object = Rendering::Identifier();
+
     switch (m_object.type) {
       case Rendering::AtomType:
         e->accept();
@@ -277,12 +292,12 @@ QUndoCommand* Manipulator::mouseReleaseEvent(QMouseEvent* e)
 
   updatePressedButtons(e, true);
 
+  // The press always set this, even when it hit nothing movable.
+  if (m_molecule)
+    m_molecule->setInteractive(false);
+
   if (m_object.type == Rendering::InvalidType)
     return nullptr;
-
-  if (m_molecule) {
-    m_molecule->setInteractive(false);
-  }
 
   switch (e->button()) {
     case Qt::LeftButton:
@@ -331,14 +346,17 @@ QUndoCommand* Manipulator::mouseMoveEvent(QMouseEvent* e)
     Vector3f newPos = m_renderer->camera().unProject(windowPos);
     Vector3 delta = (newPos - m_lastMouse3D).cast<double>();
 
+    const std::vector<bool> locked =
+      Core::lockedAtomMask(m_molecule->molecule());
+
     if (m_currentAction == Translation) {
-      translate(delta);
+      translate(delta, locked);
     } else {
       // get the center of the selected atoms
       Vector3 centroid(0.0, 0.0, 0.0);
       unsigned long selectedAtomCount = 0;
       for (Index i = 0; i < m_molecule->atomCount(); ++i) {
-        if (!m_molecule->atomSelected(i))
+        if (!m_molecule->atomSelected(i) || locked[i])
           continue;
 
         centroid += m_molecule->atomPosition3d(i);
@@ -348,9 +366,9 @@ QUndoCommand* Manipulator::mouseMoveEvent(QMouseEvent* e)
         centroid /= selectedAtomCount;
 
       if (m_currentAction == Rotation) {
-        rotate(delta, centroid);
+        rotate(delta, centroid, locked);
       } else if (m_currentAction == ZoomTilt) {
-        tilt(delta, centroid);
+        tilt(delta, centroid, locked);
       }
     }
 
@@ -363,12 +381,15 @@ QUndoCommand* Manipulator::mouseMoveEvent(QMouseEvent* e)
   return nullptr;
 }
 
-void Manipulator::translate(Vector3 delta, bool moveSelected)
+void Manipulator::translate(Vector3 delta, const std::vector<bool>& locked,
+                            bool moveSelected)
 {
   for (Index i = 0; i < m_molecule->atomCount(); ++i) {
     if (moveSelected && !m_molecule->atomSelected(i))
       continue;
     else if (!moveSelected && m_molecule->atomSelected(i))
+      continue;
+    if (locked[i])
       continue;
 
     Vector3 currentPos = m_molecule->atomPosition3d(i);
@@ -376,7 +397,8 @@ void Manipulator::translate(Vector3 delta, bool moveSelected)
   }
 }
 
-void Manipulator::rotate(Vector3 delta, Vector3 centroid, bool moveSelected)
+void Manipulator::rotate(Vector3 delta, Vector3 centroid,
+                         const std::vector<bool>& locked, bool moveSelected)
 {
   // Rotate the selected atoms about the center
   // rotate only selected primitives
@@ -400,6 +422,8 @@ void Manipulator::rotate(Vector3 delta, Vector3 centroid, bool moveSelected)
       continue;
     else if (!moveSelected && m_molecule->atomSelected(i))
       continue;
+    if (locked[i])
+      continue;
 
     Vector3 currentPos = m_molecule->atomPosition3d(i);
     m_molecule->setAtomPosition3d(
@@ -407,7 +431,8 @@ void Manipulator::rotate(Vector3 delta, Vector3 centroid, bool moveSelected)
   }
 }
 
-void Manipulator::axisRotate(Vector3 delta, Vector3 centroid, bool moveSelected)
+void Manipulator::axisRotate(Vector3 delta, Vector3 centroid,
+                             const std::vector<bool>& locked, bool moveSelected)
 {
   // rotate by the x, y, z axes by delta[0], delta[1], delta[2]
   // (in radians)
@@ -415,6 +440,8 @@ void Manipulator::axisRotate(Vector3 delta, Vector3 centroid, bool moveSelected)
     if (moveSelected && !m_molecule->atomSelected(i))
       continue;
     else if (!moveSelected && m_molecule->atomSelected(i))
+      continue;
+    if (locked[i])
       continue;
 
     Vector3 currentPos = m_molecule->atomPosition3d(i);
@@ -438,7 +465,8 @@ void Manipulator::axisRotate(Vector3 delta, Vector3 centroid, bool moveSelected)
   }
 }
 
-void Manipulator::tilt(Vector3 delta, Vector3 centroid)
+void Manipulator::tilt(Vector3 delta, Vector3 centroid,
+                       const std::vector<bool>& locked)
 {
   // Rotate the selected atoms about the center
   // rotate only selected primitives
@@ -454,7 +482,7 @@ void Manipulator::tilt(Vector3 delta, Vector3 centroid)
   fragmentRotation.translate(-centroid);
 
   for (Index i = 0; i < m_molecule->atomCount(); ++i) {
-    if (!m_molecule->atomSelected(i))
+    if (!m_molecule->atomSelected(i) || locked[i])
       continue;
 
     Vector3 currentPos = m_molecule->atomPosition3d(i);

@@ -230,7 +230,7 @@ void expectConsistent(const Graph& graph)
 {
   for (size_t v = 0; v < graph.size(); ++v) {
     for (size_t n : graph.neighbors(v))
-      EXPECT_NE(v, n) << "vertex " << v << " lists itself as a neighbour";
+      EXPECT_NE(v, n) << "vertex " << v << " lists itself as a neighbor";
   }
 
   for (size_t e = 0; e < graph.edgeCount(); ++e) {
@@ -239,10 +239,10 @@ void expectConsistent(const Graph& graph)
     const std::vector<size_t>& second = graph.neighbors(ends.second);
     EXPECT_NE(std::find(first.begin(), first.end(), ends.second), first.end())
       << "edge (" << ends.first << "," << ends.second << ") missing from "
-      << ends.first << "'s neighbours";
+      << ends.first << "'s neighbors";
     EXPECT_NE(std::find(second.begin(), second.end(), ends.first), second.end())
       << "edge (" << ends.first << "," << ends.second << ") missing from "
-      << ends.second << "'s neighbours";
+      << ends.second << "'s neighbors";
   }
 }
 

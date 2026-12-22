@@ -26,7 +26,7 @@ namespace {
 
 // A minimal AUX file for a two atom molecule: 3N = 6 modes, each holding one
 // displacement per atom. Every displacement of mode m is (m, m, m), so a mode
-// that has picked up its neighbour's values is obvious. The counts in the
+// that has picked up its neighbor's values is obvious. The counts in the
 // brackets are numbers of doubles, which is what the reader expects.
 std::string twoAtomAux(const std::string& extra = std::string())
 {
@@ -48,7 +48,7 @@ std::string twoAtomAux(const std::string& extra = std::string())
 // atom per mode, and must be chunked every atomCount entries. Testing
 // i % atomCount == 0 instead produced a first mode holding a single
 // displacement and left every later mode straddling two real modes, so the
-// animated motion was a mixture of neighbouring modes.
+// animated motion was a mixture of neighboring modes.
 TEST(MopacAuxTest, normalModesAreChunkedPerAtomNotOffByOne)
 {
   MopacAux reader;
@@ -400,7 +400,7 @@ TEST(MopacAuxTest, eigenvectorsMustMatchTheBasisSize)
     << reader.error();
 }
 
-// A block that ends early must not leave uninitialised entries behind.
+// A block that ends early must not leave uninitialized entries behind.
 TEST(MopacAuxTest, truncatedOverlapMatrixIsRejected)
 {
   MopacAux reader;

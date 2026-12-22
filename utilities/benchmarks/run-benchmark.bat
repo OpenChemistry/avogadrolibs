@@ -105,7 +105,7 @@ echo HINT: the first run failed. This computer may lack an OpenGL 4 driver>> "%R
 echo       ^(common in virtual machines and Remote Desktop sessions^). Updating the>> "%RESULTS%"
 echo       graphics driver may help. As a fallback, a Mesa "llvmpipe" opengl32.dll>> "%RESULTS%"
 echo       copied next to AvogadroRenderBenchmark.exe gives software rendering;>> "%RESULTS%"
-echo       such results are CPU-only and should be labelled as software rendering.>> "%RESULTS%"
+echo       such results are CPU-only and should be labeled as software rendering.>> "%RESULTS%"
 :no_hint
 echo.>> "%RESULTS%"
 type "%BODY%" >> "%RESULTS%"

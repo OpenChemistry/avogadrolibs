@@ -66,7 +66,7 @@ static void stripLeadingNonJson(QByteArray& data)
                         : (jsonArr < 0) ? jsonObj
                                         : qMin(jsonObj, jsonArr);
   if (jsonStart > 0) {
-    if (!qgetenv("AVO_PYTHON_SCRIPT_DEBUG").isEmpty()) {
+    if (!qEnvironmentVariableIsEmpty("AVO_PYTHON_SCRIPT_DEBUG")) {
       qDebug() << "InterfaceScript: stripping leading non-JSON output:\n"
                << data.left(jsonStart);
     }
@@ -277,6 +277,12 @@ void InterfaceScript::insertCamera(QJsonObject& cjson) const
 bool InterfaceScript::includesHiddenAtoms() const
 {
   return m_options.value(QStringLiteral("hiddenAtoms")).toString() ==
+         QLatin1String("include");
+}
+
+bool InterfaceScript::includesPeriodicImages() const
+{
+  return m_options.value(QStringLiteral("periodicImages")).toString() ==
          QLatin1String("include");
 }
 
@@ -636,9 +642,29 @@ bool InterfaceScript::generateInput(const QJsonObject& options_,
   if (source == nullptr)
     return false;
 
+  // A periodic structure displays translational duplicates (an atom at
+  // fractional 0.0 and its image at 1.0). The script gets the cell without
+  // them, unless it asked for every atom. Nothing below may use @p mol for
+  // geometry: everything goes through @p source.
+  Core::Molecule uniqueCopy;
+  if (source->unitCell() != nullptr && !includesPeriodicImages()) {
+    uniqueCopy = Core::moleculeWithoutPeriodicImages(*source);
+    if (uniqueCopy.atomCount() < source->atomCount())
+      source = &uniqueCopy;
+  }
+
+  // Each step above checks the stored spin against its own atoms, so the
+  // hidden-atom step can drop a multiplicity that fits the final cell. Check
+  // the user's value once, against the atoms and charge the script gets.
+  if (source != &mol && mol.hasData("totalSpinMultiplicity")) {
+    Core::Molecule& sent = source == &uniqueCopy ? uniqueCopy : visibleCopy;
+    sent.setData("totalSpinMultiplicity", mol.data("totalSpinMultiplicity"));
+    Core::dropMisfitSpin(sent);
+  }
+
   // Input generators get no molecule unless they ask for one with
   // inputMoleculeFormat, as with MoleQueue::InputGenerator; the geometry
-  // keywords below are filled in from @p mol either way.
+  // keywords below are filled in from @p source either way.
   QJsonObject allOptions(options_);
   if (m_options.value(QStringLiteral("inputMoleculeFormat")).isString() &&
       !insertMolecule(allOptions, *source, false))
@@ -649,7 +675,7 @@ bool InterfaceScript::generateInput(const QJsonObject& options_,
   QStringList generateArgs;
   if (!m_interpreter->isPackageMode()) {
     // Deprecated: single-file input generator scripts are being phased out
-    // in favour of packages.
+    // in favor of packages.
     static QSet<QString> warnedScripts;
     const QString scriptPath(scriptFilePath());
     if (firstTimeSeen(warnedScripts, scriptPath)) {
@@ -848,8 +874,7 @@ bool InterfaceScript::parseJson(const QByteArray& json,
   if (error.error != QJsonParseError::NoError) {
     m_errors << tr("Parse error at offset %L1: '%2'\nRaw JSON:\n\n%3")
                   .arg(error.offset)
-                  .arg(error.errorString())
-                  .arg(QString(json));
+                  .arg(error.errorString(), QString(json));
     return false;
   }
   return true;
@@ -928,8 +953,7 @@ bool InterfaceScript::insertMolecule(QJsonObject& json,
     m_errors << tr("Error generating cjson object: Parse error at offset %1: "
                    "%2\nRaw JSON:\n\n%3")
                   .arg(error.offset)
-                  .arg(error.errorString())
-                  .arg(QString::fromStdString(str));
+                  .arg(error.errorString(), QString::fromStdString(str));
     return false;
   }
 

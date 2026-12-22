@@ -24,6 +24,8 @@
 #include <QtCore/QStringList>
 #include <QtCore/QVariant>
 
+#include <utility>
+
 namespace Avogadro::QtPlugins {
 
 FileFormatScript::FileFormatScript(const QString& scriptFileName_)
@@ -87,12 +89,12 @@ void FileFormatScript::readMetaData(const QVariantMap& metadata)
   }
 
   // Parse file extensions array
-  QVariantList extList = metadata.value("file-extensions").toList();
+  const QVariantList extList = metadata.value("file-extensions").toList();
   for (const auto& ext : extList)
     m_fileExtensions.push_back(ext.toString().toStdString());
 
   // Parse mime types array
-  QVariantList mimeList = metadata.value("mime-types").toList();
+  const QVariantList mimeList = metadata.value("mime-types").toList();
   for (const auto& mime : mimeList)
     m_mimeTypes.push_back(mime.toString().toStdString());
 
@@ -104,7 +106,7 @@ void FileFormatScript::readMetaData(const QVariantMap& metadata)
     patternList.append(patterns.toString());
   else
     patternList = patterns.toStringList();
-  for (const QString& pattern : patternList) {
+  for (const QString& pattern : std::as_const(patternList)) {
     if (!pattern.trimmed().isEmpty())
       m_contentPatterns.push_back(pattern.toStdString());
   }

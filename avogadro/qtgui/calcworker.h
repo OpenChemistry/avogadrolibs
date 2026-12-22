@@ -101,7 +101,7 @@ signals:
 
   /**
    * Emitted after a batch energy/gradient evaluation completes (or is
-   * cancelled, in which case the vectors hold the partial results computed
+   * canceled, in which case the vectors hold the partial results computed
    * before cancellation).
    * @param energies One energy per coordinate set.
    * @param gradients One gradient per coordinate set (empty if not requested).
@@ -184,12 +184,15 @@ private:
   Core::Molecule m_molSnapshot;
   std::vector<Index> m_indexMap; // reduced atom -> full atom
   Eigen::Index m_fullSize = 0;   // 3 * full atom count when reduced
-  std::atomic<bool> m_cancelled{ false };
+  std::atomic<bool> m_canceled{ false };
   // Persistent across optimizeSteps chunks within one optimization run.
   // Reset by initCalculator. Carries FIRE integrator state, the L-BFGS
   // correction history, the Hybrid sticky-switch flag, and the (energy,
   // gradient) cache that lets us skip the per-chunk convergence-probe evaluate.
   Calc::OptimizerState m_optState;
+  // Full-length positions last returned by runOptimizeChunk; the state above
+  // is only valid when the next chunk starts from exactly these.
+  Eigen::VectorXd m_lastOptimized;
 };
 
 } // namespace Avogadro::QtGui

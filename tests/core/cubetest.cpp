@@ -243,7 +243,7 @@ TEST(CubeTest, limitsFromSpacingRejectBadInput)
   EXPECT_EQ(copy.dimensions(), Vector3i(4, 4, 1));
   EXPECT_EQ(copy.data()->size(), 16u);
 
-  // Existing behaviour: points = floor(delta / spacing).
+  // Existing behavior: points = floor(delta / spacing).
   Cube grid;
   EXPECT_TRUE(grid.setLimits(min, Vector3(1.0, 2.0, 3.0), 0.5f));
   EXPECT_EQ(grid.dimensions(), Vector3i(2, 4, 6));

@@ -1517,7 +1517,7 @@ TEST(CompressionTest, NestedStreamRefusedRatherThanDecodedTwice)
 
 // gzip is decoded with zlib, which never re-inflates its own output, so the
 // same nesting is read correctly rather than refused: one layer off leaves the
-// inner stream still compressed. This is the behaviour the libarchive codecs
+// inner stream still compressed. This is the behavior the libarchive codecs
 // cannot currently offer.
 TEST(CompressionTest, NestedGzipDecodesExactlyOneLayer)
 {

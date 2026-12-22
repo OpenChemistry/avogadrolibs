@@ -625,7 +625,7 @@ QVariant PropertyModel::data(const QModelIndex& index, int role) const
 
   if (m_type == AtomType) {
     // Check the column before converting it: an out-of-range value is
-    // undefined behaviour for an enum without a fixed underlying type.
+    // undefined behavior for an enum without a fixed underlying type.
     if (row < 0 || row >= static_cast<int>(m_molecule->atomCount()) ||
         col < 0 || col >= AtomColumns) {
       return QVariant(); // invalid index

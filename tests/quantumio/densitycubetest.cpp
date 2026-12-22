@@ -48,7 +48,7 @@ namespace {
 // The density is compared rather than individual molecular orbitals because
 // it is invariant under orbital sign flips and under rotations within a
 // degenerate set, so a failure here is a real disagreement rather than a
-// labelling difference.
+// labeling difference.
 //
 // Coverage (shell types taken from each fchk's own "Shell types" block;
 // negative means spherical):
