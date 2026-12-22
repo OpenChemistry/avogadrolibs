@@ -490,10 +490,11 @@ void JsonWidget::buildOptionGui()
       // This means the basic tab will determine the size of the
       // dialog instead of the other tabs, which may contain many
       // advanced options.
-      if (tabName.toLower() != u"basic"_s) {
+      if (it != tabs.constBegin()) {
         auto* scrollArea = new QScrollArea;
         scrollArea->setWidgetResizable(true);
-        scrollArea->horizontalScrollBar()->setEnabled(false);
+        scrollArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        scrollArea->setMinimumWidth(currentPage->minimumSizeHint().width());
         scrollArea->setWidget(currentPage);
         tabsWidget->addTab(scrollArea, tabName);
       } else {
@@ -785,8 +786,11 @@ QWidget* JsonWidget::createEditableTableWidget(const QJsonObject& obj)
   auto* tableWidget = new QTableWidget(this);
   connect(tableWidget, &QTableWidget::cellChanged, this,
           &JsonWidget::updatePreviewText);
-  // Make columns stretch to fit content, rows only fit content, no extra.
-  tableWidget->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+
+  // Make table widget have a fixed size based on its contents.
+  tableWidget->setSizeAdjustPolicy(QAbstractScrollArea::AdjustToContents);
+  tableWidget->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Maximum);
+
   tableWidget->setProperty("type", u"editable"_s);
   if (obj.contains(u"toolTip"_s) && obj[u"toolTip"_s].isString()) {
     tableWidget->setToolTip(obj[u"toolTip"_s].toString());
