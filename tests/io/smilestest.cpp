@@ -396,7 +396,7 @@ TEST(SmilesTest, implicitFallsBackToBrackets)
 
 TEST(SmilesTest, hydrogensThatCannotBeSuppressed)
 {
-  // Molecular hydrogen: neither atom has a heavy neighbour to fold into.
+  // Molecular hydrogen: neither atom has a heavy neighbor to fold into.
   Molecule h2;
   h2.addBond(h2.addAtom(1).index(), h2.addAtom(1).index(), 1);
   EXPECT_EQ(writeImplicit(h2), "[H][H]");
@@ -447,13 +447,13 @@ TEST(SmilesTest, bracketMode)
 namespace {
 
 /**
- * A tetrahedral centre with four substituents at alternating cube corners.
- * Listing them in the order @a first .. @a fourth reproduces the neighbour
- * order the writer will use, since the centre is atom zero and the bonds are
+ * A tetrahedral center with four substituents at alternating cube corners.
+ * Listing them in the order @a first .. @a fourth reproduces the neighbor
+ * order the writer will use, since the center is atom zero and the bonds are
  * added in that order.
  *
  * @param mirror Reflect the coordinates, giving the opposite enantiomer with
- * an otherwise identical molecule and an identical neighbour order.
+ * an otherwise identical molecule and an identical neighbor order.
  */
 Molecule tetrahedralCenter(unsigned char first, unsigned char second,
                            unsigned char third, unsigned char fourth,
@@ -489,8 +489,8 @@ TEST(SmilesTest, tetrahedralChirality)
 
 TEST(SmilesTest, chiralityWithASuppressedHydrogen)
 {
-  // A folded hydrogen still occupies a slot in the neighbour ordering -- here
-  // the first, since the centre has no atom it was reached from.
+  // A folded hydrogen still occupies a slot in the neighbor ordering -- here
+  // the first, since the center has no atom it was reached from.
   EXPECT_EQ(writeImplicit(tetrahedralCenter(1, 9, 17, 35)), "[C@H](F)(Cl)Br");
   EXPECT_EQ(writeImplicit(tetrahedralCenter(1, 9, 17, 35, true)),
             "[C@@H](F)(Cl)Br");
@@ -575,7 +575,7 @@ bool hasChirality(const std::string& smiles)
 
 TEST(SmilesTest, ringDependentStereocenters)
 {
-  // 4-methylcyclohexanol. Neither centre has four constitutionally different
+  // 4-methylcyclohexanol. Neither center has four constitutionally different
   // substituents -- the two ways round the ring are equivalent -- but the two
   // together describe cis or trans, so both have to be written.
   const std::string cis =
@@ -590,7 +590,7 @@ TEST(SmilesTest, ringDependentStereocenters)
 
 TEST(SmilesTest, noRingStereocenterWithoutAPartner)
 {
-  // Cyclohexanol has one such centre and no partner, so there is nothing for
+  // Cyclohexanol has one such center and no partner, so there is nothing for
   // it to be cis or trans to and it is achiral.
   Molecule mol = substitutedCyclohexane(8, 0, true, 1, 3, true);
   const std::string smiles = writeImplicit(mol);

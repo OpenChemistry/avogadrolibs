@@ -92,7 +92,7 @@ bool GLTF::exportTo(const QString& fileName, CylinderColoring coloring,
   visitor.begin();
   m_scene->rootNode().accept(visitor);
 
-  // Centre on the atoms (not on the exported geometry, so that e.g.
+  // Center on the atoms (not on the exported geometry, so that e.g.
   // ball-and-stick and surface exports coincide), in Molecular Nodes units.
   visitor.centerOn(m_molecule);
   visitor.setScale(Rendering::GltfVisitor::MolecularNodesScale);
@@ -133,7 +133,7 @@ void GLTF::exportScene()
 
   QWidget* widget = qobject_cast<QWidget*>(parent());
 
-  // How to colour bonds between different elements: the remembered choice is
+  // How to color bonds between different elements: the remembered choice is
   // the default, and is used as is when nobody can answer a question.
   CylinderColoring coloring = rememberedColoring();
   if (!QtGui::Utilities::dialogsSkipped()) {
@@ -168,7 +168,7 @@ void GLTF::registerExportCommand()
     tr("Export the current scene as a glTF binary (.glb) file: "
        "{\"fileName\": path, \"bondColors\": \"split\"|\"gradient\"}. "
        "\"bondColors\" says how bonds between different elements are "
-       "coloured; it defaults to the choice last made in the export dialog "
+       "colored; it defaults to the choice last made in the export dialog "
        "(\"split\" at first). An existing file is only replaced if the "
        "export succeeds. Returns {\"fileName\": path}.");
   spec.arguments = { CommandArgumentSpec::string(
@@ -176,7 +176,7 @@ void GLTF::registerExportCommand()
                        .withRequired(),
                      CommandArgumentSpec::enumeration(
                        "bondColors",
-                       tr("How to colour bonds between different elements."),
+                       tr("How to color bonds between different elements."),
                        { "split", "gradient" }) };
   // The scene is exported, not the molecule.
   spec.needsMolecule = false;

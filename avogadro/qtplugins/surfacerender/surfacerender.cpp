@@ -314,7 +314,8 @@ QWidget* SurfaceRender::setupWidget()
     combo->addItem(tr("Wireframe"));
     combo->addItem(tr("Volume"));
     combo->setCurrentIndex(m_style);
-    connect(combo, SIGNAL(currentIndexChanged(int)), SLOT(setStyle(int)));
+    connect(combo, &QComboBox::currentIndexChanged, this,
+            &SurfaceRender::setStyle);
     form->addRow(tr("Style:"), combo);
 
     // Opacity
@@ -326,7 +327,7 @@ QWidget* SurfaceRender::setupWidget()
                         ? tr("Intensity of the volume rendering")
                         : tr("Transparency of the surface"));
     slide->setObjectName("opacitySlider");
-    connect(slide, SIGNAL(valueChanged(int)), SLOT(setOpacity(int)));
+    connect(slide, &QSlider::valueChanged, this, &SurfaceRender::setOpacity);
     form->addRow(tr("Opacity:"), slide);
 
     // Line Width
@@ -336,8 +337,8 @@ QWidget* SurfaceRender::setupWidget()
     spin->setDecimals(2);
     spin->setValue(m_lineWidth);
     spin->setObjectName("lineWidthSpin");
-    QObject::connect(spin, SIGNAL(valueChanged(double)),
-                     SLOT(setLineWidth(double)));
+    QObject::connect(spin, &QDoubleSpinBox::valueChanged, this,
+                     &SurfaceRender::setLineWidth);
     form->addRow(QObject::tr("Line width:"), spin);
 
 #if QT_VERSION >= QT_VERSION_CHECK(6, 4, 0)
@@ -352,14 +353,14 @@ QWidget* SurfaceRender::setupWidget()
 
     auto* color1 = new QtGui::ColorButton;
     color1->setColor(QColor(m_color1[0], m_color1[1], m_color1[2]));
-    connect(color1, SIGNAL(colorChanged(const QColor&)),
-            SLOT(setColor1(const QColor&)));
+    connect(color1, &QtGui::ColorButton::colorChanged, this,
+            &SurfaceRender::setColor1);
     form->addRow(tr("Color:"), color1);
 
     auto* color2 = new QtGui::ColorButton;
     color2->setColor(QColor(m_color2[0], m_color2[1], m_color2[2]));
-    connect(color2, SIGNAL(colorChanged(const QColor&)),
-            SLOT(setColor2(const QColor&)));
+    connect(color2, &QtGui::ColorButton::colorChanged, this,
+            &SurfaceRender::setColor2);
     form->addRow(tr("Color:"), color2);
 
     m_setupWidget->setLayout(form);

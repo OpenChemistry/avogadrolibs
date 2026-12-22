@@ -24,7 +24,7 @@ using Core::SlaterSetTools;
 struct SlaterShell
 {
   SlaterSetTools* tools; // A pointer to the tools, cannot write to member vars
-  Cube* tCube;           // The target cube, used to initialise temp cubes too
+  Cube* tCube;           // The target cube, used to initialize temp cubes too
   unsigned int pos;      // The index of the point to calculate the MO for
   unsigned int state;    // The MO number to calculate
 };
@@ -45,7 +45,8 @@ SlaterSetConcurrent::SlaterSetConcurrent(QObject* p)
 {
   liveCalculations().insert(this);
   // Watch for the future
-  connect(&m_watcher, SIGNAL(finished()), this, SLOT(calculationComplete()));
+  connect(&m_watcher, &QFutureWatcher<void>::finished, this,
+          &SlaterSetConcurrent::calculationComplete);
 }
 
 SlaterSetConcurrent::~SlaterSetConcurrent()
@@ -109,7 +110,7 @@ bool SlaterSetConcurrent::calculateSpinDensity(Core::Cube* cube)
 
 void SlaterSetConcurrent::calculationComplete()
 {
-  // A queued finished() from a cancelled run can arrive after the next
+  // A queued finished() from a canceled run can arrive after the next
   // calculation has already been set up. Never free that one's work items.
   if (m_future.isRunning())
     return;

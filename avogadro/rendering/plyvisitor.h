@@ -21,7 +21,7 @@ namespace Avogadro::Rendering {
  *
  * The scene is tessellated by TessellatingVisitor; write() and end() output
  * all the resulting triangles as one PLY mesh with per-vertex positions,
- * normals and RGBA colours (uchar).
+ * normals and RGBA colors (uchar).
  *
  * The default format is binary_little_endian, written byte by byte so it does
  * not depend on the host byte order: 28 bytes per vertex (6 floats, 4 uchar)

@@ -52,7 +52,7 @@ void buildHydrocarbon(Molecule& mol, int nC, bool ring)
   }
 }
 
-// Independent enumeration straight from the bond graph, canonicalised so
+// Independent enumeration straight from the bond graph, canonicalized so
 // that (i,j,k,l) and (l,k,j,i) are the same dihedral.
 std::set<std::tuple<Index, Index, Index, Index>> expectedDihedrals(
   const Molecule& mol)

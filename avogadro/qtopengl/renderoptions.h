@@ -28,7 +28,7 @@ struct RenderOptions
   QSize size;
 
   /** Leave the background transparent (ARGB output). Otherwise the image is
-   *  composited over the view's background colour and is opaque. */
+   *  composited over the view's background color and is opaque. */
   bool transparentBackground = false;
 
   /** How to frame the scene when the output aspect ratio differs from the

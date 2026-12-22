@@ -104,3 +104,16 @@ TEST(BasisSetTest, homoLumoFromOccupancy)
   EXPECT_EQ(basis.homo(BasisSet::Beta), 0u);
   EXPECT_EQ(basis.lumo(BasisSet::Beta), 1u);
 }
+
+TEST(BasisSetTest, homoFromOccupancy)
+{
+  SlaterSet basis;
+  basis.setElectronCount(4, BasisSet::Paired);
+  // same numbering as the electron-count fallback: HOMO 2, LUMO 3
+  EXPECT_EQ(basis.homo(), 2);
+  EXPECT_EQ(basis.lumo(), 3);
+
+  basis.setMolecularOrbitalOccupancy({ 2, 2, 0, 0 });
+  EXPECT_EQ(basis.homo(), 2);
+  EXPECT_EQ(basis.lumo(), 3);
+}

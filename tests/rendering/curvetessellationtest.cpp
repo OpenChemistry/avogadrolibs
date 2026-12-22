@@ -34,7 +34,7 @@ using SS = Residue::SecondaryStructure;
 
 // Exposes a plain reference loop for tessellate(): frames from the global
 // uniform spline are computed directly, and every segment emits both of its
-// own rings (the ring at each segment end twice, once per neighbouring
+// own rings (the ring at each segment end twice, once per neighboring
 // segment). tessellate() must produce the same triangles with shared rings.
 template <class G>
 class Reference : public G
@@ -150,7 +150,7 @@ public:
 using Corner = std::array<float, 9>;
 using Soup = std::vector<std::array<unsigned char, 3>>;
 
-// Expand to per-triangle-corner (position, normal) and colour.
+// Expand to per-triangle-corner (position, normal) and color.
 void expand(const std::vector<ColorNormalVertex>& v,
             const std::vector<unsigned int>& idx, std::vector<Corner>& corners,
             Soup& colors)
@@ -213,7 +213,7 @@ TEST(CurveTessellationTest, cartoonMixedSecondaryStructure)
   compareOldNew(c);
 }
 
-TEST(CurveTessellationTest, cartoonColourChanges)
+TEST(CurveTessellationTest, cartoonColorChanges)
 {
   for (int period : { 1, 2, 3, 7 }) {
     Reference<Cartoon> c(0.1f, 0.5f);
@@ -293,14 +293,14 @@ TEST(CurveTessellationTest, reportCounts)
   {
     Reference<Cartoon> c(0.1f, 0.5f);
     addChain(c, 200, 0, 0);
-    report("synthetic, one colour", c, 200);
+    report("synthetic, one color", c, 200);
   }
   {
     Reference<Cartoon> c(0.1f, 0.5f);
     addChain(c, 200, 0, 1);
-    report("synthetic, colour/residue", c, 200);
+    report("synthetic, color/residue", c, 200);
   }
-  // the real proteins of avogadrodata, one colour and a colour a residue
+  // the real proteins of avogadrodata, one color and a color a residue
   std::vector<std::string> missing;
   for (const auto& [name, bb] : loadProteins(missing)) {
     for (int perResidue = 0; perResidue < 2; ++perResidue) {
@@ -312,8 +312,8 @@ TEST(CurveTessellationTest, reportCounts)
                      chain.ss[i]);
         ++group;
       }
-      report((name + (perResidue ? " (colour/res)" : " (one colour)")).c_str(),
-             c, n);
+      report((name + (perResidue ? " (color/res)" : " (one color)")).c_str(), c,
+             n);
     }
   }
 }

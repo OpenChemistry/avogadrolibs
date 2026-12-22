@@ -11,6 +11,7 @@
 
 #include <cmath>
 #include <random>
+#include <vector>
 #include <iostream>
 #include <Eigen/Dense>
 
@@ -331,6 +332,48 @@ public:
   // Reseed the random number generator
   void reseed(unsigned seed) { rng.seed(seed); }
 };
+
+/**
+ * Draw Maxwell-Boltzmann velocities for the active coordinates only.
+ *
+ * @p mask has one entry per coordinate; coordinates where it is zero (frozen
+ * or hidden atoms) get exactly zero velocity and take no part in the
+ * temperature, so the active atoms start at the thermostat's target. The
+ * thermostat's degrees of freedom should already count the active
+ * coordinates. A mask of the wrong size counts as all active; with no active
+ * coordinate every velocity is zero.
+ */
+inline void initializeActiveVelocities(CSVRThermostat& thermostat,
+                                       const Eigen::VectorXd& mask,
+                                       const Eigen::VectorXd& masses,
+                                       Eigen::VectorXd& velocities)
+{
+  const Eigen::Index size = masses.size();
+  velocities = Eigen::VectorXd::Zero(size);
+  const bool useMask = mask.size() == size;
+
+  // Coordinates come in x, y, z triplets, one mask value per atom is enough.
+  std::vector<Eigen::Index> active;
+  for (Eigen::Index i = 0; i + 2 < size; i += 3) {
+    if (!useMask || mask[i] != 0.0)
+      active.push_back(i);
+  }
+  if (active.empty())
+    return;
+
+  Eigen::VectorXd subVelocities =
+    Eigen::VectorXd::Zero(3 * static_cast<Eigen::Index>(active.size()));
+  Eigen::VectorXd subMasses = subVelocities;
+  for (size_t a = 0; a < active.size(); ++a) {
+    subMasses.segment<3>(3 * static_cast<Eigen::Index>(a)) =
+      masses.segment<3>(active[a]);
+  }
+  thermostat.initializeVelocities(subVelocities, subMasses);
+  for (size_t a = 0; a < active.size(); ++a) {
+    velocities.segment<3>(active[a]) =
+      subVelocities.segment<3>(3 * static_cast<Eigen::Index>(a));
+  }
+}
 
 } // namespace Avogadro::QtPlugins
 

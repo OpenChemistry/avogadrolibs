@@ -8,6 +8,7 @@
 #include "molecularview.h"
 
 #include <avogadro/io/fileformatmanager.h>
+#include <avogadro/qtgui/commandregistry.h>
 #include <avogadro/qtgui/molecule.h>
 #include <avogadro/qtgui/richtextdelegate.h>
 
@@ -25,6 +26,8 @@
 #include <QtWidgets/QScrollBar>
 #include <QtWidgets/QVBoxLayout>
 
+#include <utility>
+
 using Avogadro::QtGui::RichTextDelegate;
 
 namespace Avogadro::QtPlugins {
@@ -38,9 +41,12 @@ MolecularProperties::MolecularProperties(QObject* parent_)
   m_action->setText(tr("&Molecular…"));
   m_action->setProperty("menu priority", 990);
 
-  connect(m_action, SIGNAL(triggered()), SLOT(showDialog()));
-  connect(m_network, SIGNAL(finished(QNetworkReply*)), this,
-          SLOT(updateNameReady(QNetworkReply*)));
+  connect(m_action, &QAction::triggered, this,
+          &MolecularProperties::showDialog);
+  connect(m_network, &QNetworkAccessManager::finished, this,
+          &MolecularProperties::updateNameReady);
+
+  registerMolecularPropertiesCommands();
 }
 
 MolecularProperties::~MolecularProperties() {}
@@ -149,7 +155,7 @@ void MolecularProperties::updateNameReady(QNetworkReply* reply)
   }
   obj = array.first().toObject();
   array = obj["props"].toArray(); // props is an array of objects
-  for (const QJsonValue& value : array) {
+  for (const QJsonValue& value : std::as_const(array)) {
     obj = value.toObject();
     QJsonObject urn = obj["urn"].toObject();
 
@@ -220,28 +226,23 @@ void MolecularProperties::showDialog()
   m_dialog->activateWindow();
 }
 
-void MolecularProperties::registerCommands()
+void MolecularProperties::registerMolecularPropertiesCommands()
 {
-  emit registerCommand("showMolecularProperties",
-                       tr("Show molecular properties."));
+  QtGui::CommandSpec spec;
+  spec.name = QStringLiteral("showMolecularProperties");
+  spec.description = tr("Open the molecular properties dialog. Looks up the "
+                        "molecule on PubChem.");
+  spec.needsMolecule = true;
+  spec.handler = [this](const QtGui::CommandArguments&) {
+    showDialog();
+    emit commandFinished();
+  };
+  commandRegistry().add(std::move(spec));
 }
 
-bool MolecularProperties::handleCommand(
-  const QString& command, [[maybe_unused]] const QVariantMap& options)
+bool MolecularProperties::handleCommand(const QString& command,
+                                        const QVariantMap& options)
 {
-  if (command != "showMolecularProperties")
-    return false; // not one of our commands
-
-  if (m_molecule == nullptr) {
-    emit commandFailed(tr("No molecule"));
-    return true;
-  }
-
-  if (command == "showMolecularProperties") {
-    showDialog();
-    return true;
-  }
-
-  return false;
+  return commandRegistry().handle(command, options, m_molecule);
 }
 } // namespace Avogadro::QtPlugins

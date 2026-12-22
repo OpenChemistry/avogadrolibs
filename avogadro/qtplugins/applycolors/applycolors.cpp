@@ -32,6 +32,8 @@ const int residueColors = 2;
 
 class ChargeColorDialog : public QDialog, public Ui::ChargeDialog
 {
+  Q_OBJECT
+
 public:
   ChargeColorDialog(QWidget* parent = nullptr) : QDialog(parent)
   {
@@ -1010,3 +1012,5 @@ bool ApplyColors::handleCommand(const QString& command,
 }
 
 } // namespace Avogadro::QtPlugins
+
+#include "applycolors.moc"

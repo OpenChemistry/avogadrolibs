@@ -18,6 +18,9 @@
 #include <QMessageBox>
 #include <QProgressDialog>
 
+#include <memory>
+#include <string>
+
 using Avogadro::Io::FileFormat;
 using Avogadro::Io::FileFormatManager;
 using Avogadro::QtGui::FileFormatDialog;
@@ -26,19 +29,18 @@ using namespace std::string_literals;
 namespace Avogadro::QtPlugins {
 
 LineFormatInput::LineFormatInput(QObject* parent_)
-  : Avogadro::QtGui::ExtensionPlugin(parent_), m_molecule(nullptr),
-    m_reader(nullptr)
+  : Avogadro::QtGui::ExtensionPlugin(parent_), m_molecule(nullptr)
 {
   auto* action = new QAction(tr("SMILES…"), this);
   action->setProperty("menu priority", 710);
   action->setData("SMILES");
-  connect(action, SIGNAL(triggered()), SLOT(showDialog()));
+  connect(action, &QAction::triggered, this, &LineFormatInput::showDialog);
   m_actions.append(action);
 
   action = new QAction(tr("InChI…"), this);
   action->setProperty("menu priority", 700);
   action->setData("InChI");
-  connect(action, SIGNAL(triggered()), SLOT(showDialog()));
+  connect(action, &QAction::triggered, this, &LineFormatInput::showDialog);
   m_actions.append(action);
 
   // These are the line formats that we can load -- key is a user-friendly name,
@@ -47,10 +49,7 @@ LineFormatInput::LineFormatInput(QObject* parent_)
   m_formats.insert(tr("SMILES"), "smi"s);
 }
 
-LineFormatInput::~LineFormatInput()
-{
-  delete m_reader;
-}
+LineFormatInput::~LineFormatInput() = default;
 
 QList<QAction*> LineFormatInput::actions() const
 {
@@ -79,8 +78,9 @@ void LineFormatInput::showDialog()
   QStringList availableFormats;
   FileFormatManager& ffm = FileFormatManager::instance();
   const FileFormat::Operations ops = FileFormat::Read | FileFormat::String;
-  foreach (const QString& ident, m_formats.keys()) {
-    const std::string& ext = m_formats[ident];
+  for (auto it = m_formats.constBegin(); it != m_formats.constEnd(); ++it) {
+    const QString& ident = it.key();
+    const std::string& ext = it.value();
     if (!ffm.fileFormatsFromFileExtension(ext, ops).empty())
       availableFormats.push_back(ident);
   }
@@ -117,8 +117,8 @@ void LineFormatInput::showDialog()
     return;
   }
 
-  m_reader = fmt->newInstance();
-  m_descriptor = dlg.descriptor().toStdString();
+  std::unique_ptr<FileFormat> reader(fmt->newInstance());
+  const std::string descriptor = dlg.descriptor().toStdString();
 
   QProgressDialog progDlg(parentAsWidget);
   progDlg.setModal(true);
@@ -129,7 +129,7 @@ void LineFormatInput::showDialog()
   progDlg.show();
 
   QtGui::Molecule newMol;
-  m_reader->readString(m_descriptor, newMol);
+  reader->readString(descriptor, newMol);
 
   // check to make sure the coordinates of newMol are non-zero
   bool allZero = true;
@@ -145,17 +145,12 @@ void LineFormatInput::showDialog()
     QMessageBox::warning(parentAsWidget, tr("No coordinates found!"),
                          tr("Unable to generate 3D coordinates."),
                          QMessageBox::Ok);
-    delete m_reader;
     return;
   }
 
   m_molecule->undoMolecule()->appendMolecule(newMol, "Insert Molecule");
   emit requestActiveTool("Manipulator");
   dlg.hide();
-
-  m_descriptor.clear();
-  delete m_reader;
-  m_reader = nullptr;
 }
 
 } // namespace Avogadro::QtPlugins

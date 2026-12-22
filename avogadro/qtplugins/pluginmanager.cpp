@@ -23,7 +23,7 @@ PluginManager::PluginManager(QObject* p)
 {
   QString libDir(QtGui::Utilities::libraryDirectory());
   // http://doc.qt.digia.com/qt/deployment-plugins.html#debugging-plugins
-  bool debugPlugins = !qgetenv("QT_DEBUG_PLUGINS").isEmpty();
+  bool debugPlugins = !qEnvironmentVariableIsEmpty("QT_DEBUG_PLUGINS");
 
   // The usual base directory is the parent directory of the executable's
   // location. (exe is in "bin" or "MacOS" and plugins are under the parent
@@ -34,7 +34,7 @@ PluginManager::PluginManager(QObject* p)
   // But if NOT running from the installed bundle on the Mac, the plugins are
   // relative to the build directory instead:
   //
-  if (!QFileInfo(baseDir.absolutePath() + "/Resources/qt.conf").exists()) {
+  if (!QFileInfo::exists(baseDir.absolutePath() + "/Resources/qt.conf")) {
     QDir buildDir(QCoreApplication::applicationDirPath() + "/../../../..");
     baseDir = buildDir;
     if (debugPlugins)

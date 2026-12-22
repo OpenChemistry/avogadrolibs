@@ -401,7 +401,7 @@ void Surfaces::waitForOwnWorkers()
   m_displayMeshWatcher.waitForFinished();
   m_displayMeshWatcher.blockSignals(false);
 
-  // The colouring worker works on a snapshot, but cannot be interrupted.
+  // The coloring worker works on a snapshot, but cannot be interrupted.
   waitForColoring();
 
   if (m_gaussianConcurrent != nullptr) {
@@ -792,11 +792,11 @@ void Surfaces::qmFinished()
     watcher = &m_gaussianConcurrent->watcher();
   else if (m_cubeProducer == CubeProducer::Slater && m_slaterConcurrent)
     watcher = &m_slaterConcurrent->watcher();
-  // A stale signal from a job that was dropped, or one from a cancelled run
+  // A stale signal from a job that was dropped, or one from a canceled run
   // arriving while its replacement is still running.
   if (watcher == nullptr || watcher->isRunning())
     return;
-  // Cancelled from the progress dialog, or by an edit to the molecule: the
+  // Canceled from the progress dialog, or by an edit to the molecule: the
   // cube is only partly filled, so it is never shown.
   publishCube(watcher->isCanceled());
 }
@@ -1083,7 +1083,7 @@ void Surfaces::displayMesh()
   else
     m_smoothingPasses = m_commandSmoothing;
 
-  // A colouring job still in flight belongs to the pending meshes about to
+  // A coloring job still in flight belongs to the pending meshes about to
   // be replaced; its result is dropped.
   waitForColoring();
 
@@ -1132,7 +1132,7 @@ void Surfaces::displayMesh()
 }
 
 namespace {
-// Free of any plugin state, so that the colouring worker can call it.
+// Free of any plugin state, so that the coloring worker can call it.
 Core::Color3f gradientColor(double value, double clamp, ColormapType colormap)
 {
   // okay, typically color scales have blue at the bottom, red at the top.
@@ -1155,8 +1155,8 @@ Core::Color3f gradientColor(double value, double clamp, ColormapType colormap)
   return r;
 }
 
-// Colours for a set of potentials, scaled by the largest magnitude. Pure
-// function of its arguments, so the colouring worker can call it.
+// Colors for a set of potentials, scaled by the largest magnitude. Pure
+// function of its arguments, so the coloring worker can call it.
 Core::Array<Core::Color3f> colorsFromPotentials(
   const Core::Array<double>& potentials, ColormapType colormap)
 {
@@ -1347,7 +1347,7 @@ void Surfaces::meshFinished()
     return;
   }
 
-  // Colouring by ESP runs on a worker; colorFinished() publishes.
+  // Coloring by ESP runs on a worker; colorFinished() publishes.
   if (startColoring())
     return;
 

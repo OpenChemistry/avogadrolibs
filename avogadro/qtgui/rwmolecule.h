@@ -81,7 +81,7 @@ public:
 
   /**
    * Forwarders so the Core::AtomTemplate/BondTemplate proxies can reach the
-   * underlying property maps when parameterised on RWMolecule. MSVC checks
+   * underlying property maps when parameterized on RWMolecule. MSVC checks
    * template-member-function bodies eagerly, so these must exist even if no
    * caller currently sets matrix/dense properties via an RWAtom/RWBond.
    * @{
@@ -173,8 +173,8 @@ public:
    * Everything holding an atom index follows its atom: positions, labels,
    * charges, colors, selection, layers, bonds, residue membership,
    * constraints, normal mode displacements, the atom each basis function is
-   * centred on, coordinate sets and unique ids. No atom or bond is added or
-   * removed, so this is a relabelling of the same structure, and results
+   * centered on, coordinate sets and unique ids. No atom or bond is added or
+   * removed, so this is a relabeling of the same structure, and results
    * computed for it -- a wavefunction, a set of vibrations -- stay valid.
    *
    * @param newOrder A permutation of [0, atomCount()): newOrder[i] is the
@@ -399,6 +399,28 @@ public:
    * @return True on success, false (changing nothing) otherwise.
    */
   bool setOccupancy(Index atomId, double occupancy);
+
+  /**
+   * Get the crystallographic disorder assembly label of the requested atom
+   * (see Core::Molecule::disorderAssembly()).
+   * @return The label, or an empty string if none has been set or @a atomId
+   * is invalid.
+   */
+  std::string disorderAssembly(Index atomId) const;
+
+  /**
+   * Get the crystallographic disorder group label of the requested atom, empty
+   * if the atom is not disordered.
+   */
+  std::string disorderGroup(Index atomId) const;
+
+  /**
+   * Set the crystallographic disorder assembly and group of a single atom
+   * (undoable). Empty labels mean the implicit assembly and not disordered.
+   * @return True on success, false (changing nothing) if @a atomId is invalid.
+   */
+  bool setDisorder(Index atomId, const std::string& assembly,
+                   const std::string& group);
 
   /**
    * Get the color for the requested atom.
@@ -633,10 +655,15 @@ public:
    * emitted.
    * @param addMolecule The new molecule to be set.
    * @param undoText The text description for the undo command.
+   * @param keepLayers If true, atoms keep their layer id (layer 0
+   * included) when this molecule has that layer. Layer ids are only
+   * meaningful within one molecule, so pass true only when @p addMolecule came
+   * from this molecule. By default every new atom goes to the active layer.
    */
   void appendMolecule(
     const Molecule& addMolecule,
-    const QString& undoText = QStringLiteral("Append Molecule"));
+    const QString& undoText = QStringLiteral("Append Molecule"),
+    bool keepLayers = false);
 
   /**
    * Edit the unit cell by replacing the current cell matrix with a new cell
@@ -974,6 +1001,16 @@ inline signed char RWMolecule::formalCharge(Index atomId) const
 inline double RWMolecule::occupancy(Index atomId) const
 {
   return m_molecule.occupancy(atomId);
+}
+
+inline std::string RWMolecule::disorderAssembly(Index atomId) const
+{
+  return m_molecule.disorderAssembly(atomId);
+}
+
+inline std::string RWMolecule::disorderGroup(Index atomId) const
+{
+  return m_molecule.disorderGroup(atomId);
 }
 
 inline unsigned short RWMolecule::isotope(Index atomId) const

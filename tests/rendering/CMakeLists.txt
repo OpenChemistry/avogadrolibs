@@ -15,10 +15,12 @@ set(tests
   DrawableCollector
   GLRenderer
   GeometryVisitor
+  Picking
   GltfVisitor
   Node
   PLYVisitor
   RenderContext
+  SolidEffects
   SphereGeometry
   TessellatingVisitor
   Texture2D

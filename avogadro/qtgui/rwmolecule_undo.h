@@ -302,7 +302,7 @@ public:
 } // namespace
 
 namespace {
-// Renumbering is stored as the sequence of transpositions that realises the
+// Renumbering is stored as the sequence of transpositions that realizes the
 // permutation rather than as the permutation itself. A transposition is its
 // own inverse, so undoing is the same sequence walked backwards, and there is
 // no second permutation to keep consistent with the first.
@@ -346,8 +346,8 @@ class SetAtomicNumberCommand : public RWMolecule::UndoCommand
   Index m_atomId;
   unsigned char m_oldAtomicNumber;
   unsigned char m_newAtomicNumber;
-  // Changing the element resets the atom's colour to the new element's, so
-  // a colour the user chose has to be put back by undo. As in
+  // Changing the element resets the atom's color to the new element's, so
+  // a color the user chose has to be put back by undo. As in
   // RemoveAtomCommand, only an atom that had one is given one.
   bool m_hasColor = false;
   Vector3ub m_color = Vector3ub(0, 0, 0);

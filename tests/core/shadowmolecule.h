@@ -17,7 +17,7 @@
 // discarding calculated results) and verify() then compares what the molecule
 // reports, atom by atom and bond by bond, through its public getters.
 //
-// "Unset" is modelled by the getters' own defaults. Optional per-atom arrays
+// "Unset" is modeled by the getters' own defaults. Optional per-atom arrays
 // may legally be shorter than atomCount() (an atom added after the array was
 // last set has no entry), so a record that has never been given a value and a
 // record holding the default are indistinguishable to the outside world; the
@@ -25,7 +25,7 @@
 // adding atoms without setting it.
 //
 // Constraints, scan coordinates and residues name atoms by index without being
-// atom-indexed themselves, so they are modelled by atom identity as well (see
+// atom-indexed themselves, so they are modeled by atom identity as well (see
 // Reference and ResidueRecord). Constraints and scan coordinates follow the
 // rules in remapAtomReferences(): swapAtom() relabels them, removeAtom() drops
 // any that names the removed atom and moves the former last atom's references
@@ -35,8 +35,8 @@
 // the others (plans/molecule-refactor-plan.md, section 4.6); the atoms it
 // named stay in the molecule, in no residue.
 //
-// Not modelled, on purpose (see the report accompanying this test):
-//   basis sets (atom centres), unit cells, meshes, cubes, spectra, layer ids
+// Not modeled, on purpose (see the report accompanying this test):
+//   basis sets (atom centers), unit cells, meshes, cubes, spectra, layer ids
 //   as such (only each atom's layer), conformer properties, the custom
 //   element map, per-residue colors and residue properties other than one
 //   double column.
@@ -102,7 +102,9 @@ struct Atom
     Avogadro::Core::HybridizationUnknown;
   unsigned short isotope = 0;
   double occupancy = 1.0;         // unset: a full site
-  std::optional<Vector3ub> color; // unset: the element's colour
+  std::string disorderAssembly;   // unset: the implicit assembly
+  std::string disorderGroup;      // unset: not disordered
+  std::optional<Vector3ub> color; // unset: the element's color
   bool selected = false;
   bool frozen[3] = { false, false, false };
   size_t layer = 0;
@@ -199,7 +201,7 @@ std::string str(const std::optional<T>& v)
   return out.str();
 }
 
-// How many seeds a randomised shadow test runs: @p fallback unless the
+// How many seeds a randomized shadow test runs: @p fallback unless the
 // environment variable AVOGADRO_SHADOW_SEEDS names another number, which lets
 // a soak run cover hundreds of seeds without touching the source.
 inline unsigned seedCount(unsigned fallback)
@@ -660,6 +662,10 @@ inline std::string verify(const Avogadro::Core::Molecule& mol,
                      SHADOW_INT);
     SHADOW_EXPECT_EQ("isotope", a.isotope, mol.isotope(i), SHADOW_INT);
     SHADOW_EXPECT_EQ("occupancy", a.occupancy, mol.occupancy(i), SHADOW_NUM);
+    SHADOW_EXPECT_EQ("disorderAssembly", a.disorderAssembly,
+                     mol.disorderAssembly(i), SHADOW_NUM);
+    SHADOW_EXPECT_EQ("disorderGroup", a.disorderGroup, mol.disorderGroup(i),
+                     SHADOW_NUM);
 
     const Vector3ub expectedColor =
       a.color ? *a.color : Vector3ub(Elements::color(a.atomicNumber));

@@ -24,7 +24,7 @@ PLY::PLY(QObject* p)
   : Avogadro::QtGui::ExtensionPlugin(p), m_molecule(nullptr), m_scene(nullptr),
     m_camera(nullptr), m_action(new QAction(tr("PLY Render…"), this))
 {
-  connect(m_action, SIGNAL(triggered()), SLOT(render()));
+  connect(m_action, &QAction::triggered, this, &PLY::render);
 }
 
 PLY::~PLY() {}
@@ -80,7 +80,7 @@ void PLY::render()
   visitor.begin();
   m_scene->rootNode().accept(visitor);
 
-  // Centre on the atoms (not on the exported geometry, so that e.g.
+  // Center on the atoms (not on the exported geometry, so that e.g.
   // ball-and-stick and surface exports coincide), in Molecular Nodes units.
   visitor.centerOn(m_molecule);
   visitor.setScale(Rendering::PLYVisitor::MolecularNodesScale);

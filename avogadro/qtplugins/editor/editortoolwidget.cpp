@@ -16,6 +16,7 @@
 #include <QSignalBlocker>
 
 #include <algorithm>
+#include <utility>
 
 namespace {
 // The ItemData of the "Other" entry in the combo box
@@ -33,8 +34,8 @@ EditorToolWidget::EditorToolWidget(QWidget* parent_)
   buildElements();
   buildBondOrders();
 
-  connect(m_ui->element, SIGNAL(currentIndexChanged(int)), this,
-          SLOT(elementChanged(int)));
+  connect(m_ui->element, &QComboBox::currentIndexChanged, this,
+          &EditorToolWidget::elementChanged);
 
   // Show carbon at startup.
   selectElement(6);
@@ -110,8 +111,8 @@ void EditorToolWidget::elementChanged(int index)
       m_ui->element->setCurrentIndex(m_ui->element->findData(m_currentElement));
       if (!m_elementSelector) {
         m_elementSelector = new QtGui::PeriodicTableView(this);
-        connect(m_elementSelector, SIGNAL(elementChanged(int)), this,
-                SLOT(elementSelectedFromTable(int)));
+        connect(m_elementSelector, &QtGui::PeriodicTableView::elementChanged,
+                this, &EditorToolWidget::elementSelectedFromTable);
       }
       {
         const QSignalBlocker selectorBlocker(m_elementSelector);
@@ -236,7 +237,7 @@ void EditorToolWidget::buildBondOrders()
 void EditorToolWidget::saveElements()
 {
   QVariantList atomicNums;
-  for (unsigned char m_userElement : m_userElements)
+  for (unsigned char m_userElement : std::as_const(m_userElements))
     atomicNums << QVariant(m_userElement);
 
   QSettings().setValue("editortool/userElements", atomicNums);

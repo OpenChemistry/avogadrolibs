@@ -15,6 +15,8 @@
 
 #include <QtCore/QDebug>
 
+#include <utility>
+
 namespace Avogadro::QtPlugins {
 
 ScriptCharges::ScriptCharges(QObject* p) : ExtensionPlugin(p)
@@ -59,13 +61,13 @@ void ScriptCharges::refreshModels()
 
 void ScriptCharges::unregisterModels()
 {
-  for (auto* model : m_models)
+  for (auto* model : std::as_const(m_models))
     Calc::ChargeManager::unregisterModel(model->identifier());
 }
 
 void ScriptCharges::registerModels()
 {
-  for (auto* model : m_models) {
+  for (auto* model : std::as_const(m_models)) {
     if (!Calc::ChargeManager::registerModel(model->newInstance())) {
       qDebug() << "Could not register model" << model->identifier().c_str()
                << "due to name conflict.";

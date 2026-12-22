@@ -6,6 +6,7 @@
 #include "packagemodel.h"
 
 #include <avogadro/core/version.h>
+#include <avogadro/qtgui/colortheme.h>
 #include <avogadro/qtgui/packagemanager.h>
 #include <avogadro/qtgui/tomlparse.h>
 
@@ -17,6 +18,9 @@
 #include <QtCore/QRegularExpression>
 #include <QtCore/QStringList>
 #include <QtGui/QColor>
+#include <QtGui/QFont>
+#include <QtWidgets/QApplication>
+#include <QtWidgets/QStyle>
 
 #include <nlohmann/json.hpp>
 
@@ -93,9 +97,26 @@ QVariant PackageModel::data(const QModelIndex& index, int role) const
     return labels.join(QLatin1Char('\n'));
   }
 
-  // Red foreground for version-incompatible packages
-  if (role == Qt::ForegroundRole && !versionCompatible(e))
-    return QColor(Qt::red);
+  // Theme aware red foreground for version-incompatible packages
+  if (role == Qt::ForegroundRole && !versionCompatible(e)) {
+    if (Avogadro::QtGui::colorTheme() == Avogadro::QtGui::ColorTheme::Dark)
+      return QColor("#F99FB0");
+    else
+      return QColor("#9C0723");
+  }
+
+  // Bold font for version-incompatible packages
+  if (role == Qt::FontRole && !versionCompatible(e)) {
+    QFont f;
+    f.setBold(true);
+    return f;
+  }
+
+  // Warning icon next to the name for version-incompatible packages
+  if (role == Qt::DecorationRole && index.column() == NameColumn &&
+      !versionCompatible(e)) {
+    return QApplication::style()->standardIcon(QStyle::SP_MessageBoxWarning);
+  }
 
   if (role == Qt::DisplayRole) {
     switch (index.column()) {
@@ -342,9 +363,9 @@ void PackageModel::mergeInstalledPackages()
   QtGui::PackageManager* pm = QtGui::PackageManager::instance();
   const QStringList installed = pm->registeredPackages();
 
-  // Build a single lookup map keyed on the normalised package name.
+  // Build a single lookup map keyed on the normalized package name.
   // Each catalog entry is indexed by its name and its repo-slug (last segment
-  // of baseUrl), both normalised, so "avogenerators" == "generators", etc.
+  // of baseUrl), both normalized, so "avogenerators" == "generators", etc.
   QHash<QString, int> byNormName;
   for (int i = 0; i < m_entries.size(); ++i) {
     const PackageEntry& e = m_entries[i];
@@ -363,7 +384,7 @@ void PackageModel::mergeInstalledPackages()
     // Determine if the installed directory is a symlink
     bool symlink = QFileInfo(info.directory).isSymLink();
 
-    // Try to find a matching entry in the online catalog using normalised
+    // Try to find a matching entry in the online catalog using normalized
     // names.
     int idx = byNormName.value(normalizePackageName(pkgName), -1);
 
@@ -616,7 +637,7 @@ QString PackageModel::featureTypeLabel(const QString& featureType)
     return tr("Input Generators");
   if (featureType == QLatin1String("menu-commands"))
     return tr("Commands");
-  // Unknown feature type — return as-is (capitalised for readability)
+  // Unknown feature type — return as-is (capitalized for readability)
   if (featureType.isEmpty())
     return {};
   QString label = featureType;
@@ -641,7 +662,7 @@ QString PackageModel::featureGlyph(const QString& featureType)
 
 // [project.urls] labels that name an issue tracker, in order of preference.
 // PyPI matches these case- and punctuation-insensitively, and plugins use
-// every spelling of them, so compare on a normalised form.
+// every spelling of them, so compare on a normalized form.
 static const char* s_issueUrlKeys[] = { "issues",     "issuetracker",
                                         "bugtracker", "bugreports",
                                         "bugs",       "tracker" };

@@ -6,6 +6,7 @@
 #include "alchemy.h"
 
 #include <avogadro/core/elements.h>
+#include <avogadro/qtgui/elementtranslator.h>
 #include <avogadro/qtgui/molecule.h>
 
 #include <QAction>
@@ -55,8 +56,11 @@ void Alchemy::changeElements()
   // assemble the list of elements
   QStringList choices;
   for (unsigned char i = 0; i < Elements::elementCount(); ++i) {
+    // Element 0 ("Dummy") has no translated name.
+    QString name = (i > 0) ? QtGui::ElementTranslator::name(i)
+                           : QString::fromUtf8(Elements::name(i));
     QString choice("%1: %2");
-    choice = choice.arg(i).arg(Elements::name(i));
+    choice = choice.arg(i).arg(name);
     choices << choice;
   }
 

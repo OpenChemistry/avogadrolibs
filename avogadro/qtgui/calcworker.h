@@ -101,7 +101,7 @@ signals:
 
   /**
    * Emitted after a batch energy/gradient evaluation completes (or is
-   * cancelled, in which case the vectors hold the partial results computed
+   * canceled, in which case the vectors hold the partial results computed
    * before cancellation).
    * @param energies One energy per coordinate set.
    * @param gradients One gradient per coordinate set (empty if not requested).
@@ -165,14 +165,34 @@ public slots:
   void cancel();
 
 private:
+  // Hidden atoms take no part in a calculation. When the snapshot has any,
+  // the calculator is given a copy without them and every vector crossing the
+  // signal/slot boundary is full length (3 * the snapshot's atom count): it is
+  // gathered through m_indexMap on the way in, and positions and gradients are
+  // scattered back on the way out. Hidden atoms keep their input position and
+  // get a zero gradient.
+  Eigen::VectorXd gather(const Eigen::VectorXd& full) const;
+  Eigen::VectorXd scatterPositions(const Eigen::VectorXd& reduced,
+                                   Eigen::VectorXd full) const;
+  Eigen::VectorXd scatterGradient(const Eigen::VectorXd& reduced,
+                                  Eigen::Index fullSize) const;
+
+  // True if hidden atoms were dropped (m_fullSize is only set then).
+  bool reduced() const { return m_fullSize != 0; }
+
   std::unique_ptr<Calc::EnergyCalculator> m_calc;
   Core::Molecule m_molSnapshot;
-  std::atomic<bool> m_cancelled{ false };
+  std::vector<Index> m_indexMap; // reduced atom -> full atom
+  Eigen::Index m_fullSize = 0;   // 3 * full atom count when reduced
+  std::atomic<bool> m_canceled{ false };
   // Persistent across optimizeSteps chunks within one optimization run.
   // Reset by initCalculator. Carries FIRE integrator state, the L-BFGS
   // correction history, the Hybrid sticky-switch flag, and the (energy,
   // gradient) cache that lets us skip the per-chunk convergence-probe evaluate.
   Calc::OptimizerState m_optState;
+  // Full-length positions last returned by runOptimizeChunk; the state above
+  // is only valid when the next chunk starts from exactly these.
+  Eigen::VectorXd m_lastOptimized;
 };
 
 } // namespace Avogadro::QtGui

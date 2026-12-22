@@ -94,7 +94,7 @@ void QuantumInput::setMolecule(QtGui::Molecule* mol)
     connect(m_molecule, &QtGui::Molecule::changed, this,
             &QuantumInput::moleculeChanged);
 
-  foreach (InputGeneratorDialog* dlg, m_dialogs.values())
+  foreach (InputGeneratorDialog* dlg, m_dialogs)
     dlg->setMolecule(mol);
 
   updateActionStates();
@@ -109,7 +109,8 @@ void QuantumInput::moleculeChanged(unsigned int change)
 void QuantumInput::updateActionStates()
 {
   bool isPeriodic = m_molecule && m_molecule->unitCell() != nullptr;
-  for (QAction* action : m_packageActions.values()) {
+  const QList<QAction*> actions = m_packageActions.values();
+  for (QAction* action : actions) {
     // Default: supports molecules (true), does not support periodic (false)
     bool supportsMolecular = action->property("supportMolecular").isValid()
                                ? action->property("supportMolecular").toBool()
@@ -147,10 +148,10 @@ bool QuantumInput::readMolecule(QtGui::Molecule& mol)
   Io::FileFormat* reader = m_outputFormat->newInstance();
   bool success = reader->readFile(m_outputFileName.toStdString(), mol);
   if (!success) {
-    QMessageBox::information(qobject_cast<QWidget*>(parent()), tr("Error"),
-                             tr("Error reading output file '%1':\n%2")
-                               .arg(m_outputFileName)
-                               .arg(QString::fromStdString(reader->error())));
+    QMessageBox::information(
+      qobject_cast<QWidget*>(parent()), tr("Error"),
+      tr("Error reading output file '%1':\n%2")
+        .arg(m_outputFileName, QString::fromStdString(reader->error())));
   }
 
   m_outputFormat = nullptr;
@@ -196,6 +197,10 @@ void QuantumInput::menuActivated()
         theSender->property("packageInputFormat").toString();
       if (!inputFormat.isEmpty())
         opts.insert("inputMoleculeFormat", inputFormat);
+      const QString hiddenAtoms =
+        theSender->property("packageHiddenAtoms").toString();
+      if (!hiddenAtoms.isEmpty())
+        opts.insert("hiddenAtoms", hiddenAtoms);
 
       QString userOptionsRel =
         theSender->property("packageUserOptions").toString();
@@ -261,8 +266,23 @@ void QuantumInput::menuActivated()
           }
         }
       }
-      if (!opts.isEmpty())
-        dlg->widget().inputGenerator().setOptionsJson(opts);
+      // periodic-images alone must not stand in for the options the script
+      // prints with --print-options (which may ask for a molecule), so with
+      // nothing else to set, load those and add it to them.
+      const QString periodicImages =
+        theSender->property("packagePeriodicImages").toString();
+      QtGui::InterfaceScript& generator = dlg->widget().inputGenerator();
+      if (!opts.isEmpty()) {
+        if (!periodicImages.isEmpty())
+          opts.insert("periodicImages", periodicImages);
+        generator.setOptionsJson(opts);
+      } else if (!periodicImages.isEmpty()) {
+        QJsonObject printed = generator.options();
+        if (!generator.hasErrors()) {
+          printed.insert("periodicImages", periodicImages);
+          generator.setOptionsJson(printed);
+        }
+      }
     }
 
     dlg->widget().reloadOptions();
@@ -314,6 +334,10 @@ void QuantumInput::registerFeature(const QString& type,
                       metadata.value("user-options").toString());
   action->setProperty("packageInputFormat",
                       metadata.value("input-format").toString());
+  action->setProperty("packageHiddenAtoms",
+                      metadata.value("hidden-atoms").toString());
+  action->setProperty("packagePeriodicImages",
+                      metadata.value("periodic-images").toString());
   action->setProperty("packageHighlightStyles",
                       metadata.value("highlight-styles").toString());
   // Default to &Input menu path
@@ -326,7 +350,7 @@ void QuantumInput::registerFeature(const QString& type,
   action->setProperty("supportPeriodic",
                       supportMeta.value("periodic", false).toBool());
   action->setEnabled(true);
-  connect(action, SIGNAL(triggered()), SLOT(menuActivated()));
+  connect(action, &QAction::triggered, this, &QuantumInput::menuActivated);
   m_packageActions.insert(
     QtGui::PackageManager::packageFeatureKey(packageDir, command, identifier),
     action);

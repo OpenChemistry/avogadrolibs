@@ -9,6 +9,7 @@
 #include <avogadro/core/cube.h>
 #include <avogadro/core/elements.h>
 #include <avogadro/core/gaussianset.h>
+#include <avogadro/core/layer.h>
 #include <avogadro/core/layermanager.h>
 #include <avogadro/core/molecule.h>
 #include <avogadro/core/propertymap.h>
@@ -119,13 +120,12 @@ const json& member(const json& parent, const char* key)
 
 // Layer ids index per-layer state, and the label and cartoon plugins loop
 // `for (layer < layerCount())` when rendering, so an unbounded id read from a
-// file would just move the hang out of the reader and into the GUI. 255 is
-// far beyond any real use.
-constexpr size_t kMaxLayers = 255;
+// file would just move the hang out of the reader and into the GUI. 256 is
+// far beyond any real use. See Core::Layer::MaxLayerCount.
 
 // A checked json-to-integer conversion. nlohmann's own numeric conversion is
 // a bare static_cast: a double outside the target type's range is undefined
-// behaviour, and reading the wrong json type throws rather than returning
+// behavior, and reading the wrong json type throws rather than returning
 // something a caller can skip. CJSON is hand-editable, so both are routine
 // here, and a malformed field must be skipped rather than crash the reader.
 template <typename T>
@@ -157,7 +157,7 @@ std::optional<T> toInteger(const json& j)
   }
 
   // is_number_float(): truncate toward zero, matching the existing
-  // static_cast<int>(1.5) == 1 behaviour for values already in range -- this
+  // static_cast<int>(1.5) == 1 behavior for values already in range -- this
   // is not the place to start rejecting non-integral input. The range test
   // has to be exact for a 64-bit T, so compare against ldexp(1, digits)
   // rather than numeric_limits<T>::max() widened to double, which would round
@@ -199,7 +199,7 @@ std::optional<std::vector<T>> toIntegerArray(const json& arr)
 // The std::vector<float> that Cube::setData() takes, built explicitly and
 // clamped the way lexicalCast<float> (avogadro/core/utilities.h) is: nlohmann
 // converts a double to float with a bare static_cast, which is undefined
-// behaviour once the magnitude exceeds what float can hold, so a value beyond
+// behavior once the magnitude exceeds what float can hold, so a value beyond
 // the representable range is saturated instead of passed through.
 float toClampedFloat(const json& value)
 {
@@ -735,8 +735,8 @@ bool CjsonFormat::deserialize(std::istream& file, Molecule& molecule)
     json colors = atoms["colors"];
     if (colors.is_array() && colors.size() == 3 * atomCount) {
       for (Index i = 0; i < atomCount; ++i) {
-        // Only set the colour when all three channels convert; a partial
-        // colour is worse than the default one the atom already has.
+        // Only set the color when all three channels convert; a partial
+        // color is worse than the default one the atom already has.
         auto r = toInteger<unsigned char>(colors[3 * i]);
         auto g = toInteger<unsigned char>(colors[3 * i + 1]);
         auto b = toInteger<unsigned char>(colors[3 * i + 2]);
@@ -815,7 +815,7 @@ bool CjsonFormat::deserialize(std::istream& file, Molecule& molecule)
           // through preserves the round trip -- a file Avogadro itself wrote
           // could previously hang here, in the while() loop this replaced.
           layer.addAtom(MaxIndex, i);
-        } else if (*id >= kMaxLayers) {
+        } else if (*id >= Core::Layer::MaxLayerCount) {
           continue; // absurd id from a hand-edited file; skip it
         } else {
           // Layer::addAtom() grows the layer range itself, so no
@@ -838,17 +838,53 @@ bool CjsonFormat::deserialize(std::istream& file, Molecule& molecule)
     }
   }
 
-  // Crystallographic site occupancies. All or nothing: an array of the wrong
-  // length, or with an entry that is not a finite number >= 0, is ignored
-  // whole rather than partly applied (setOccupancies() checks the values).
-  if (atoms.contains("occupancies")) {
+  // Crystallographic site occupancies. Read as far as the array goes and cut
+  // at the atom count; a missing entry, or one that is not a finite number >=
+  // 0, is a full site. Nothing is stored unless some site is not a full one.
+  if (atoms.contains("occupancies") && atoms["occupancies"].is_array()) {
     const json& occupancies = atoms["occupancies"];
-    if (isNumericArray(occupancies) && occupancies.size() == atomCount) {
-      Array<double> values;
-      values.reserve(atomCount);
-      for (Index i = 0; i < atomCount; ++i)
-        values.push_back(occupancies[i].get<double>());
+    Array<double> values(atomCount, 1.0);
+    bool anyPartial = false;
+    for (Index i = 0; i < atomCount && i < occupancies.size(); ++i) {
+      if (!occupancies[i].is_number())
+        continue;
+      const double value = occupancies[i].get<double>();
+      if (std::isfinite(value) && value >= 0.0 && value != 1.0) {
+        values[i] = value;
+        anyPartial = true;
+      }
+    }
+    if (anyPartial)
       molecule.setOccupancies(values);
+  }
+
+  // Crystallographic disorder labels. An array that is too short or too long
+  // is read as far as it goes (a missing entry is ordered), an entry that is
+  // not a string is ignored, and a missing "assemblies" is all the implicit
+  // assembly.
+  if (atoms.contains("disorder") && atoms["disorder"].is_object()) {
+    const json& disorder = atoms["disorder"];
+    auto readLabels = [&](const char* name) {
+      Array<std::string> labels;
+      bool any = false;
+      if (disorder.contains(name) && disorder[name].is_array()) {
+        const json& list = disorder[name];
+        labels.resize(atomCount);
+        for (Index i = 0; i < atomCount && i < list.size(); ++i) {
+          if (list[i].is_string() && !list[i].get<std::string>().empty()) {
+            labels[i] = list[i].get<std::string>();
+            any = true;
+          }
+        }
+      }
+      return any ? labels : Array<std::string>();
+    };
+    const Array<std::string> groups = readLabels("groups");
+    if (!groups.empty()) {
+      Array<std::string> assemblies = readLabels("assemblies");
+      if (assemblies.empty())
+        assemblies.resize(atomCount);
+      molecule.setDisorders(assemblies, groups);
     }
   }
 
@@ -936,7 +972,7 @@ bool CjsonFormat::deserialize(std::istream& file, Molecule& molecule)
           toInteger<int>(member(residue, "secStruct")).value_or(-1);
         // Residue::SecondaryStructure has no fixed underlying type, so
         // casting an arbitrary int to it (an out-of-range value from a
-        // hand-edited file) is undefined behaviour. Only actual enumerators
+        // hand-edited file) is undefined behavior. Only actual enumerators
         // may be cast; -1 ("undefined") is the default and is left alone, as
         // before.
         switch (secStruct) {
@@ -970,7 +1006,7 @@ bool CjsonFormat::deserialize(std::istream& file, Molecule& molecule)
         if (residue.contains("color") && residue["color"].is_array() &&
             residue["color"].size() == 3) {
           const json& color = residue["color"];
-          // Only set the colour when all three channels convert.
+          // Only set the color when all three channels convert.
           auto r = toInteger<unsigned char>(color[0]);
           auto g = toInteger<unsigned char>(color[1]);
           auto b = toInteger<unsigned char>(color[2]);
@@ -1045,7 +1081,7 @@ bool CjsonFormat::deserialize(std::istream& file, Molecule& molecule)
         // check for Hall number if present
         if (unitCell["hallNumber"].is_number()) {
           // A value present but out of int's range would otherwise be a bare,
-          // undefined-behaviour static_cast; toInteger() rejects it instead,
+          // undefined-behavior static_cast; toInteger() rejects it instead,
           // and it simply fails the range check right below like it always
           // did for any other out-of-range hallNumber.
           if (auto hallNumber = toInteger<int>(unitCell["hallNumber"])) {
@@ -1528,8 +1564,12 @@ bool CjsonFormat::deserialize(std::istream& file, Molecule& molecule)
           //          << std::endl;
         } else if (element.value().type() == json::value_t::number_float) {
           molecule.setData(element.key(), element.value().get<double>());
-        } else if (element.value().type() == json::value_t::number_integer) {
-          molecule.setData(element.key(), element.value().get<int>());
+        } else if (element.value().is_number_integer()) {
+          // nlohmann stores non-negative integers as number_unsigned
+          if (auto value = toInteger<int>(element.value()))
+            molecule.setData(element.key(), *value);
+          else // does not fit in an int
+            molecule.setData(element.key(), element.value().get<double>());
         } else if (element.value().type() == json::value_t::boolean) {
           molecule.setData(element.key(), element.value().get<bool>());
         } else if (element.value().type() == json::value_t::string) {
@@ -1696,7 +1736,7 @@ bool CjsonFormat::deserialize(std::istream& file, Molecule& molecule)
       // Cube::setData() as json, clamping the way lexicalCast<float> does:
       // scalarsOk above only proved these are numeric, not that they fit in
       // a float, and nlohmann's implicit double-to-float narrowing is
-      // undefined behaviour once a value's magnitude does not.
+      // undefined behavior once a value's magnitude does not.
       std::vector<float> data;
       data.reserve(scalars.size());
       for (const auto& v : scalars)
@@ -1729,6 +1769,20 @@ bool CjsonFormat::deserialize(std::istream& file, Molecule& molecule)
       }
     }
 
+    // Optional layer names. Anything that is not a string is an unnamed
+    // layer. The names have one entry per visible entry.
+    const json& layerNames = member(layerRoot, "names");
+    if (layerNames.is_array()) {
+      names->names.clear();
+      for (const auto& n : layerNames) {
+        if (names->names.size() >= names->visible.size())
+          break;
+        names->names.push_back(n.is_string() ? n.get<std::string>()
+                                             : std::string());
+      }
+    }
+    names->names.resize(names->visible.size());
+
     const json& enables = member(layerRoot, "enable");
     if (enables.is_object()) {
       for (const auto& enable : enables.items()) {
@@ -1751,6 +1805,8 @@ bool CjsonFormat::deserialize(std::istream& file, Molecule& molecule)
         if (!setting.value().is_array())
           continue;
         names->settings[setting.key()] = Core::Array<Core::LayerDataPtr>();
+        // These are base LayerData again; the plugin must convert them anew.
+        names->loaded.erase(setting.key());
         for (const auto& s : setting.value()) {
           // null means this layer has no settings for that plugin, which is
           // not the same as settings that serialize to an empty string.
@@ -2332,6 +2388,24 @@ bool CjsonFormat::serialize(std::ostream& file, const Molecule& molecule)
       atoms["occupancies"] = occupancies;
     }
 
+    // crystallographic disorder labels, only if some atom is in a group
+    {
+      const auto& disorderGroups = molecule.disorderGroups();
+      const bool anyDisorder =
+        std::any_of(disorderGroups.begin(), disorderGroups.end(),
+                    [](const std::string& group) { return !group.empty(); });
+      if (anyDisorder) {
+        json assemblies = json::array();
+        json groups = json::array();
+        for (Index i = 0; i < molecule.atomCount(); ++i) {
+          assemblies.push_back(molecule.disorderAssembly(i));
+          groups.push_back(molecule.disorderGroup(i));
+        }
+        atoms["disorder"] = { { "assemblies", assemblies },
+                              { "groups", groups } };
+      }
+    }
+
     auto layer = LayerManager::getMoleculeInfo(&molecule)->layer;
     if (layer.atomCount() && molecule.atomCount()) {
       json atomLayer;
@@ -2388,6 +2462,7 @@ bool CjsonFormat::serialize(std::ostream& file, const Molecule& molecule)
   if (!molecule.residues().empty()) {
     json residues; // array of objects
     Array residueLabels = molecule.residueLabels();
+    Index residueIndex = 0;
     for (auto residue : molecule.residues()) {
       json entry;
       entry["name"] = residue.residueName();
@@ -2409,12 +2484,14 @@ bool CjsonFormat::serialize(std::ostream& file, const Molecule& molecule)
         atoms[item.first] = item.second;
       }
       entry["atoms"] = atoms;
-      residues.push_back(entry);
 
-      // do we have custom residue labels?
-      if (residueLabels.size() > residue.residueId() + 1) {
-        entry["label"] = residueLabels[residue.residueId()];
-      }
+      // do we have custom residue labels? (indexed by residue index, not id)
+      if (residueIndex < residueLabels.size() &&
+          !residueLabels[residueIndex].empty())
+        entry["label"] = residueLabels[residueIndex];
+
+      residues.push_back(entry);
+      ++residueIndex;
     }
     root["residues"] = residues;
 
@@ -2506,6 +2583,15 @@ bool CjsonFormat::serialize(std::ostream& file, const Molecule& molecule)
     locked.push_back(l);
   }
   layer["locked"] = locked;
+  // Only write names when some layer has one, so files without named layers
+  // are unchanged.
+  if (std::any_of(names->names.begin(), names->names.end(),
+                  [](const std::string& n) { return !n.empty(); })) {
+    json layerNames = json::array();
+    for (const auto& n : names->names)
+      layerNames.push_back(n);
+    layer["names"] = layerNames;
+  }
   for (const auto& enables : names->enable) {
     json enable;
     for (const bool e : enables.second) {

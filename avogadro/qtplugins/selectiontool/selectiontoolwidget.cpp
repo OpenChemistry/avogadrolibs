@@ -15,8 +15,8 @@ SelectionToolWidget::SelectionToolWidget(QWidget* parent)
 {
   m_ui->setupUi(this);
   setDropDown(0, 1);
-  connect(m_ui->applyColorButton, SIGNAL(clicked()), this,
-          SLOT(userClickedColor()));
+  connect(m_ui->applyColorButton, &QPushButton::clicked, this,
+          &SelectionToolWidget::userClickedColor);
 }
 
 SelectionToolWidget::~SelectionToolWidget()
@@ -37,8 +37,8 @@ void SelectionToolWidget::setDropDown(size_t current, size_t max)
     m_ui->changeLayerDropDown->setCurrentIndex(static_cast<int>(current));
 
   // reconnect the signal
-  connect(m_ui->changeLayerDropDown, SIGNAL(currentIndexChanged(int)), this,
-          SIGNAL(changeLayer(int)));
+  connect(m_ui->changeLayerDropDown, &QComboBox::currentIndexChanged, this,
+          &SelectionToolWidget::changeLayer);
 }
 
 void SelectionToolWidget::userClickedColor()

@@ -39,10 +39,11 @@ FileBrowseWidget::FileBrowseWidget(QWidget* theParent)
   m_edit->setCompleter(fsCompleter);
 
   // Connections:
-  connect(m_button, SIGNAL(clicked()), SLOT(browse()));
-  connect(m_edit, SIGNAL(textChanged(QString)), SLOT(testFileName()));
-  connect(m_edit, SIGNAL(textChanged(QString)),
-          SIGNAL(fileNameChanged(QString)));
+  connect(m_button, &QPushButton::clicked, this, &FileBrowseWidget::browse);
+  connect(m_edit, &QLineEdit::textChanged, this,
+          &FileBrowseWidget::testFileName);
+  connect(m_edit, &QLineEdit::textChanged, this,
+          &FileBrowseWidget::fileNameChanged);
 
   setMode(ExistingFile);
 }
@@ -100,8 +101,16 @@ void FileBrowseWidget::browse()
       dlg.setWindowTitle(tr("Select executable:"));
       dlg.setFilter(QDir::Executable);
       break;
+    case ExistingDirectory:
+      dlg.setWindowTitle(tr("Select directory:"));
+      break;
   }
-  dlg.setFileMode(QFileDialog::ExistingFile);
+
+  if (m_mode == ExistingDirectory)
+    dlg.setFileMode(QFileDialog::Directory);
+  else
+    dlg.setFileMode(QFileDialog::ExistingFile);
+
   dlg.setDirectory(info.absolutePath());
   dlg.selectFile(info.fileName());
   if (static_cast<QFileDialog::DialogCode>(dlg.exec()) ==

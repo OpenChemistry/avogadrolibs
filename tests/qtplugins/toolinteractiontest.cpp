@@ -21,6 +21,8 @@
 #include <QtGui/QUndoStack>
 #include <QtWidgets/QAbstractButton>
 #include <QtWidgets/QDialogButtonBox>
+#include <QtWidgets/QDoubleSpinBox>
+#include <QtWidgets/QPushButton>
 
 #include <gtest/gtest.h>
 
@@ -82,6 +84,35 @@ protected:
            .differences(start, false)
            .join(QStringLiteral("; "))
            .toStdString();
+  }
+
+  /** Put the given atoms on a locked layer. */
+  void lockAtoms(const std::vector<Index>& atoms)
+  {
+    for (Index atom : atoms)
+      h.molecule()->setLayer(atom, 1);
+    h.molecule()->layerInfo()->visible = { true, true };
+    h.molecule()->layerInfo()->locked = { false, true };
+  }
+
+  void selectAtoms(const std::vector<Index>& atoms)
+  {
+    for (Index atom : atoms)
+      h.molecule()->setAtomSelected(atom, true);
+  }
+
+  /** Expect that exactly the atoms in @p moved differ from @p before. */
+  void expectOnlyMoved(const MoleculeSnapshot& before,
+                       const std::vector<Index>& moved)
+  {
+    const MoleculeSnapshot after = h.commands().snapshot();
+    ASSERT_EQ(after.positions.size(), before.positions.size());
+    for (Index i = 0; i < after.positions.size(); ++i) {
+      const bool expected =
+        std::find(moved.begin(), moved.end(), i) != moved.end();
+      EXPECT_EQ(after.positions[i] != before.positions[i], expected)
+        << "atom " << i;
+    }
   }
 
   void expectClean() const
@@ -337,4 +368,113 @@ TEST_F(ToolInteractionTest, manipulatorWithoutMoleculeDoesNothing)
 
   // Nothing else in the molecule changed hands.
   expectClean();
+}
+
+TEST_F(ToolInteractionTest, manipulatorDragOnLockedAtomLeavesItFixed)
+{
+  activate("Manipulator");
+  lockAtoms({ 1 });
+  const MoleculeSnapshot before = h.commands().snapshot();
+  const QPoint from = h.pointOnAtom(1);
+
+  // The press is not accepted, so a navigation tool would get the drag, as
+  // it does for a click on empty space.
+  EXPECT_FALSE(h.press(from));
+  EXPECT_FALSE(h.move(from + QPoint(15, -10), Qt::LeftButton));
+  EXPECT_FALSE(h.move(from + QPoint(30, -20), Qt::LeftButton));
+  h.release(from + QPoint(30, -20));
+
+  EXPECT_TRUE(h.commands().snapshot().differences(before).isEmpty())
+    << h.commands().snapshot().differences(before).join("; ").toStdString();
+  EXPECT_FALSE(h.molecule()->undoMolecule()->isInteractive());
+  expectClean();
+}
+
+TEST_F(ToolInteractionTest, manipulatorKeysMoveOnlyUnlockedSelectedAtoms)
+{
+  activate("Manipulator");
+  lockAtoms({ 1 });
+  selectAtoms({ 0, 1, 2 });
+  const MoleculeSnapshot before = h.commands().snapshot();
+
+  // Translation.
+  EXPECT_TRUE(h.keyPress(Qt::Key_Right));
+  expectOnlyMoved(before, { 0, 2 });
+  const MoleculeSnapshot translated = h.commands().snapshot();
+  EXPECT_NEAR(translated.positions[0].x() - before.positions[0].x(), 0.1,
+              1e-12);
+
+  // Rotation about the centroid of the unlocked selected atoms.
+  EXPECT_TRUE(h.keyPress(Qt::Key_Up, Qt::ShiftModifier));
+  const MoleculeSnapshot rotated = h.commands().snapshot();
+  EXPECT_EQ(rotated.positions[1], before.positions[1]);
+  EXPECT_NE(rotated.positions[2], translated.positions[2]);
+  for (Index i : { 3, 4, 5 })
+    EXPECT_EQ(rotated.positions[i], before.positions[i]) << "atom " << i;
+  expectClean();
+}
+
+TEST_F(ToolInteractionTest, manipulatorUnhandledKeyDoesNotMarkModified)
+{
+  activate("Manipulator");
+  selectAtoms({ 0 });
+  const MoleculeSnapshot before = h.commands().snapshot();
+
+  unsigned int modified = 0;
+  QObject::connect(h.molecule(), &QtGui::Molecule::changed,
+                   [&modified](unsigned int c) {
+                     if (c & QtGui::Molecule::Modified)
+                       ++modified;
+                   });
+
+  EXPECT_FALSE(h.keyPress(Qt::Key_Q));
+  EXPECT_FALSE(h.keyPress(Qt::Key_Escape));
+  EXPECT_EQ(modified, 0u);
+  EXPECT_EQ(h.commands().snapshot().positions[0], before.positions[0]);
+
+  // A handled key still moves the atom and announces the change.
+  EXPECT_TRUE(h.keyPress(Qt::Key_Right));
+  EXPECT_GE(modified, 1u);
+  EXPECT_NEAR(h.commands().snapshot().positions[0].x() -
+                before.positions[0].x(),
+              0.1, 1e-12);
+}
+
+TEST_F(ToolInteractionTest, manipulatorApplyMovesOnlyUnlockedSelectedAtoms)
+{
+  QtGui::ToolPlugin* tool = activate("Manipulator");
+  lockAtoms({ 1 });
+  selectAtoms({ 0, 1, 2 });
+  const MoleculeSnapshot before = h.commands().snapshot();
+
+  auto* x = tool->toolWidget()->findChild<QDoubleSpinBox*>("xTranslateSpinBox");
+  auto* buttons = tool->toolWidget()->findChild<QDialogButtonBox*>();
+  ASSERT_NE(x, nullptr);
+  ASSERT_NE(buttons, nullptr);
+  x->setValue(0.5);
+  buttons->button(QDialogButtonBox::Apply)->click();
+
+  expectOnlyMoved(before, { 0, 2 });
+  const MoleculeSnapshot after = h.commands().snapshot();
+  EXPECT_NEAR(after.positions[0].x() - before.positions[0].x(), 0.5, 1e-12);
+  EXPECT_EQ(after.positions[1], before.positions[1]);
+  expectClean();
+}
+
+// A click that hits nothing movable (empty space, or a locked atom treated as
+// empty space) must not leave the molecule in interactive mode, which would
+// stop later edits from being undoable as separate steps.
+TEST_F(ToolInteractionTest, positionToolsClickLeavesMoleculeNotInteractive)
+{
+  lockAtoms({ 1 });
+  for (const char* id : { "Manipulator", "AutoOpt" }) {
+    activate(id);
+    QtGui::RWMolecule* rw = h.molecule()->undoMolecule();
+    h.click(h.emptyPoint());
+    EXPECT_FALSE(rw->isInteractive()) << id << " empty space";
+    h.click(h.pointOnAtom(1));
+    EXPECT_FALSE(rw->isInteractive()) << id << " locked atom";
+    h.drag(h.pointOnAtom(0), h.pointOnAtom(0) + QPoint(10, 10));
+    EXPECT_FALSE(rw->isInteractive()) << id << " movable atom";
+  }
 }

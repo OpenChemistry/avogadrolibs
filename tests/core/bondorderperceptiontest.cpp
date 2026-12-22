@@ -562,7 +562,7 @@ TEST(BondOrderPerceptionTest, longPolyeneWithNitroGroup)
  * A parallelogram of hexagonal graphene cells, edge carbons capped with
  * hydrogen, as geometry-only input (coordinates plus bonds). With @a vacancy
  * the carbon nearest the middle is removed, leaving an odd number of carbons
- * (the three neighbours get hydrogen).
+ * (the three neighbors get hydrogen).
  */
 Molecule graphene(bool vacancy, std::size_t& carbons)
 {
@@ -583,12 +583,12 @@ Molecule graphene(bool vacancy, std::size_t& carbons)
   for (bool changed = true; changed;) {
     changed = false;
     for (std::size_t p = 0; p < positions.size(); ++p) {
-      int neighbours = 0;
+      int neighbors = 0;
       for (std::size_t q = 0; q < positions.size(); ++q) {
         if (p != q && (positions[p] - positions[q]).norm() < 1.6)
-          ++neighbours;
+          ++neighbors;
       }
-      if (neighbours < 2) {
+      if (neighbors < 2) {
         positions.erase(positions.begin() + static_cast<std::ptrdiff_t>(p));
         changed = true;
         break;
@@ -598,13 +598,13 @@ Molecule graphene(bool vacancy, std::size_t& carbons)
 
   if (vacancy) {
     // Take out the carbon nearest the middle of the flake.
-    Vector3 centre = Vector3::Zero();
+    Vector3 center = Vector3::Zero();
     for (const Vector3& position : positions)
-      centre += position;
-    centre /= static_cast<double>(positions.size());
+      center += position;
+    center /= static_cast<double>(positions.size());
     std::size_t nearest = 0;
     for (std::size_t p = 1; p < positions.size(); ++p) {
-      if ((positions[p] - centre).norm() < (positions[nearest] - centre).norm())
+      if ((positions[p] - center).norm() < (positions[nearest] - center).norm())
         nearest = p;
     }
     positions.erase(positions.begin() + static_cast<std::ptrdiff_t>(nearest));
@@ -615,19 +615,19 @@ Molecule graphene(bool vacancy, std::size_t& carbons)
     mol.addAtom(6).setPosition3d(position);
   carbons = positions.size();
   for (std::size_t p = 0; p < carbons; ++p) {
-    std::vector<std::size_t> neighbours;
+    std::vector<std::size_t> neighbors;
     for (std::size_t q = 0; q < carbons; ++q) {
       if (p != q && (positions[p] - positions[q]).norm() < 1.6)
-        neighbours.push_back(q);
+        neighbors.push_back(q);
     }
-    for (std::size_t q : neighbours) {
+    for (std::size_t q : neighbors) {
       if (q > p)
         mol.addBond(p, q, 1);
     }
-    if (neighbours.size() == 2) {
-      Vector3 centre =
-        (positions[neighbours[0]] + positions[neighbours[1]]) / 2.0;
-      Vector3 outward = (positions[p] - centre).normalized();
+    if (neighbors.size() == 2) {
+      Vector3 center =
+        (positions[neighbors[0]] + positions[neighbors[1]]) / 2.0;
+      Vector3 outward = (positions[p] - center).normalized();
       auto h = mol.addAtom(1);
       h.setPosition3d(positions[p] + 1.09 * outward);
       mol.addBond(p, h.index(), 1);
@@ -654,7 +654,7 @@ TEST(BondOrderPerceptionTest, oddUnsaturationFailsImmediately)
 {
   // A flake with a vacancy has an odd number of sp2 carbons: no pairing of
   // their valences exists. That is decided before any search (the old
-  // behaviour spent its whole step budget), so the message names the cause
+  // behavior spent its whole step budget), so the message names the cause
   // rather than the step limit. The rest of the flake still gets a best-
   // effort Kekule structure, leaving exactly one carbon over.
   std::size_t carbons = 0;

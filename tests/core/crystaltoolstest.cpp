@@ -18,7 +18,7 @@ using namespace Avogadro::Core;
 namespace {
 
 // A 5 Angstrom cubic cell holding a carbon at the origin and an oxygen at the
-// body centre, bonded to each other.
+// body center, bonded to each other.
 Molecule cubicCell()
 {
   Molecule mol;
@@ -160,7 +160,7 @@ TEST(CrystalToolsTest, buildSupercellFractionalRangeKeepsCell)
   EXPECT_NEAR(mol.unitCell()->c(), 5.0, 1e-6);
 
   // The carbon at the origin has only one image in [-0.5, 0.5]; the oxygen at
-  // the body centre has one in each of the eight octants.
+  // the body center has one in each of the eight octants.
   EXPECT_EQ(mol.atomCount(), 9);
   EXPECT_EQ(countAtomsAt(mol, Vector3(0.0, 0.0, 0.0)), 1);
   EXPECT_EQ(countAtomsAt(mol, Vector3(-0.5, -0.5, -0.5)), 1);
@@ -250,7 +250,7 @@ Real longestBond(const Molecule& mol)
 
 TEST(CrystalToolsTest, perceivePeriodicBondsFindsCrossingBond)
 {
-  // Nothing bonds these two in Cartesian space, but they are neighbours across
+  // Nothing bonds these two in Cartesian space, but they are neighbors across
   // the a boundary.
   Molecule mol = splitAcrossBoundary(false);
   EXPECT_EQ(mol.bondCount(), 0);
@@ -264,6 +264,21 @@ TEST(CrystalToolsTest, perceivePeriodicBondsFindsCrossingBond)
   EXPECT_EQ(bonds[0].offset, Vector3i(1, 0, 0));
   EXPECT_EQ(bonds[0].order, 1);
   EXPECT_TRUE(bonds[0].perceived);
+}
+
+TEST(CrystalToolsTest, perceivePeriodicBondsSkipsDisorderAlternatives)
+{
+  // Alternative sites across the a boundary do not bond...
+  Molecule mol = splitAcrossBoundary(false);
+  ASSERT_TRUE(mol.setDisorder(0, "A", "1"));
+  ASSERT_TRUE(mol.setDisorder(1, "A", "2"));
+  EXPECT_EQ(CrystalTools::perceivePeriodicBonds(mol).size(), 0);
+
+  // ...but compatible (same group) or ordered sites still do.
+  ASSERT_TRUE(mol.setDisorder(1, "A", "1"));
+  EXPECT_EQ(CrystalTools::perceivePeriodicBonds(mol).size(), 1);
+  ASSERT_TRUE(mol.setDisorder(1, "", ""));
+  EXPECT_EQ(CrystalTools::perceivePeriodicBonds(mol).size(), 1);
 }
 
 TEST(CrystalToolsTest, perceivePeriodicBondsRoutesStretchedBond)
@@ -385,9 +400,93 @@ TEST(CrystalToolsTest, buildSupercellCarriesOccupancy)
   EXPECT_EQ(oxygens, 2);
 }
 
+TEST(CrystalToolsTest, buildSupercellCarriesDisorder)
+{
+  Molecule mol = cubicCell();
+  ASSERT_TRUE(mol.setDisorder(1, "A", "2"));
+  ASSERT_TRUE(CrystalTools::buildSupercell(mol, 2, 1, 1));
+  ASSERT_EQ(mol.atomCount(), 4);
+  for (Index i = 0; i < mol.atomCount(); ++i) {
+    const bool oxygen = mol.atomicNumber(i) == 8;
+    EXPECT_EQ(mol.disorderGroup(i), oxygen ? "2" : "") << i;
+    EXPECT_EQ(mol.disorderAssembly(i), oxygen ? "A" : "") << i;
+  }
+}
+
+TEST(CrystalToolsTest, buildSupercellKeepsCoincidentDisorderSites)
+{
+  // Substitutional disorder: two atoms with different groups, same position.
+  Molecule mol;
+  mol.setUnitCell(new UnitCell(Vector3(5.0, 0.0, 0.0), Vector3(0.0, 5.0, 0.0),
+                               Vector3(0.0, 0.0, 5.0)));
+  mol.addAtom(26).setPosition3d(Vector3(1.0, 1.0, 1.0));
+  mol.addAtom(27).setPosition3d(Vector3(1.0, 1.0, 1.0));
+  ASSERT_TRUE(mol.setDisorder(0, "A", "1"));
+  ASSERT_TRUE(mol.setDisorder(1, "A", "2"));
+
+  ASSERT_TRUE(CrystalTools::buildSupercell(mol, 2, 1, 1));
+  ASSERT_EQ(mol.atomCount(), 4);
+  int iron = 0, cobalt = 0;
+  for (Index i = 0; i < mol.atomCount(); ++i) {
+    if (mol.atomicNumber(i) == 26) {
+      ++iron;
+      EXPECT_EQ(mol.disorderGroup(i), "1") << i;
+    } else {
+      ++cobalt;
+      EXPECT_EQ(mol.disorderGroup(i), "2") << i;
+    }
+    EXPECT_EQ(mol.disorderAssembly(i), "A") << i;
+  }
+  EXPECT_EQ(iron, 2);
+  EXPECT_EQ(cobalt, 2);
+}
+
+TEST(CrystalToolsTest, buildSupercellMergesDuplicatesWithSameDisorder)
+{
+  Molecule mol;
+  mol.setUnitCell(new UnitCell(Vector3(5.0, 0.0, 0.0), Vector3(0.0, 5.0, 0.0),
+                               Vector3(0.0, 0.0, 5.0)));
+  mol.addAtom(6).setPosition3d(Vector3(0.0, 0.0, 0.0));
+  mol.addAtom(6).setPosition3d(Vector3(5.0, 0.0, 0.0)); // same site
+  ASSERT_TRUE(mol.setDisorder(0, "A", "1"));
+  ASSERT_TRUE(mol.setDisorder(1, "A", "1"));
+  ASSERT_TRUE(CrystalTools::buildSupercell(mol, 3, 1, 1));
+  EXPECT_EQ(mol.atomCount(), 4);
+}
+
+TEST(CrystalToolsTest, buildSupercellWithoutDisorderStoresNone)
+{
+  Molecule mol = cubicCell();
+  ASSERT_TRUE(CrystalTools::buildSupercell(mol, 2, 1, 1));
+  EXPECT_TRUE(mol.disorderGroups().empty());
+  EXPECT_TRUE(mol.disorderAssemblies().empty());
+}
+
 TEST(CrystalToolsTest, buildSupercellWithoutOccupancyStoresNone)
 {
   Molecule mol = cubicCell();
   ASSERT_TRUE(CrystalTools::buildSupercell(mol, 2, 1, 1));
   EXPECT_TRUE(mol.occupancies().empty());
+}
+
+// The copies of an atom in a supercell join the layer of the atom they copy.
+TEST(CrystalToolsTest, buildSupercellKeepsTheLayerOfEachAtom)
+{
+  Molecule mol = cubicCell();
+  mol.layer().addAtom(1, 1); // the oxygen on a second layer
+  ASSERT_TRUE(CrystalTools::buildSupercell(mol, 2, 2, 1));
+
+  ASSERT_EQ(mol.atomCount(), 8u);
+  for (Index i = 0; i < mol.atomCount(); ++i) {
+    EXPECT_EQ(mol.layer(i), mol.atomicNumber(i) == 8 ? 1u : 0u) << i;
+  }
+  EXPECT_EQ(mol.layer().layerCount(), 2u);
+}
+
+TEST(CrystalToolsTest, buildSupercellWithOneLayerStaysInTheActiveLayer)
+{
+  Molecule mol = cubicCell();
+  ASSERT_TRUE(CrystalTools::buildSupercell(mol, 2, 1, 1));
+  for (Index i = 0; i < mol.atomCount(); ++i)
+    EXPECT_EQ(mol.layer(i), 0u);
 }

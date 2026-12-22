@@ -138,7 +138,7 @@ private:
   void markPendingStale();
 
   /// Hand the finished m_pendingCube to the molecule and start meshing it,
-  /// or report an interruption when it was cancelled or went stale.
+  /// or report an interruption when it was canceled or went stale.
   void publishCube(bool canceled);
 
   /// Publish @p mesh at @p index, or append it and update @p index when
@@ -152,20 +152,20 @@ private:
   /// Switch the MO set step; @return whether a calculation was interrupted.
   bool changeStep(int step);
 
-  /// Colour the pending mesh on a worker thread when the dialog asks for an
-  /// ESP colouring that can be computed from a snapshot.
+  /// Color the pending mesh on a worker thread when the dialog asks for an
+  /// ESP coloring that can be computed from a snapshot.
   /// @return false when the pending meshes can be published right away
-  /// (nothing to colour, or colouring was done synchronously).
+  /// (nothing to color, or coloring was done synchronously).
   bool startColoring();
   /// Publish the pending meshes and finish the calculation (movie frame,
-  /// dialog, script command). The tail shared by both colouring paths.
+  /// dialog, script command). The tail shared by both coloring paths.
   void publishPendingMeshes();
   /// Drop the pending meshes of a stale or interrupted job and report it.
   void discardPendingMeshes();
-  /// Wait for a colouring job, dropping its result.
+  /// Wait for a coloring job, dropping its result.
   void waitForColoring();
 
-  /// Colour on the GUI thread through the shared charge model.
+  /// Color on the GUI thread through the shared charge model.
   void colorMeshByPotential(Core::Mesh& mesh);
 
   /**
@@ -217,7 +217,7 @@ private:
   std::unique_ptr<Core::Mesh> m_pendingMesh1;
   std::unique_ptr<Core::Mesh> m_pendingMesh2;
   bool m_meshJobStale = false;
-  /// meshFinished() -> colorFinished(): the potentials and colours of the
+  /// meshFinished() -> colorFinished(): the potentials and colors of the
   /// pending mesh, computed from a snapshot on a worker thread. The pending
   /// meshes stay owned by the GUI thread meanwhile.
   QFutureWatcher<Core::Array<Core::Color3f>> m_colorWatcher;

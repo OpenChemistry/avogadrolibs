@@ -67,7 +67,7 @@ void expectSameGeometry(const Molecule& mol, const Array<Vector3>& rebuilt,
   }
 }
 
-// Idealised chair cyclohexane: a six-ring puckered above and below the mean
+// Idealized chair cyclohexane: a six-ring puckered above and below the mean
 // plane. The exact geometry does not matter here, only that it is a ring.
 Molecule chairCyclohexane()
 {
@@ -231,7 +231,7 @@ TEST(InternalCoordinatesTest, branchedAtomKeepsBondAngle)
   expectSameGeometry(mol, roundTrip(mol));
 }
 
-// Hydrogens on a common centre used to receive identical references, so the
+// Hydrogens on a common center used to receive identical references, so the
 // z-matrix could not tell them apart and they superimposed on rebuild.
 TEST(InternalCoordinatesTest, siblingsAreDistinguishable)
 {
@@ -435,7 +435,7 @@ TEST(InternalCoordinatesTest, chiralityFromZMatrix)
     << "the residue was built as its D enantiomer";
 
   // The alpha carbon should still be tetrahedral, so that a failure above is
-  // read as a mirrored centre rather than a mangled one.
+  // read as a mirrored center rather than a mangled one.
   const Vector3 toHA = pos[7] - pos[1];
   EXPECT_LT(toHA.dot(toN.normalized() + toC.normalized() + toCB.normalized()),
             0.0);
@@ -634,7 +634,7 @@ TEST(InternalCoordinatesTest, linearFourAtoms)
 
 // A linear fragment in the middle of a molecule does not make the ends
 // inexpressible: the reference chooser has to reach past the spacer to the
-// far end rather than settling for a collinear neighbour.
+// far end rather than settling for a collinear neighbor.
 TEST(InternalCoordinatesTest, linearSpacerReachesPastTheLine)
 {
   Molecule mol = linearSpacer();
@@ -774,7 +774,7 @@ TEST(InternalCoordinatesTest, outOfRangeReferences)
     EXPECT_TRUE(std::isfinite(coords[i].y())) << "atom " << i;
     EXPECT_TRUE(std::isfinite(coords[i].z())) << "atom " << i;
   }
-  // The rows that were usable still honour their distance.
+  // The rows that were usable still honor their distance.
   EXPECT_NEAR(distance(coords[0], coords[2]), 1.5, 1e-6);
   EXPECT_NEAR(distance(coords[0], coords[3]), 1.5, 1e-6);
 }
@@ -954,7 +954,7 @@ TEST(InternalCoordinatesTest, bentMoleculeHasNoLinearRows)
 // and the torsion that would place it means nothing either way.
 TEST(InternalCoordinatesTest, foldedRowsCountAsLinear)
 {
-  // Both neighbours of the central atom lie along the same ray from it, so
+  // Both neighbors of the central atom lie along the same ray from it, so
   // the angle between them at that atom is zero rather than straight.
   Molecule mol;
   mol.addAtom(6).setPosition3d(Vector3(0.0, 0.0, 0.0));

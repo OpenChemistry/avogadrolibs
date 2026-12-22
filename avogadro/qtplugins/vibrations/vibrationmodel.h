@@ -16,6 +16,8 @@ namespace QtPlugins {
 
 class VibrationModel : public QAbstractItemModel
 {
+  Q_OBJECT
+
 public:
   explicit VibrationModel(QObject* p = nullptr);
 

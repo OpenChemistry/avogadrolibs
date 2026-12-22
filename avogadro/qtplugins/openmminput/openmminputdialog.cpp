@@ -71,97 +71,101 @@ OpenMMInputDialog::OpenMMInputDialog(QWidget* parent, Qt::WindowFlags flag)
                                        : ui.inputTopEdit->text());
 
   // Connect the GUI elements to the correct slots
-  connect(ui.jobScriptEdit, SIGNAL(textChanged(QString)), this,
-          SLOT(setScriptName()));
-  connect(ui.inputCoordEdit, SIGNAL(textChanged(QString)), this,
-          SLOT(setInputCoordName()));
-  connect(ui.forceFieldCombo, SIGNAL(currentIndexChanged(int)), this,
-          SLOT(setForceField(int)));
-  connect(ui.constraintsCombo, SIGNAL(currentIndexChanged(int)), this,
-          SLOT(setConstraintType(int)));
-  connect(ui.waterModelCombo, SIGNAL(currentIndexChanged(int)), this,
-          SLOT(setWaterModelType(int)));
-  connect(ui.nonBondedMethodCombo, SIGNAL(currentIndexChanged(int)), this,
-          SLOT(setNonBondedType(int)));
-  connect(ui.integratorCombo, SIGNAL(currentIndexChanged(int)), this,
-          SLOT(setIntegratorType(int)));
-  connect(ui.barostatCombo, SIGNAL(currentIndexChanged(int)), this,
-          SLOT(setBarostatType(int)));
-  connect(ui.inputTopEdit, SIGNAL(textChanged(QString)), this,
-          SLOT(setTopologyName()));
-  connect(ui.rigidWaterCombo, SIGNAL(currentIndexChanged(int)), this,
-          SLOT(setRigidWater(int)));
-  connect(ui.temperatureSpin, SIGNAL(valueChanged(double)), this,
-          SLOT(setTemperature(double)));
-  connect(ui.generationTemperatureSpin, SIGNAL(valueChanged(double)), this,
-          SLOT(setGenerationTemperature(double)));
-  connect(ui.nonBondedCutoffSpin, SIGNAL(valueChanged(double)), this,
-          SLOT(setNonBondedCutoff(double)));
-  connect(ui.stepSpin, SIGNAL(valueChanged(double)), this,
-          SLOT(setTimeStep(double)));
-  connect(ui.ewaldToleranceSpin, SIGNAL(valueChanged(double)), this,
-          SLOT(setEwaldTolerance(double)));
-  connect(ui.constraintToleranceSpin, SIGNAL(valueChanged(double)), this,
-          SLOT(setConstraintTolerance(double)));
-  connect(ui.reportIntervalSpin, SIGNAL(valueChanged(int)), this,
-          SLOT(setReportInterval(int)));
-  connect(ui.equilibriationStepsSpin, SIGNAL(valueChanged(int)), this,
-          SLOT(setEquilibriationSteps(int)));
-  connect(ui.productionStepsSpin, SIGNAL(valueChanged(int)), this,
-          SLOT(setProductionSteps(int)));
-  connect(ui.deviceIndexSpin, SIGNAL(valueChanged(int)), this,
-          SLOT(setDeviceIndex(int)));
-  connect(ui.openCLIndexSpin, SIGNAL(valueChanged(int)), this,
-          SLOT(setOpenCLPlatformIndex(int)));
-  connect(ui.errorTolSpin, SIGNAL(valueChanged(double)), this,
-          SLOT(setErrorTolerance(double)));
-  connect(ui.collisionRateSpin, SIGNAL(valueChanged(double)), this,
-          SLOT(setCollisionRate(double)));
-  connect(ui.pressureSpin, SIGNAL(valueChanged(double)), this,
-          SLOT(setPressure(double)));
-  connect(ui.barostatIntervalSpin, SIGNAL(valueChanged(int)), this,
-          SLOT(setBarostatInterval(int)));
-  connect(ui.minimizeCombo, SIGNAL(currentIndexChanged(int)), this,
-          SLOT(setMinimize(int)));
-  connect(ui.minimizeStepsSpin, SIGNAL(valueChanged(int)), this,
-          SLOT(setMinimizeSteps(int)));
-  connect(ui.initVelCombo, SIGNAL(currentIndexChanged(int)), this,
-          SLOT(setVelocityDistRandom(int)));
-  connect(ui.platformCombo, SIGNAL(currentIndexChanged(int)), this,
-          SLOT(setPlatformType(int)));
-  connect(ui.precisionCombo, SIGNAL(currentIndexChanged(int)), this,
-          SLOT(setPrecisionType(int)));
-  connect(ui.dcdCheck, SIGNAL(toggled(bool)), this, SLOT(setDCDReporter(bool)));
-  connect(ui.pdbCheck, SIGNAL(toggled(bool)), this, SLOT(setPDBReporter(bool)));
-  connect(ui.stateDataCheck, SIGNAL(toggled(bool)), this,
-          SLOT(setStateDataReporter(bool)));
+  connect(ui.jobScriptEdit, &QLineEdit::textChanged, this,
+          &OpenMMInputDialog::setScriptName);
+  connect(ui.inputCoordEdit, &QLineEdit::textChanged, this,
+          &OpenMMInputDialog::setInputCoordName);
+  connect(ui.forceFieldCombo, &QComboBox::currentIndexChanged, this,
+          &OpenMMInputDialog::setForceField);
+  connect(ui.constraintsCombo, &QComboBox::currentIndexChanged, this,
+          &OpenMMInputDialog::setConstraintType);
+  connect(ui.waterModelCombo, &QComboBox::currentIndexChanged, this,
+          &OpenMMInputDialog::setWaterModelType);
+  connect(ui.nonBondedMethodCombo, &QComboBox::currentIndexChanged, this,
+          &OpenMMInputDialog::setNonBondedType);
+  connect(ui.integratorCombo, &QComboBox::currentIndexChanged, this,
+          &OpenMMInputDialog::setIntegratorType);
+  connect(ui.barostatCombo, &QComboBox::currentIndexChanged, this,
+          &OpenMMInputDialog::setBarostatType);
+  connect(ui.inputTopEdit, &QLineEdit::textChanged, this,
+          &OpenMMInputDialog::setTopologyName);
+  connect(ui.rigidWaterCombo, &QComboBox::currentIndexChanged, this,
+          &OpenMMInputDialog::setRigidWater);
+  connect(ui.temperatureSpin, &QDoubleSpinBox::valueChanged, this,
+          &OpenMMInputDialog::setTemperature);
+  connect(ui.generationTemperatureSpin, &QDoubleSpinBox::valueChanged, this,
+          &OpenMMInputDialog::setGenerationTemperature);
+  connect(ui.nonBondedCutoffSpin, &QDoubleSpinBox::valueChanged, this,
+          &OpenMMInputDialog::setNonBondedCutoff);
+  connect(ui.stepSpin, &QDoubleSpinBox::valueChanged, this,
+          &OpenMMInputDialog::setTimeStep);
+  connect(ui.ewaldToleranceSpin, &QDoubleSpinBox::valueChanged, this,
+          &OpenMMInputDialog::setEwaldTolerance);
+  connect(ui.constraintToleranceSpin, &QDoubleSpinBox::valueChanged, this,
+          &OpenMMInputDialog::setConstraintTolerance);
+  connect(ui.reportIntervalSpin, &QSpinBox::valueChanged, this,
+          &OpenMMInputDialog::setReportInterval);
+  connect(ui.equilibriationStepsSpin, &QSpinBox::valueChanged, this,
+          &OpenMMInputDialog::setEquilibriationSteps);
+  connect(ui.productionStepsSpin, &QSpinBox::valueChanged, this,
+          &OpenMMInputDialog::setProductionSteps);
+  connect(ui.deviceIndexSpin, &QSpinBox::valueChanged, this,
+          &OpenMMInputDialog::setDeviceIndex);
+  connect(ui.openCLIndexSpin, &QSpinBox::valueChanged, this,
+          &OpenMMInputDialog::setOpenCLPlatformIndex);
+  connect(ui.errorTolSpin, &QDoubleSpinBox::valueChanged, this,
+          &OpenMMInputDialog::setErrorTolerance);
+  connect(ui.collisionRateSpin, &QDoubleSpinBox::valueChanged, this,
+          &OpenMMInputDialog::setCollisionRate);
+  connect(ui.pressureSpin, &QDoubleSpinBox::valueChanged, this,
+          &OpenMMInputDialog::setPressure);
+  connect(ui.barostatIntervalSpin, &QSpinBox::valueChanged, this,
+          &OpenMMInputDialog::setBarostatInterval);
+  connect(ui.minimizeCombo, &QComboBox::currentIndexChanged, this,
+          &OpenMMInputDialog::setMinimize);
+  connect(ui.minimizeStepsSpin, &QSpinBox::valueChanged, this,
+          &OpenMMInputDialog::setMinimizeSteps);
+  connect(ui.initVelCombo, &QComboBox::currentIndexChanged, this,
+          &OpenMMInputDialog::setVelocityDistRandom);
+  connect(ui.platformCombo, &QComboBox::currentIndexChanged, this,
+          &OpenMMInputDialog::setPlatformType);
+  connect(ui.precisionCombo, &QComboBox::currentIndexChanged, this,
+          &OpenMMInputDialog::setPrecisionType);
+  connect(ui.dcdCheck, &QCheckBox::toggled, this,
+          &OpenMMInputDialog::setDCDReporter);
+  connect(ui.pdbCheck, &QCheckBox::toggled, this,
+          &OpenMMInputDialog::setPDBReporter);
+  connect(ui.stateDataCheck, &QCheckBox::toggled, this,
+          &OpenMMInputDialog::setStateDataReporter);
 
-  connect(ui.stepIndexCheck, SIGNAL(toggled(bool)), this,
-          SLOT(setStepIndexBoolean(bool)));
-  connect(ui.timeCheck, SIGNAL(toggled(bool)), this,
-          SLOT(setTimeBoolean(bool)));
-  connect(ui.speedCheck, SIGNAL(toggled(bool)), this,
-          SLOT(setSpeedBoolean(bool)));
-  connect(ui.progressCheck, SIGNAL(toggled(bool)), this,
-          SLOT(setProgressBoolean(bool)));
-  connect(ui.potentialEnergyCheck, SIGNAL(toggled(bool)), this,
-          SLOT(setPotentialEnergyBoolean(bool)));
-  connect(ui.kineticEnergyCheck, SIGNAL(toggled(bool)), this,
-          SLOT(setKineticEnergyBoolean(bool)));
-  connect(ui.totalEnergyCheck, SIGNAL(toggled(bool)), this,
-          SLOT(setTotalEnergyBoolean(bool)));
-  connect(ui.temperatureCheck, SIGNAL(toggled(bool)), this,
-          SLOT(setTemperatureBoolean(bool)));
-  connect(ui.volumeCheck, SIGNAL(toggled(bool)), this,
-          SLOT(setVolumeBoolean(bool)));
-  connect(ui.densityCheck, SIGNAL(toggled(bool)), this,
-          SLOT(setDensityBoolean(bool)));
+  connect(ui.stepIndexCheck, &QCheckBox::toggled, this,
+          &OpenMMInputDialog::setStepIndexBoolean);
+  connect(ui.timeCheck, &QCheckBox::toggled, this,
+          &OpenMMInputDialog::setTimeBoolean);
+  connect(ui.speedCheck, &QCheckBox::toggled, this,
+          &OpenMMInputDialog::setSpeedBoolean);
+  connect(ui.progressCheck, &QCheckBox::toggled, this,
+          &OpenMMInputDialog::setProgressBoolean);
+  connect(ui.potentialEnergyCheck, &QCheckBox::toggled, this,
+          &OpenMMInputDialog::setPotentialEnergyBoolean);
+  connect(ui.kineticEnergyCheck, &QCheckBox::toggled, this,
+          &OpenMMInputDialog::setKineticEnergyBoolean);
+  connect(ui.totalEnergyCheck, &QCheckBox::toggled, this,
+          &OpenMMInputDialog::setTotalEnergyBoolean);
+  connect(ui.temperatureCheck, &QCheckBox::toggled, this,
+          &OpenMMInputDialog::setTemperatureBoolean);
+  connect(ui.volumeCheck, &QCheckBox::toggled, this,
+          &OpenMMInputDialog::setVolumeBoolean);
+  connect(ui.densityCheck, &QCheckBox::toggled, this,
+          &OpenMMInputDialog::setDensityBoolean);
 
-  connect(ui.generateButton, SIGNAL(clicked()), this, SLOT(generateClicked()));
-  connect(ui.resetButton, SIGNAL(clicked()), this, SLOT(resetClicked()));
+  connect(ui.generateButton, &QPushButton::clicked, this,
+          &OpenMMInputDialog::generateClicked);
+  connect(ui.resetButton, &QPushButton::clicked, this,
+          &OpenMMInputDialog::resetClicked);
 
-  connect(ui.enableFormButton, SIGNAL(clicked()), this,
-          SLOT(enableFormClicked()));
+  connect(ui.enableFormButton, &QPushButton::clicked, this,
+          &OpenMMInputDialog::enableFormClicked);
 
   QSettings settings;
   readSettings(settings);
@@ -219,7 +223,8 @@ void OpenMMInputDialog::updatePreviewText()
   m_jobEdit = new QTextEdit(this);
   m_jobEdit->setObjectName(m_jobFileName);
   m_jobEdit->setFontFamily("monospace");
-  connect(m_jobEdit, SIGNAL(textChanged()), this, SLOT(textEditModified()));
+  connect(m_jobEdit, &QTextEdit::textChanged, this,
+          &OpenMMInputDialog::textEditModified);
   m_jobEdit->setText(generateInputDeck());
   ui.tabWidget->insertTab(jobTabPosition, m_jobEdit, m_jobFileName);
   deckDirty(false);
@@ -647,7 +652,8 @@ void OpenMMInputDialog::setMolecule(QtGui::Molecule* molecule)
 
   m_molecule = molecule;
   // Update the preview text whenever primitives are changed
-  connect(molecule, SIGNAL(changed(unsigned int)), SLOT(updatePreviewText()));
+  connect(molecule, &QtGui::Molecule::changed, this,
+          &OpenMMInputDialog::updatePreviewText);
   updatePreviewText();
 }
 

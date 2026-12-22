@@ -156,7 +156,7 @@ void Graph::swapVertexIndices(size_t a, size_t b)
   // rewriting it there would immediately be undone by the other loop. The
   // swap has just carried those entries to the opposite vertex, where each
   // now names its own vertex, so they are corrected here. Left alone, both
-  // vertices list themselves as neighbours and the edge between them can no
+  // vertices list themselves as neighbors and the edge between them can no
   // longer be found in the adjacency list -- which makes removeEdge() return
   // without removing anything while its caller goes on to drop the matching
   // bond order.
