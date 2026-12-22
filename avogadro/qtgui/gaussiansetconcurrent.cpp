@@ -146,8 +146,19 @@ bool GaussianSetConcurrent::calculateElectronDensity(Core::Cube* cube)
 
 bool GaussianSetConcurrent::calculateSpinDensity(Core::Cube* cube)
 {
-  if (!ensureSetUp())
+  if (!ensureSetUp() || !m_set)
     return false;
+
+  // As for the electron density: the running workers read the set.
+  cancelAndWait();
+
+  const MatrixX& matrix = m_set->spinDensityMatrix();
+  if (matrix.rows() == 0 || matrix.cols() == 0) {
+    // Few files have one, so calculate it from the orbitals. If that fails, so
+    // does the calculation (see succeeded()).
+    m_set->generateSpinDensityMatrix();
+  }
+
   return setUpCalculation(cube, 0, GaussianSetConcurrent::processSpinDensity);
 }
 

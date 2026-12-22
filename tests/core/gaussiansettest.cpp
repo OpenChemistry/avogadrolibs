@@ -226,6 +226,35 @@ TEST(GaussianSetTest, spinDensityMatrixWithoutBetaElectrons)
   EXPECT_FALSE(gs.generateSpinDensityMatrix());
 }
 
+// Each step of a trajectory has its own orbitals, so the spin density matrix
+// of one must not be used for another.
+TEST(GaussianSetTest, changingTheStepDropsTheSpinDensityMatrix)
+{
+  Molecule molecule;
+  molecule.addAtom(1);
+  molecule.setCoordinate3d(Avogadro::Core::Array<Vector3>(1, Vector3::Zero()),
+                           0);
+  molecule.setCoordinate3d(Avogadro::Core::Array<Vector3>(1, Vector3::UnitX()),
+                           1);
+  GaussianSet gs;
+  gs.setMolecule(&molecule);
+  gs.addBasis(0, GaussianSet::S);
+  gs.setScfType(Uhf);
+  gs.setMolecularOrbitals({ 1.0 }, BasisSet::Alpha, 0);
+  gs.setMolecularOrbitals({ 3.0 }, BasisSet::Alpha, 1);
+  gs.setMolecularOrbitals({ 0.0 }, BasisSet::Beta, 0);
+  gs.setMolecularOrbitals({ 0.0 }, BasisSet::Beta, 1);
+  gs.setElectronCount(1, BasisSet::Alpha);
+
+  ASSERT_TRUE(gs.setActiveSetStep(0));
+  ASSERT_TRUE(gs.generateSpinDensityMatrix());
+  EXPECT_DOUBLE_EQ(gs.spinDensityMatrix()(0, 0), 1.0);
+  ASSERT_TRUE(gs.setActiveSetStep(1));
+  EXPECT_EQ(gs.spinDensityMatrix().size(), 0);
+  ASSERT_TRUE(gs.generateSpinDensityMatrix());
+  EXPECT_DOUBLE_EQ(gs.spinDensityMatrix()(0, 0), 9.0);
+}
+
 TEST(GaussianSetTest, densityMatricesNeedARowPerBasisFunction)
 {
   GaussianSet restricted;

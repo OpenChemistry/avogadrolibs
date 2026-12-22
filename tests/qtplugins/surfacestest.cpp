@@ -872,6 +872,32 @@ TEST_F(SurfacesCommandTest, copyMidOrbitalSeesNoPartialSurface)
   EXPECT_GT(std::as_const(*mol).mesh(1)->numVertices(), 0u);
 }
 
+// The spin density of an open shell without a matrix in the file.
+TEST_F(SurfacesCommandTest, spinDensityFromOrbitals)
+{
+  using Avogadro::Core::BasisSet;
+  auto* mol = m_harness.molecule();
+  addTwoCenterBasis(mol);
+  auto* basis = dynamic_cast<Avogadro::Core::GaussianSet*>(mol->basisSet());
+  ASSERT_NE(basis, nullptr);
+  basis->setScfType(Avogadro::Core::Uhf);
+  basis->setMolecularOrbitals({ 0.7, 0.7, 0.7, -0.7 }, BasisSet::Beta);
+  basis->setElectronCount(2, BasisSet::Alpha);
+  basis->setElectronCount(1, BasisSet::Beta);
+  m_surfaces.setMolecule(mol); // pick up the basis set
+
+  QVariantMap options;
+  options.insert(QStringLiteral("resolution"), 0.3);
+  const CommandOutcome out =
+    m_harness.run(QStringLiteral("renderSpinDensity"), options);
+  EXPECT_EQ(out.status, CommandStatus::Finished) << describe(out);
+  ASSERT_EQ(mol->cubeCount(), 1u);
+  const Cube* cube = std::as_const(*mol).cube(0);
+  EXPECT_EQ(cube->cubeType(), Cube::Type::SpinDensity);
+  EXPECT_GT(*std::max_element(cube->data()->begin(), cube->data()->end()),
+            0.03f);
+}
+
 // More beta electrons than beta orbitals: the density cannot be calculated, so
 // no cube is published.
 TEST_F(SurfacesCommandTest, unfilledDensityFailsTheCommand)

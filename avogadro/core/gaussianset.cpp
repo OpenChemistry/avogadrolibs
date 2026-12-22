@@ -171,6 +171,8 @@ bool GaussianSet::setActiveSetStep(int index)
 
   m_moMatrix[0] = m_moMatrixSet[0][step];
   m_moMatrix[1] = m_moMatrixSet[1][step];
+  // This belongs to the previous orbitals: it is generated again when needed.
+  m_spinDensity.resize(0, 0);
   m_molecule->setCoordinate3d(index);
   return true;
 }
@@ -832,8 +834,6 @@ bool GaussianSet::generateSpinDensityMatrix()
         m_spinDensity(jBasis, iBasis) -= icoeff * jcoeff;
         m_spinDensity(iBasis, jBasis) = m_spinDensity(jBasis, iBasis);
       }
-      cout << iBasis << ", " << jBasis << ": " << m_spinDensity(iBasis, jBasis)
-           << '\n';
     }
   }
   return true;

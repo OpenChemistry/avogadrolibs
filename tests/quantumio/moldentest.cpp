@@ -8,7 +8,9 @@
 #include <gtest/gtest.h>
 
 #include <avogadro/core/atom.h>
+#include <avogadro/core/cube.h>
 #include <avogadro/core/gaussianset.h>
+#include <avogadro/core/gaussiansettools.h>
 #include <avogadro/core/molecule.h>
 #include <avogadro/core/vector.h>
 
@@ -1095,4 +1097,16 @@ TEST(MoldenTest, unrestrictedElectronCounts)
   const Avogadro::MatrixX betaDensity = 0.5 * (density - spin);
   EXPECT_EQ(positiveRank(alphaDensity), 12);
   EXPECT_EQ(positiveRank(betaDensity), 11);
+
+  // NO2 has one unpaired electron: the spin density integrates to one.
+  Avogadro::Core::Cube cube;
+  ASSERT_TRUE(cube.setLimits(molecule, 0.2f, 4.0f)); // Angstrom
+  const Avogadro::Core::GaussianSetTools tools(&molecule);
+  ASSERT_TRUE(tools.calculateSpinDensity(cube));
+  double sum = 0.0;
+  for (float value : *cube.data())
+    sum += value;
+  const double voxel = // in bohr^3
+    (cube.spacing() * Avogadro::ANGSTROM_TO_BOHR_D).prod();
+  EXPECT_NEAR(sum * voxel, 1.0, 0.02);
 }
