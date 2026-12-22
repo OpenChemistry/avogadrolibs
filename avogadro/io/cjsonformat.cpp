@@ -2127,7 +2127,10 @@ bool CjsonFormat::serialize(std::ostream& file, const Molecule& molecule)
       root["orbitals"]["numbers"] = numData;
     }
 
-    root["orbitals"]["electronCount"] = gaussian->electronCount();
+    // The total: the beta count is zero unless the spins are counted separately
+    root["orbitals"]["electronCount"] =
+      gaussian->electronCount(BasisSet::Alpha) +
+      gaussian->electronCount(BasisSet::Beta);
   }
 
   // Write out any cubes that are present in the molecule.

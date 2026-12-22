@@ -65,7 +65,9 @@ public:
 
   /**
    * @param type The type of the electrons (Alpha, Beta, or Paired).
-   * @return The number of electrons in the molecule.
+   * @return The number of electrons of the given type. When separate alpha and
+   * beta counts are set, Paired returns the alpha count only: the total is
+   * always electronCount(Alpha) + electronCount(Beta).
    */
   unsigned int electronCount(ElectronType type = Paired) const;
 

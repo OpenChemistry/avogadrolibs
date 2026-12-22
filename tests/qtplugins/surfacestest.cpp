@@ -6,6 +6,7 @@
 #include "commandtestharness.h"
 
 #include "edtfill.h"
+#include "surfacedialog.h"
 #include "surfaceresolution.h"
 #include "surfaces.h"
 
@@ -21,6 +22,7 @@
 #include <QtCore/QStringList>
 #include <QtCore/QTimer>
 #include <QtCore/QVariantMap>
+#include <QtWidgets/QComboBox>
 
 #include <algorithm>
 #include <cmath>
@@ -317,6 +319,30 @@ TEST_F(SurfacesCommandTest, registersSurfaceCommands)
 
 // A basis set GaussianSetTools refuses never starts a calculation, so the
 // command must fail at once instead of leaving the caller waiting forever.
+// The dialog labels the orbital number it is given, counted from one.
+TEST_F(SurfacesCommandTest, dialogLabelsTheHomo)
+{
+  Avogadro::QtPlugins::SurfaceDialog dialog;
+  const auto* combo = dialog.findChild<QComboBox*>("orbitalCombo");
+  ASSERT_NE(combo, nullptr);
+
+  // NO2: 12 alpha and 11 beta electrons
+  Avogadro::Core::GaussianSet basis;
+  basis.setElectronCount(12, Avogadro::Core::BasisSet::Alpha);
+  basis.setElectronCount(11, Avogadro::Core::BasisSet::Beta);
+  dialog.setupBasis(basis.homo(), 45, true);
+  ASSERT_EQ(combo->count(), 45);
+  for (int i = 0; i < combo->count(); ++i) {
+    EXPECT_EQ(combo->itemText(i).contains("HOMO"), i + 1 == 12) << i;
+    EXPECT_EQ(combo->itemText(i).contains("LUMO"), i + 1 == 13) << i;
+  }
+  EXPECT_EQ(combo->currentIndex(), 12);
+
+  // every orbital occupied: there is no LUMO to select
+  dialog.setupBasis(2, 2, false);
+  EXPECT_EQ(combo->currentIndex(), 1);
+}
+
 TEST_F(SurfacesCommandTest, rejectedBasisSetFailsTheCommand)
 {
   auto* mol = m_harness.molecule();

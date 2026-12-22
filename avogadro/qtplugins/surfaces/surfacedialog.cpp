@@ -7,6 +7,8 @@
 
 #include "ui_surfacedialog.h"
 
+#include <algorithm>
+
 namespace Avogadro::QtPlugins {
 
 namespace {
@@ -174,7 +176,7 @@ void SurfaceDialog::smoothingComboChanged(int n)
   }
 }
 
-void SurfaceDialog::setupBasis(int numElectrons, int numMOs, bool beta)
+void SurfaceDialog::setupBasis(int homo, int numMOs, bool beta)
 {
   // only if we have electrons
   if (numMOs < 1)
@@ -213,14 +215,15 @@ void SurfaceDialog::setupBasis(int numElectrons, int numMOs, bool beta)
   m_ui->orbitalCombo->clear();
   for (int i = 1; i <= numMOs; ++i) {
     text = tr("MO %L1", "Molecular orbital").arg(i);
-    if (i == numElectrons / 2)
+    if (i == homo)
       text += ' ' + tr("(HOMO)", "Highest occupied molecular orbital");
-    if (i == numElectrons / 2 + 1)
+    if (i == homo + 1)
       text += ' ' + tr("(LUMO)", "Lowest unoccupied molecular orbital");
     m_ui->orbitalCombo->addItem(text);
   }
 
-  m_ui->orbitalCombo->setCurrentIndex(numElectrons / 2);
+  // the list counts from zero, so this selects the LUMO, if there is one
+  m_ui->orbitalCombo->setCurrentIndex(std::min(homo, numMOs - 1));
 }
 
 void SurfaceDialog::setupCubes(QStringList cubeNames)

@@ -550,8 +550,8 @@ void Surfaces::surfacesActivated()
       if (b.rows() > 0 && b.cols() > 0)
         beta = true;
     }
-    m_dialog->setupBasis(m_basis->electronCount(),
-                         m_basis->molecularOrbitalCount(), beta);
+    m_dialog->setupBasis(m_basis->homo(), m_basis->molecularOrbitalCount(),
+                         beta);
   }
   // only show cubes from files so we don't duplicate orbitals
   if (m_fileCubeCount > 0) {

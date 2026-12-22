@@ -34,7 +34,13 @@ public:
                          Qt::WindowFlags f = Qt::WindowFlags());
   ~SurfaceDialog() override;
 
-  void setupBasis(int numElectrons, int numMOs, bool beta);
+  /**
+   * Fill in the orbital list.
+   * @param homo The number of the HOMO, counting from one (BasisSet::homo()).
+   * @param numMOs The number of molecular orbitals.
+   * @param beta True if there are separate beta orbitals.
+   */
+  void setupBasis(int homo, int numMOs, bool beta);
   void setupCubes(QStringList cubeNames);
   void setupSteps(int stepCount);
   void setupModels(

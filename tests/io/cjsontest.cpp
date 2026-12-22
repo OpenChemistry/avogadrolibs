@@ -1423,6 +1423,32 @@ TEST(CjsonTest, openShellOrbitalsRoundTrip)
   }
 }
 
+// CJSON holds one electron count, the total. electronCount() is the alpha
+// count alone once the spins are counted separately.
+TEST(CjsonTest, openShellElectronCountIsTheTotal)
+{
+  Molecule molecule;
+  GaussianSet* basis = attachSmallBasis(molecule);
+  basis->setElectronCount(3, BasisSet::Alpha);
+  basis->setElectronCount(2, BasisSet::Beta);
+
+  CjsonFormat cjson;
+  std::string output;
+  ASSERT_TRUE(cjson.writeString(output, molecule)) << cjson.error();
+  EXPECT_EQ(nlohmann::json::parse(output)["orbitals"]["electronCount"], 5);
+
+  Molecule reread;
+  ASSERT_TRUE(cjson.readString(output, reread)) << cjson.error();
+  ASSERT_NE(reread.basisSet(), nullptr);
+  EXPECT_EQ(reread.basisSet()->electronCount(), 5u);
+  EXPECT_EQ(reread.basisSet()->homo(), 3u);
+
+  // closed shell: unchanged
+  basis->setElectronCount(4);
+  ASSERT_TRUE(cjson.writeString(output, molecule)) << cjson.error();
+  EXPECT_EQ(nlohmann::json::parse(output)["orbitals"]["electronCount"], 4);
+}
+
 namespace {
 
 // Cartesian d shell (two primitives) plus an s shell on one atom.
