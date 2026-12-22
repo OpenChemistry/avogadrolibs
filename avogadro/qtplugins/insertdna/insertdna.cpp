@@ -28,6 +28,8 @@ namespace Avogadro::QtPlugins {
 
 class InsertDNADialog : public QDialog, public Ui::InsertDNADialog
 {
+  Q_OBJECT
+
 public:
   InsertDNADialog(QWidget* parent = nullptr) : QDialog(parent)
   {
@@ -218,3 +220,5 @@ void InsertDna::dialogDestroyed()
 }
 
 } // namespace Avogadro::QtPlugins
+
+#include "insertdna.moc"
