@@ -1227,24 +1227,34 @@ void JsonWidget::setOption(const QString& name, const QJsonValue& defaultValue)
 {
   QString type = lookupOptionType(name);
 
-  if (type == u"stringList"_s)
-    return setStringListOption(name, defaultValue);
-  else if (type == u"string"_s)
-    return setStringOption(name, defaultValue);
-  else if (type == u"filePath"_s)
-    return setFilePathOption(name, defaultValue);
-  else if (type == u"integer"_s)
-    return setIntegerOption(name, defaultValue);
-  else if (type == u"float"_s)
-    return setFloatOption(name, defaultValue);
-  else if (type == u"scientific"_s)
-    return setFloatOption(name, defaultValue);
-  else if (type == u"boolean"_s)
-    return setBooleanOption(name, defaultValue);
-  else if (type == u"text"_s)
-    return setTextOption(name, defaultValue);
-  else if (type == u"table"_s)
-    return setTableOption(name, defaultValue);
+  if (type == u"stringList"_s) {
+    setStringListOption(name, defaultValue);
+    return;
+  } else if (type == u"string"_s) {
+    setStringOption(name, defaultValue);
+    return;
+  } else if (type == u"filePath"_s) {
+    setFilePathOption(name, defaultValue);
+    return;
+  } else if (type == u"integer"_s) {
+    setIntegerOption(name, defaultValue);
+    return;
+  } else if (type == u"float"_s) {
+    setFloatOption(name, defaultValue);
+    return;
+  } else if (type == u"scientific"_s) {
+    setFloatOption(name, defaultValue);
+    return;
+  } else if (type == u"boolean"_s) {
+    setBooleanOption(name, defaultValue);
+    return;
+  } else if (type == u"text"_s) {
+    setTextOption(name, defaultValue);
+    return;
+  } else if (type == u"table"_s) {
+    setTableOption(name, defaultValue);
+    return;
+  }
 
   qWarning()
     << tr("Unrecognized option type '%1' for option '%2'.").arg(type, name);

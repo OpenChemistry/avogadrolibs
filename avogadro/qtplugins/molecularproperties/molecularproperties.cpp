@@ -175,7 +175,7 @@ void MolecularProperties::updateNameReady(QNetworkReply* reply)
   }
   // tell the model to update
   if (m_model != nullptr)
-    m_model->dataChanged(m_model->index(0, 0), m_model->index(0, 0));
+    emit m_model->dataChanged(m_model->index(0, 0), m_model->index(0, 0));
 
   reply->deleteLater();
 }
