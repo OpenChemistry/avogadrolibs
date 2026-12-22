@@ -77,7 +77,7 @@ vec3 getNormalNear(ivec2 pixel, ivec2 size, float cent)
 
 // Size of the rotation tile, in texels of this pass. Must match AO_TILE in
 // solid_aoblur_fs.glsl, which averages a block of exactly this size; if the two
-// disagree the pattern stops cancelling and the dither returns.
+// disagree the pattern stops canceling and the dither returns.
 const int AO_TILE = 4;
 
 // Distance written for background texels: the largest finite half float. Must

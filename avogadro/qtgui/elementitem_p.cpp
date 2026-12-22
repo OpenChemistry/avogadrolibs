@@ -58,7 +58,7 @@ void ElementItem::paint(QPainter* painter, const QStyleOptionGraphicsItem*,
   if (!m_valid)
     return;
 
-  // Fill the rectangle with the element colour
+  // Fill the rectangle with the element color
   QColor bgColor;
   QPen pen;
   if (isSelected()) {

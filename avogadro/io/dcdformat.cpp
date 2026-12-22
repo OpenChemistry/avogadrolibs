@@ -34,7 +34,7 @@ using Core::UnitCell;
 namespace {
 
 constexpr int DCD_MAGIC = 84;
-// CHARMM -- and NAMD, which writes the CHARMM flavour -- records DELTA in AKMA
+// CHARMM -- and NAMD, which writes the CHARMM flavor -- records DELTA in AKMA
 // time units, where one unit is 48.88821 fs (CHARMM's TIMFAC). X-PLOR records
 // it in picoseconds already, which is why the two are read at different
 // widths below.

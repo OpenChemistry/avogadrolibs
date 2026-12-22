@@ -571,7 +571,7 @@ void PropertyView::copySelectedRowsToClipboard()
 void PropertyView::constrainSelectedRows()
 {
   // get the selected rows (if any)
-  QModelIndexList selectedRows = selectionModel()->selectedRows();
+  const QModelIndexList selectedRows = selectionModel()->selectedRows();
 
   // if nothing is selected, we're done
   if (selectedRows.isEmpty())
@@ -645,7 +645,7 @@ void PropertyView::constrainSelectedRows()
 void PropertyView::unconstrainSelectedRows()
 {
   // get the selected rows (if any)
-  QModelIndexList selectedRows = selectionModel()->selectedRows();
+  const QModelIndexList selectedRows = selectionModel()->selectedRows();
 
   // if nothing is selected, we're done
   if (selectedRows.isEmpty())
@@ -715,7 +715,7 @@ void PropertyView::unfreezeAtom()
 void PropertyView::setFrozen(bool freeze)
 {
   // get the selected rows (if any)
-  QModelIndexList selectedRows = selectionModel()->selectedRows();
+  const QModelIndexList selectedRows = selectionModel()->selectedRows();
 
   // if nothing is selected, we're done
   if (selectedRows.isEmpty())
@@ -765,7 +765,7 @@ void PropertyView::freezeZ()
 void PropertyView::freezeAxis(int axis)
 {
   // get the selected rows (if any)
-  QModelIndexList selectedRows = selectionModel()->selectedRows();
+  const QModelIndexList selectedRows = selectionModel()->selectedRows();
 
   // if nothing is selected, we're done
   if (selectedRows.isEmpty())

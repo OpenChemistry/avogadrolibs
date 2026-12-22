@@ -22,7 +22,7 @@ struct BondContext
 {
   bool ringDouble = false; //!< Double bond to another atom in the same ring.
   bool exocyclicDouble = false; //!< Double bond leaving the ring.
-  Index connections = 0;        //!< Neighbours, implicit hydrogens included.
+  Index connections = 0;        //!< Neighbors, implicit hydrogens included.
   unsigned int orderSum = 0;    //!< Sum of the orders of the explicit bonds.
 };
 
@@ -281,7 +281,7 @@ void AromaticityPerceiver::perceive() const
 
     // Hydrogens are not always present as atoms -- a structure imported in two
     // dimensions, or from a file that omits them, carries them implicitly. The
-    // contribution rules ask how many neighbours an atom has, so count those
+    // contribution rules ask how many neighbors an atom has, so count those
     // too, or pyrrole read without its N-H would not be aromatic. An atom whose
     // hydrogens are already explicit is unaffected: its bonds account for the
     // whole valence, leaving nothing implied.

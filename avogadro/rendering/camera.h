@@ -205,7 +205,7 @@ public:
    * perspective or orthographic camera give meaningless, possibly non-finite
    * values: check with std::isfinite(). A projection matrix is equivalent to
    * any uniform multiple of it, and the values do not depend on that scale.
-   * Off-centre (asymmetric) perspective frusta are treated as centred; see
+   * Off-center (asymmetric) perspective frusta are treated as centered; see
    * orthographicCenter() for the orthographic case.
    * @{
    */
@@ -241,7 +241,7 @@ public:
   Vector2f orthographicHalfExtents() const;
 
   /**
-   * The eye-space (x, y) centre of the visible volume of an orthographic
+   * The eye-space (x, y) center of the visible volume of an orthographic
    * projection: (0, 0) when it is symmetric about the view axis, as for
    * calculateOrthographic(-w, w, -h, h, ...). (0, 0) for a perspective
    * projection.

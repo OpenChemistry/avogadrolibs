@@ -209,7 +209,7 @@ void Command::setMolecule(QtGui::Molecule* mol)
     connect(m_molecule, &QtGui::Molecule::changed, this,
             &Command::moleculeChanged);
 
-  foreach (InterfaceWidget* dlg, m_dialogs.values())
+  foreach (InterfaceWidget* dlg, m_dialogs)
     dlg->setMolecule(mol);
 }
 
@@ -233,10 +233,10 @@ bool Command::readMolecule(QtGui::Molecule& mol)
   Io::FileFormat* reader = m_outputFormat->newInstance();
   bool success = reader->readFile(m_outputFileName.toStdString(), mol);
   if (!success) {
-    QMessageBox::information(qobject_cast<QWidget*>(parent()), tr("Error"),
-                             tr("Error reading output file '%1':\n%2")
-                               .arg(m_outputFileName)
-                               .arg(QString::fromStdString(reader->error())));
+    QMessageBox::information(
+      qobject_cast<QWidget*>(parent()), tr("Error"),
+      tr("Error reading output file '%1':\n%2")
+        .arg(m_outputFileName, QString::fromStdString(reader->error())));
   }
 
   m_outputFormat = nullptr;
@@ -277,7 +277,7 @@ QJsonObject packageOptions(const QAction* action, const QString& packageDir,
     options.insert(QStringLiteral("inputScene"), inputScene);
 
   // The definitions must be wrapped under "userOptions" so that
-  // JsonWidget::buildOptionGui() recognises them and builds the dialog.
+  // JsonWidget::buildOptionGui() recognizes them and builds the dialog.
   if (!userOptionsValue.isEmpty()) {
     const QJsonObject userOptions = QtGui::PackageManager::resolveUserOptions(
       userOptionsValue, packageDir, command, identifier);
@@ -452,7 +452,7 @@ bool Command::writeSceneGlb(Rendering::Scene* scene, Rendering::Camera* camera,
 
 void Command::releaseSceneFile()
 {
-  // A cancelled script may still be shutting down; on POSIX that is harmless
+  // A canceled script may still be shutting down; on POSIX that is harmless
   // for a file it already opened.
   m_sceneDir.reset();
 }
@@ -477,7 +477,7 @@ void Command::run()
 
   if (m_currentInterface) {
     QJsonObject collected = m_currentInterface->collectOptions();
-    // Only on OK: a cancelled dialog must not change what comes back next
+    // Only on OK: a canceled dialog must not change what comes back next
     // time, and run() is reached only once the user has accepted.
     m_currentInterface->saveOptionValues();
     const auto& iface = m_currentInterface->interfaceScript();

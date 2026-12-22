@@ -2945,7 +2945,7 @@ TEST_F(MoleculeTest, estimateVelocitiesSingleGeometry)
   EXPECT_FALSE(molecule.hasData("temperatures"));
 }
 
-// A labelled atom weighs what its isotope weighs, which is the difference
+// A labeled atom weighs what its isotope weighs, which is the difference
 // between the right temperature and one several percent out.
 TEST_F(MoleculeTest, estimateVelocitiesTemperatureUsesIsotopeMasses)
 {
@@ -3321,7 +3321,7 @@ TEST_F(MoleculeTest, SwapAtomOnDecoratedMoleculeCarriesEveryArray)
   EXPECT_TRUE(molecule.frozenAtom(0));
   EXPECT_FALSE(molecule.atomSelected(0));
 
-  // Atom count and bond count are unchanged by a relabelling.
+  // Atom count and bond count are unchanged by a relabeling.
   EXPECT_EQ(molecule.atomCount(), static_cast<Index>(5));
   EXPECT_EQ(molecule.bondCount(), static_cast<Index>(4));
 }
@@ -3435,7 +3435,7 @@ TEST_F(MoleculeTest, RandomMixedMutationsStayConsistent)
   // one. This is the pattern the 2.1 bug hunt is aimed at: a parallel array
   // drifting out of step with atomCount()/bondCount() after some mutation,
   // then getting indexed later. Op 8 (setBondLabel) also exercises the
-  // ragged case: labelling a bond and then adding atoms/bonds afterwards
+  // ragged case: labeling a bond and then adding atoms/bonds afterwards
   // (ops 0/1, already in the mix) leaves m_bondLabels short of bondCount(),
   // the state RemoveBondLabelFollowsSwappedInBond covers with known
   // content. Fixed seed for reproducibility.
@@ -4265,7 +4265,7 @@ bool ShadowRunner::step(int stepNumber)
       const unsigned char z = pickElement();
       mol.setAtomicNumber(i, z);
       model.atoms[i].atomicNumber = z;
-      // Resets an explicit colour to the new element's.
+      // Resets an explicit color to the new element's.
       model.atoms[i].color.reset();
       break;
     }
@@ -4586,8 +4586,8 @@ TEST_F(MoleculeTest, RemoveAtomElementMaskKeepsSharedBitForOtherCustomElement)
 }
 
 // Invariant: setAtomicNumbers() rebuilds the element mask whether or not
-// per-atom colours are set (it used to rebuild it only alongside the
-// colours, leaving it empty otherwise), and folds custom elements onto bit
+// per-atom colors are set (it used to rebuild it only alongside the
+// colors, leaving it empty otherwise), and folds custom elements onto bit
 // element_count - 1 like addAtom() -- the raw number would throw.
 TEST_F(MoleculeTest, SetAtomicNumbersRebuildsElementMask)
 {
@@ -4651,7 +4651,7 @@ TEST_F(MoleculeTest, RemoveAtomInRaggedOptionalArrayClearsStaleEntry)
   ASSERT_TRUE(molecule.removeAtom(static_cast<Index>(1)));
   ASSERT_EQ(molecule.atomCount(), static_cast<Index>(3));
 
-  // Atom 3 (never labelled) swapped into slot 1; the stale "one" must be
+  // Atom 3 (never labeled) swapped into slot 1; the stale "one" must be
   // gone, not left behind from the atom that used to be there.
   EXPECT_EQ(molecule.atomLabel(1), "");
 }
@@ -4661,7 +4661,7 @@ TEST_F(MoleculeTest, RemoveAtomInRaggedOptionalArrayClearsStaleEntry)
 // Eigen fixed-size type like Vector3, T() is left uninitialized rather than
 // zeroed, so m_positions3d and friends used to pick up garbage instead of
 // Vector3::Zero(). m_colors has no zero-like default at all -- it has to
-// fall back to the atom's own element colour, the same fallback
+// fall back to the atom's own element color, the same fallback
 // Molecule::color() uses for an atom past the end of m_colors (see color()
 // in molecule.h).
 TEST_F(MoleculeTest, RemoveAtomInRaggedOptionalArrayResetsWithRealValues)
@@ -4669,8 +4669,8 @@ TEST_F(MoleculeTest, RemoveAtomInRaggedOptionalArrayResetsWithRealValues)
   Molecule molecule;
   molecule.addAtom(6); // 0: C, stays
   molecule.addAtom(7); // 1: N, removed
-  molecule.addAtom(8); // 2: O, positioned/coloured
-  molecule.addAtom(1); // 3: H, the last atom -- never positioned/coloured
+  molecule.addAtom(8); // 2: O, positioned/colored
+  molecule.addAtom(1); // 3: H, the last atom -- never positioned/colored
 
   molecule.setAtomPosition3d(0, Vector3(1.0, 1.0, 1.0));
   molecule.setAtomPosition3d(1, Vector3(2.0, 2.0, 2.0));
@@ -4712,8 +4712,8 @@ TEST_F(MoleculeTest, SwapAtomInRaggedOptionalArrayMovesLabelToNewIndex)
 
   // Atom 1's label travels to index 2 ...
   EXPECT_EQ(molecule.atomLabel(2), "one");
-  // ... and the atom swapped into index 1 (never labelled) reads back
-  // unlabelled, not still showing "one".
+  // ... and the atom swapped into index 1 (never labeled) reads back
+  // unlabeled, not still showing "one".
   EXPECT_EQ(molecule.atomLabel(1), "");
 }
 
@@ -4721,14 +4721,14 @@ TEST_F(MoleculeTest, SwapAtomInRaggedOptionalArrayMovesLabelToNewIndex)
 // RemoveAtomInRaggedOptionalArrayResetsWithRealValues, for the growth case in
 // swapAtom(): every newly-covered index -- not just the one the swap lands
 // on -- has to be filled with a real value rather than an uninitialized
-// Eigen vector or a meaningless "no colour".
+// Eigen vector or a meaningless "no color".
 TEST_F(MoleculeTest, SwapAtomInRaggedOptionalArrayFillsGrowthWithRealValues)
 {
   Molecule molecule;
-  molecule.addAtom(6); // 0: C, positioned/coloured below
-  molecule.addAtom(7); // 1: N, positioned/coloured below
-  molecule.addAtom(8); // 2: O, never positioned/coloured
-  molecule.addAtom(1); // 3: H, never positioned/coloured
+  molecule.addAtom(6); // 0: C, positioned/colored below
+  molecule.addAtom(7); // 1: N, positioned/colored below
+  molecule.addAtom(8); // 2: O, never positioned/colored
+  molecule.addAtom(1); // 3: H, never positioned/colored
 
   molecule.setAtomPosition3d(0, Vector3(1.0, 2.0, 3.0));
   molecule.setAtomPosition3d(1, Vector3(4.0, 5.0, 6.0));
@@ -4752,7 +4752,7 @@ TEST_F(MoleculeTest, SwapAtomInRaggedOptionalArrayFillsGrowthWithRealValues)
   EXPECT_EQ(molecule.colors()[1],
             Avogadro::Vector3ub(Avogadro::Core::Elements::color(1))); // H
 
-  // Atom 1's own data (N) travelled to index 3.
+  // Atom 1's own data (N) traveled to index 3.
   EXPECT_EQ(molecule.atomPositions3d()[3], Vector3(4.0, 5.0, 6.0));
   EXPECT_EQ(molecule.colors()[3], Avogadro::Vector3ub(40, 50, 60));
 }

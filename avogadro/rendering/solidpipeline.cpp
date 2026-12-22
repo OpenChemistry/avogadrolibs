@@ -87,7 +87,7 @@ public:
   // does not change the size of the installed class.
   bool edgeSupersampling = true;
   bool antiAliasing = false;
-  // The clear colour at begin(): the background that FXAA fills the composite
+  // The clear color at begin(): the background that FXAA fills the composite
   // with and blends silhouettes into.
   GLfloat clearColor[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
 
@@ -419,7 +419,7 @@ void SolidPipeline::end(const Camera& camera)
     glDrawBuffers(1, compositeBuffersList);
     glViewport(0, 0, static_cast<GLsizei>(m_width),
                static_cast<GLsizei>(m_height));
-    // The clear colour is already the background; set it anyway rather than
+    // The clear color is already the background; set it anyway rather than
     // depend on what ran in between.
     glClearColor(d->clearColor[0], d->clearColor[1], d->clearColor[2],
                  d->clearColor[3]);

@@ -268,7 +268,7 @@ void Orbitals::calculateOrbitalFromWidget(
         m_queue[i].electronType == electronType) {
       // change the priority to the highest
       m_queue[i].priority = 0;
-      // A cancelled calculation, or a result the molecule has since dropped,
+      // A canceled calculation, or a result the molecule has since dropped,
       // has to be run (again).
       if (m_queue[i].state == Completed)
         hasLiveCube(m_queue[i]);

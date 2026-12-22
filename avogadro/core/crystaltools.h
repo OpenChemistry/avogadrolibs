@@ -125,7 +125,7 @@ public:
    * Work out the full bond topology of a periodic structure, including the
    * bonds that cross a cell boundary and are therefore missing from the
    * molecule itself: once the atoms have been wrapped into the cell their
-   * periodic neighbours sit a whole cell away in Cartesian space, so ordinary
+   * periodic neighbors sit a whole cell away in Cartesian space, so ordinary
    * distance-based perception never sees them.
    *
    * The molecule's own bonds come first in the returned list, in molecule bond

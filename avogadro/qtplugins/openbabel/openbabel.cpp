@@ -354,7 +354,8 @@ void OpenBabel::handleChargesUpdate(
 
   m_charges = chargeMap;
   // register the charge models
-  foreach (const QString& key, m_charges.keys()) {
+  for (auto it = m_charges.constBegin(); it != m_charges.constEnd(); ++it) {
+    const QString& key = it.key();
     // we're only picking a few select models for now
     if (key == "eem" || key == "eem2015ba" || key == "eqeq" ||
         key == "gasteiger" || key == "mmff94") {
@@ -404,10 +405,6 @@ void OpenBabel::onConfigureConformerSearch()
                           QMessageBox::Ok);
     return;
   }
-
-  QSettings settings;
-  QStringList options =
-    settings.value("openbabel/conformerSearch/lastOptions").toStringList();
 
   if (m_conformerSearchDialog == nullptr) {
     m_conformerSearchDialog =

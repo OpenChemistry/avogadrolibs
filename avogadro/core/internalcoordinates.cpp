@@ -140,7 +140,7 @@ Reference chooseReferences(const Molecule& molecule, const Graph& graph,
 
   const Vector3 pos = molecule.atomPosition3d(atom);
 
-  // 'a' is a bonded, already-placed neighbour where one exists. The
+  // 'a' is a bonded, already-placed neighbor where one exists. The
   // adjacency list is in bond order rather than index order, so take the
   // lowest index explicitly to keep the result deterministic.
   for (size_t neighbor : graph.neighbors(atom)) {
@@ -166,8 +166,8 @@ Reference chooseReferences(const Molecule& molecule, const Graph& graph,
     candidateB.offer(neighbor,
                      sineAt(pos, posA, molecule.atomPosition3d(neighbor)));
   }
-  // A bonded neighbour that leaves atom-a-b in a line is no better than no
-  // neighbour at all: the angle it states is 180 degrees, which pins nothing
+  // A bonded neighbor that leaves atom-a-b in a line is no better than no
+  // neighbor at all: the angle it states is 180 degrees, which pins nothing
   // down and leaves every dihedral from this row unreconstructible. So the
   // walk back through the placement order runs whenever no bonded candidate
   // was out of line, not merely when there was no bonded candidate.

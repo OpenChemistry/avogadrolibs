@@ -11,7 +11,7 @@ For every (config, workload) pair this reads RESULTS/CONFIG/WORKLOAD.json and
 * warns (::warning:: annotation, flag in the table) when the median of a CPU
   stage is more than THRESHOLD slower than baselines/CONFIG.json. Timings
   never fail the job: shared runners are noisy. GPU stages are not compared;
-  with software rendering they measure the rasteriser.
+  with software rendering they measure the rasterizer.
 
 It always writes candidate baselines into RESULTS: candidate-exact.json and
 candidate-CONFIG.json. To (re)baseline, download them from the run's artifact

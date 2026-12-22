@@ -32,7 +32,7 @@ env:
   # Fewer tests than this means some were silently dropped.
   MIN_TESTS: 100
 
-# Never cancel a running coverage job: a cancelled run publishes no history.
+# Never cancel a running coverage job: a canceled run publishes no history.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false

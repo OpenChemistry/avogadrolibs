@@ -57,7 +57,7 @@ public:
   /**
    * Show or hide rows to match @p count picked atoms (0-1: none; 2:
    * Distance12; 3: Distance12, Distance23, Angle123; 4: all six), and update
-   * the "#1 stays fixed..." line. The atoms themselves are already labelled
+   * the "#1 stays fixed..." line. The atoms themselves are already labeled
    * #1-#4 in the view, so the panel doesn't repeat them. A change in count
    * means a different set of atoms, so it also clears any refusal message.
    * Does not touch row values; call setValue() for each row afterwards.

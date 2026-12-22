@@ -307,13 +307,15 @@ void InputGeneratorWidget::updatePreviewTextImmediately()
   // Ensure that the correct tabs are shown:
   QStringList fileNames = m_inputGenerator.fileNames();
   // Remove unneeded tabs
-  foreach (const QString& tabName, m_textEdits.keys()) {
-    if (!fileNames.contains(tabName)) {
-      QTextEdit* edit = m_textEdits.value(tabName);
+  for (auto it = m_textEdits.begin(); it != m_textEdits.end();) {
+    if (!fileNames.contains(it.key())) {
+      QTextEdit* edit = it.value();
       int index = m_ui->tabWidget->indexOf(edit);
       m_ui->tabWidget->removeTab(index);
-      m_textEdits.remove(tabName);
+      it = m_textEdits.erase(it);
       delete edit;
+    } else {
+      ++it;
     }
   }
 
@@ -382,7 +384,7 @@ void InputGeneratorWidget::defaultsClicked()
 void InputGeneratorWidget::generateClicked()
 {
   if (m_textEdits.size() == 1)
-    saveSingleFile(m_textEdits.keys().first());
+    saveSingleFile(m_textEdits.firstKey());
   else if (m_textEdits.size() > 1)
     saveDirectory();
   else

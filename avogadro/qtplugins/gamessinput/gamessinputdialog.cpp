@@ -254,9 +254,11 @@ void GamessInputDialog::updateOptionCache()
 
 void GamessInputDialog::restoreOptionCache()
 {
-  foreach (QComboBox* combo, m_optionCache.keys()) {
+  for (auto it = m_optionCache.constBegin(); it != m_optionCache.constEnd();
+       ++it) {
+    QComboBox* combo = it.key();
     combo->blockSignals(true);
-    combo->setCurrentIndex(m_optionCache.value(combo, 0));
+    combo->setCurrentIndex(it.value());
     combo->blockSignals(false);
   }
 }

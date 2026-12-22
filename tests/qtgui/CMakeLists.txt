@@ -40,6 +40,7 @@ set(tests
   PluginLayerManager
   RWLayerManager
   RWMolecule
+  ScientificSpinBox
   TimedProgressDialog
   TomlParse
   UndoMergeTracker

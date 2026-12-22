@@ -24,9 +24,9 @@ protected:
    */
   Vector3f computeCurvePoint(float t, const std::vector<Point>& points) const;
   /**
-   * Segment k covers the curve where that centre index is within half a
+   * Segment k covers the curve where that center index is within half a
    * control point of k (the first and last segments cover half of that), so
-   * the stretch drawn for a residue is the part of the rope that is centred
+   * the stretch drawn for a residue is the part of the rope that is centered
    * on it.
    */
   Vector3f computeSegmentPoint(size_t segment, float f,

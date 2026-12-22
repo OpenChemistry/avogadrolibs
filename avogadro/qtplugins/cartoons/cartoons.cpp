@@ -344,10 +344,10 @@ map<size_t, AtomsPairList> Cartoons::getBackboneManually(
   return result;
 }
 
-// The colour of the residue itself (plus the selection highlight). The curve
-// geometries colour the stretch of curve nearest a control point with that
-// point's colour. color1 is the previous residue's colour, which would put
-// every colour and selection highlight one residue downstream.
+// The color of the residue itself (plus the selection highlight). The curve
+// geometries color the stretch of curve nearest a control point with that
+// point's color. color1 is the previous residue's color, which would put
+// every color and selection highlight one residue downstream.
 Vector3ub ownColor(const BackboneResidue& bone)
 {
   return bone.selected ? bone.color2 + Vector3ub(155, 0, 0) : bone.color2;

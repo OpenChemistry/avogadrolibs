@@ -21,7 +21,7 @@ namespace Avogadro::Io {
  * coordinates natively, reading stays with the Open Babel plugin and this
  * format deliberately does not advertise Read.
  *
- * Behaviour is controlled either through the typed setters below, or -- for
+ * Behavior is controlled either through the typed setters below, or -- for
  * generic callers that only have a FileFormat -- through setOptions() with a
  * JSON object:
  * @code

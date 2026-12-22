@@ -286,8 +286,8 @@ bool CopyPaste::copy(Io::FileFormat* format)
       qobject_cast<QWidget*>(this->parent()), tr("Error Clipping Molecule"),
       tr("Error generating clipboard data.") + "\n" +
         tr("Output format: %1\n%2", "file format")
-          .arg(QString::fromStdString(format->name()))
-          .arg(QString::fromStdString(format->description())) +
+          .arg(QString::fromStdString(format->name()),
+               QString::fromStdString(format->description())) +
         "\n\n" +
         tr("Writer error:\n%1").arg(QString::fromStdString(format->error())));
     return false;
@@ -403,8 +403,8 @@ void CopyPaste::paste()
       qobject_cast<QWidget*>(this->parent()), tr("Error Pasting Molecule"),
       tr("Error reading clipboard data.") + "\n" +
         tr("Detected format: %1\n%2", "file format description")
-          .arg(QString::fromStdString(m_pastedFormat->name()))
-          .arg(QString::fromStdString(m_pastedFormat->description())) +
+          .arg(QString::fromStdString(m_pastedFormat->name()),
+               QString::fromStdString(m_pastedFormat->description())) +
         "\n\n" +
         tr("Reader error:\n%1")
           .arg(QString::fromStdString(m_pastedFormat->error())));

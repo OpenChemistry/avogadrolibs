@@ -147,7 +147,7 @@ const CartesianCase G_CASE{ GaussianSet::G,
                               { 1, 1, 2 } },
                             1e-12 };
 
-// Two centres 0.9 Angstrom apart. The shell under test sits on both, with
+// Two centers 0.9 Angstrom apart. The shell under test sits on both, with
 // different contractions, between two s shells so that a wrong offset into
 // the coefficient arrays shows up.
 std::vector<ShellSpec> shellsFor(const CartesianCase& shell)
@@ -513,7 +513,7 @@ std::ostream& operator<<(std::ostream& out, const RadialCase& shell)
   return out << shell.name;
 }
 
-// An s shell, the shell under test on each centre, and a closing s shell,
+// An s shell, the shell under test on each center, and a closing s shell,
 // all with two or more primitives where possible. Coefficients are the
 // ones a Normalize basis takes; a RadialIncluded basis gets them multiplied
 // by N_axis(alpha, l).
