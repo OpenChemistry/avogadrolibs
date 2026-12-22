@@ -63,7 +63,8 @@ public:
    * job. Do not pass a cube the molecule holds: fill one of your own, then
    * hand it over with Molecule::addCube() or setCube() taking a
    * std::unique_ptr. A canceled calculation leaves the cube partly filled
-   * (watcher().isCanceled() tells), so it should be discarded.
+   * (watcher().isCanceled() tells), so it should be discarded, as should one
+   * for which succeeded() is false.
    * @return False, with nothing started, if the basis set cannot be used.
    * @{
    */
@@ -74,6 +75,13 @@ public:
   /** @} */
 
   QFutureWatcher<void>& watcher() { return m_watcher; }
+
+  /**
+   * @return True if the last calculation finished and filled the whole cube.
+   * False if the basis set turned out not to have what was asked for, e.g.
+   * fewer orbitals than electrons.
+   */
+  bool succeeded() const { return m_succeeded; }
 
   /**
    * Cancel every running calculation and wait for the worker threads to stop.
@@ -102,6 +110,7 @@ private:
   QFuture<void> m_future;
   QFutureWatcher<void> m_watcher;
   QVector<GaussianShell>* m_gaussianShells;
+  bool m_succeeded = false;
 
   Core::GaussianSet* m_set;
   Core::GaussianSetTools* m_tools;

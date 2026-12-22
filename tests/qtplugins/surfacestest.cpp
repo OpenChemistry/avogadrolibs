@@ -317,20 +317,21 @@ TEST_F(SurfacesCommandTest, registersSurfaceCommands)
   EXPECT_TRUE(registered.contains("renderSolventExcluded"));
 }
 
-// A basis set GaussianSetTools refuses never starts a calculation, so the
-// command must fail at once instead of leaving the caller waiting forever.
 // The dialog labels the orbital number it is given, counted from one.
 TEST_F(SurfacesCommandTest, dialogLabelsTheHomo)
 {
   Avogadro::QtPlugins::SurfaceDialog dialog;
   const auto* combo = dialog.findChild<QComboBox*>("orbitalCombo");
+  auto* spin = dialog.findChild<QComboBox*>("spinCombo");
   ASSERT_NE(combo, nullptr);
+  ASSERT_NE(spin, nullptr);
 
   // NO2: 12 alpha and 11 beta electrons
   Avogadro::Core::GaussianSet basis;
   basis.setElectronCount(12, Avogadro::Core::BasisSet::Alpha);
   basis.setElectronCount(11, Avogadro::Core::BasisSet::Beta);
-  dialog.setupBasis(basis.homo(), 45, true);
+  const int betaHomo = basis.homo(Avogadro::Core::BasisSet::Beta);
+  dialog.setupBasis(basis.homo(), betaHomo, 45, true);
   ASSERT_EQ(combo->count(), 45);
   for (int i = 0; i < combo->count(); ++i) {
     EXPECT_EQ(combo->itemText(i).contains("HOMO"), i + 1 == 12) << i;
@@ -338,11 +339,25 @@ TEST_F(SurfacesCommandTest, dialogLabelsTheHomo)
   }
   EXPECT_EQ(combo->currentIndex(), 12);
 
-  // every orbital occupied: there is no LUMO to select
-  dialog.setupBasis(2, 2, false);
+  // the labels follow the spin, and leave the selected orbital alone
+  spin->setCurrentIndex(1);
+  for (int i = 0; i < combo->count(); ++i) {
+    EXPECT_EQ(combo->itemText(i).contains("HOMO"), i + 1 == 11) << i;
+    EXPECT_EQ(combo->itemText(i).contains("LUMO"), i + 1 == 12) << i;
+  }
+  EXPECT_EQ(combo->currentIndex(), 12);
+  dialog.setupBasis(basis.homo(), betaHomo, 45, true);
+  EXPECT_EQ(combo->currentIndex(), 11);
+
+  // closed shell: beta is no longer selected. Every orbital is occupied, so
+  // there is no LUMO to select.
+  dialog.setupBasis(2, 2, 2, false);
+  EXPECT_FALSE(dialog.beta());
   EXPECT_EQ(combo->currentIndex(), 1);
 }
 
+// A basis set GaussianSetTools refuses never starts a calculation, so the
+// command must fail at once instead of leaving the caller waiting forever.
 TEST_F(SurfacesCommandTest, rejectedBasisSetFailsTheCommand)
 {
   auto* mol = m_harness.molecule();
@@ -855,6 +870,30 @@ TEST_F(SurfacesCommandTest, copyMidOrbitalSeesNoPartialSurface)
   ASSERT_EQ(mol->meshCount(), 2u);
   EXPECT_GT(std::as_const(*mol).mesh(0)->numVertices(), 0u);
   EXPECT_GT(std::as_const(*mol).mesh(1)->numVertices(), 0u);
+}
+
+// More beta electrons than beta orbitals: the density cannot be calculated, so
+// no cube is published.
+TEST_F(SurfacesCommandTest, unfilledDensityFailsTheCommand)
+{
+  using Avogadro::Core::BasisSet;
+  auto* mol = m_harness.molecule();
+  addTwoCenterBasis(mol);
+  auto* basis = dynamic_cast<Avogadro::Core::GaussianSet*>(mol->basisSet());
+  ASSERT_NE(basis, nullptr);
+  basis->setScfType(Avogadro::Core::Uhf);
+  basis->setMolecularOrbitals({ 0.7, 0.7 }, BasisSet::Beta);
+  basis->setElectronCount(2, BasisSet::Alpha);
+  basis->setElectronCount(2, BasisSet::Beta);
+  m_surfaces.setMolecule(mol); // pick up the basis set
+
+  QVariantMap options;
+  options.insert(QStringLiteral("resolution"), 0.5);
+  const CommandOutcome out =
+    m_harness.run(QStringLiteral("renderElectronDensity"), options);
+  EXPECT_EQ(out.status, CommandStatus::Failed) << describe(out);
+  EXPECT_EQ(mol->cubeCount(), 0u);
+  EXPECT_EQ(mol->meshCount(), 0u);
 }
 
 // An edit that invalidates derived data while the cube is being calculated

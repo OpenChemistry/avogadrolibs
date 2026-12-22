@@ -131,3 +131,35 @@ TEST(GaussianSetConcurrentTest, laterCalculationsSetUpAgain)
   EXPECT_TRUE(calculator.calculateElectronDensity(&density));
   ASSERT_TRUE(finished.wait(5000));
 }
+
+// succeeded() tells whether the workers could fill the cube. With two beta
+// electrons but one beta orbital, the density needs one that is missing.
+TEST(GaussianSetConcurrentTest, reportsWhetherTheCubeWasFilled)
+{
+  Molecule molecule;
+  fillHydrogen(molecule);
+  auto* basis = dynamic_cast<GaussianSet*>(molecule.basisSet());
+  ASSERT_NE(basis, nullptr);
+  basis->setScfType(Avogadro::Core::Uhf);
+  basis->setMolecularOrbitals({ 1.0 }, BasisSet::Beta);
+  basis->setElectronCount(1, BasisSet::Alpha);
+  basis->setElectronCount(2, BasisSet::Beta);
+
+  GaussianSetConcurrent calculator;
+  QSignalSpy finished(&calculator, &GaussianSetConcurrent::finished);
+  calculator.setMolecule(&molecule);
+  EXPECT_FALSE(calculator.succeeded());
+
+  Cube cube;
+  setUpCube(cube);
+  ASSERT_TRUE(calculator.calculateElectronDensity(&cube));
+  ASSERT_TRUE(finished.wait(5000));
+  EXPECT_FALSE(calculator.succeeded());
+
+  basis = dynamic_cast<GaussianSet*>(molecule.basisSet());
+  basis->setElectronCount(1, BasisSet::Beta);
+  ASSERT_TRUE(calculator.calculateElectronDensity(&cube));
+  ASSERT_TRUE(finished.wait(5000));
+  EXPECT_TRUE(calculator.succeeded());
+  EXPECT_GT(center(cube), 0.0f);
+}
