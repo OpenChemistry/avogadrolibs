@@ -1259,6 +1259,17 @@ bool CjsonFormat::deserialize(std::istream& file, Molecule& molecule)
           if (auto electronCount =
                 toInteger<unsigned int>(member(orbitals, "electronCount")))
             basis->setElectronCount(*electronCount);
+          // Separate spin counts mean an open shell. The two go together: the
+          // closed-shell density would take the alpha count for the total.
+          auto alphaCount =
+            toInteger<unsigned int>(member(orbitals, "alphaElectronCount"));
+          auto betaCount =
+            toInteger<unsigned int>(member(orbitals, "betaElectronCount"));
+          if (alphaCount && betaCount) {
+            basis->setElectronCount(*alphaCount, BasisSet::Alpha);
+            basis->setElectronCount(*betaCount, BasisSet::Beta);
+            basis->setScfType(Core::Uhf);
+          }
 
           if (auto occs =
                 toIntegerArray<unsigned char>(member(orbitals, "occupations")))
@@ -2131,6 +2142,15 @@ bool CjsonFormat::serialize(std::ostream& file, const Molecule& molecule)
     root["orbitals"]["electronCount"] =
       gaussian->electronCount(BasisSet::Alpha) +
       gaussian->electronCount(BasisSet::Beta);
+    // Without beta electrons the total says it all. (Some readers only know
+    // the total of an open-shell file, so do not claim it is all alpha.)
+    if (gaussian->scfType() != Core::Rhf &&
+        gaussian->electronCount(BasisSet::Beta) > 0) {
+      root["orbitals"]["alphaElectronCount"] =
+        gaussian->electronCount(BasisSet::Alpha);
+      root["orbitals"]["betaElectronCount"] =
+        gaussian->electronCount(BasisSet::Beta);
+    }
   }
 
   // Write out any cubes that are present in the molecule.

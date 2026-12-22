@@ -1397,11 +1397,13 @@ void ORCAOutput::load(GaussianSet* basis, Index atomCount)
     // Alpha and beta electrons differ: N_alpha - N_beta = multiplicity - 1
     // (2S), and N_alpha + N_beta = N. If the printed multiplicity does not
     // fit the electron count, assume the lowest spin state of that parity.
-    int unpaired = std::max(m_spin - 1, 0);
-    if ((m_electrons + unpaired) % 2 != 0 || unpaired > m_electrons)
-      unpaired = m_electrons % 2;
-    const int alpha = std::max((m_electrons + unpaired) / 2, 0);
-    const int beta = std::max(m_electrons - alpha, 0);
+    // Subtracting (never adding) values from the file cannot overflow here.
+    const int electrons = std::max(m_electrons, 0);
+    int unpaired = std::max(m_spin, 1) - 1;
+    if (unpaired > electrons || (electrons - unpaired) % 2 != 0)
+      unpaired = electrons % 2;
+    const int beta = (electrons - unpaired) / 2;
+    const int alpha = electrons - beta;
     basis->setElectronCount(static_cast<unsigned int>(alpha),
                             Core::BasisSet::Alpha);
     basis->setElectronCount(static_cast<unsigned int>(beta),

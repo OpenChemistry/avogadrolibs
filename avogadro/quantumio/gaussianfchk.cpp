@@ -448,13 +448,13 @@ void GaussianFchk::load(GaussianSet* basis)
     int alpha = m_electronsAlpha;
     int beta = m_electronsBeta;
     if (alpha == 0 && beta == 0 && m_electrons > 0) {
-      const int unpaired = std::max(m_spin - 1, 0);
-      alpha = (m_electrons + unpaired) / 2;
-      beta = m_electrons - alpha;
-      if (beta < 0) {
-        alpha = m_electrons;
-        beta = 0;
-      }
+      // The file may hold any values: subtracting cannot overflow here. If
+      // the multiplicity does not fit, assume the lowest spin state.
+      int unpaired = std::max(m_spin, 1) - 1;
+      if (unpaired > m_electrons || (m_electrons - unpaired) % 2 != 0)
+        unpaired = m_electrons % 2;
+      beta = (m_electrons - unpaired) / 2;
+      alpha = m_electrons - beta;
     }
     basis->setElectronCount(static_cast<unsigned int>(std::max(alpha, 0)),
                             BasisSet::Alpha);

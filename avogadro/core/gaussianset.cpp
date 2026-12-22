@@ -800,11 +800,13 @@ bool GaussianSet::generateSpinDensityMatrix()
   if (m_scfType != Uhf)
     return false;
 
-  if (m_moMatrix[0].size() == 0 || m_moMatrix[1].size() == 0)
-    return false;
-  if (static_cast<unsigned int>(m_moMatrix[0].rows()) < m_numMOs ||
-      static_cast<unsigned int>(m_moMatrix[1].rows()) < m_numMOs)
-    return false;
+  // A spin without electrons needs no orbitals (e.g. no beta in a H atom).
+  for (int spin = 0; spin < 2; ++spin) {
+    if (m_electrons[spin] > 0 &&
+        (m_moMatrix[spin].size() == 0 ||
+         static_cast<unsigned int>(m_moMatrix[spin].rows()) < m_numMOs))
+      return false;
+  }
 
   // Never run past the MO matrices, whatever the electron counts say.
   const unsigned int numAlpha =

@@ -375,6 +375,46 @@ TEST(OrcaTest, inlineBasisSet)
   EXPECT_DOUBLE_EQ(basis->gtoA()[1], 0.8);
 }
 
+// The alpha and beta counts come from the total and the multiplicity, which may
+// be anything in a damaged file (UBSan reports a signed overflow otherwise).
+TEST(OrcaTest, openShellElectronCounts)
+{
+  struct Case
+  {
+    std::string electrons;
+    std::string multiplicity;
+    unsigned int alpha;
+    unsigned int beta;
+  };
+  const Case cases[] = {
+    { "2", "3", 2, 0 },
+    { "23", "2", 12, 11 },
+    { "23", "3", 12, 11 },          // wrong parity
+    { "23", "2147483647", 12, 11 }, // more unpaired electrons than electrons
+    { "23", "-2147483648", 12, 11 },
+    { "2147483647", "2147483647", 1073741824, 1073741823 },
+    { "-5", "2", 0, 0 },
+  };
+  for (const Case& c : cases) {
+    SCOPED_TRACE(c.electrons + " electrons, multiplicity " + c.multiplicity);
+    const std::string text =
+      kOrcaTwoHydrogens + orcaBasis(kOrcaSPShells) +
+      " Multiplicity           Mult            ....    " + c.multiplicity +
+      "\n Number of Electrons    NEL             ....    " + c.electrons +
+      "\n\nORBITAL ENERGIES\n----------------\n"
+      "                 SPIN UP ORBITALS\n"
+      "  NO   OCC          E(Eh)            E(eV)\n"
+      "   0   1.0000      -0.500000       -13.6057\n\n";
+    ORCAOutput format;
+    Molecule molecule;
+    ASSERT_TRUE(readsCleanly(text, molecule, format));
+    const auto* basis = dynamic_cast<GaussianSet*>(molecule.basisSet());
+    ASSERT_NE(basis, nullptr);
+    EXPECT_EQ(basis->electronCount(GaussianSet::Alpha), c.alpha);
+    EXPECT_EQ(basis->electronCount(GaussianSet::Beta), c.beta);
+  }
+}
+
 // Regression test: ORCA never prints SP shells, so the reader never stores
 // their P coefficients, and an "SP" shell read past the end of them. The
 // basis set is now skipped; the geometry still reads.

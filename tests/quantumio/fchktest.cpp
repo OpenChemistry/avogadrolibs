@@ -292,3 +292,54 @@ TEST(GaussianFchkTest, unrestrictedDensityFromMos)
                                            Avogadro::Core::BasisSet::Beta)));
   }
 }
+
+// Without alpha and beta counts in the file they come from the total and the
+// multiplicity, which may be anything in a damaged file (UBSan reports a
+// signed overflow otherwise).
+TEST(GaussianFchkTest, spinCountsFromTheMultiplicity)
+{
+  std::ifstream in(AVOGADRO_DATA "/data/fchk/no2.fchk");
+  std::stringstream buffer;
+  buffer << in.rdbuf();
+  const std::string original = buffer.str();
+
+  struct Case
+  {
+    std::string electrons;
+    std::string multiplicity;
+    unsigned int alpha;
+    unsigned int beta;
+  };
+  const Case cases[] = {
+    { "23", "2", 12, 11 },
+    { "23", "4", 13, 10 },
+    { "23", "3", 12, 11 },          // wrong parity
+    { "23", "2147483647", 12, 11 }, // more unpaired electrons than electrons
+    { "23", "-2147483648", 12, 11 },
+    { "2147483647", "2147483647", 1073741824, 1073741823 },
+    { "2147483647", "2", 1073741824, 1073741823 },
+  };
+  for (const Case& c : cases) {
+    SCOPED_TRACE(c.electrons + " electrons, multiplicity " + c.multiplicity);
+    std::string text;
+    std::istringstream lines(original);
+    for (std::string line; std::getline(lines, line);) {
+      if (line.rfind("Number of alpha electrons", 0) == 0 ||
+          line.rfind("Number of beta electrons", 0) == 0)
+        continue;
+      if (line.rfind("Multiplicity", 0) == 0)
+        line = line.substr(0, 49) + c.multiplicity;
+      else if (line.rfind("Number of electrons", 0) == 0)
+        line = line.substr(0, 49) + c.electrons;
+      text += line + '\n';
+    }
+
+    GaussianFchk format;
+    Molecule molecule;
+    ASSERT_TRUE(format.readString(text, molecule)) << format.error();
+    const auto* basis = molecule.basisSet();
+    ASSERT_NE(basis, nullptr);
+    EXPECT_EQ(basis->electronCount(Avogadro::Core::BasisSet::Alpha), c.alpha);
+    EXPECT_EQ(basis->electronCount(Avogadro::Core::BasisSet::Beta), c.beta);
+  }
+}
