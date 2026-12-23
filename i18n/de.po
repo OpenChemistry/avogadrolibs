@@ -23,7 +23,8 @@ msgstr ""
 "Report-Msgid-Bugs-To: avogadro-devel@lists.sourceforge.net\n"
 "POT-Creation-Date: 2026-12-20 06:29+0000\n"
 "PO-Revision-Date: 2026-12-24 00:06+0000\n"
-"Last-Translator: Norwid Behrnd <nbehrnd@users.noreply.hosted.weblate.org>\n"
+"Last-Translator: Weblate Translation Memory <noreply-mt-weblate-translation-"
+"memory@weblate.org>\n"
 "Language-Team: German <https://hosted.weblate.org/projects/avogadro/"
 "avogadrolibs/de/>\n"
 "Language: de\n"
@@ -4996,7 +4997,7 @@ msgstr "Wasserstoffatome entfernen"
 
 #: qtplugins/hydrogens/hydrogens.cpp:197
 msgid "Remove All Hydrogens"
-msgstr ""
+msgstr "&entferne alle Wasserstoffatome"
 
 #: qtplugins/hydrogens/hydrogens.cpp:223
 msgid "Add any missing hydrogen atoms on atoms that have incomplete octets."
