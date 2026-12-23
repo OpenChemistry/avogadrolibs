@@ -435,6 +435,31 @@ TEST(InterfaceScriptTest, GeneratorIgnoresOutputBeforeJson)
             interface.fileContents(QStringLiteral("job.inp")).toStdString());
 }
 
+// If the output cannot be parsed, the error shows all of it: the text before
+// the first bracket may be the explanation.
+TEST(InterfaceScriptTest, ParseErrorKeepsLeadingOutput)
+{
+  QTemporaryDir directory;
+  ASSERT_TRUE(directory.isValid());
+  QFile script(directory.filePath("failing.py"));
+  ASSERT_TRUE(script.open(QIODevice::WriteOnly | QIODevice::Text));
+  const QByteArray source("import sys\n"
+                          "if '--print-options' in sys.argv:\n"
+                          "  print('{}')\n"
+                          "else:\n"
+                          "  sys.stdin.read()\n"
+                          "  print('ERROR loading {basis}')\n");
+  ASSERT_EQ(script.write(source), source.size());
+  script.close();
+
+  InterfaceScript interface(script.fileName());
+  const Avogadro::Core::Molecule molecule(waterMolecule());
+  EXPECT_FALSE(interface.generateInput(QJsonObject(), molecule));
+  const QString errors(interface.errorList().join(QLatin1Char('\n')));
+  EXPECT_TRUE(errors.contains(QStringLiteral("ERROR loading {basis}")))
+    << errors.toStdString();
+}
+
 // The current presets, and "literal" as the old name of "num_literal", all
 // build a rule; an unknown preset leaves the style out.
 TEST(InterfaceScriptTest, HighlightPresetsAndLiteralAlias)

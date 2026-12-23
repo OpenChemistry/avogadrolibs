@@ -122,8 +122,6 @@ QJsonObject InterfaceScript::options() const
       return m_options;
     }
 
-    stripLeadingNonJson(json);
-
     QJsonDocument doc;
     if (!parseJson(json, doc))
       return m_options;
@@ -448,8 +446,6 @@ bool InterfaceScript::processCommand(Core::Molecule* mol)
     return false;
   }
 
-  stripLeadingNonJson(json);
-
   QJsonDocument doc;
   if (!parseJson(json, doc)) {
     // The script ran with separate channels, so a python traceback never
@@ -697,8 +693,6 @@ bool InterfaceScript::generateInput(const QJsonObject& options_,
     return false;
   }
 
-  stripLeadingNonJson(json);
-
   QJsonDocument doc;
   if (!parseJson(json, doc))
     return false;
@@ -872,12 +866,18 @@ void InterfaceScript::setDebug(bool d)
 bool InterfaceScript::parseJson(const QByteArray& json,
                                 QJsonDocument& doc) const
 {
+  // Parse a stripped copy, so that a failure still reports everything the
+  // script printed: the leading text may be what explains it.
+  QByteArray stripped(json);
+  stripLeadingNonJson(stripped);
+
   QJsonParseError error;
-  doc = QJsonDocument::fromJson(json, &error);
+  doc = QJsonDocument::fromJson(stripped, &error);
 
   if (error.error != QJsonParseError::NoError) {
+    const qsizetype offset = json.size() - stripped.size() + error.offset;
     m_errors << tr("Parse error at offset %L1: '%2'\nRaw JSON:\n\n%3")
-                  .arg(error.offset)
+                  .arg(offset)
                   .arg(error.errorString(), QString(json));
     return false;
   }
