@@ -22,7 +22,7 @@ msgstr ""
 "Project-Id-Version: _avogadro-de\n"
 "Report-Msgid-Bugs-To: avogadro-devel@lists.sourceforge.net\n"
 "POT-Creation-Date: 2026-12-20 06:29+0000\n"
-"PO-Revision-Date: 2026-12-12 03:20+0000\n"
+"PO-Revision-Date: 2026-12-24 00:06+0000\n"
 "Last-Translator: Norwid Behrnd <nbehrnd@users.noreply.hosted.weblate.org>\n"
 "Language-Team: German <https://hosted.weblate.org/projects/avogadro/"
 "avogadrolibs/de/>\n"
@@ -1318,7 +1318,7 @@ msgstr "Ausführbare Datei auswählen:"
 
 #: qtgui/filebrowsewidget.cpp:105
 msgid "Select directory:"
-msgstr ""
+msgstr "Verzeichnis auswählen:"
 
 #: qtgui/fileformatdialog.cpp:54
 msgid "Unable to find a suitable file reader for the selected file."
@@ -1409,6 +1409,8 @@ msgid ""
 "The molecule changed while the script was running, so its result was not "
 "applied."
 msgstr ""
+"Während das Skript lief änderte sich das Molekül. Deshalb konnte die "
+"Änderung nicht angewendet werden."
 
 #: qtgui/interfacescript.cpp:345
 msgid ""
@@ -8548,7 +8550,7 @@ msgstr "Strg+3"
 #: qtplugins/templatetool/templatetool.cpp:93
 #, fuzzy
 msgid "Template"
-msgstr "Template"
+msgstr "Templat"
 
 #: qtplugins/templatetool/templatetool.cpp:95
 #, qt-format
