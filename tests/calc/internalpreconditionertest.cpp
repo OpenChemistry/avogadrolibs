@@ -20,11 +20,14 @@
 #include <cmath>
 #include <functional>
 #include <limits>
+#include <tuple>
 #include <utility>
 #include <vector>
 
 using Avogadro::BOHR_TO_ANGSTROM;
 using Avogadro::DEG_TO_RAD;
+using Avogadro::EV_TO_KJ_PER_MOL;
+using Avogadro::HARTREE_TO_EV;
 using Avogadro::Index;
 using Avogadro::MaxIndex;
 using Avogadro::outOfPlaneAngle;
@@ -43,7 +46,8 @@ using Avogadro::Core::UnitCell;
 namespace {
 
 // kJ/(mol*Angstrom^2) per Ha/bohr^2
-const double units = 2625.4996394799 / (BOHR_TO_ANGSTROM * BOHR_TO_ANGSTROM);
+const double units =
+  HARTREE_TO_EV * EV_TO_KJ_PER_MOL / (BOHR_TO_ANGSTROM * BOHR_TO_ANGSTROM);
 const double shift = 0.004 * units;
 
 struct System
@@ -405,6 +409,14 @@ TEST(InternalPreconditionerTest, frozenCoordinates)
     if (mask[i] == 0.0)
       EXPECT_EQ(result[i], 0.0);
   }
+
+  // nothing free to move
+  InternalPreconditioner allFrozen(system.molecule,
+                                   Eigen::VectorXd::Zero(system.x.size()), {});
+  ASSERT_TRUE(allFrozen.update(system.x));
+  result = input;
+  ASSERT_TRUE(allFrozen.applyInverse(result));
+  EXPECT_EQ(result, Eigen::VectorXd::Zero(system.x.size()));
 }
 
 TEST(InternalPreconditionerTest, restraintTerms)
@@ -437,6 +449,57 @@ TEST(InternalPreconditionerTest, restraintTerms)
   negative.setK(-1.0);
   expectClose(hessian(system, { negative, Constraint(0, 9), Constraint(2, 2) }),
               plain, 1.0e-12);
+}
+
+// A restraint row grows as 1/sin(angle), so nearly linear ones are left out.
+TEST(InternalPreconditionerTest, nearLinearRestraints)
+{
+  SKIP_IF_UNAVAILABLE();
+  for (double angle : { 1.0e-2, 1.0e-4, 1.0e-5 }) {
+    SCOPED_TRACE(angle);
+    const Vector3 bent(std::cos(angle), std::sin(angle), 0.0);
+
+    // atoms 0-1-2 are nearly linear
+    const System chain = makeSystem({ { 6, -1.4 * bent },
+                                      { 6, Vector3::Zero() },
+                                      { 6, Vector3(1.4, 0.0, 0.0) },
+                                      { 6, Vector3(1.9, 1.3, 0.4) } },
+                                    { { 0, 1 }, { 1, 2 }, { 2, 3 } });
+    // atoms 1 and 2 nearly overlap as seen from atom 0
+    const System center = makeSystem({ { 7, Vector3::Zero() },
+                                       { 1, Vector3(1.0, 0.0, 0.0) },
+                                       { 1, 1.2 * bent },
+                                       { 1, Vector3(-0.4, 0.8, 0.5) } },
+                                     { { 0, 1 }, { 0, 2 }, { 0, 3 } });
+    // atom 3 is nearly perpendicular to the plane of the others, where the
+    // row stays small, so it must be kept
+    const System upright = makeSystem({ { 7, Vector3::Zero() },
+                                        { 1, Vector3(1.0, 0.0, 0.0) },
+                                        { 1, Vector3(-0.3, 0.9, 0.0) },
+                                        { 1, Vector3(bent[1], 0.0, bent[0]) } },
+                                      { { 0, 1 }, { 0, 2 }, { 0, 3 } });
+
+    const Constraint torsion(0, 1, 2, 3, 60.0);
+    Constraint outOfPlane(0, 1, 2, 3, 20.0);
+    outOfPlane.setType(Constraint::OutOfPlaneConstraint);
+
+    const std::vector<std::tuple<const System*, Constraint, bool>> cases = {
+      { &chain, torsion, false },
+      { &center, outOfPlane, false },
+      { &upright, outOfPlane, true }
+    };
+    for (const auto& [system, constraint, kept] : cases) {
+      const Eigen::MatrixXd plain = hessian(*system);
+      const Eigen::MatrixXd model = hessian(*system, { constraint });
+      ASSERT_GT(plain.size(), 0);
+      ASSERT_GT(model.size(), 0);
+      const double added = (model - plain).norm() / (2.0 * constraint.k());
+      if (kept)
+        EXPECT_NEAR(added, 4.0, 0.1);
+      else
+        EXPECT_LT(added, 1.0e-6);
+    }
+  }
 }
 
 TEST(InternalPreconditionerTest, periodic)
@@ -515,8 +578,22 @@ TEST(InternalPreconditionerTest, invalidInputAndRecovery)
   ASSERT_TRUE(fresh.applyInverse(expected));
   EXPECT_EQ(reused, expected);
 
+  // finite coordinates whose distances overflow
+  Eigen::VectorXd huge = system.x;
+  huge.segment<3>(3).setConstant(1.0e308);
+  ASSERT_TRUE(preconditioner.update(huge));
+  vector = input;
+  ASSERT_TRUE(preconditioner.applyInverse(vector));
+  EXPECT_TRUE(vector.allFinite());
+
   InternalPreconditioner taken(std::move(fresh));
   EXPECT_TRUE(taken.isValid());
+  // a moved-from object is invalid, but safe to call
+  EXPECT_FALSE(fresh.isValid());
+  EXPECT_FALSE(fresh.update(system.x));
+  vector = input;
+  EXPECT_FALSE(fresh.applyInverse(vector));
+  EXPECT_EQ(vector, input);
 }
 
 TEST(InternalPreconditionerTest, fusedSelectionStaysSparse)

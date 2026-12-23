@@ -30,10 +30,9 @@ namespace Avogadro::Calc {
 
 namespace {
 
-constexpr double hartreeToKjPerMol = 2625.4996394799;
 // Ha/bohr^2 to kJ/(mol*Angstrom^2)
-constexpr double hessianUnits =
-  hartreeToKjPerMol / (BOHR_TO_ANGSTROM_D * BOHR_TO_ANGSTROM_D);
+constexpr double hessianUnits = HARTREE_TO_EV_D * EV_TO_KJ_PER_MOL_D /
+                                (BOHR_TO_ANGSTROM_D * BOHR_TO_ANGSTROM_D);
 // Ha/bohr^2, stands in for rigid motion and non-bonded modes
 constexpr double diagonalShift = 0.004;
 // bohr
@@ -42,6 +41,8 @@ constexpr double minBondLength = 1.0e-3;
 constexpr double linearSine = 0.05;
 // torsions are ill-defined as either inner angle approaches linearity
 constexpr double minTorsionSine2 = 0.03;
+// a restraint with a larger squared row is left out, in 1/Angstrom^2
+constexpr double maxRestraintRow2 = 100.0;
 
 enum class TermType
 {
@@ -81,6 +82,12 @@ Term makeTerm(TermType type, std::initializer_list<int> atoms,
   return term;
 }
 
+// also false for NaN, and for the infinite norm of a huge finite vector
+bool isUsableLength(double r)
+{
+  return std::isfinite(r) && r >= minBondLength;
+}
+
 } // namespace
 
 class InternalPreconditioner::Private
@@ -102,6 +109,7 @@ private:
   bool buildPattern();
   void assembleTerm(const Term& term, const Eigen::VectorXd& positions);
   void addRow(const Term& term, const Rows& row, double weight);
+  void addRestraintRow(const Term& term, const Rows& row);
   Vector3 bondVector(const Eigen::VectorXd& x, int from, int to) const;
 
   std::size_t m_atomCount = 0;
@@ -196,9 +204,11 @@ void InternalPreconditioner::Private::addBondedTerms(
   }
 
   // A nonsensical bond graph (e.g., everything bonded to everything) has far
-  // too many terms to be worth storing. Leaving them out only costs speed.
+  // too many terms to be worth storing. Leaving them out only costs speed. The
+  // floor keeps the torsions of close-packed metal clusters (up to 726 per
+  // atom) for a few hundred atoms.
   const std::uint64_t maxTerms =
-    std::max<std::uint64_t>(1000000, 100 * m_atomCount);
+    std::max<std::uint64_t>(100000, 100 * m_atomCount);
 
   if (angleCount <= maxTerms) {
     for (std::size_t j = 0; j < m_atomCount; ++j) {
@@ -353,6 +363,8 @@ bool InternalPreconditioner::Private::buildPattern()
   m_blockOffsets.resize(blockCount);
   m_diagonalOffsets.resize(3 * m_atomCount);
 
+  // Diagonal blocks are stored whole, so that addRow() can treat every block
+  // alike. The solver ignores their upper triangle.
   int offset = 0;
   for (std::size_t j = 0; j < m_atomCount; ++j) {
     for (std::size_t c = 0; c < 3; ++c) {
@@ -436,6 +448,18 @@ void InternalPreconditioner::Private::addRow(const Term& term, const Rows& row,
   }
 }
 
+// A torsion or out-of-plane row grows without bound near a linear angle, and
+// its huge stiffness would stop the atoms from leaving that geometry.
+void InternalPreconditioner::Private::addRestraintRow(const Term& term,
+                                                      const Rows& row)
+{
+  for (int p = 0; p < term.size; ++p) {
+    if (row[p].squaredNorm() > maxRestraintRow2)
+      return;
+  }
+  addRow(term, row, term.weight);
+}
+
 void InternalPreconditioner::Private::assembleTerm(const Term& term,
                                                    const Eigen::VectorXd& x)
 {
@@ -448,7 +472,7 @@ void InternalPreconditioner::Private::assembleTerm(const Term& term,
     case TermType::Bond: {
       const Vector3 ij = bondVector(x, atom[0], atom[1]);
       const double r = ij.norm();
-      if (!(r >= minBondLength))
+      if (!isUsableLength(r))
         return;
       Real distance = 0.0;
       distanceGradient(Vector3::Zero(), ij, distance, row[0], row[1]);
@@ -464,7 +488,7 @@ void InternalPreconditioner::Private::assembleTerm(const Term& term,
       const Vector3 k = bondVector(x, atom[1], atom[2]);
       const double r1 = i.norm();
       const double r2 = k.norm();
-      if (!(r1 >= minBondLength) || !(r2 >= minBondLength))
+      if (!isUsableLength(r1) || !isUsableLength(r2))
         return;
       const double r1cov = m_radii[atom[0]] + m_radii[atom[1]];
       const double r2cov = m_radii[atom[2]] + m_radii[atom[1]];
@@ -501,8 +525,7 @@ void InternalPreconditioner::Private::assembleTerm(const Term& term,
       const double rij = ji.norm();
       const double r = jk.norm();
       const double rkl = kl.norm();
-      if (!(rij >= minBondLength) || !(r >= minBondLength) ||
-          !(rkl >= minBondLength))
+      if (!isUsableLength(rij) || !isUsableLength(r) || !isUsableLength(rkl))
         return;
       const Vector3 axis = jk / r;
       if (!((ji / rij).cross(axis).squaredNorm() >= minTorsionSine2) ||
@@ -530,27 +553,27 @@ void InternalPreconditioner::Private::assembleTerm(const Term& term,
       Real distance = 0.0;
       distanceGradient(position(atom[0]), position(atom[1]), distance, row[0],
                        row[1]);
-      addRow(term, row, term.weight);
+      addRestraintRow(term, row);
       break;
     }
 
     case TermType::AngleRestraint:
       angleGradient(position(atom[0]), position(atom[1]), position(atom[2]),
                     row[0], row[1], row[2]);
-      addRow(term, row, term.weight);
+      addRestraintRow(term, row);
       break;
 
     case TermType::TorsionRestraint:
       dihedralGradient(position(atom[0]), position(atom[1]), position(atom[2]),
                        position(atom[3]), row[0], row[1], row[2], row[3]);
-      addRow(term, row, term.weight);
+      addRestraintRow(term, row);
       break;
 
     case TermType::OutOfPlaneRestraint:
       outOfPlaneGradient(position(atom[0]), position(atom[1]),
                          position(atom[2]), position(atom[3]), row[0], row[1],
                          row[2], row[3]);
-      addRow(term, row, term.weight);
+      addRestraintRow(term, row);
       break;
   }
 }
@@ -605,7 +628,7 @@ bool InternalPreconditioner::Private::applyInverse(
 
   for (int i : m_frozen)
     result[i] = 0.0;
-  vector = result;
+  vector = std::move(result);
   return true;
 }
 
