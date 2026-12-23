@@ -1014,10 +1014,9 @@ public:
         }
       }
 
-      // angleGradient() returns exactly zero when it has no direction to give.
-      // Any other angle needs its gradient, however small: skipping it leaves
-      // two overlapping neighbors stuck together.
-      if (!needsGradient || thetaGradient <= 0.0)
+      // Small angles need their gradient too: skipping it leaves two
+      // overlapping neighbors stuck together.
+      if (!needsGradient)
         continue;
 
       Real dEdTheta = 0.0;
@@ -1049,7 +1048,7 @@ public:
           break;
       }
 
-      if (std::isnan(dEdTheta))
+      if (!std::isfinite(dEdTheta))
         continue;
 
       grad->segment<3>(3 * i) += dEdTheta * grad_i;

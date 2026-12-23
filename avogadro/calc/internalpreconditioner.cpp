@@ -12,6 +12,7 @@
 
 #include "gradients.h"
 
+#include <avogadro/core/atomtuple.h>
 #include <avogadro/core/elements.h>
 #include <avogadro/core/molecule.h>
 #include <avogadro/core/unitcell.h>
@@ -60,7 +61,7 @@ constexpr int maxPairs = 10;
 
 struct Term
 {
-  TermType type;
+  TermType type = TermType::Bond;
   int size = 0;
   std::array<int, 4> atoms = { { 0, 0, 0, 0 } };
   // index into the list of 3x3 blocks for each atom pair
@@ -71,12 +72,10 @@ struct Term
 
 using Rows = std::array<Vector3, 4>;
 
-Term makeTerm(TermType type, std::initializer_list<int> atoms,
-              double weight = 0.0)
+Term makeTerm(TermType type, std::initializer_list<int> atoms)
 {
   Term term;
   term.type = type;
-  term.weight = weight;
   for (int atom : atoms)
     term.atoms[term.size++] = atom;
   return term;
@@ -110,20 +109,20 @@ private:
   void assembleTerm(const Term& term, const Eigen::VectorXd& positions);
   void addRow(const Term& term, const Rows& row, double weight);
   void addRestraintRow(const Term& term, const Rows& row);
+  int diagonalOffset(int i) const;
   Vector3 bondVector(const Eigen::VectorXd& x, int from, int to) const;
 
   std::size_t m_atomCount = 0;
-  bool m_usable = false;
   std::vector<double> m_radii; // covalent radii in bohr
   std::vector<int> m_degree;
   std::unique_ptr<Core::UnitCell> m_cell; // only set if regular
   std::vector<Term> m_terms;
-  std::vector<int> m_frozen; // coordinate indices
+  std::vector<int> m_frozen;        // coordinate indices
+  std::vector<bool> m_isFrozenAtom; // all three coordinates
 
   Matrix m_matrix;
   // offset into the values of the first row of each column of each block
   std::vector<std::array<int, 3>> m_blockOffsets;
-  std::vector<int> m_diagonalOffsets;
   std::vector<int> m_frozenOffsets;
   Eigen::SimplicialLLT<Matrix, Eigen::Lower> m_solver;
 };
@@ -149,56 +148,60 @@ InternalPreconditioner::Private::Private(
                  ANGSTROM_TO_BOHR_D;
   }
 
+  m_isFrozenAtom.resize(m_atomCount, false);
   if (mask.size() == static_cast<Eigen::Index>(3 * m_atomCount)) {
     for (Eigen::Index i = 0; i < mask.size(); ++i) {
       if (mask[i] == 0.0)
         m_frozen.push_back(static_cast<int>(i));
     }
+    for (std::size_t i = 0; i < m_atomCount; ++i)
+      m_isFrozenAtom[i] = mask.segment<3>(3 * i).isZero(0.0);
   }
 
   addBondedTerms(molecule);
   addRestraints(constraints);
 
   // the shift alone would gain nothing over the optimizer's own scaling
-  if (m_terms.empty() || !buildPattern())
+  if (m_terms.empty())
     return;
 
-  m_solver.analyzePattern(m_matrix);
-  m_usable = true;
+  // terms between frozen atoms do nothing
+  m_terms.erase(std::remove_if(m_terms.begin(), m_terms.end(),
+                               [this](const Term& term) {
+                                 return std::all_of(
+                                   term.atoms.begin(),
+                                   term.atoms.begin() + term.size,
+                                   [this](int i) { return m_isFrozenAtom[i]; });
+                               }),
+                m_terms.end());
+
+  if (buildPattern())
+    m_solver.analyzePattern(m_matrix);
 }
 
 void InternalPreconditioner::Private::addBondedTerms(
   const Core::Molecule& molecule)
 {
-  std::vector<std::pair<int, int>> bonds;
-  bonds.reserve(molecule.bondCount());
-  for (const auto& pair : molecule.bondPairs()) {
-    if (pair.first == pair.second || pair.first >= m_atomCount ||
-        pair.second >= m_atomCount)
-      continue;
-    bonds.emplace_back(static_cast<int>(std::min(pair.first, pair.second)),
-                       static_cast<int>(std::max(pair.first, pair.second)));
-  }
-  std::sort(bonds.begin(), bonds.end());
-  bonds.erase(std::unique(bonds.begin(), bonds.end()), bonds.end());
-
+  // the graph has no self-bonds or repeated bonds
   std::vector<std::vector<int>> neighbors(m_atomCount);
-  for (const auto& [i, j] : bonds) {
-    neighbors[i].push_back(j);
-    neighbors[j].push_back(i);
-    m_terms.push_back(makeTerm(TermType::Bond, { i, j }));
-  }
-
   m_degree.resize(m_atomCount);
   std::uint64_t angleCount = 0;
   for (std::size_t j = 0; j < m_atomCount; ++j) {
-    const std::uint64_t degree = neighbors[j].size();
+    const auto list = molecule.graph().neighbors(j);
+    neighbors[j].assign(list.begin(), list.end());
+    const std::uint64_t degree = list.size();
     m_degree[j] = static_cast<int>(degree);
-    if (degree > 1)
-      angleCount += degree * (degree - 1) / 2;
+    angleCount += degree * (degree - 1) / 2;
   }
+
+  std::vector<std::pair<int, int>> bonds;
+  bonds.reserve(molecule.bondCount());
   std::uint64_t torsionCount = 0;
-  for (const auto& [j, k] : bonds) {
+  for (const auto& pair : molecule.bondPairs()) {
+    const auto j = static_cast<int>(pair.first);
+    const auto k = static_cast<int>(pair.second);
+    bonds.emplace_back(j, k);
+    m_terms.push_back(makeTerm(TermType::Bond, { j, k }));
     torsionCount += static_cast<std::uint64_t>(m_degree[j] - 1) *
                     static_cast<std::uint64_t>(m_degree[k] - 1);
   }
@@ -260,57 +263,47 @@ void InternalPreconditioner::Private::addRestraints(
   std::vector<std::uint64_t> added;
 
   for (const auto& constraint : constraints) {
-    TermType type;
-    int size = 0;
+    const Index a = constraint.aIndex();
+    const Index b = constraint.bIndex();
+    const Index c = constraint.cIndex();
+    const Index d = constraint.dIndex();
+    // Constraint::isValid() rejects every out-of-plane constraint, so check
+    // the atoms with a tuple, which also rejects repeated ones
+    Core::AtomTuple atoms;
+    Term term;
     switch (constraint.type()) {
       case Core::Constraint::DistanceConstraint:
-        type = TermType::DistanceRestraint;
-        size = 2;
+        term.type = TermType::DistanceRestraint;
+        atoms = Core::AtomTuple(a, b);
         break;
       case Core::Constraint::AngleConstraint:
-        type = TermType::AngleRestraint;
-        size = 3;
+        term.type = TermType::AngleRestraint;
+        atoms = Core::AtomTuple(a, b, c);
         break;
       case Core::Constraint::TorsionConstraint:
-        type = TermType::TorsionRestraint;
-        size = 4;
+        term.type = TermType::TorsionRestraint;
+        atoms = Core::AtomTuple(a, b, c, d);
         break;
       case Core::Constraint::OutOfPlaneConstraint:
-        type = TermType::OutOfPlaneRestraint;
-        size = 4;
+        term.type = TermType::OutOfPlaneRestraint;
+        atoms = Core::AtomTuple::outOfPlane(a, b, c, d);
         break;
       default:
         continue;
     }
 
     const double k = constraint.k();
-    if (!std::isfinite(k) || k <= 0.0)
+    if (!std::isfinite(k) || k <= 0.0 || !atoms.isValid() ||
+        std::any_of(atoms.begin(), atoms.end(),
+                    [this](Index i) { return i >= m_atomCount; }))
       continue;
 
-    // Constraint::isValid() rejects every out-of-plane constraint, so check
-    // the indices here. Repeated atoms name no coordinate.
-    const std::array<Index, 4> atoms = {
-      { constraint.aIndex(), constraint.bIndex(), constraint.cIndex(),
-        constraint.dIndex() }
-    };
-    bool valid = true;
-    for (int p = 0; p < size && valid; ++p) {
-      valid = atoms[p] < m_atomCount;
-      for (int q = 0; q < p; ++q)
-        valid = valid && atoms[p] != atoms[q];
-    }
-    if (!valid)
-      continue;
-
-    Term term;
-    term.type = type;
-    term.size = size;
     term.weight = 2.0 * k;
-    for (int p = 0; p < size; ++p)
-      term.atoms[p] = static_cast<int>(atoms[p]);
+    for (Index i : atoms)
+      term.atoms[term.size++] = static_cast<int>(i);
 
     added.clear();
-    for (int p = 1; p < size; ++p) {
+    for (int p = 1; p < term.size; ++p) {
       for (int q = 0; q < p; ++q) {
         const std::uint64_t pair = key(term.atoms[p], term.atoms[q]);
         if (pattern.count(pair) == 0)
@@ -328,6 +321,16 @@ void InternalPreconditioner::Private::addRestraints(
 
 bool InternalPreconditioner::Private::buildPattern()
 {
+  // A frozen atom couples to nothing, so it only has a diagonal block. Its
+  // other blocks are sent there too, since update() resets it.
+  auto blockOf = [this](int a, int b) {
+    if (m_isFrozenAtom[a])
+      return std::make_pair(a, a);
+    if (m_isFrozenAtom[b])
+      return std::make_pair(b, b);
+    return std::make_pair(std::min(a, b), std::max(a, b));
+  };
+
   // for each atom column, the atom rows >= it which have a 3x3 block
   std::vector<std::vector<int>> rows(m_atomCount);
   for (std::size_t i = 0; i < m_atomCount; ++i)
@@ -335,7 +338,7 @@ bool InternalPreconditioner::Private::buildPattern()
   for (const Term& term : m_terms) {
     for (int p = 1; p < term.size; ++p) {
       for (int q = 0; q < p; ++q) {
-        const auto [low, high] = std::minmax(term.atoms[p], term.atoms[q]);
+        const auto [low, high] = blockOf(term.atoms[p], term.atoms[q]);
         rows[low].push_back(high);
       }
     }
@@ -361,7 +364,6 @@ bool InternalPreconditioner::Private::buildPattern()
   int* outer = m_matrix.outerIndexPtr();
   int* inner = m_matrix.innerIndexPtr();
   m_blockOffsets.resize(blockCount);
-  m_diagonalOffsets.resize(3 * m_atomCount);
 
   // Diagonal blocks are stored whole, so that addRow() can treat every block
   // alike. The solver ignores their upper triangle.
@@ -371,9 +373,6 @@ bool InternalPreconditioner::Private::buildPattern()
       outer[3 * j + c] = offset;
       for (std::size_t n = 0; n < rows[j].size(); ++n) {
         m_blockOffsets[firstBlock[j] + n][c] = offset;
-        // the diagonal block sorts first
-        if (n == 0)
-          m_diagonalOffsets[3 * j + c] = offset + static_cast<int>(c);
         for (int r = 0; r < 3; ++r)
           inner[offset++] = 3 * rows[j][n] + r;
       }
@@ -386,7 +385,7 @@ bool InternalPreconditioner::Private::buildPattern()
     int slot = 0;
     for (int p = 0; p < term.size; ++p) {
       for (int q = 0; q <= p; ++q) {
-        const auto [low, high] = std::minmax(term.atoms[p], term.atoms[q]);
+        const auto [low, high] = blockOf(term.atoms[p], term.atoms[q]);
         const auto& column = rows[low];
         const auto found = std::lower_bound(column.begin(), column.end(), high);
         term.blocks[slot++] =
@@ -395,10 +394,10 @@ bool InternalPreconditioner::Private::buildPattern()
     }
   }
 
-  std::vector<bool> isFrozen(3 * m_atomCount, false);
-  for (int i : m_frozen)
-    isFrozen[i] = true;
   if (!m_frozen.empty()) {
+    std::vector<bool> isFrozen(3 * m_atomCount, false);
+    for (int i : m_frozen)
+      isFrozen[i] = true;
     for (int column = 0; column < static_cast<int>(size); ++column) {
       for (int n = outer[column]; n < outer[column + 1]; ++n) {
         if (isFrozen[column] || isFrozen[inner[n]])
@@ -408,6 +407,12 @@ bool InternalPreconditioner::Private::buildPattern()
   }
 
   return true;
+}
+
+// the diagonal block sorts first in its column
+int InternalPreconditioner::Private::diagonalOffset(int i) const
+{
+  return m_matrix.outerIndexPtr()[i] + i % 3;
 }
 
 // The vector between two bonded atoms in bohr, through the shortest periodic
@@ -581,15 +586,14 @@ void InternalPreconditioner::Private::assembleTerm(const Term& term,
 bool InternalPreconditioner::Private::update(const Eigen::VectorXd& positions)
 {
   m_valid = false;
-  if (!m_usable ||
-      positions.size() != static_cast<Eigen::Index>(3 * m_atomCount) ||
+  if (m_matrix.rows() == 0 || positions.size() != m_matrix.rows() ||
       !positions.allFinite())
     return false;
 
   m_matrix.coeffs().setZero();
   double* values = m_matrix.valuePtr();
-  for (int offset : m_diagonalOffsets)
-    values[offset] = diagonalShift * hessianUnits;
+  for (int i = 0; i < static_cast<int>(m_matrix.rows()); ++i)
+    values[diagonalOffset(i)] = diagonalShift * hessianUnits;
 
   for (const Term& term : m_terms)
     assembleTerm(term, positions);
@@ -597,18 +601,14 @@ bool InternalPreconditioner::Private::update(const Eigen::VectorXd& positions)
   for (int offset : m_frozenOffsets)
     values[offset] = 0.0;
   for (int i : m_frozen)
-    values[m_diagonalOffsets[i]] = 1.0;
+    values[diagonalOffset(i)] = 1.0;
 
-  // a NaN pivot is not reported as a failure by the factorization
   if (!m_matrix.coeffs().allFinite())
     return false;
   m_solver.factorize(m_matrix);
-  if (m_solver.info() != Eigen::Success)
-    return false;
-
-  const Eigen::VectorXd probe =
-    m_solver.solve(Eigen::VectorXd::Ones(m_matrix.rows()));
-  m_valid = probe.allFinite();
+  // a NaN pivot is not reported as a failure, but ends up in the factor
+  m_valid = m_solver.info() == Eigen::Success &&
+            m_solver.matrixL().nestedExpression().coeffs().allFinite();
   return m_valid;
 }
 
@@ -632,6 +632,32 @@ bool InternalPreconditioner::Private::applyInverse(
   return true;
 }
 
+} // namespace Avogadro::Calc
+
+#else // Eigen < 5
+
+namespace Avogadro::Calc {
+
+// never valid
+class InternalPreconditioner::Private
+{
+public:
+  Private(const Core::Molecule&, const Eigen::VectorXd&,
+          const std::vector<Core::Constraint>&)
+  {
+  }
+  bool update(const Eigen::VectorXd&) { return false; }
+  bool applyInverse(Eigen::VectorXd&) const { return false; }
+
+  bool m_valid = false;
+};
+
+} // namespace Avogadro::Calc
+
+#endif
+
+namespace Avogadro::Calc {
+
 InternalPreconditioner::InternalPreconditioner(
   const Core::Molecule& molecule, const Eigen::VectorXd& mask,
   const std::vector<Core::Constraint>& constraints)
@@ -641,7 +667,7 @@ InternalPreconditioner::InternalPreconditioner(
 
 bool InternalPreconditioner::isAvailable()
 {
-  return true;
+  return EIGEN_VERSION_AT_LEAST(5, 0, 0);
 }
 
 bool InternalPreconditioner::update(const Eigen::VectorXd& positions)
@@ -658,47 +684,6 @@ bool InternalPreconditioner::applyInverse(Eigen::VectorXd& vector) const
 {
   return m_d != nullptr && m_d->applyInverse(vector);
 }
-
-} // namespace Avogadro::Calc
-
-#else // Eigen < 5
-
-namespace Avogadro::Calc {
-
-class InternalPreconditioner::Private
-{};
-
-InternalPreconditioner::InternalPreconditioner(
-  const Core::Molecule&, const Eigen::VectorXd&,
-  const std::vector<Core::Constraint>&)
-{
-}
-
-bool InternalPreconditioner::isAvailable()
-{
-  return false;
-}
-
-bool InternalPreconditioner::update(const Eigen::VectorXd&)
-{
-  return false;
-}
-
-bool InternalPreconditioner::isValid() const
-{
-  return false;
-}
-
-bool InternalPreconditioner::applyInverse(Eigen::VectorXd&) const
-{
-  return false;
-}
-
-} // namespace Avogadro::Calc
-
-#endif
-
-namespace Avogadro::Calc {
 
 // defined here, where Private is complete
 InternalPreconditioner::~InternalPreconditioner() = default;
