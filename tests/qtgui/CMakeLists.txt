@@ -64,6 +64,11 @@ if(USE_SUBPROCESS)
   endif()
 endif()
 
+if(USE_SUBPROCESS AND Python3_EXECUTABLE AND TARGET Avogadro::MoleQueue)
+  list(APPEND tests InputGeneratorError)
+  set(InputGeneratorLink Avogadro::MoleQueue)
+endif()
+
 if (BUILD_MOLEQUEUE AND USE_SUBPROCESS)
   # Pull in MoleQueue
   find_package(MoleQueue REQUIRED NO_MODULE)
@@ -97,7 +102,7 @@ endforeach()
 # main.cpp creates the one QApplication, so link gtest without gtest_main.
 add_executable(AvogadroQtGuiTests main.cpp ${testSrcs})
 target_link_libraries(AvogadroQtGuiTests Avogadro::QtGui ${QtOpenGLLink}
- ${MoleQueueLink}
+ ${MoleQueueLink} ${InputGeneratorLink}
  ${GTEST_LIBRARIES} ${EXTRA_LINK_LIB}
  Qt${QT_VERSION}::Widgets Qt${QT_VERSION}::Test)
 
