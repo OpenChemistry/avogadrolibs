@@ -247,9 +247,6 @@ RunResult runOptimizer(UFF& uff, const Eigen::VectorXd& initialPositions,
   OptimizationOptions opts;
   opts.algorithm = algorithm;
   opts.chunkIterations = options.chunkIterations;
-  // ~0.2 A average per-d.o.f. motion per L-BFGS step. FIRE self-caps via
-  // FireParameters::maxMove.
-  opts.lbfgs.maxStep = 0.2 * std::sqrt(static_cast<double>(positions.size()));
   opts.hybrid.switchGradient = options.hybridSwitchGradient;
 
   Avogadro::Calc::OptimizerState state;

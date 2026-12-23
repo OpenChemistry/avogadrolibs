@@ -17,7 +17,9 @@
 #include <avogadro/core/elements.h>
 #include <avogadro/core/molecule.h>
 
+#include <algorithm>
 #include <cmath>
+#include <functional>
 #include <limits>
 #include <vector>
 
@@ -202,6 +204,48 @@ Eigen::VectorXd rosenbrockStart(Eigen::Index n)
   for (Eigen::Index i = 0; i < n; ++i)
     x[i] = (i % 2) ? 1.2 : -1.2;
   return x;
+}
+
+// k |x|^2, with NaN energy and gradient wherever `valid` says the model
+// cannot be evaluated, like an SCF that does not converge.
+class PartialQuadratic : public CountingFunction
+{
+public:
+  using Domain = std::function<bool(const Eigen::VectorXd&)>;
+  explicit PartialQuadratic(Real k, Domain valid = {})
+    : m_k(k), m_valid(std::move(valid))
+  {
+  }
+
+  Real value(const Eigen::VectorXd& x) override
+  {
+    if (m_valid && !m_valid(x)) {
+      ++nonFinite;
+      return std::numeric_limits<Real>::quiet_NaN();
+    }
+    return m_k * x.squaredNorm();
+  }
+
+  void gradient(const Eigen::VectorXd& x, Eigen::VectorXd& grad) override
+  {
+    grad = 2.0 * m_k * x;
+    if (m_valid && !m_valid(x))
+      grad.setConstant(std::numeric_limits<Real>::quiet_NaN());
+  }
+
+  size_t nonFinite = 0;
+
+private:
+  Real m_k;
+  Domain m_valid;
+};
+
+Real largestAtomMove(const Eigen::VectorXd& a, const Eigen::VectorXd& b)
+{
+  Real largest = 0.0;
+  for (Eigen::Index i = 0; i + 3 <= a.size(); i += 3)
+    largest = std::max(largest, (a.segment<3>(i) - b.segment<3>(i)).norm());
+  return largest;
 }
 
 } // namespace
@@ -1144,4 +1188,169 @@ TEST(EnergyOptimizerTest, ClearLbfgsHistoryResetsRestartFlag)
   state.clearLbfgsHistory();
   EXPECT_FALSE(state.lbfgsRestartSpent);
   EXPECT_EQ(state.lbfgsRestarts, 3u); // cumulative count is kept
+}
+
+// --- L-BFGS per-atom step cap ----------------------------------------------
+
+TEST(EnergyOptimizerTest, LbfgsMaxAtomStepLimitsEachAtom)
+{
+  Eigen::VectorXd start;
+  Molecule molecule = perturbedAlkane(10, start);
+  UFF uff;
+  uff.setMolecule(&molecule);
+
+  OptimizationOptions options;
+  options.algorithm = OptimizationAlgorithm::Lbfgs;
+  options.chunkIterations = 1;
+  const Real cap = 0.1;
+
+  // Largest single-iteration move of any atom over a whole optimization.
+  auto run = [&](Real maxAtomStep, Real& gInf) {
+    options.lbfgs.maxAtomStep = maxAtomStep;
+    Eigen::VectorXd x = start;
+    Eigen::VectorXd grad(x.size());
+    OptimizerState state;
+    Real largest = 0.0;
+    gInf = std::numeric_limits<Real>::infinity();
+    for (int i = 0; i < 20000 && !(gInf < 1e-4); ++i) {
+      const Eigen::VectorXd before = x;
+      EXPECT_TRUE(optimizeSteps(uff, x, options, &state));
+      largest = std::max(largest, largestAtomMove(x, before));
+      uff.gradient(x, grad);
+      gInf = grad.cwiseAbs().maxCoeff();
+    }
+    return largest;
+  };
+
+  Real gInf = 0.0;
+  EXPECT_LE(run(cap, gInf), cap + 1e-9);
+  EXPECT_LT(gInf, 1e-4);
+  // Control: without the cap this start does move an atom farther.
+  EXPECT_GT(run(0.0, gInf), cap);
+}
+
+TEST(EnergyOptimizerTest, LbfgsMaxAtomStepHoldsForHugeGradient)
+{
+  // The capped step length is below the line search's usual minimum step,
+  // which must not override the cap.
+  PartialQuadratic f(1e20);
+  Eigen::VectorXd x = Eigen::VectorXd::Zero(6);
+  x[0] = 1.0;
+  const Eigen::VectorXd start = x;
+  OptimizationOptions options;
+  options.chunkIterations = 1;
+  ASSERT_TRUE(optimizeSteps(f, x, options));
+  EXPECT_GT(largestAtomMove(x, start), 0.0);
+  EXPECT_LE(largestAtomMove(x, start), options.lbfgs.maxAtomStep + 1e-9);
+}
+
+TEST(EnergyOptimizerTest, LbfgsAtomStepIgnoredForOtherDimensions)
+{
+  OptimizationOptions options;
+  options.chunkIterations = 50;
+
+  CountingFunction capped;
+  Eigen::VectorXd xCapped = rosenbrockStart(4);
+  options.lbfgs.maxAtomStep = 0.3;
+  ASSERT_TRUE(optimizeSteps(capped, xCapped, options));
+
+  CountingFunction uncapped;
+  Eigen::VectorXd xUncapped = rosenbrockStart(4);
+  options.lbfgs.maxAtomStep = 0.0;
+  ASSERT_TRUE(optimizeSteps(uncapped, xUncapped, options));
+
+  EXPECT_EQ(xCapped, xUncapped);
+  EXPECT_EQ(capped.evaluations, uncapped.evaluations);
+}
+
+TEST(EnergyOptimizerTest, LbfgsCapKeepsScalingOnNegativeCurvature)
+{
+  // Beyond the inflection point of the LJ well a capped step has s^T y < 0.
+  // That pair is rejected and must not reset the H_0 scaling to epsilon.
+  Molecule molecule = carbonDimerMolecule();
+  LennardJones lj;
+  lj.setMolecule(&molecule);
+
+  Eigen::VectorXd x = carbonDimerPositions(1.5);
+  OptimizationOptions options;
+  options.chunkIterations = 1;
+  OptimizerState state;
+  for (int i = 0; i < 200; ++i) {
+    ASSERT_TRUE(optimizeSteps(lj, x, options, &state));
+    ASSERT_GE(state.lbfgsScaling, 1e-8) << "iteration " << i;
+  }
+
+  const Real distance = (x.segment<3>(0) - x.segment<3>(3)).norm();
+  EXPECT_NEAR(distance, carbonDimerSigma(), 1e-4);
+}
+
+// --- L-BFGS and energies that cannot be evaluated everywhere ----------------
+
+TEST(EnergyOptimizerTest, LbfgsShrinksStepAfterNonFiniteEnergy)
+{
+  // The first trial step (unit length) lands at x0 = -0.65.
+  PartialQuadratic f(1.0,
+                     [](const Eigen::VectorXd& x) { return !(x[0] < -0.1); });
+  Eigen::VectorXd x = Eigen::VectorXd::Zero(6);
+  x[0] = 0.35;
+  OptimizationOptions options;
+  options.chunkIterations = 20;
+  options.lbfgs.maxAtomStep = 0.0;
+  ASSERT_TRUE(optimizeSteps(f, x, options));
+  EXPECT_LT(x.norm(), 1e-6);
+  EXPECT_GT(f.nonFinite, 0u);
+  EXPECT_LT(f.nonFinite, 10u);
+}
+
+TEST(EnergyOptimizerTest, LbfgsStopsWhenEnergyIsNeverFinite)
+{
+  Eigen::VectorXd start = Eigen::VectorXd::Zero(6);
+  start[0] = 0.35;
+  PartialQuadratic f(1.0,
+                     [&start](const Eigen::VectorXd& x) { return x == start; });
+  Eigen::VectorXd x = start;
+  OptimizationOptions options;
+  options.chunkIterations = 50;
+  OptimizerState state;
+  ASSERT_TRUE(optimizeSteps(f, x, options, &state));
+  EXPECT_EQ(x, start);
+  EXPECT_TRUE(std::isfinite(state.energy));
+  EXPECT_EQ(state.stopReason, OptimizerStopReason::Stalled);
+  EXPECT_LT(f.evaluations, 100u);
+}
+
+TEST(EnergyOptimizerTest, LbfgsMakesNoTrialStepAlongNanSlope)
+{
+  // A finite energy with a NaN gradient: there is no direction to search.
+  PartialQuadratic f(std::numeric_limits<Real>::quiet_NaN());
+  Eigen::VectorXd x = Eigen::VectorXd::Ones(6);
+  OptimizationOptions options;
+  options.chunkIterations = 1;
+  ASSERT_TRUE(optimizeSteps(f, x, options));
+  EXPECT_EQ(x, Eigen::VectorXd::Ones(6));
+  EXPECT_EQ(f.evaluations, 1u);
+}
+
+TEST(EnergyOptimizerTest, LbfgsFallbackTakesDescentStep)
+{
+  // A stale history with s^T y < 0 along the gradient gives an ascent
+  // direction, so the solver has to fall back to steepest descent.
+  PartialQuadratic f(1.0);
+  Eigen::VectorXd x(6);
+  x << 0.5, -0.4, 0.3, -0.2, 0.1, 0.6;
+  const Eigen::VectorXd start = x;
+
+  OptimizerState state;
+  state.energy = f.value(x);
+  state.gradient = 2.0 * x;
+  state.lbfgsS = Eigen::MatrixXd::Zero(6, 10);
+  state.lbfgsS.col(0) = 0.1 * x;
+  state.lbfgsY = -state.lbfgsS;
+  state.lbfgsCount = 1;
+
+  OptimizationOptions options;
+  options.chunkIterations = 1;
+  ASSERT_TRUE(optimizeSteps(f, x, options, &state));
+  EXPECT_LT(f.value(x), f.value(start));
+  EXPECT_NE(x, start);
 }

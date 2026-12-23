@@ -31,10 +31,16 @@ enum class OptimizationAlgorithm
 
 struct LbfgsParameters
 {
-  /// Trust-radius cap on |x_new - x|. Zero disables.
+  /// Trust-radius cap on |x_new - x|, the length of the whole step vector
+  /// over all atoms. Zero disables.
   double maxStep = 0.0;
   /// Strong Wolfe curvature tolerance for the line search.
   double wolfeGtol = 0.9;
+  /// Largest distance any one atom may move in one L-BFGS step, in Angstrom.
+  /// Zero disables; ignored when the number of coordinates is not a multiple
+  /// of three. Keeps a script energy (e.g. an SCF) from being handed a
+  /// geometry it cannot evaluate.
+  double maxAtomStep = 0.3;
 };
 
 /// Defaults tuned for kJ/(mol*Angstrom) forces with unit mass per d.o.f.
