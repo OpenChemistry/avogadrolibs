@@ -32,16 +32,19 @@ using Eigen::Vector3d;
 
 enum Coordination
 {
-  Resonant = 0,             // conjugated / aromatic
-  Linear = 1,               // sp linear
-  Trigonal = 2,             // sp2 planar
-  Tetrahedral = 3,          // sp3 tetrahedral
-  SquarePlanar = 4,         // square planar
-  TrigonalBipyramidal = 5,  // trigonal bipyramidal
-  Octahedral = 6,           // octahedral
-  TrigonalBipentagonal = 7, // trigonal bipentagonal
-  Other = 8                 // including higher coordination
+  Resonant = 0,            // conjugated / aromatic
+  Linear = 1,              // sp linear
+  Trigonal = 2,            // sp2 planar
+  Tetrahedral = 3,         // sp3 tetrahedral
+  SquarePlanar = 4,        // square planar
+  TrigonalBipyramidal = 5, // trigonal bipyramidal
+  Octahedral = 6           // octahedral
 };
+
+// UFF only defines angle terms up to octahedral centers. With more neighbors
+// than this, the 1-3 pairs around the center get the van der Waals term
+// instead, so the ligands spread out by repulsion (as in Open Babel's UFF).
+static constexpr size_t MAX_ANGLE_NEIGHBORS = 6;
 
 class UFFBond // track the bond parameters
 {
@@ -501,6 +504,24 @@ public:
     }
   }
 
+  // More neighbors than UFF has angle terms for
+  bool isCrowded(Index i) const
+  {
+    return m_molecule->graph().degree(i) > MAX_ANGLE_NEIGHBORS;
+  }
+
+  // The angle i-j-k has no term if j is crowded: see buildExclusionSet().
+  // In a bonded triangle with a crowded i or k (metal clusters, eta ligands),
+  // the bonds already set the angle. A term on j alone would pull it out of
+  // shape, e.g., toward 120 degrees for Fe-C-C in ferrocene.
+  bool needsAngleTerm(Index i, Index j, Index k) const
+  {
+    if (isCrowded(j))
+      return false;
+    return !((isCrowded(i) || isCrowded(k)) &&
+             m_molecule->graph().containsEdge(i, k));
+  }
+
   void setAngles()
   {
     AngleIterator ai(m_molecule);
@@ -509,6 +530,11 @@ public:
       Index i = std::get<0>(angle);
       Index j = std::get<1>(angle);
       Index k = std::get<2>(angle);
+      if (!needsAngleTerm(i, j, k)) {
+        angle = ++ai;
+        continue;
+      }
+
       UFFAngle a;
       a._atom1 = i;
       a._atom2 = j;
@@ -539,7 +565,7 @@ public:
       // calculate the c0, c1, c2 terms
       // based on coordination of the central atom
       const std::string& label = uffparams[m_atomTypes[j]].label;
-      auto neighbors = m_molecule->graph().neighbors(j);
+      const auto neighbors = m_molecule->graph().neighbors(j);
       a._c0 = 0.0;
       a._c1 = 0.0;
       a._c2 = 0.0;
@@ -564,10 +590,6 @@ public:
         a.coordination = Octahedral;
         a._kijk = a._kijk / 16.0;
         a._c0 = 4.0;
-      } else if (neighbors.size() > 6) {
-        // TODO - trigonal bipentagonal and higher coordination
-        // (e.g., as a repulsion between the other atoms)
-        a.coordination = Other;
       } else {
         a.coordination = Tetrahedral;
         Real sinTheta0 = sin(theta0);
@@ -787,7 +809,9 @@ public:
     }
   }
 
-  // Build a hash set of all 1-2 and 1-3 atom pairs for O(1) exclusion lookup
+  // Build a hash set of all 1-2 and 1-3 atom pairs for O(1) exclusion lookup.
+  // 1-3 pairs around a center with too many neighbors for angle terms are left
+  // out, unless they are also bonded or 1-3 through another atom.
   void buildExclusionSet()
   {
     const auto& graph = m_molecule->graph();
@@ -797,6 +821,8 @@ public:
         // 1-2 pair
         m_excludedPairs.insert(pairKey(i, j));
         // 1-3 pairs: neighbors of j that aren't i
+        if (isCrowded(j))
+          continue;
         const std::vector<Index>& neighbors2 = graph.neighbors(j);
         for (Index k : neighbors2) {
           if (k != i)
@@ -806,7 +832,7 @@ public:
     }
   }
 
-  // Check if atoms i and j are 1-2 or 1-3 connected (O(1) lookup)
+  // Check if atoms i and j are excluded from the VdW terms (O(1) lookup)
   bool areExcluded(Index i, Index j) const
   {
     return m_excludedPairs.count(pairKey(i, j)) > 0;
@@ -963,9 +989,7 @@ public:
         // finite and must not be dropped (e.g., trans F-Xe-F in XeF4 is
         // within 1e-7 radians of 180 degrees). The harmonic fallback has no
         // such cancellation, so it keeps the default cutoff.
-        const bool harmonic = angle.coordination == TrigonalBipyramidal ||
-                              angle.coordination == TrigonalBipentagonal ||
-                              angle.coordination == Other;
+        const bool harmonic = angle.coordination == TrigonalBipyramidal;
         thetaGradient = ::Avogadro::Calc::angleGradient(
           vi, vj, vk, grad_i, grad_j, grad_k, harmonic ? 1.e-6 : 1.e-14);
       }
@@ -1005,8 +1029,6 @@ public:
             break;
           }
           case TrigonalBipyramidal:
-          case TrigonalBipentagonal:
-          case Other:
           default:
             // fallback to harmonic potential for unsupported coordinations
             *energy += kijk * (thetaEnergy - theta0) * (thetaEnergy - theta0);
@@ -1037,8 +1059,6 @@ public:
           break;
         }
         case TrigonalBipyramidal:
-        case TrigonalBipentagonal:
-        case Other:
         default:
           // E = k (theta - theta0)^2 and angleGradient() gives d(theta)/dx,
           // so dE/dtheta has no sin(theta) factor
