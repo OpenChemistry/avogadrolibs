@@ -27,6 +27,7 @@
 #include <iterator>
 #include <limits>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace Avogadro::Calc;
@@ -836,26 +837,25 @@ double maxTermGradientError(
 
 namespace {
 // UFF 12-6 energy of two atoms at their molecule positions
-double pairEnergy(Molecule& molecule, Index a, Index b)
+double pairEnergy(const UFF& uff, const Molecule& molecule, Index a, Index b)
 {
-  const std::vector<std::string> types = uffTypes(molecule);
-  const parameter& rowA = uffparams[rowForLabel(types[a])];
-  const parameter& rowB = uffparams[rowForLabel(types[b])];
+  const parameter& rowA = uffparams[rowForLabel(uff.atomTypeLabel(a))];
+  const parameter& rowB = uffparams[rowForLabel(uff.atomTypeLabel(b))];
   const double r =
     (molecule.atomPosition3d(a) - molecule.atomPosition3d(b)).norm();
   const double ratio6 = std::pow(std::sqrt(double(rowA.x1) * rowB.x1) / r, 6.0);
   return std::sqrt(double(rowA.D1) * rowB.D1) * ratio6 * (ratio6 - 2.0);
 }
 
-// Zirconium with one ligand of element z in each of the given directions
-Molecule zirconiumComplex(unsigned char z, const std::vector<Vector3>& ligands,
-                          double length)
+// A metal atom with one ligand atom in each of the given directions
+Molecule metalComplex(unsigned char metal, unsigned char ligand,
+                      const std::vector<Vector3>& directions, double length)
 {
   Molecule molecule;
-  Index center = addAt(molecule, 40, 0.0, 0.0, 0.0);
-  for (const Vector3& direction : ligands) {
+  Index center = addAt(molecule, metal, 0.0, 0.0, 0.0);
+  for (const Vector3& direction : directions) {
     const Vector3 p = length * direction.normalized();
-    bond(molecule, center, addAt(molecule, z, p.x(), p.y(), p.z()));
+    bond(molecule, center, addAt(molecule, ligand, p.x(), p.y(), p.z()));
   }
   return molecule;
 }
@@ -901,44 +901,38 @@ Eigen::VectorXd optimized(Molecule& molecule)
 } // namespace
 
 // UFF has no angle form above octahedral centers, so the ligands repel each
-// other through the van der Waals term instead.
+// other through the van der Waals term instead. That includes types labeled
+// octahedral, such as Ce6+3.
 TEST(UffRepulsionTest, SevenNeighborsRepelInsteadOfBending)
 {
-  Molecule molecule = zirconiumComplex(9, bipyramid(), 2.0);
-  UFF uff;
-  uff.setMolecule(&molecule);
-  const Eigen::VectorXd x = positionsOf(molecule);
-  EXPECT_EQ(uff.angleEnergy(x), 0.0);
+  const std::pair<unsigned char, const char*> metals[] = { { 40, "Zr3+4" },
+                                                           { 58, "Ce6+3" } };
+  for (const auto& [metal, type] : metals) {
+    SCOPED_TRACE(type);
+    Molecule molecule = metalComplex(metal, 9, bipyramid(), 2.0);
+    UFF uff;
+    uff.setMolecule(&molecule);
+    EXPECT_EQ(uff.atomTypeLabel(0), type);
+    const Eigen::VectorXd x = positionsOf(molecule);
+    EXPECT_EQ(uff.angleEnergy(x), 0.0);
 
-  double expected = 0.0;
-  for (Index i = 1; i < molecule.atomCount(); ++i)
-    for (Index j = i + 1; j < molecule.atomCount(); ++j)
-      expected += pairEnergy(molecule, i, j);
-  EXPECT_GT(expected, 1.0);
-  EXPECT_NEAR(uff.vdwEnergy(x), expected, 1.0e-5 * expected);
-  EXPECT_LT(maxTermGradientError(molecule, &UFF::vdwEnergy, &UFF::vdwGradient),
-            1.0e-3);
-}
-
-// Types labeled octahedral, such as Ce6+3, used to keep the octahedral angle
-// form for any number of neighbors.
-TEST(UffRepulsionTest, AppliesToOctahedralTypes)
-{
-  Molecule molecule = zirconiumComplex(9, bipyramid(), 2.2);
-  molecule.atom(0).setAtomicNumber(58);
-  EXPECT_EQ(uffTypes(molecule)[0], "Ce6+3");
-  UFF uff;
-  uff.setMolecule(&molecule);
-  const Eigen::VectorXd x = positionsOf(molecule);
-  EXPECT_EQ(uff.angleEnergy(x), 0.0);
-  EXPECT_GT(uff.vdwEnergy(x), 1.0);
+    double expected = 0.0;
+    for (Index i = 1; i < molecule.atomCount(); ++i)
+      for (Index j = i + 1; j < molecule.atomCount(); ++j)
+        expected += pairEnergy(uff, molecule, i, j);
+    EXPECT_GT(expected, 1.0);
+    EXPECT_NEAR(uff.vdwEnergy(x), expected, 1.0e-5 * expected);
+    EXPECT_LT(
+      maxTermGradientError(molecule, &UFF::vdwEnergy, &UFF::vdwGradient),
+      1.0e-3);
+  }
 }
 
 TEST(UffRepulsionTest, SixNeighborsKeepTheirAngles)
 {
   std::vector<Vector3> directions = bipyramid();
   directions.pop_back();
-  Molecule molecule = zirconiumComplex(9, directions, 2.0);
+  Molecule molecule = metalComplex(40, 9, directions, 2.0);
   UFF uff;
   uff.setMolecule(&molecule);
   const Eigen::VectorXd x = positionsOf(molecule);
@@ -950,7 +944,7 @@ TEST(UffRepulsionTest, SixNeighborsKeepTheirAngles)
 // (chelates), stay excluded.
 TEST(UffRepulsionTest, OtherExclusionsStillApply)
 {
-  Molecule molecule = zirconiumComplex(8, bipyramid(), 2.2);
+  Molecule molecule = metalComplex(40, 8, bipyramid(), 2.2);
   bond(molecule, 1, 3); // axial and equatorial, bonded
   const Vector3 between =
     0.8 * (molecule.atomPosition3d(5) + molecule.atomPosition3d(6));
@@ -958,18 +952,18 @@ TEST(UffRepulsionTest, OtherExclusionsStillApply)
   bond(molecule, 5, bridge);
   bond(molecule, 6, bridge);
 
+  UFF uff;
+  uff.setMolecule(&molecule);
   double expected = 0.0;
   for (Index i = 1; i < bridge; ++i) {
     for (Index j = i + 1; j < bridge; ++j) {
       const bool excluded = (i == 1 && j == 3) || (i == 5 && j == 6);
       if (!excluded)
-        expected += pairEnergy(molecule, i, j);
+        expected += pairEnergy(uff, molecule, i, j);
     }
     if (i != 5 && i != 6) // 1-4 through the metal, as before
-      expected += pairEnergy(molecule, i, bridge);
+      expected += pairEnergy(uff, molecule, i, bridge);
   }
-  UFF uff;
-  uff.setMolecule(&molecule);
   EXPECT_NEAR(uff.vdwEnergy(positionsOf(molecule)), expected,
               1.0e-5 * std::fabs(expected));
 }
@@ -983,12 +977,12 @@ TEST(UffRepulsionTest, LigandsSpreadOut)
                       i & 4 ? 1.0 : -1.0);
   cube[0].x() += 0.05; // off the symmetric saddle point
   cube[3].z() -= 0.07;
-  Molecule molecule = zirconiumComplex(9, cube, 2.1);
+  Molecule molecule = metalComplex(40, 9, cube, 2.1);
   EXPECT_GT(closestLigands(optimized(molecule)), 2.4);
 
   // two ligands on nearly the same point
   cube[2] = cube[1] + Vector3(1.0e-3, 0.0, 0.0);
-  Molecule collapsed = zirconiumComplex(9, cube, 2.1);
+  Molecule collapsed = metalComplex(40, 9, cube, 2.1);
   EXPECT_LT(closestLigands(positionsOf(collapsed)), 0.01);
   EXPECT_GT(closestLigands(optimized(collapsed)), 2.4);
 }
@@ -1020,69 +1014,6 @@ TEST(UffRepulsionTest, FerroceneKeepsItsRings)
     const double r = (x.segment<3>(3 * c) - x.segment<3>(3 * iron)).norm();
     EXPECT_NEAR(r, 2.06, 0.06); // experiment: 2.06
   }
-}
-
-// Repulsion alone bends O=U=O in uranyl complexes to 156-169 degrees.
-TEST(UffRepulsionTest, TransMultipleBondsStayLinear)
-{
-  // UO2(OH2)5 without the hydrogens, slightly bent
-  auto uranyl = [](unsigned char order, const Vector3& secondOxo) {
-    Molecule molecule;
-    Index uranium = addAt(molecule, 92, 0.0, 0.0, 0.0);
-    bond(molecule, uranium, addAt(molecule, 8, 0.0, 0.1, 1.78), order);
-    bond(molecule, uranium,
-         addAt(molecule, 8, secondOxo.x(), secondOxo.y(), secondOxo.z()),
-         order);
-    for (int k = 0; k < 5; ++k) {
-      const double a = 2.0 * PI_D * k / 5.0;
-      bond(molecule, uranium,
-           addAt(molecule, 8, 2.45 * std::cos(a), 2.45 * std::sin(a),
-                 0.1 * (k - 2)));
-    }
-    return molecule;
-  };
-  auto angleEnergy = [](Molecule& molecule) {
-    UFF uff;
-    uff.setMolecule(&molecule);
-    return uff.angleEnergy(positionsOf(molecule));
-  };
-  const Vector3 trans(0.2, 0.1, -1.78);
-
-  Molecule molecule = uranyl(2, trans);
-  EXPECT_EQ(uffTypes(molecule)[0], "U_6+4");
-  EXPECT_GT(angleEnergy(molecule), 0.0);
-  EXPECT_LT(
-    maxTermGradientError(molecule, &UFF::angleEnergy, &UFF::angleGradient),
-    1.0e-4);
-  const Eigen::VectorXd x = optimized(molecule);
-  EXPECT_GT(calculateAngle(x.segment<3>(3), x.segment<3>(0), x.segment<3>(6)),
-            175.0);
-
-  // not for single bonds, or for ligands that are cis
-  Molecule single = uranyl(1, trans);
-  EXPECT_EQ(angleEnergy(single), 0.0);
-  Molecule cis = uranyl(2, Vector3(1.2, 1.2, 0.6));
-  EXPECT_EQ(angleEnergy(cis), 0.0);
-}
-
-// The two oxo ligands may be on opposite sides of a cell boundary.
-TEST(UffRepulsionTest, TransMultipleBondsAcrossTheCell)
-{
-  Molecule molecule;
-  Index uranium = addAt(molecule, 92, 10.0, 10.0, 0.5);
-  bond(molecule, uranium, addAt(molecule, 8, 10.0, 10.0, 2.28), 2);
-  bond(molecule, uranium, addAt(molecule, 8, 10.3, 10.0, 18.72), 2);
-  for (int k = 0; k < 5; ++k) {
-    const double a = 2.0 * PI_D * k / 5.0;
-    bond(molecule, uranium,
-         addAt(molecule, 8, 10.0 + 2.45 * std::cos(a),
-               10.0 + 2.45 * std::sin(a), 0.5));
-  }
-  molecule.setUnitCell(
-    new UnitCell(20.0, 20.0, 20.0, PI_D / 2.0, PI_D / 2.0, PI_D / 2.0));
-  UFF uff;
-  uff.setMolecule(&molecule);
-  EXPECT_GT(uff.angleEnergy(positionsOf(molecule)), 0.0);
 }
 
 // Low-coordinate surface atoms must not distort a close-packed cluster.
@@ -1954,6 +1885,57 @@ TEST(UffPeriodicTest, BondedTermsMatchTheUnwrappedCluster)
   }
   // make sure the test really has bonds across the boundary
   EXPECT_GE(straddling, 4);
+}
+
+namespace {
+// UO2(OH2)5 without the hydrogens, slightly bent
+Molecule uranyl(unsigned char order, const Vector3& secondOxo)
+{
+  Molecule molecule;
+  Index uranium = addAt(molecule, 92, 0.0, 0.0, 0.0);
+  bond(molecule, uranium, addAt(molecule, 8, 0.0, 0.1, 1.78), order);
+  bond(molecule, uranium,
+       addAt(molecule, 8, secondOxo.x(), secondOxo.y(), secondOxo.z()), order);
+  for (int k = 0; k < 5; ++k) {
+    const double a = 2.0 * PI_D * k / 5.0;
+    bond(molecule, uranium,
+         addAt(molecule, 8, 2.45 * std::cos(a), 2.45 * std::sin(a),
+               0.1 * (k - 2)));
+  }
+  return molecule;
+}
+
+double angleEnergy(Molecule& molecule)
+{
+  return bondedEnergies(molecule, positionsOf(molecule)).angle;
+}
+} // namespace
+
+// Repulsion alone bends O=U=O in uranyl complexes to 156-169 degrees.
+TEST(UffRepulsionTest, TransMultipleBondsStayLinear)
+{
+  const Vector3 trans(0.2, 0.1, -1.78);
+  Molecule molecule = uranyl(2, trans);
+  EXPECT_EQ(uffTypes(molecule)[0], "U_6+4");
+  const double energy = angleEnergy(molecule);
+  EXPECT_GT(energy, 0.0);
+  EXPECT_LT(
+    maxTermGradientError(molecule, &UFF::angleEnergy, &UFF::angleGradient),
+    1.0e-4);
+  const Eigen::VectorXd x = optimized(molecule);
+  EXPECT_GT(calculateAngle(x.segment<3>(3), x.segment<3>(0), x.segment<3>(6)),
+            175.0);
+
+  // the same with the complex split across a cell boundary
+  Molecule periodic = wrappedInCell(molecule, cubicCell, Vector3::Zero());
+  EXPECT_GT(longestRawBond(periodic), 6.0);
+  EXPECT_NEAR(angleEnergy(periodic), energy, 1.0e-8);
+
+  // not for single bonds, or for ligands that are cis
+  Molecule single = uranyl(1, trans);
+  EXPECT_EQ(angleEnergy(single), 0.0);
+  Molecule cis = uranyl(2, Vector3(1.2, 1.2, 0.6));
+  EXPECT_EQ(angleEnergy(cis), 0.0);
 }
 
 // Analytic gradients are the derivatives of the minimum image energies.
