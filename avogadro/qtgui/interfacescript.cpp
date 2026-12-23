@@ -122,6 +122,8 @@ QJsonObject InterfaceScript::options() const
       return m_options;
     }
 
+    stripLeadingNonJson(json);
+
     QJsonDocument doc;
     if (!parseJson(json, doc))
       return m_options;
@@ -694,6 +696,8 @@ bool InterfaceScript::generateInput(const QJsonObject& options_,
     m_errors << m_interpreter->errorList();
     return false;
   }
+
+  stripLeadingNonJson(json);
 
   QJsonDocument doc;
   if (!parseJson(json, doc))
