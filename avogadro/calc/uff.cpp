@@ -1014,7 +1014,10 @@ public:
         }
       }
 
-      if (!needsGradient || thetaGradient <= 0.1)
+      // angleGradient() returns exactly zero when it has no direction to give.
+      // Any other angle needs its gradient, however small: skipping it leaves
+      // two overlapping neighbors stuck together.
+      if (!needsGradient || thetaGradient <= 0.0)
         continue;
 
       Real dEdTheta = 0.0;

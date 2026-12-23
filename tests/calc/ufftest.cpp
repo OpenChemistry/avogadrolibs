@@ -854,6 +854,66 @@ TEST(UffAngleTest, SevenCoordinateFallbackGradientMatchesEnergy)
   EXPECT_LT(error, 1.0e-4);
 }
 
+// Rough starting geometries can have two bonded neighbors almost on top of
+// each other. The energy term covers such angles, so the gradient must too, or
+// the optimizer leaves the pair collapsed.
+TEST(UffAngleTest, SmallAngleGradientMatchesEnergy)
+{
+  for (double theta : { 0.02, 0.05, 0.09, 0.11 }) {
+    SCOPED_TRACE(theta);
+    const double x = 1.1 * std::cos(theta);
+    const double y = 1.1 * std::sin(theta);
+
+    // H-C-H in methane (tetrahedral)
+    Molecule methane;
+    Index center = addAt(methane, 6, 0.0, 0.0, 0.0);
+    bond(methane, center, addAt(methane, 1, 1.1, 0.0, 0.0));
+    bond(methane, center, addAt(methane, 1, x, y, 0.0));
+    bond(methane, center, addAt(methane, 1, -0.4, 0.6, 0.8));
+    bond(methane, center, addAt(methane, 1, -0.4, -0.7, -0.7));
+    EXPECT_EQ(uffTypes(methane)[0], "C_3");
+    EXPECT_LT(
+      maxTermGradientError(methane, &UFF::angleEnergy, &UFF::angleGradient),
+      1.0e-3);
+
+    // H-C-H in formaldehyde (trigonal): the exp() term makes the gradient huge
+    // here, so compare relative to its largest component
+    Molecule formaldehyde;
+    center = addAt(formaldehyde, 6, 0.0, 0.0, 0.0);
+    bond(formaldehyde, center, addAt(formaldehyde, 8, -1.2, 0.1, 0.0), 2);
+    bond(formaldehyde, center, addAt(formaldehyde, 1, 1.1, 0.0, 0.0));
+    bond(formaldehyde, center, addAt(formaldehyde, 1, x, y, 0.0));
+    UFF uff;
+    uff.setMolecule(&formaldehyde);
+    const Eigen::VectorXd positions = positionsOf(formaldehyde);
+    Eigen::VectorXd gradient = Eigen::VectorXd::Zero(positions.size());
+    uff.angleGradient(positions, gradient);
+    const double scale = gradient.cwiseAbs().maxCoeff();
+    EXPECT_GT(scale, 1.0e10);
+    EXPECT_LT(maxTermGradientError(formaldehyde, &UFF::angleEnergy,
+                                   &UFF::angleGradient),
+              1.0e-5 * scale);
+  }
+}
+
+// Exactly coincident neighbors have no direction to open the angle in, but
+// they must not produce NaN.
+TEST(UffAngleTest, ZeroAngleGradientIsFinite)
+{
+  Molecule water;
+  Index center = addAt(water, 8, 0.0, 0.0, 0.0);
+  bond(water, center, addAt(water, 1, 0.96, 0.0, 0.0));
+  bond(water, center, addAt(water, 1, 0.96, 0.0, 0.0));
+
+  UFF uff;
+  uff.setMolecule(&water);
+  const Eigen::VectorXd x = positionsOf(water);
+  Eigen::VectorXd gradient = Eigen::VectorXd::Zero(x.size());
+  uff.angleGradient(x, gradient);
+  EXPECT_TRUE(std::isfinite(uff.angleEnergy(x)));
+  EXPECT_TRUE(gradient.allFinite());
+}
+
 // Inversion terms for P, As, Sb and Bi: E = K (C0 + C1 cos w + C2 cos 2w) with
 // C1 = -4 C2 cos w0 so that the minimum is at w0 (Rappe et al. 1992), and
 // C0 chosen so E(w0) = 0. K = 22 / (C0 + C1 + C2)
