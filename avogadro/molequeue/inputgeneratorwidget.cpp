@@ -282,26 +282,38 @@ void InputGeneratorWidget::updatePreviewTextImmediately()
   inputOptions["options"] = collectOptions();
   bool success = m_inputGenerator.generateInput(inputOptions, *m_molecule);
 
-  if (!m_inputGenerator.warningList().isEmpty()) {
-    QString warningHtml;
-    warningHtml += "<style>li{color:red;}h3{font-weight:bold;}</style>";
-    warningHtml +=
-      "<h3>" + tr("Problems occurred during input generation:") + "</h3>";
-    warningHtml += "<ul>";
-    foreach (const QString& warning, m_inputGenerator.warningList())
-      warningHtml += QString("<li>%1</li>").arg(warning);
-    warningHtml += "</ul>";
+  QString problemHtml;
+  if (!success) {
+    // Script output is plain text, so escape it and keep its line breaks.
+    problemHtml +=
+      "<h3>" + tr("The input files could not be generated:") + "</h3>";
+    problemHtml +=
+      QString("<p style=\"white-space:pre-wrap;\">%1</p>")
+        .arg(m_inputGenerator.errorList().join("\n\n").toHtmlEscaped());
+    m_inputGenerator.clearErrors();
+  }
 
-    setWarning(warningHtml);
+  if (!m_inputGenerator.warningList().isEmpty()) {
+    problemHtml +=
+      "<h3>" + tr("Problems occurred during input generation:") + "</h3>";
+    problemHtml += "<ul>";
+    foreach (const QString& warning, m_inputGenerator.warningList())
+      problemHtml += QString("<li>%1</li>").arg(warning);
+    problemHtml += "</ul>";
+  }
+
+  // Never open a dialog here: this runs on every molecule change, so a dialog's
+  // nested event loop would run it again and stack dialogs until the stack
+  // overflows (e.g. during auto-optimization).
+  if (!problemHtml.isEmpty()) {
+    setWarning("<style>li{color:red;}h3{font-weight:bold;}</style>" +
+               problemHtml);
   } else {
     resetWarningDisplay();
   }
 
-  if (!success) {
-    showError(m_inputGenerator.errorList().join("\n\n"));
-    m_inputGenerator.clearErrors();
+  if (!success)
     return;
-  }
 
   // Store the currently displayed tab
   QPointer<QWidget> currentWidget(m_ui->tabWidget->currentWidget());
