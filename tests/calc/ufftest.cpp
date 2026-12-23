@@ -1022,6 +1022,69 @@ TEST(UffRepulsionTest, FerroceneKeepsItsRings)
   }
 }
 
+// Repulsion alone bends O=U=O in uranyl complexes to 156-169 degrees.
+TEST(UffRepulsionTest, TransMultipleBondsStayLinear)
+{
+  // UO2(OH2)5 without the hydrogens, slightly bent
+  auto uranyl = [](unsigned char order, const Vector3& secondOxo) {
+    Molecule molecule;
+    Index uranium = addAt(molecule, 92, 0.0, 0.0, 0.0);
+    bond(molecule, uranium, addAt(molecule, 8, 0.0, 0.1, 1.78), order);
+    bond(molecule, uranium,
+         addAt(molecule, 8, secondOxo.x(), secondOxo.y(), secondOxo.z()),
+         order);
+    for (int k = 0; k < 5; ++k) {
+      const double a = 2.0 * PI_D * k / 5.0;
+      bond(molecule, uranium,
+           addAt(molecule, 8, 2.45 * std::cos(a), 2.45 * std::sin(a),
+                 0.1 * (k - 2)));
+    }
+    return molecule;
+  };
+  auto angleEnergy = [](Molecule& molecule) {
+    UFF uff;
+    uff.setMolecule(&molecule);
+    return uff.angleEnergy(positionsOf(molecule));
+  };
+  const Vector3 trans(0.2, 0.1, -1.78);
+
+  Molecule molecule = uranyl(2, trans);
+  EXPECT_EQ(uffTypes(molecule)[0], "U_6+4");
+  EXPECT_GT(angleEnergy(molecule), 0.0);
+  EXPECT_LT(
+    maxTermGradientError(molecule, &UFF::angleEnergy, &UFF::angleGradient),
+    1.0e-4);
+  const Eigen::VectorXd x = optimized(molecule);
+  EXPECT_GT(calculateAngle(x.segment<3>(3), x.segment<3>(0), x.segment<3>(6)),
+            175.0);
+
+  // not for single bonds, or for ligands that are cis
+  Molecule single = uranyl(1, trans);
+  EXPECT_EQ(angleEnergy(single), 0.0);
+  Molecule cis = uranyl(2, Vector3(1.2, 1.2, 0.6));
+  EXPECT_EQ(angleEnergy(cis), 0.0);
+}
+
+// The two oxo ligands may be on opposite sides of a cell boundary.
+TEST(UffRepulsionTest, TransMultipleBondsAcrossTheCell)
+{
+  Molecule molecule;
+  Index uranium = addAt(molecule, 92, 10.0, 10.0, 0.5);
+  bond(molecule, uranium, addAt(molecule, 8, 10.0, 10.0, 2.28), 2);
+  bond(molecule, uranium, addAt(molecule, 8, 10.3, 10.0, 18.72), 2);
+  for (int k = 0; k < 5; ++k) {
+    const double a = 2.0 * PI_D * k / 5.0;
+    bond(molecule, uranium,
+         addAt(molecule, 8, 10.0 + 2.45 * std::cos(a),
+               10.0 + 2.45 * std::sin(a), 0.5));
+  }
+  molecule.setUnitCell(
+    new UnitCell(20.0, 20.0, 20.0, PI_D / 2.0, PI_D / 2.0, PI_D / 2.0));
+  UFF uff;
+  uff.setMolecule(&molecule);
+  EXPECT_GT(uff.angleEnergy(positionsOf(molecule)), 0.0);
+}
+
 // Low-coordinate surface atoms must not distort a close-packed cluster.
 TEST(UffRepulsionTest, GoldClusterStaysClosePacked)
 {

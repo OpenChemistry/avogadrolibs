@@ -45,6 +45,9 @@ enum Coordination
 // than this, the 1-3 pairs around the center get the van der Waals term
 // instead, so the ligands spread out by repulsion (as in Open Babel's UFF).
 static constexpr size_t MAX_ANGLE_NEIGHBORS = 6;
+// Two multiply bonded ligands on such a center (e.g., O=U=O in uranyl) are
+// kept linear if they start out wider apart than 135 degrees: cos(135)
+static constexpr Real TRANS_LIGAND_COSINE = -0.70710678118654752;
 
 class UFFBond // track the bond parameters
 {
@@ -216,7 +219,7 @@ public:
   std::vector<UFFTorsion> m_torsions;
   std::vector<UFFVdW> m_vdws;
   std::vector<bool> m_aromaticBonds; // per bond, from AromaticityPerceiver
-  std::unordered_set<uint64_t> m_excludedPairs; // 1-2 and 1-3 pairs
+  std::unordered_set<uint64_t> m_excludedPairs; // pairs without VdW terms
   Eigen::VectorXd m_lastVdWPositions; // positions when VdW list was last built
   Core::Molecule* m_molecule;
   Core::UnitCell* m_cell;
@@ -510,14 +513,36 @@ public:
     return m_molecule->graph().degree(i) > MAX_ANGLE_NEIGHBORS;
   }
 
-  // The angle i-j-k has no term if j is crowded: see buildExclusionSet().
+  // True for two multiply bonded ligands i and k that start out roughly
+  // opposite each other. Repulsion alone would bend them.
+  bool areTransMultiplyBonded(Index i, Index j, Index k) const
+  {
+    if (m_molecule->bond(i, j).order() < 2 ||
+        m_molecule->bond(j, k).order() < 2)
+      return false;
+    if (m_molecule->atomPositions3d().size() !=
+        static_cast<size_t>(m_molecule->atomCount()))
+      return false;
+
+    const Vector3 center = m_molecule->atomPosition3d(j);
+    Vector3 ji = m_molecule->atomPosition3d(i) - center;
+    Vector3 jk = m_molecule->atomPosition3d(k) - center;
+    if (usesMinimumImage()) {
+      ji = m_cell->minimumImage(ji);
+      jk = m_cell->minimumImage(jk);
+    }
+    return ji.dot(jk) < TRANS_LIGAND_COSINE * ji.norm() * jk.norm();
+  }
+
+  // A crowded j has no angle terms except for trans multiple bonds. The other
+  // ligand pairs repel each other instead, see buildExclusionSet().
   // In a bonded triangle with a crowded i or k (metal clusters, eta ligands),
   // the bonds already set the angle. A term on j alone would pull it out of
   // shape, e.g., toward 120 degrees for Fe-C-C in ferrocene.
   bool needsAngleTerm(Index i, Index j, Index k) const
   {
     if (isCrowded(j))
-      return false;
+      return areTransMultiplyBonded(i, j, k);
     return !((isCrowded(i) || isCrowded(k)) &&
              m_molecule->graph().containsEdge(i, k));
   }
@@ -540,7 +565,10 @@ public:
       a._atom2 = j;
       a._atom3 = k;
 
-      Real theta0 = uffparams[m_atomTypes[j]].theta0 * DEG_TO_RAD;
+      // the only angles left on a crowded center are the linear ones
+      const bool isTrans = isCrowded(j);
+      Real theta0 =
+        (isTrans ? 180.0 : uffparams[m_atomTypes[j]].theta0) * DEG_TO_RAD;
       a._theta0 = theta0 * RAD_TO_DEG; // store in degrees for consistency
 
       // calculate the kijk
@@ -570,7 +598,8 @@ public:
       a._c1 = 0.0;
       a._c2 = 0.0;
 
-      if (label.size() < 3 || neighbors.size() == 1 || label[2] == '1') {
+      if (isTrans || label.size() < 3 || neighbors.size() == 1 ||
+          label[2] == '1') {
         // linear
         a.coordination = Linear;
         a._c0 = 1.0;
@@ -809,27 +838,15 @@ public:
     }
   }
 
-  // Build a hash set of all 1-2 and 1-3 atom pairs for O(1) exclusion lookup.
-  // 1-3 pairs around a center with too many neighbors for angle terms are left
-  // out, unless they are also bonded or 1-3 through another atom.
+  // Build a hash set of the atom pairs without VdW terms, for O(1) lookup:
+  // bonded pairs, and 1-3 pairs that have an angle term. The 1-3 pairs around
+  // a crowded center mostly have none, so those ligands repel each other.
   void buildExclusionSet()
   {
-    const auto& graph = m_molecule->graph();
-    for (Index i = 0; i < m_molecule->atomCount(); ++i) {
-      const std::vector<Index>& neighbors = graph.neighbors(i);
-      for (Index j : neighbors) {
-        // 1-2 pair
-        m_excludedPairs.insert(pairKey(i, j));
-        // 1-3 pairs: neighbors of j that aren't i
-        if (isCrowded(j))
-          continue;
-        const std::vector<Index>& neighbors2 = graph.neighbors(j);
-        for (Index k : neighbors2) {
-          if (k != i)
-            m_excludedPairs.insert(pairKey(i, k));
-        }
-      }
-    }
+    for (const UFFBond& bond : m_bonds)
+      m_excludedPairs.insert(pairKey(bond._atom1, bond._atom2));
+    for (const UFFAngle& angle : m_angles)
+      m_excludedPairs.insert(pairKey(angle._atom1, angle._atom3));
   }
 
   // Check if atoms i and j are excluded from the VdW terms (O(1) lookup)
