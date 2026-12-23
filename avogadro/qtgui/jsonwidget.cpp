@@ -447,23 +447,6 @@ void JsonWidget::buildOptionGui()
     // Now loop over keys and add them
     for (const QString& key : std::as_const(keys))
       addOptionRow(key, key, options.take(key));
-
-    // Make connections for standard options:
-    if (auto* combo = qobject_cast<QComboBox*>(
-          m_widgets.value(u"Calculation Type"_s, nullptr))) {
-      connect(combo, SIGNAL(currentIndexChanged(int)),
-              SLOT(updateTitlePlaceholder()));
-    }
-    if (auto* combo =
-          qobject_cast<QComboBox*>(m_widgets.value(u"Theory"_s, nullptr))) {
-      connect(combo, SIGNAL(currentIndexChanged(int)),
-              SLOT(updateTitlePlaceholder()));
-    }
-    if (auto* combo =
-          qobject_cast<QComboBox*>(m_widgets.value(u"Basis"_s, nullptr))) {
-      connect(combo, SIGNAL(currentIndexChanged(int)),
-              SLOT(updateTitlePlaceholder()));
-    }
   };
 
   // Create new widgets using the lambda

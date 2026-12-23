@@ -805,6 +805,16 @@ void InputGeneratorWidget::updateOptions()
 
   // Create the widgets, etc for the gui
   buildOptionGui();
+
+  // Keep the job title placeholder in sync with the standard options.
+  for (const QString& key :
+       { QStringLiteral("Calculation Type"), QStringLiteral("Theory"),
+         QStringLiteral("Basis") }) {
+    if (auto* combo = qobject_cast<QComboBox*>(m_widgets.value(key, nullptr)))
+      connect(combo, &QComboBox::currentIndexChanged, this,
+              &InputGeneratorWidget::updateTitlePlaceholder);
+  }
+
   setOptionDefaults();
 }
 
