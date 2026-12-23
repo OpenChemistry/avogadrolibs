@@ -870,7 +870,8 @@ QWidget* JsonWidget::createScientificWidget(const QJsonObject& obj)
 QWidget* JsonWidget::createBooleanWidget(const QJsonObject& obj)
 {
   auto* checkBox = new QCheckBox(this);
-  connect(checkBox, &QCheckBox::toggled, this, &JsonWidget::optionChanged);
+  connect(checkBox, &QCheckBox::checkStateChanged, this,
+          &JsonWidget::optionChanged);
 
   if (obj.contains(u"toolTip"_s) && obj[u"toolTip"_s].isString()) {
     checkBox->setToolTip(obj[u"toolTip"_s].toString());
