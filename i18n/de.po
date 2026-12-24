@@ -23,7 +23,7 @@ msgstr ""
 "Report-Msgid-Bugs-To: avogadro-devel@lists.sourceforge.net\n"
 "POT-Creation-Date: 2026-12-20 06:29+0000\n"
 "PO-Revision-Date: 2026-12-24 19:26+0000\n"
-"Last-Translator: LibreTranslate <noreply-mt-libretranslate@weblate.org>\n"
+"Last-Translator: Norwid Behrnd <nbehrnd@users.noreply.hosted.weblate.org>\n"
 "Language-Team: German <https://hosted.weblate.org/projects/avogadro/"
 "avogadrolibs/de/>\n"
 "Language: de\n"
@@ -1699,7 +1699,7 @@ msgstr "Ebene %1"
 #, qt-format
 msgctxt "a crystallographic disorder group label from a CIF file"
 msgid "Disorder group %1, minor sites"
-msgstr "fehlgeordnete Gruppe %1, Lagen mit geringerer Besetzung"
+msgstr "Disorder-Gruppe %1, Lagen mit geringerer Besetzung"
 
 #: qtgui/layermodel.cpp:185
 #, qt-format
@@ -8534,7 +8534,7 @@ msgstr "Symmetrisiert zu %1"
 
 #: qtplugins/symmetry/symmetry.h:96
 msgid "Provide symmetry functionality."
-msgstr "Bereitstellung von Symmetriefunktionalität."
+msgstr "Bereitstellung der Symmetriefunktionalität."
 
 #: qtplugins/symmetry/symmetryscene.h:36
 msgid "Render symmetry elements."
@@ -8556,7 +8556,6 @@ msgid "Ctrl+3"
 msgstr "Strg+3"
 
 #: qtplugins/templatetool/templatetool.cpp:93
-#, fuzzy
 msgid "Template"
 msgstr "Templat"
 
