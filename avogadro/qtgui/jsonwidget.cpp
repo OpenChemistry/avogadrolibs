@@ -213,6 +213,8 @@ void JsonWidget::setMolecule(QtGui::Molecule* mol)
       setOption(u"Charge"_s, charge);
     if (hasUserOption(u"Multiplicity"_s))
       setOption(u"Multiplicity"_s, multiplicity);
+    if (hasUserOption(u"Pseudopotentials"_s))
+      updatePseudopotentials();
 
     // check the molecule for "inputParameters" from CJSON
     // e.g.
@@ -394,6 +396,12 @@ void JsonWidget::buildOptionGui()
     // Theory/basis next. Combine into one row if both present.
     combinedOptionRow(u"Theory"_s, u"Basis"_s, tr("Theory"), tr("Basis"),
                       options);
+
+    // Pseudopotentials come next.
+    // This will dynamically resize to provide an option for each element/label
+    if (options.contains(u"Pseudopotentials"_s))
+      addOptionRow(u"Pseudopotentials"_s, tr("Pseudopotentials"),
+                   options.take(u"Pseudopotentials"_s));
 
     // Other special cases: Charge / Multiplicity
     if (options.contains(u"Charge"_s) && options.contains(u"Multiplicity"_s))
@@ -1769,4 +1777,81 @@ QString JsonWidget::generateJobTitle() const
     haveTheory ? " | " + theory : QString());
 }
 
+void JsonWidget::updatePseudopotentials()
+{
+  if (!m_options.contains(u"userOptions"_s))
+    return;
+  if (!m_options[u"userOptions"_s].toObject().contains(u"Pseudopotentials"_s))
+    return;
+
+  const QString name = u"Pseudopotentials"_s;
+  auto* table = qobject_cast<QTableWidget*>(m_widgets.value(name, nullptr));
+  if (table == nullptr) {
+    qWarning() << tr("Error setting default for option '%1'. "
+                     "Bad widget type.")
+                    .arg(name);
+    return;
+  }
+  // Let the table get as large as it can horizontally to hopefully see the full
+  // file path.
+  table->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Maximum);
+  // Make sure the single column stretches to fill the table.
+  table->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+  // One column for files
+  if (table->columnCount() != 1) {
+    table->setColumnCount(1);
+    auto* header = new QTableWidgetItem(tr("Pseudopotential File"));
+    header->setData(Qt::UserRole, u"files"_s);
+    table->setHorizontalHeaderItem(0, header);
+  }
+
+  std::vector<std::pair<QString, unsigned char>> uniqueAtoms;
+  for (int i = 0; i < static_cast<int>(m_molecule->atomCount()); ++i) {
+    // Get all unique atom identifiers.
+    // Use the label if it exists, otherwise the atomic symbol.
+    unsigned char atomicNumber = m_molecule->atomicNumber(i);
+    QString label = QString::fromStdString(m_molecule->atomLabel(i));
+    label = label.length()
+              ? label
+              : QString(Avogadro::Core::Elements::symbol(atomicNumber));
+    if (std::pair<QString, unsigned char> item = { label, atomicNumber };
+        std::find(uniqueAtoms.begin(), uniqueAtoms.end(), item) ==
+        uniqueAtoms.end())
+      uniqueAtoms.push_back(item);
+  }
+
+  // Remove rows for labels no longer present in the molecule
+  for (int i = 0; i < table->rowCount(); i++) {
+    if (std::any_of(uniqueAtoms.begin(), uniqueAtoms.end(),
+                    [table, i](const auto& atom) {
+                      return atom.first == table->verticalHeaderItem(i)->text();
+                    }))
+      table->removeRow(i);
+  }
+
+  const QJsonObject fileSpec{ { u"pathType"_s, u"file"_s } };
+  int row = 0;
+  for (const auto& [label, _] : uniqueAtoms) {
+    auto* rowHeader = table->verticalHeaderItem(row);
+    if (!rowHeader || rowHeader->text() != label) {
+      table->insertRow(row);
+      auto* header = new QTableWidgetItem(label);
+      header->setData(Qt::UserRole, label);
+      table->setVerticalHeaderItem(row, header);
+      auto* fileBrowse =
+        qobject_cast<QtGui::FileBrowseWidget*>(createFilePathWidget(fileSpec));
+      if (!fileBrowse) {
+        qWarning() << tr(
+                        "Failed to create filePath widget for row %1 column %2")
+                        .arg(row)
+                        .arg(1);
+        continue;
+      }
+      table->setCellWidget(row, 0, fileBrowse);
+    }
+    row++;
+  }
+  table->resizeColumnsToContents();
+  table->resizeRowsToContents();
+}
 } // namespace Avogadro::QtGui

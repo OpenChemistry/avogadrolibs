@@ -33,6 +33,8 @@
 #include <QtCore/QSettings>
 #include <QtCore/QTimer>
 
+using namespace Qt::StringLiterals;
+
 namespace Avogadro::MoleQueue {
 
 namespace {
@@ -203,10 +205,19 @@ void InputGeneratorWidget::showEvent(QShowEvent* e)
   }
 
   if (m_molecule != nullptr) {
+    auto hasUserOption = [&](const QString& key) -> bool {
+      if (!m_options.contains(u"userOptions"_s))
+        return false;
+      return m_options[u"userOptions"_s].toObject().contains(key);
+    };
     int charge = static_cast<int>(m_molecule->totalCharge());
     int multiplicity = static_cast<int>(m_molecule->totalSpinMultiplicity());
-    setOption("Charge", charge);
-    setOption("Multiplicity", multiplicity);
+    if (hasUserOption(u"Charge"_s))
+      setOption(u"Charge"_s, charge);
+    if (hasUserOption(u"Multiplicity"_s))
+      setOption(u"Multiplicity"_s, multiplicity);
+    if (hasUserOption(u"Pseudopotentials"_s))
+      updatePseudopotentials();
 
     // Scripts default this to "job", which is rarely what the user wants. Like
     // the charge and multiplicity above, the molecule wins over both the
