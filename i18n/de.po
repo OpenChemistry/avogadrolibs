@@ -23,7 +23,7 @@ msgstr ""
 "Report-Msgid-Bugs-To: avogadro-devel@lists.sourceforge.net\n"
 "POT-Creation-Date: 2026-12-20 06:29+0000\n"
 "PO-Revision-Date: 2026-12-24 19:26+0000\n"
-"Last-Translator: Norwid Behrnd <nbehrnd@users.noreply.hosted.weblate.org>\n"
+"Last-Translator: LibreTranslate <noreply-mt-libretranslate@weblate.org>\n"
 "Language-Team: German <https://hosted.weblate.org/projects/avogadro/"
 "avogadrolibs/de/>\n"
 "Language: de\n"
@@ -1705,7 +1705,7 @@ msgstr "fehlgeordnete Gruppe %1, Lagen mit geringerer Besetzung"
 #, qt-format
 msgctxt "a crystallographic disorder group label from a CIF file"
 msgid "Disorder group %1"
-msgstr "fehlgeordnete Gruppe %1"
+msgstr "Disorder-Gruppe %1"
 
 #: qtgui/layermodel.cpp:198 qtplugins/ballandstick/ballandstick.h:38
 msgid "Ball and Stick"
@@ -8368,9 +8368,8 @@ msgid "The calculation was interrupted."
 msgstr "Die Berechnung wurde unterbrochen."
 
 #: qtplugins/surfaces/surfaces.cpp:916
-#, fuzzy
 msgid "Calculating electron density"
-msgstr "Berechne Elektronendichte"
+msgstr "Berechnung der Elektronendichte"
 
 #: qtplugins/surfaces/surfaces.cpp:925
 msgid "Calculating spin density"
@@ -8535,7 +8534,7 @@ msgstr "Symmetrisiert zu %1"
 
 #: qtplugins/symmetry/symmetry.h:96
 msgid "Provide symmetry functionality."
-msgstr ""
+msgstr "Bereitstellung von Symmetriefunktionalität."
 
 #: qtplugins/symmetry/symmetryscene.h:36
 msgid "Render symmetry elements."
