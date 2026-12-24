@@ -6,6 +6,8 @@
 #include <gtest/gtest.h>
 
 #include <avogadro/calc/energymanager.h>
+#include <avogadro/calc/energyoptimizer.h>
+#include <avogadro/calc/internalpreconditioner.h>
 #include <avogadro/calc/lennardjones.h>
 #include <avogadro/calc/uff.h>
 #include <avogadro/core/constraint.h>
@@ -242,10 +244,8 @@ TEST(CalcWorkerTest, optimizeChunkResetsStateWhenPositionsChange)
     auto* thread = new QThread;
     auto* worker = new CalcWorker;
     worker->moveToThread(thread);
-    QObject::connect(thread, &QThread::finished, worker,
-                     &QObject::deleteLater);
-    QObject::connect(thread, &QThread::finished, thread,
-                     &QObject::deleteLater);
+    QObject::connect(thread, &QThread::finished, worker, &QObject::deleteLater);
+    QObject::connect(thread, &QThread::finished, thread, &QObject::deleteLater);
     thread->start();
 
     QSignalSpy readySpy(worker, &CalcWorker::calculatorReady);
@@ -587,6 +587,77 @@ TEST(CalcWorkerTest, hiddenAtomDoesNotMoveOrAffectOptimization)
   EXPECT_NEAR((hiddenEnd.head(15) - plainEnd).norm(), 0.0, 1e-9);
   // Untouched: bit for bit.
   EXPECT_EQ(hiddenEnd.tail(3), hiddenStart.tail(3));
+}
+
+// The worker optimizes with a preconditioner made for the visible atoms, their
+// mask and their constraints. Here a hidden atom shifts the indices.
+TEST(CalcWorkerTest, optimizesWithPreconditioner)
+{
+  using Avogadro::MaxIndex;
+  using Avogadro::Calc::InternalPreconditioner;
+  using Avogadro::Core::Constraint;
+
+  // atom 1 hidden; atom 2 frozen; C-H(3) restrained
+  Molecule hidden = buildMethaneWithClash(true, true);
+  hidden.setLayer(5, 0);
+  hidden.setLayer(1, 1);
+  Eigen::VectorXd start = positionsOf(hidden);
+  start[9] += 0.05;
+  start[15] += 1.0;
+  Eigen::VectorXd mask = Eigen::VectorXd::Ones(18);
+  mask.segment<3>(6).setZero();
+
+  auto run =
+    startUff(hidden, mask, { Constraint(0, 3, MaxIndex, MaxIndex, 1.15) });
+  ASSERT_TRUE(waitForSignal(*run.ready));
+  QSignalSpy spy(run.worker, &CalcWorker::optimizeFinished);
+  OptimizationOptions options;
+  options.algorithm = Avogadro::Calc::OptimizationAlgorithm::Hybrid;
+  options.chunkIterations = 10;
+  QMetaObject::invokeMethod(
+    run.worker, "runOptimizeChunk", Qt::QueuedConnection,
+    Q_ARG(Eigen::VectorXd, start),
+    Q_ARG(Avogadro::Calc::OptimizationOptions, options));
+  ASSERT_TRUE(waitForSignal(spy));
+  const auto end = spy.takeFirst().at(0).value<Eigen::VectorXd>();
+  stop(run);
+
+  // The same on the visible atoms, without the worker
+  Molecule visible;
+  Eigen::VectorXd x(15);
+  Eigen::VectorXd visibleMask(15);
+  const std::vector<Avogadro::Index> kept = { 0, 2, 3, 4, 5 };
+  for (size_t i = 0; i < kept.size(); ++i) {
+    visible.addAtom(hidden.atomicNumber(kept[i]));
+    visible.setAtomPosition3d(i, hidden.atomPosition3d(kept[i]));
+    x.segment<3>(3 * i) = start.segment<3>(3 * kept[i]);
+    visibleMask.segment<3>(3 * i) = mask.segment<3>(3 * kept[i]);
+    if (i > 0 && i < 4)
+      visible.addBond(0, i, 1);
+  }
+  const std::vector<Constraint> constraints = { Constraint(0, 2, MaxIndex,
+                                                           MaxIndex, 1.15) };
+  auto direct = [&](bool preconditioned) {
+    Avogadro::Calc::UFF uff;
+    uff.setMolecule(&visible);
+    uff.setMask(visibleMask);
+    uff.setConstraints(constraints);
+    InternalPreconditioner preconditioner(visible, visibleMask, constraints);
+    Eigen::VectorXd result = x;
+    EXPECT_TRUE(Avogadro::Calc::optimizeSteps(uff, result, options, nullptr,
+                                              preconditioned ? &preconditioner
+                                                             : nullptr));
+    return result;
+  };
+  const Eigen::VectorXd expected = direct(true);
+  ASSERT_EQ(end.size(), 18);
+  for (size_t i = 0; i < kept.size(); ++i)
+    EXPECT_LT((end.segment<3>(3 * kept[i]) - expected.segment<3>(3 * i)).norm(),
+              1e-9);
+  EXPECT_EQ(end.segment<3>(3), start.segment<3>(3));
+  EXPECT_EQ(end.segment<3>(6), start.segment<3>(6));
+  if (InternalPreconditioner::isAvailable())
+    EXPECT_GT((expected - direct(false)).norm(), 1e-3);
 }
 
 // A constraint that names a hidden atom is dropped for the run, and one that
