@@ -68,6 +68,8 @@ bool optimizeLbfgs(EnergyCalculator& method, Eigen::VectorXd& positions,
     Solver solver;
     if (params.maxStep > 0.0)
       solver.SetMaxStep(params.maxStep);
+    if (params.maxAtomStep > 0.0)
+      solver.SetMaxAtomStep(params.maxAtomStep);
     if (params.wolfeGtol > 0.0)
       solver.SetWolfeGtol(params.wolfeGtol);
 

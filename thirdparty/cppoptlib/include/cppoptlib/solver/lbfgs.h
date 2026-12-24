@@ -75,6 +75,12 @@ class Lbfgs
   void SetMaxStep(ScalarType max_step) { max_step_ = max_step; }
   ScalarType MaxStep() const { return max_step_; }
 
+  // Avogadro patch: cap on the largest displacement of any xyz triplet (atom)
+  // in one step, in the same units as x. Zero (default) disables the cap. It
+  // only applies when the dimension is a positive multiple of three.
+  void SetMaxAtomStep(ScalarType max_step) { max_atom_step_ = max_step; }
+  ScalarType MaxAtomStep() const { return max_atom_step_; }
+
   // Avogadro patch: strong Wolfe curvature tolerance for the line search.
   // Default mirrors upstream cppoptlib (0.9, "loose Wolfe"). Tighter values
   // (e.g. 0.1, 0.01) buy fewer outer iterations at the cost of many more
@@ -283,7 +289,9 @@ class Lbfgs
     if (!std::isfinite(descent_direction) ||
         descent_direction > -eps * relative_eps) {
       // Fall back to steepest descent if necessary.
-      search_direction = -current_gradient;
+      // Avogadro patch: search_direction is the ascent vector (+H g), negated
+      // in the Search call below, so steepest descent is +g here.
+      search_direction = current_gradient;
       // Reset the correction history if the descent is invalid.
       mem_count_ = 0;
       mem_pos_ = 0;
@@ -302,10 +310,23 @@ class Lbfgs
       const ScalarType dir_norm = search_direction.norm();
       if (dir_norm > eps) {
         stpmax_arg = max_step_ / dir_norm;
-        if (alpha_init > stpmax_arg)
-          alpha_init = stpmax_arg;
       }
     }
+    // Avogadro patch: per-atom cap, so the limit does not depend on the
+    // number of atoms.
+    const Eigen::Index dim = search_direction.size();
+    if (max_atom_step_ > ScalarType(0) && dim >= 3 && dim % 3 == 0) {
+      ScalarType largest = ScalarType(0);
+      for (Eigen::Index i = 0; i < dim; i += 3) {
+        largest = std::max<ScalarType>(largest,
+                                       search_direction.segment(i, 3).norm());
+      }
+      if (largest > eps) {
+        stpmax_arg =
+            std::min<ScalarType>(stpmax_arg, max_atom_step_ / largest);
+      }
+    }
+    if (alpha_init > stpmax_arg) alpha_init = stpmax_arg;
 
     // Perform a line search.  The incoming `current` already carries
     // `(value, gradient)` at `current.x`, and the `State`-returning
@@ -362,27 +383,29 @@ class Lbfgs
         grad_diff_memory_.col(mem_pos_) = grad_diff;
         mem_pos_ = (mem_pos_ + 1) % m;
       }
-    }
-    // Update the scaling factor (initial Hessian approximation `H_0`).  The
-    // standard L-BFGS choice is `gamma_k = s_k^T y_k / y_k^T y_k` (Nocedal &
-    // Wright 7.20).  If the line search failed and produced a zero step --
-    // in which case `x_diff = grad_diff = 0` -- we have no information to
-    // update `H_0`, so keep the previous scaling rather than clobber it with
-    // a huge fallback (which would cause the next iteration to take a
-    // catastrophic step).  We also keep the previous scaling when the new
-    // estimate is non-finite or wildly large.
-    constexpr ScalarType fallback_value = ScalarType(1e7);
-    const ScalarType grad_diff_norm_sq = grad_diff.dot(grad_diff);
-    if (grad_diff_norm_sq > eps) {
-      const ScalarType temp_scaling = grad_diff.dot(x_diff) / grad_diff_norm_sq;
-      if (std::isfinite(temp_scaling) &&
-          std::abs(temp_scaling) <= fallback_value) {
-        scaling_factor_ = std::max(temp_scaling, eps);
+
+      // Update the scaling factor (initial Hessian approximation `H_0`).  The
+      // standard L-BFGS choice is `gamma_k = s_k^T y_k / y_k^T y_k` (Nocedal &
+      // Wright 7.20).  We keep the previous scaling when the new estimate is
+      // non-finite or wildly large.
+      // Avogadro patch: only for an accepted pair.  A rejected one (a zero
+      // step, or negative curvature where a capped step stops short) has
+      // `s^T y <= 0`, which would collapse the scaling to eps and freeze the
+      // optimizer.
+      constexpr ScalarType fallback_value = ScalarType(1e7);
+      const ScalarType grad_diff_norm_sq = grad_diff.dot(grad_diff);
+      if (grad_diff_norm_sq > eps) {
+        const ScalarType temp_scaling =
+            grad_diff.dot(x_diff) / grad_diff_norm_sq;
+        if (std::isfinite(temp_scaling) &&
+            std::abs(temp_scaling) <= fallback_value) {
+          scaling_factor_ = std::max(temp_scaling, eps);
+        }
+        // else: keep previous scaling_factor_.
       }
-      // else: keep previous scaling_factor_.
+      // else: grad_diff is effectively zero -- no new curvature info, keep
+      // previous scaling_factor_.
     }
-    // else: grad_diff is effectively zero -- no new curvature info, keep
-    // previous scaling_factor_.
 
     return next;
   }
@@ -410,6 +433,8 @@ class Lbfgs
   // Avogadro patch: trust-radius cap (zero disables) and Wolfe curvature
   // tolerance for the line search.
   ScalarType max_step_ = ScalarType(0);
+  // Avogadro patch: per-atom trust-radius cap (zero disables).
+  ScalarType max_atom_step_ = ScalarType(0);
   ScalarType wolfe_gtol_ = ScalarType(0.9);
 
   // Avogadro patch: pending warm-start history (see SetWarmStartHistory).
