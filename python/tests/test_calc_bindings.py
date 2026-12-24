@@ -495,14 +495,17 @@ def test_options_defaults_and_nested_assignment():
     assert opts.chunk_iterations == 5
     assert opts.lbfgs.max_step == 0.0
     assert opts.lbfgs.wolfe_gtol == 0.9
+    assert opts.lbfgs.max_atom_step == 0.3
     assert opts.fire.dt0 == 0.05
     assert opts.fire.n_delay == 5
     assert opts.hybrid.switch_gradient == 5.0
     # def_readwrite on a struct member must edit opts itself, not a copy.
     opts.lbfgs.max_step = 0.1
+    opts.lbfgs.max_atom_step = 0.2
     opts.fire.max_move = 0.01
     opts.hybrid.switch_gradient = 1.5
     assert opts.lbfgs.max_step == 0.1
+    assert opts.lbfgs.max_atom_step == 0.2
     assert opts.fire.max_move == 0.01
     assert opts.hybrid.switch_gradient == 1.5
     held = opts.fire
@@ -513,6 +516,7 @@ def test_options_defaults_and_nested_assignment():
     assert "chunk_iterations=5" in repr(opts)
     assert "max_move" in repr(opts.fire)
     assert "wolfe_gtol" in repr(opts.lbfgs)
+    assert "max_atom_step" in repr(opts.lbfgs)
     assert "switch_gradient" in repr(opts.hybrid)
 
 
@@ -543,6 +547,8 @@ def test_algorithm_enum():
         lambda o: setattr(o.lbfgs, "max_step", -1.0),
         lambda o: setattr(o.lbfgs, "wolfe_gtol", 1.5),
         lambda o: setattr(o.lbfgs, "max_step", float("nan")),
+        lambda o: setattr(o.lbfgs, "max_atom_step", -1.0),
+        lambda o: setattr(o.lbfgs, "max_atom_step", float("nan")),
     ],
 )
 def test_bad_lbfgs_options(mutate):
