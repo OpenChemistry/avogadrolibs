@@ -219,8 +219,8 @@ AminoAcid InsertPeptide::readAminoAcid(const QString& threeLetterCode)
       continue;
 
     // Parse the line
-    QStringList parts =
-      line.split(QRegularExpression("\\s+"), Qt::SkipEmptyParts);
+    static const QRegularExpression whitespace("\\s+");
+    QStringList parts = line.split(whitespace, Qt::SkipEmptyParts);
 
     // Need at least: Element AtomName Distance Angle Dihedral RefAtom1 RefAtom2
     // RefAtom3

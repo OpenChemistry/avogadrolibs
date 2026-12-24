@@ -1104,7 +1104,8 @@ void InterfaceScript::replaceKeywords(QString& str, const Core::Molecule& mol,
 
   // Find each coordinate block keyword in the file, then generate and replace
   // it with the appropriate values.
-  QRegularExpression coordParser(R"(\$\$(coords|zmat|zmatpad):([^\$]*)\$\$)");
+  static const QRegularExpression coordParser(
+    R"(\$\$(coords|zmat|zmatpad):([^\$]*)\$\$)");
 
   // Only a file offering both forms has anything to choose between. One that
   // offers a single form gets it whatever the option says: a file whose only
