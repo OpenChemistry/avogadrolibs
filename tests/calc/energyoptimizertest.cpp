@@ -1526,15 +1526,24 @@ TEST(EnergyOptimizerTest, UnusablePreconditionerChangesNothing)
        { OptimizationAlgorithm::Lbfgs, OptimizationAlgorithm::Hybrid }) {
     OptimizationOptions options;
     options.algorithm = algorithm;
-    options.chunkIterations = 60;
-    auto run = [&](InternalPreconditioner* preconditioner) {
+    auto run = [&](InternalPreconditioner* preconditioner, size_t chunk) {
+      options.chunkIterations = chunk;
       UFF uff;
       uff.setMolecule(&molecule);
       Eigen::VectorXd x = start;
-      EXPECT_TRUE(optimizeSteps(uff, x, options, nullptr, preconditioner));
+      OptimizerState state;
+      size_t iterations = 0;
+      for (size_t i = 0; i < 60; i += chunk) {
+        EXPECT_TRUE(optimizeSteps(uff, x, options, &state, preconditioner));
+        iterations += state.iterationsRun;
+      }
+      EXPECT_EQ(iterations, 60u);
       return x;
     };
-    EXPECT_EQ(run(&wrong), run(nullptr));
+    EXPECT_EQ(run(&wrong, 60), run(nullptr, 60));
+    // FIRE stops at the higher threshold first; that must not depend on where
+    // a chunk ends
+    EXPECT_EQ(run(&wrong, 1), run(nullptr, 1));
   }
   EXPECT_FALSE(wrong.isValid());
 }
@@ -1553,4 +1562,37 @@ TEST(EnergyOptimizerTest, PreconditionerWithoutBondsStillConverges)
   ASSERT_TRUE(optimizeSteps(lj, x, options, &state, &preconditioner));
   EXPECT_NEAR((x.segment<3>(0) - x.segment<3>(3)).norm(), carbonDimerSigma(),
               1.0e-3);
+}
+
+// The handoff reuses the update that proved the preconditioner works, so the
+// result is the same as when it was valid all along.
+TEST(EnergyOptimizerTest, HybridStartsFromTheFirstPreconditionerUpdate)
+{
+  if (!InternalPreconditioner::isAvailable())
+    GTEST_SKIP() << "needs Eigen 5";
+
+  Eigen::VectorXd start;
+  Molecule molecule = perturbedAlkane(4, start);
+  const UffRun relaxed = optimizeUff(molecule, start, 1, 500, false, 200.0);
+  EXPECT_GT(relaxed.largestGradient(), 5.0); // between the two thresholds
+  start = relaxed.positions;
+  UFF uff;
+  uff.setMolecule(&molecule);
+  OptimizationOptions options;
+  options.algorithm = OptimizationAlgorithm::Hybrid;
+  options.chunkIterations = 3;
+
+  auto run = [&](bool updated) {
+    InternalPreconditioner preconditioner(molecule, uff.mask(), {});
+    if (updated)
+      EXPECT_TRUE(preconditioner.update(start));
+    OptimizerState state;
+    Eigen::VectorXd x = start;
+    EXPECT_TRUE(optimizeSteps(uff, x, options, &state, &preconditioner));
+    EXPECT_TRUE(state.hybridSwitched);
+    EXPECT_EQ(state.iterationsRun, 3u);
+    EXPECT_EQ(state.preconditionerAge, 3);
+    return x;
+  };
+  EXPECT_LT((run(false) - run(true)).cwiseAbs().maxCoeff(), 1.0e-10);
 }

@@ -373,7 +373,7 @@ void printResults(const std::vector<BenchmarkResult>& results,
                   const Options& options)
 {
   std::cout << "\nOptimizer benchmark on UFF (L-BFGS vs FIRE2 vs ABC-FIRE vs "
-               "Hybrid)\n"
+               "Hybrid vs preconditioned Hybrid)\n"
             << "Data root: " << options.dataRoot << "\n"
             << "Chunk: " << options.chunkIterations;
   if (options.adaptive)
@@ -416,6 +416,18 @@ void printResults(const std::vector<BenchmarkResult>& results,
               << "  " << std::left << std::setw(12) << run.status << "\n";
   };
 
+  // The handoff can come part way through a chunk, so the count is an upper
+  // bound.
+  auto printHandoff = [](const RunResult& run) {
+    if (run.itersBeforeSwitch > 0) {
+      std::cout << std::string(20, ' ')
+                << "  (switched ABC-FIRE -> L-BFGS by iter "
+                << run.itersBeforeSwitch << ")\n";
+    } else if (run.chunks > 0) {
+      std::cout << std::string(20, ' ') << "  (stayed in ABC-FIRE phase)\n";
+    }
+  };
+
   for (const auto& result : results) {
     if (!result.success) {
       std::cout << std::left << std::setw(18) << result.label
@@ -427,15 +439,9 @@ void printResults(const std::vector<BenchmarkResult>& results,
     printRow("", result.atoms, "FIRE2", result.fire2);
     printRow("", result.atoms, "ABC-FIRE", result.abcFire);
     printRow("", result.atoms, "Hybrid", result.hybrid);
+    printHandoff(result.hybrid);
     printRow("", result.atoms, "Hybrid+P", result.preconditioned);
-    if (result.hybrid.itersBeforeSwitch > 0) {
-      std::cout << std::string(20, ' ')
-                << "  (Hybrid switched ABC-FIRE -> L-BFGS at iter "
-                << result.hybrid.itersBeforeSwitch << ")\n";
-    } else if (result.hybrid.chunks > 0) {
-      std::cout << std::string(20, ' ')
-                << "  (Hybrid stayed in ABC-FIRE phase)\n";
-    }
+    printHandoff(result.preconditioned);
   }
 
   std::cout << "\nSummary (converged runs only):\n";

@@ -502,6 +502,45 @@ void stop(WorkerRun& run)
   run.ready = nullptr;
 }
 
+// Run one chunk with UFF in a worker and return the final positions (empty if
+// it did not finish).
+Eigen::VectorXd optimizeInWorker(
+  const Molecule& mol, const Eigen::VectorXd& start,
+  const OptimizationOptions& options, const Eigen::VectorXd& mask,
+  const std::vector<Avogadro::Core::Constraint>& constraints = {})
+{
+  auto run = startUff(mol, mask, constraints);
+  EXPECT_TRUE(waitForSignal(*run.ready));
+  QSignalSpy spy(run.worker, &CalcWorker::optimizeFinished);
+  QMetaObject::invokeMethod(
+    run.worker, "runOptimizeChunk", Qt::QueuedConnection,
+    Q_ARG(Eigen::VectorXd, start),
+    Q_ARG(Avogadro::Calc::OptimizationOptions, options));
+  if (!waitForSignal(spy)) {
+    ADD_FAILURE() << "the worker did not finish";
+    return Eigen::VectorXd();
+  }
+  return spy.takeFirst().at(0).value<Eigen::VectorXd>();
+}
+
+// The given atoms of buildMethaneWithClash() on their own, with their bonds.
+// Written out here, so it does not depend on the code that the worker uses to
+// leave out hidden atoms.
+Molecule keepAtoms(const Molecule& mol,
+                   const std::vector<Avogadro::Index>& kept)
+{
+  Molecule result;
+  for (Avogadro::Index i : kept) {
+    result.addAtom(mol.atomicNumber(i));
+    result.setAtomPosition3d(result.atomCount() - 1, mol.atomPosition3d(i));
+  }
+  for (size_t i = 0; i < kept.size(); ++i)
+    for (size_t j = i + 1; j < kept.size(); ++j)
+      if (mol.bond(kept[i], kept[j]).isValid())
+        result.addBond(i, j, 1);
+  return result;
+}
+
 } // namespace
 
 // A hidden atom takes no part in the calculation: the energy and the gradient
@@ -553,23 +592,11 @@ TEST(CalcWorkerTest, hiddenAtomDoesNotMoveOrAffectOptimization)
   const Molecule plain = buildMethaneWithClash(false, false);
   const Molecule hidden = buildMethaneWithClash(true, true);
 
-  auto optimize = [](const Molecule& mol, Eigen::VectorXd start) {
-    auto run = startUff(mol, Eigen::VectorXd::Ones(3 * mol.atomCount()),
-                        std::vector<Avogadro::Core::Constraint>());
-    EXPECT_TRUE(waitForSignal(*run.ready));
-    QSignalSpy spy(run.worker, &CalcWorker::optimizeFinished);
+  auto optimize = [](const Molecule& mol, const Eigen::VectorXd& start) {
     OptimizationOptions options;
     options.chunkIterations = 25;
-    QMetaObject::invokeMethod(
-      run.worker, "runOptimizeChunk", Qt::QueuedConnection,
-      Q_ARG(Eigen::VectorXd, start),
-      Q_ARG(Avogadro::Calc::OptimizationOptions, options));
-    EXPECT_TRUE(waitForSignal(spy));
-    Eigen::VectorXd result;
-    if (spy.count() > 0)
-      result = spy.takeFirst().at(0).value<Eigen::VectorXd>();
-    stop(run);
-    return result;
+    return optimizeInWorker(mol, start, options,
+                            Eigen::VectorXd::Ones(start.size()));
   };
 
   // Distort the visible atoms so there is something to relax.
@@ -607,33 +634,22 @@ TEST(CalcWorkerTest, optimizesWithPreconditioner)
   Eigen::VectorXd mask = Eigen::VectorXd::Ones(18);
   mask.segment<3>(6).setZero();
 
-  auto run =
-    startUff(hidden, mask, { Constraint(0, 3, MaxIndex, MaxIndex, 1.15) });
-  ASSERT_TRUE(waitForSignal(*run.ready));
-  QSignalSpy spy(run.worker, &CalcWorker::optimizeFinished);
   OptimizationOptions options;
   options.algorithm = Avogadro::Calc::OptimizationAlgorithm::Hybrid;
   options.chunkIterations = 10;
-  QMetaObject::invokeMethod(
-    run.worker, "runOptimizeChunk", Qt::QueuedConnection,
-    Q_ARG(Eigen::VectorXd, start),
-    Q_ARG(Avogadro::Calc::OptimizationOptions, options));
-  ASSERT_TRUE(waitForSignal(spy));
-  const auto end = spy.takeFirst().at(0).value<Eigen::VectorXd>();
-  stop(run);
+  const Eigen::VectorXd end =
+    optimizeInWorker(hidden, start, options, mask,
+                     { Constraint(0, 3, MaxIndex, MaxIndex, 1.15) });
+  ASSERT_EQ(end.size(), 18);
 
   // The same on the visible atoms, without the worker
-  Molecule visible;
+  const std::vector<Avogadro::Index> kept = { 0, 2, 3, 4, 5 };
+  Molecule visible = keepAtoms(hidden, kept);
   Eigen::VectorXd x(15);
   Eigen::VectorXd visibleMask(15);
-  const std::vector<Avogadro::Index> kept = { 0, 2, 3, 4, 5 };
   for (size_t i = 0; i < kept.size(); ++i) {
-    visible.addAtom(hidden.atomicNumber(kept[i]));
-    visible.setAtomPosition3d(i, hidden.atomPosition3d(kept[i]));
     x.segment<3>(3 * i) = start.segment<3>(3 * kept[i]);
     visibleMask.segment<3>(3 * i) = mask.segment<3>(3 * kept[i]);
-    if (i > 0 && i < 4)
-      visible.addBond(0, i, 1);
   }
   const std::vector<Constraint> constraints = { Constraint(0, 2, MaxIndex,
                                                            MaxIndex, 1.15) };
@@ -650,7 +666,6 @@ TEST(CalcWorkerTest, optimizesWithPreconditioner)
     return result;
   };
   const Eigen::VectorXd expected = direct(true);
-  ASSERT_EQ(end.size(), 18);
   for (size_t i = 0; i < kept.size(); ++i)
     EXPECT_LT((end.segment<3>(3 * kept[i]) - expected.segment<3>(3 * i)).norm(),
               1e-9);
@@ -692,15 +707,8 @@ TEST(CalcWorkerTest, constraintsFollowTheVisibleAtoms)
 
   // Reference: the visible atoms 0, 2, 3, 4 on their own, with the surviving
   // constraint renumbered to reduced indices 0 and 2.
-  Molecule visible;
   const std::vector<Avogadro::Index> kept = { 0, 2, 3, 4 };
-  for (Avogadro::Index i : kept) {
-    visible.addAtom(hidden.atomicNumber(i));
-    visible.setAtomPosition3d(visible.atomCount() - 1,
-                              hidden.atomPosition3d(i));
-  }
-  for (Avogadro::Index i = 1; i < 4; ++i)
-    visible.addBond(0, i, 1);
+  const Molecule visible = keepAtoms(hidden, kept);
   std::vector<Avogadro::Core::Constraint> reduced;
   reduced.emplace_back(0, 2, Avogadro::MaxIndex, Avogadro::MaxIndex, 1.0);
 

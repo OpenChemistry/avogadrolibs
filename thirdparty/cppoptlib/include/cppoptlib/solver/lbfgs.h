@@ -273,17 +273,18 @@ class Lbfgs
       // scale up, and limit the reduction, since noise in y near convergence
       // would otherwise shrink the step to nothing.
       if (k > 0) {
-        const int newest =
-            static_cast<int>(mem_count_ < m ? k - 1 : (mem_pos_ + m - 1) % m);
+        // mem_pos_ is 0 until the buffer is full
+        const int newest = static_cast<int>((mem_pos_ + k - 1) % m);
         const auto y = grad_diff_memory_.col(newest);
         VectorType& inverse_y = grad_diff_scratch_;
         inverse_y = y;
         if (preconditioner_(current.x, inverse_y)) {
           const ScalarType curvature = y.dot(inverse_y);
-          const ScalarType sy = y.dot(x_diff_memory_.col(newest));
-          if (curvature > ScalarType(0) && std::isfinite(sy / curvature)) {
-            search_direction *= std::clamp(sy / curvature, ScalarType(0.1),
-                                           ScalarType(1));
+          const ScalarType scale =
+              y.dot(x_diff_memory_.col(newest)) / curvature;
+          if (curvature > ScalarType(0) && std::isfinite(scale)) {
+            search_direction *=
+                std::clamp(scale, ScalarType(0.1), ScalarType(1));
           }
         }
       }

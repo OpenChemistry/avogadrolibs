@@ -150,15 +150,16 @@ bool optimizeLbfgs(EnergyCalculator& method, Eigen::VectorXd& positions,
     // i.e. leaves both counters at zero. The callback sees the counters
     // after every iteration (first call is before any).
     bool sawProgress = false;
-    solver.SetCallback(
-      [&sawProgress, &st](const EnergyObjective&, const StateType&,
-                          const Solver::ProgressType& progress) {
-        if (progress.num_iterations > 0 && st.preconditionerAge >= 0)
-          ++st.preconditionerAge;
-        if (progress.num_iterations > 0 && progress.x_delta_violations == 0 &&
-            progress.f_delta_violations == 0)
-          sawProgress = true;
-      });
+    solver.SetCallback([&sawProgress,
+                        &st](const EnergyObjective&, const StateType&,
+                             const Solver::ProgressType& progress) {
+      if (progress.num_iterations == 0)
+        return;
+      if (st.preconditionerAge >= 0)
+        ++st.preconditionerAge;
+      if (progress.x_delta_violations == 0 && progress.f_delta_violations == 0)
+        sawProgress = true;
+    });
 
     auto [solution, solverProgress] = solver.Minimize(objective, initialState);
     x = solution.x;
@@ -245,7 +246,7 @@ bool optimizeFire(EnergyCalculator& method, Eigen::VectorXd& positions,
   const Eigen::Index n = positions.size();
   Eigen::VectorXd v;
   Eigen::VectorXd grad;
-  Eigen::VectorXd dr(n);
+  Eigen::VectorXd dr;
   double dt;
   double alpha;
   int nPos;
@@ -336,6 +337,8 @@ bool optimizeFire(EnergyCalculator& method, Eigen::VectorXd& positions,
 
   if (state) {
     // FIRE moved the positions, so the L-BFGS pairs no longer describe them.
+    // Clear them even if it took no step: the energy and gradient set below
+    // would make pairs left from another problem look current.
     state->clearLbfgsHistory();
     state->iterationsRun = step;
     state->stopReason = OptimizerStopReason::IterationLimit;
@@ -360,31 +363,43 @@ bool optimizeHybrid(EnergyCalculator& method, Eigen::VectorXd& positions,
   OptimizerState scratch;
   OptimizerState& st = state ? *state : scratch;
 
-  size_t fireIterations = 0;
-  if (!st.hybridSwitched) {
-    // The higher threshold is only safe with a preconditioner that works, and
-    // that is not known until it has been updated once.
-    const bool preconditioned =
-      preconditioner &&
-      (preconditioner->isValid() || preconditioner->update(positions));
-    const double switchGradient =
-      preconditioned ? std::max(options.hybrid.switchGradient,
-                                options.hybrid.preconditionedSwitchGradient)
-                     : options.hybrid.switchGradient;
+  size_t iterations = 0;
+  // Continue FIRE until |g|_inf is below the threshold (true) or the chunk is
+  // used up.
+  auto fireUntil = [&](double threshold) {
+    optimizeFire(method, positions, options.chunkIterations - iterations,
+                 options.fire, OptimizationAlgorithm::AbcFire, &st, threshold);
+    iterations += st.iterationsRun;
+    return largestComponent(st.gradient) < threshold;
+  };
 
-    optimizeFire(method, positions, options.chunkIterations, options.fire,
-                 OptimizationAlgorithm::AbcFire, &st, switchGradient);
-    fireIterations = st.iterationsRun;
-    st.hybridSwitched = largestComponent(st.gradient) < switchGradient;
-    if (fireIterations >= options.chunkIterations)
-      return true;
+  if (!st.hybridSwitched) {
+    const double low = options.hybrid.switchGradient;
+    const double high =
+      preconditioner
+        ? std::max(low, options.hybrid.preconditionedSwitchGradient)
+        : low;
+    st.hybridSwitched = fireUntil(high);
+
+    // The higher threshold is only safe with a preconditioner that works,
+    // which is not known until it has been updated once. Ask only here, where
+    // it matters: before FIRE, the geometry is about to change anyway.
+    if (st.hybridSwitched && largestComponent(st.gradient) >= low &&
+        !preconditioner->isValid()) {
+      if (preconditioner->update(positions))
+        st.preconditionerAge = 0; // L-BFGS starts from this geometry
+      else
+        st.hybridSwitched = fireUntil(low);
+    }
   }
 
-  const bool ok =
-    optimizeLbfgs(method, positions, options.chunkIterations - fireIterations,
+  if (iterations < options.chunkIterations) {
+    optimizeLbfgs(method, positions, options.chunkIterations - iterations,
                   options.lbfgs, &st, preconditioner);
-  st.iterationsRun += fireIterations;
-  return ok;
+    iterations += st.iterationsRun;
+  }
+  st.iterationsRun = iterations;
+  return true;
 }
 } // namespace
 
@@ -424,6 +439,9 @@ bool optimizeSteps(EnergyCalculator& method, Eigen::VectorXd& positions,
 {
   if (options.chunkIterations == 0)
     return false;
+
+  if (!InternalPreconditioner::isAvailable())
+    preconditioner = nullptr;
 
   switch (options.algorithm) {
     case OptimizationAlgorithm::Lbfgs:
