@@ -1014,7 +1014,9 @@ public:
         }
       }
 
-      if (!needsGradient || thetaGradient <= 0.1)
+      // Small angles need their gradient too: skipping it leaves two
+      // overlapping neighbors stuck together.
+      if (!needsGradient)
         continue;
 
       Real dEdTheta = 0.0;
@@ -1046,7 +1048,7 @@ public:
           break;
       }
 
-      if (std::isnan(dEdTheta))
+      if (!std::isfinite(dEdTheta))
         continue;
 
       grad->segment<3>(3 * i) += dEdTheta * grad_i;

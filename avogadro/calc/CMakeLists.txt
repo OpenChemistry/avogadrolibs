@@ -10,6 +10,7 @@ avogadro_headers(Calc
   energyoptimizer.h
   energymanager.h
   gradients.h
+  internalpreconditioner.h
   lennardjones.h
   uff.h
   uffdata.h
@@ -23,6 +24,7 @@ target_sources(Calc PRIVATE
   energycalculator.cpp
   energyoptimizer.cpp
   energymanager.cpp
+  internalpreconditioner.cpp
   lennardjones.cpp
   uff.cpp
 )
