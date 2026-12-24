@@ -332,6 +332,9 @@ class Lbfgs
       // Avogadro patch: search_direction is the ascent vector (+H g), negated
       // in the Search call below, so steepest descent is +g here.
       search_direction = current_gradient;
+      // Reset the correction history if the descent is invalid.
+      mem_count_ = 0;
+      mem_pos_ = 0;
       const ScalarType gradient_norm = current_gradient.norm();
       alpha_init =
           (gradient_norm > eps) ? ScalarType(1) / gradient_norm : ScalarType(1);
