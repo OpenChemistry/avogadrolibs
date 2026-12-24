@@ -26,8 +26,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: avogadro\n"
 "Report-Msgid-Bugs-To: avogadro-devel@lists.sourceforge.net\n"
-"POT-Creation-Date: 2026-12-13 14:29+0000\n"
-"PO-Revision-Date: 2026-12-12 17:01+0000\n"
+"POT-Creation-Date: 2026-12-20 06:29+0000\n"
+"PO-Revision-Date: 2026-12-18 23:26+0000\n"
 "Last-Translator: \"Fco. Javier F. Serrador\" "
 "<fserrador@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Spanish <https://hosted.weblate.org/projects/avogadro/"
@@ -60,27 +60,27 @@ msgstr ""
 "superior. Recibido:\n"
 "%1"
 
-#: molequeue/inputgenerator.cpp:209 qtgui/interfacescript.cpp:467
-#: qtgui/interfacescript.cpp:688
+#: molequeue/inputgenerator.cpp:209 qtgui/interfacescript.cpp:473
+#: qtgui/interfacescript.cpp:714
 msgid "Non-string warning returned."
 msgstr "Se devolvió un aviso que no es una cadena de texto."
 
-#: molequeue/inputgenerator.cpp:212 qtgui/interfacescript.cpp:470
-#: qtgui/interfacescript.cpp:691
+#: molequeue/inputgenerator.cpp:212 qtgui/interfacescript.cpp:476
+#: qtgui/interfacescript.cpp:717
 msgid "'warnings' member is not an array."
 msgstr "El miembro «warnings» no está en forma de matriz."
 
-#: molequeue/inputgenerator.cpp:232 qtgui/interfacescript.cpp:711
+#: molequeue/inputgenerator.cpp:232 qtgui/interfacescript.cpp:737
 #, qt-format
 msgid "Reference file '%1' does not exist."
 msgstr "El archivo de referencia «%1» no existe."
 
-#: molequeue/inputgenerator.cpp:234 qtgui/interfacescript.cpp:713
+#: molequeue/inputgenerator.cpp:234 qtgui/interfacescript.cpp:739
 #, qt-format
 msgid "Error populating file %1: %2"
 msgstr "Error al poblar el archivo %1: %2"
 
-#: molequeue/inputgenerator.cpp:238 qtgui/interfacescript.cpp:717
+#: molequeue/inputgenerator.cpp:238 qtgui/interfacescript.cpp:743
 #, qt-format
 msgid ""
 "File '%1' poorly formed. Missing string 'contents' or 'filePath' members."
@@ -88,7 +88,7 @@ msgstr ""
 "El archivo «%1» se encuentra mal formado. Faltan partes de las cadenas de "
 "texto «contents» o «filePath»."
 
-#: molequeue/inputgenerator.cpp:277 qtgui/interfacescript.cpp:758
+#: molequeue/inputgenerator.cpp:277 qtgui/interfacescript.cpp:784
 #, qt-format
 msgid ""
 "Malformed file entry: filename/contents missing or not strings:\n"
@@ -98,32 +98,32 @@ msgstr ""
 "no son cadenas de texto:\n"
 "%1"
 
-#: molequeue/inputgenerator.cpp:283 qtgui/interfacescript.cpp:764
+#: molequeue/inputgenerator.cpp:283 qtgui/interfacescript.cpp:790
 #, qt-format
 msgid "Malformed file entry at index %1: Not an object."
 msgstr "Entrada de archivo mal formada en índice %1: No es un objeto."
 
-#: molequeue/inputgenerator.cpp:289 qtgui/interfacescript.cpp:770
+#: molequeue/inputgenerator.cpp:289 qtgui/interfacescript.cpp:796
 msgid "'files' member not an array."
 msgstr "miembro «files» no está en forma de matriz."
 
-#: molequeue/inputgenerator.cpp:293 qtgui/interfacescript.cpp:774
+#: molequeue/inputgenerator.cpp:293 qtgui/interfacescript.cpp:800
 msgid "'files' member missing."
 msgstr "Falta miembro «files»."
 
-#: molequeue/inputgenerator.cpp:304 qtgui/interfacescript.cpp:785
+#: molequeue/inputgenerator.cpp:304 qtgui/interfacescript.cpp:811
 msgid "'mainFile' member does not refer to an entry in 'files'."
 msgstr "miembro «mainFile» no hace referencia a una entrada en «files»."
 
-#: molequeue/inputgenerator.cpp:309 qtgui/interfacescript.cpp:790
+#: molequeue/inputgenerator.cpp:309 qtgui/interfacescript.cpp:816
 msgid "'mainFile' member must be a string."
 msgstr "miembro «mainFile» debe ser una cadena de texto."
 
-#: molequeue/inputgenerator.cpp:320 qtgui/interfacescript.cpp:801
+#: molequeue/inputgenerator.cpp:320 qtgui/interfacescript.cpp:827
 msgid "Response must be a JSON object at top-level."
 msgstr "La respuesta debe ser un objeto JSON en su elemento raíz."
 
-#: molequeue/inputgenerator.cpp:324 qtgui/interfacescript.cpp:805
+#: molequeue/inputgenerator.cpp:324 qtgui/interfacescript.cpp:831
 #, qt-format
 msgid ""
 "Script output:\n"
@@ -132,7 +132,7 @@ msgstr ""
 "Salida de la secuencia de comandos:\n"
 "%1"
 
-#: molequeue/inputgenerator.cpp:367 qtgui/interfacescript.cpp:849
+#: molequeue/inputgenerator.cpp:367 qtgui/interfacescript.cpp:875
 #, qt-format
 msgid ""
 "Parse error at offset %L1: '%2'\n"
@@ -145,7 +145,7 @@ msgstr ""
 "\n"
 "%3"
 
-#: molequeue/inputgenerator.cpp:391
+#: molequeue/inputgenerator.cpp:390
 #, qt-format
 msgid ""
 "Error saving molecule representation to string: Unrecognized file format: %1"
@@ -153,13 +153,13 @@ msgstr ""
 "Error al guardar representación de molécula como cadena de texto: Formato de "
 "archivo no reconocido: %1"
 
-#: molequeue/inputgenerator.cpp:399
+#: molequeue/inputgenerator.cpp:398
 #, qt-format
 msgctxt "%1 = error message"
 msgid "Error saving molecule representation to string: %1"
 msgstr "Error al guardar representación de molécula como cadena de texto: %1"
 
-#: molequeue/inputgenerator.cpp:412 qtgui/interfacescript.cpp:928
+#: molequeue/inputgenerator.cpp:411 qtgui/interfacescript.cpp:953
 #, qt-format
 msgid ""
 "Error generating cjson object: Parse error at offset %1: %2\n"
@@ -173,7 +173,7 @@ msgstr ""
 "\n"
 "%3"
 
-#: molequeue/inputgenerator.cpp:421 qtgui/interfacescript.cpp:937
+#: molequeue/inputgenerator.cpp:419 qtgui/interfacescript.cpp:961
 #, qt-format
 msgid ""
 "Error generator cjson object: Parsed JSON is not an object:\n"
@@ -182,7 +182,7 @@ msgstr ""
 "Error al generar objeto cjson: El JSON analizado no es un objeto:\n"
 "%1"
 
-#: molequeue/inputgenerator.cpp:465 qtgui/interfacescript.cpp:982
+#: molequeue/inputgenerator.cpp:463 qtgui/interfacescript.cpp:1006
 msgid ""
 "The z-matrix lists the atoms in a different order from the molecule, so atom "
 "numbers in this file do not match the ones shown in Avogadro."
@@ -191,7 +191,7 @@ msgstr ""
 "lo que los números de átomo de este archivo no coinciden con los que se "
 "muestran en Avogadro."
 
-#: molequeue/inputgenerator.cpp:478 qtgui/interfacescript.cpp:995
+#: molequeue/inputgenerator.cpp:476 qtgui/interfacescript.cpp:1019
 #, qt-format, qt-plural-format
 msgctxt ""
 msgid ""
@@ -224,7 +224,7 @@ msgid "Input Generator (error)"
 msgstr "Generador de entrada (error)"
 
 #: molequeue/inputgeneratordialog.cpp:49
-#: qtplugins/quantuminput/quantuminput.cpp:282
+#: qtplugins/quantuminput/quantuminput.cpp:297
 #, qt-format
 msgid "%1 Input Generator"
 msgstr "Generador de entrada %1"
@@ -628,37 +628,37 @@ msgstr "%1 debe enumerar entre %2 y %3 índices de átomo."
 msgid "%1 must be at least %2."
 msgstr "%1 debe ser como mínimo %2."
 
-#: qtgui/commandregistry.cpp:178
+#: qtgui/commandregistry.cpp:177
 #, qt-format
 msgid "%1 must be at most %2."
 msgstr "%1 debe ser como máximo %2."
 
-#: qtgui/commandregistry.cpp:190
+#: qtgui/commandregistry.cpp:188
 #, qt-format
 msgid "%1 must be a whole number."
 msgstr "%1 debe ser un número entero."
 
-#: qtgui/commandregistry.cpp:206 qtgui/commandregistry.cpp:217
+#: qtgui/commandregistry.cpp:204 qtgui/commandregistry.cpp:215
 #, qt-format
 msgid "%1 is too large."
 msgstr "%1 es demasiado grande."
 
-#: qtgui/commandregistry.cpp:238
+#: qtgui/commandregistry.cpp:236
 #, qt-format
 msgid "%1 must be a finite number."
 msgstr "%1 debe ser un número finito."
 
-#: qtgui/commandregistry.cpp:265
+#: qtgui/commandregistry.cpp:263
 #, qt-format
 msgid "%1 must be a list of 3 finite numbers [x, y, z]."
 msgstr "%1 debe ser una lista de 3 números finitos [x, y, z]."
 
-#: qtgui/commandregistry.cpp:268
+#: qtgui/commandregistry.cpp:266
 #, qt-format
 msgid "%1 must be a list of 3 finite numbers [x, y, z] in %2."
 msgstr "%1 debe ser una lista de 3 números finitos [x, y, z] en %2."
 
-#: qtgui/commandregistry.cpp:283
+#: qtgui/commandregistry.cpp:280
 #, qt-format
 msgid ""
 "%1 must be a color: \"#RRGGBB\", a color name, or [r, g, b, a] with values "
@@ -667,7 +667,7 @@ msgstr ""
 "%1 debe ser un color: «#RRGGBB», un nombre de color o [r, g, b, a] con "
 "valores de 0 a 255."
 
-#: qtgui/commandregistry.cpp:286
+#: qtgui/commandregistry.cpp:283
 #, qt-format
 msgid ""
 "%1 must be a color: \"#RRGGBB\", a color name, or [r, g, b] with values "
@@ -676,58 +676,58 @@ msgstr ""
 "%1 debe ser un color: «#RRGGBB», un nombre de color o [r, g, b] con valores "
 "de 0 a 255."
 
-#: qtgui/commandregistry.cpp:312
+#: qtgui/commandregistry.cpp:309
 #, qt-format
 msgid "%1 does not take an alpha channel; give \"#RRGGBB\" or [r, g, b]."
 msgstr "%1 no admite canal alfa; indique «#RRGGBB» o [r, g, b]."
 
-#: qtgui/commandregistry.cpp:434
+#: qtgui/commandregistry.cpp:431
 #, qt-format
 msgid "%1 must be a string."
 msgstr "%1 debe ser una cadena de texto."
 
-#: qtgui/commandregistry.cpp:443
+#: qtgui/commandregistry.cpp:441
 #, qt-format
 msgid "%1 must be one of: %2."
 msgstr "%1 debe ser uno de los siguientes: %2."
 
-#: qtgui/commandregistry.cpp:453
+#: qtgui/commandregistry.cpp:450
 #, qt-format
 msgid "%1 must be true or false."
 msgstr "%1 debe ser verdadero o falso."
 
-#: qtgui/commandregistry.cpp:914
+#: qtgui/commandregistry.cpp:911
 #, qt-format
 msgid "unknown option \"%1\" for command \"%2\"."
 msgstr "opción desconocida «%1» para la orden «%2»."
 
-#: qtgui/commandregistry.cpp:939
+#: qtgui/commandregistry.cpp:935
 #, qt-format
 msgid "options \"%1\" and \"%2\" are the same option; give only \"%1\"."
 msgstr "las opciones «%1» y «%2» son la misma opción; indique únicamente «%1»."
 
-#: qtgui/commandregistry.cpp:970
+#: qtgui/commandregistry.cpp:965
 #, qt-format
 msgid "missing required option \"%1\"."
 msgstr "falta la opción obligatoria «%1»."
 
-#: qtgui/commandregistry.cpp:996
+#: qtgui/commandregistry.cpp:991
 #, qt-format
 msgid "%1 must be a list of zero-based atom indices."
 msgstr "%1 debe ser una lista de índices de átomo basados en cero."
 
-#: qtgui/commandregistry.cpp:1021
+#: qtgui/commandregistry.cpp:1016
 #, qt-format
 msgid "atom index %1 is repeated in %2; each atom must be different."
 msgstr ""
 "el índice de átomo %1 está repetido en %2; cada átomo debe ser distinto."
 
-#: qtgui/commandregistry.cpp:1048 qtplugins/editor/editor.cpp:1205
+#: qtgui/commandregistry.cpp:1043 qtplugins/editor/editor.cpp:1205
 #, qt-format
 msgid "Unknown element \"%1\"."
 msgstr "Elemento desconocido: «%1»."
 
-#: qtgui/commandregistry.cpp:1077 qtplugins/editor/editor.cpp:1209
+#: qtgui/commandregistry.cpp:1072 qtplugins/editor/editor.cpp:1209
 #, qt-format
 msgid "Atomic number %1 is out of range (1 to %2)."
 msgstr "El número atómico %1 está fuera de intervalo (de 1 a %2)."
@@ -1322,7 +1322,7 @@ msgstr "Seleccionar ejecutable:"
 
 #: qtgui/filebrowsewidget.cpp:105
 msgid "Select directory:"
-msgstr ""
+msgstr "Seleccionar directorio:"
 
 #: qtgui/fileformatdialog.cpp:54
 msgid "Unable to find a suitable file reader for the selected file."
@@ -1405,25 +1405,32 @@ msgstr "Ajustar ángulo"
 msgid "Adjust Torsion"
 msgstr "Ajustar torsión"
 
-#: qtgui/interfacescript.cpp:301
+#: qtgui/interfacescript.cpp:307
 msgid ""
 "Every atom is on a hidden layer, so there is nothing to send to the script. "
 "Show a layer and try again."
 msgstr ""
+"Todos los átomos se encuentran en una capa oculta, por lo que no hay nada "
+"que enviar al script. Muestra una capa e inténtalo de nuevo."
 
-#: qtgui/interfacescript.cpp:331
+#: qtgui/interfacescript.cpp:337
 msgid ""
 "The molecule changed while the script was running, so its result was not "
 "applied."
 msgstr ""
+"La molécula cambió mientras se ejecutaba el script, por lo que su resultado "
+"no se aplicó."
 
-#: qtgui/interfacescript.cpp:339
+#: qtgui/interfacescript.cpp:345
 msgid ""
 "The script changed the number of atoms while some atoms were hidden, so its "
 "result was not applied. Show all layers and run the command again."
 msgstr ""
+"El script modificó el número de átomos mientras algunos de ellos estaban "
+"ocultos, por lo que su resultado no se aplicó. Muestra todas las capas y "
+"vuelve a ejecutar el comando."
 
-#: qtgui/interfacescript.cpp:451
+#: qtgui/interfacescript.cpp:457
 #, qt-format
 msgid ""
 "Script standard error:\n"
@@ -1432,40 +1439,43 @@ msgstr ""
 "Salida de error estándar de la secuencia de órdenes:\n"
 "%1"
 
-#: qtgui/interfacescript.cpp:503
+#: qtgui/interfacescript.cpp:509
 #, qt-format
 msgid "Error reading molecule representation: Unrecognized file format: %1"
 msgstr ""
 "Error al leer la representación de la molécula: Formato de archivo no "
 "reconocido: %1"
 
-#: qtgui/interfacescript.cpp:515
+#: qtgui/interfacescript.cpp:521
 #, qt-format
 msgid "Error reading molecule representation: %1"
 msgstr "Error al leer la representación de la molécula: %1"
 
-#: qtgui/interfacescript.cpp:532
+#: qtgui/interfacescript.cpp:538
 msgid ""
 "The script returned properties, but some atoms were hidden, so they describe "
 "only part of the molecule. Show all layers and run the command again."
 msgstr ""
+"El script devolvió propiedades, pero algunos átomos estaban ocultos, por lo "
+"que solo describen una parte de la molécula. Muestra todas las capas y "
+"vuelve a ejecutar el comando."
 
-#: qtgui/interfacescript.cpp:595
+#: qtgui/interfacescript.cpp:601
 #, qt-format
 msgid "%1 Message"
 msgstr "Mensaje %1"
 
-#: qtgui/interfacescript.cpp:602
+#: qtgui/interfacescript.cpp:608
 #, qt-format
 msgid "%1 Warning"
 msgstr "%1 Advertencia"
 
-#: qtgui/interfacescript.cpp:609
+#: qtgui/interfacescript.cpp:615
 #, qt-format
 msgid "%1 Error"
 msgstr "%1 Error"
 
-#: qtgui/interfacescript.cpp:892
+#: qtgui/interfacescript.cpp:917
 #, qt-format
 msgid ""
 "Error writing molecule representation to string: Unrecognized file format: %1"
@@ -1473,196 +1483,196 @@ msgstr ""
 "Error al escribir la representación de la molécula a cadena de texto: "
 "Formato de archivo no reconocido: %1"
 
-#: qtgui/interfacescript.cpp:908
+#: qtgui/interfacescript.cpp:933
 #, qt-format
 msgid "Error writing molecule representation to string: %1"
 msgstr ""
 "Error al escribir la representación de la molécula a cadena de texto: %1"
 
-#: qtgui/jsonwidget.cpp:106
+#: qtgui/jsonwidget.cpp:107
 msgid "Invalid widget encountered in editable table!"
 msgstr ""
 
-#: qtgui/jsonwidget.cpp:254
+#: qtgui/jsonwidget.cpp:255
 msgid "'userOptions' missing."
 msgstr "«userOptions» no encontradas."
 
-#: qtgui/jsonwidget.cpp:261
+#: qtgui/jsonwidget.cpp:262
 #, qt-format
 msgid "Could not find option '%1'."
 msgstr "No se encontró la opción «%1»."
 
-#: qtgui/jsonwidget.cpp:268
+#: qtgui/jsonwidget.cpp:269
 #, qt-format
 msgid "'type' is not a string for option '%1'."
 msgstr "«type» no es una cadena de texto para la opción «%1»."
 
 #. i18n: file: qtplugins/lammpsinput/lammpsinputdialog.ui:53
 #. i18n: ectx: property (text), widget (QLineEdit, titleLine)
-#: qtgui/jsonwidget.cpp:364:994
+#: qtgui/jsonwidget.cpp:367:994
 msgid "Title"
 msgstr "Título"
 
-#: qtgui/jsonwidget.cpp:368
+#: qtgui/jsonwidget.cpp:371
 msgid "Filename Base"
 msgstr "Nombre de archivo Base"
 
-#: qtgui/jsonwidget.cpp:375 qtgui/jsonwidget.cpp:380
+#: qtgui/jsonwidget.cpp:378 qtgui/jsonwidget.cpp:383
 msgid "Processor Cores"
 msgstr "Núcleos del Procesador"
 
-#: qtgui/jsonwidget.cpp:375 qtgui/jsonwidget.cpp:383
+#: qtgui/jsonwidget.cpp:378 qtgui/jsonwidget.cpp:386
 msgid "Memory"
 msgstr "Memoria"
 
-#: qtgui/jsonwidget.cpp:388
+#: qtgui/jsonwidget.cpp:391
 msgid "Calculation Type"
 msgstr "Tipo de cálculo"
 
-#: qtgui/jsonwidget.cpp:392
+#: qtgui/jsonwidget.cpp:395
 msgid "Theory"
 msgstr "Teoría"
 
-#: qtgui/jsonwidget.cpp:392
+#: qtgui/jsonwidget.cpp:395
 msgid "Basis"
 msgstr "Base"
 
-#: qtgui/jsonwidget.cpp:397 qtgui/jsonwidget.cpp:401
+#: qtgui/jsonwidget.cpp:400 qtgui/jsonwidget.cpp:404
 msgid "Charge"
 msgstr "Carga"
 
-#: qtgui/jsonwidget.cpp:398 qtgui/jsonwidget.cpp:403
+#: qtgui/jsonwidget.cpp:401 qtgui/jsonwidget.cpp:406
 msgid "Multiplicity"
 msgstr "Multiplicidad"
 
-#: qtgui/jsonwidget.cpp:412
+#: qtgui/jsonwidget.cpp:415
 msgid "Coordinates"
 msgstr "Coordenadas"
 
-#: qtgui/jsonwidget.cpp:418
+#: qtgui/jsonwidget.cpp:421
 msgid "Solvent"
 msgstr "Disolvente"
 
-#: qtgui/jsonwidget.cpp:419
+#: qtgui/jsonwidget.cpp:422
 msgctxt "solvation method / model"
 msgid "Model"
 msgstr "Modelo"
 
-#: qtgui/jsonwidget.cpp:565
+#: qtgui/jsonwidget.cpp:579
 msgid "User Name"
 msgstr "Nombre de usuario"
 
-#: qtgui/jsonwidget.cpp:567
+#: qtgui/jsonwidget.cpp:581
 msgid "Password"
 msgstr "Contraseña"
 
-#: qtgui/jsonwidget.cpp:715
+#: qtgui/jsonwidget.cpp:744
 #, qt-format
 msgid "Unrecognize pathType '%1', defaulting to 'file'!"
 msgstr ""
 
-#: qtgui/jsonwidget.cpp:844
+#: qtgui/jsonwidget.cpp:873
 msgid "Row/Column does not contain defaults or defaults are not an array!"
 msgstr ""
 
-#: qtgui/jsonwidget.cpp:849
+#: qtgui/jsonwidget.cpp:878
 msgid "Row/Column does not contain order or order is not a number!"
 msgstr ""
 
-#: qtgui/jsonwidget.cpp:858
+#: qtgui/jsonwidget.cpp:887
 msgid "Row/Column does not contain a type, defaulting to string!"
 msgstr ""
 
-#: qtgui/jsonwidget.cpp:863
+#: qtgui/jsonwidget.cpp:892
 #, qt-format
 msgid "Invalid or duplicate order for '%1'."
 msgstr ""
 
-#: qtgui/jsonwidget.cpp:901
+#: qtgui/jsonwidget.cpp:930
 #, qt-format
 msgid "Failed to create string widget for row %1 column %2"
 msgstr ""
 
-#: qtgui/jsonwidget.cpp:914
+#: qtgui/jsonwidget.cpp:943
 #, qt-format
 msgid "Failed to create boolean widget for row %1 column %2"
 msgstr ""
 
-#: qtgui/jsonwidget.cpp:926
+#: qtgui/jsonwidget.cpp:955
 #, qt-format
 msgid "Failed to create integer widget for row %1 column %2"
 msgstr ""
 
-#: qtgui/jsonwidget.cpp:939
+#: qtgui/jsonwidget.cpp:968
 #, qt-format
 msgid "Failed to create float widget for row %1 column %2"
 msgstr ""
 
-#: qtgui/jsonwidget.cpp:952
+#: qtgui/jsonwidget.cpp:981
 #, qt-format
 msgid "Failed to create scientific widget for row %1 column %2"
 msgstr ""
 
-#: qtgui/jsonwidget.cpp:965
+#: qtgui/jsonwidget.cpp:994
 #, qt-format
 msgid "Failed to create filePath widget for row %1 column %2"
 msgstr ""
 
-#: qtgui/jsonwidget.cpp:978
+#: qtgui/jsonwidget.cpp:1007
 #, qt-format
 msgid "Failed to create stringList widget for row %1 column %2"
 msgstr ""
 
-#: qtgui/jsonwidget.cpp:994
+#: qtgui/jsonwidget.cpp:1023
 #, qt-format
 msgid ""
 "Error setting default for table row/column '%1'. Could not find valid combo "
 "entry index from value:"
 msgstr ""
 
-#: qtgui/jsonwidget.cpp:1004
+#: qtgui/jsonwidget.cpp:1033
 #, qt-format
 msgid "Error setting type for table row/column '%1'. Unknown type '%2'."
 msgstr ""
 
-#: qtgui/jsonwidget.cpp:1018
+#: qtgui/jsonwidget.cpp:1046
 msgid "Can not set both columns and rows!"
 msgstr ""
 
-#: qtgui/jsonwidget.cpp:1022
+#: qtgui/jsonwidget.cpp:1050
 msgid "Must supply columns or rows!"
 msgstr ""
 
-#: qtgui/jsonwidget.cpp:1035
+#: qtgui/jsonwidget.cpp:1063
 msgid "Neither columns nor rows are objects!"
 msgstr ""
 
-#: qtgui/jsonwidget.cpp:1221
+#: qtgui/jsonwidget.cpp:1250
 #, qt-format
 msgid "Unrecognized option type '%1' for option '%2'."
 msgstr "Opción de tipo «%1» no reconocida para la opción «%2»."
 
-#: qtgui/jsonwidget.cpp:1229 qtgui/jsonwidget.cpp:1270
-#: qtgui/jsonwidget.cpp:1291 qtgui/jsonwidget.cpp:1312
-#: qtgui/jsonwidget.cpp:1368 qtgui/jsonwidget.cpp:1389
-#: qtgui/jsonwidget.cpp:1411 qtgui/jsonwidget.cpp:1435
+#: qtgui/jsonwidget.cpp:1258 qtgui/jsonwidget.cpp:1299
+#: qtgui/jsonwidget.cpp:1320 qtgui/jsonwidget.cpp:1341
+#: qtgui/jsonwidget.cpp:1397 qtgui/jsonwidget.cpp:1418
+#: qtgui/jsonwidget.cpp:1440 qtgui/jsonwidget.cpp:1464
 #, qt-format
 msgid "Error setting default for option '%1'. Bad widget type."
 msgstr ""
 "Error al establecer el valor por defecto para la opción «%1». Tipo de "
 "aplicación incorrecto."
 
-#: qtgui/jsonwidget.cpp:1236 qtgui/jsonwidget.cpp:1277
-#: qtgui/jsonwidget.cpp:1298 qtgui/jsonwidget.cpp:1319
-#: qtgui/jsonwidget.cpp:1375 qtgui/jsonwidget.cpp:1396
-#: qtgui/jsonwidget.cpp:1418 qtgui/jsonwidget.cpp:1442
+#: qtgui/jsonwidget.cpp:1265 qtgui/jsonwidget.cpp:1306
+#: qtgui/jsonwidget.cpp:1327 qtgui/jsonwidget.cpp:1348
+#: qtgui/jsonwidget.cpp:1404 qtgui/jsonwidget.cpp:1425
+#: qtgui/jsonwidget.cpp:1447 qtgui/jsonwidget.cpp:1471
 #, qt-format
 msgid "Error setting default for option '%1'. Bad default value:"
 msgstr ""
 "Error al establecer el valor predeterminado para la opción «%1». Valor "
 "predeterminado incorrecto:"
 
-#: qtgui/jsonwidget.cpp:1256
+#: qtgui/jsonwidget.cpp:1285
 #, qt-format
 msgid ""
 "Error setting default for option '%1'. Could not find valid combo entry "
@@ -1671,17 +1681,17 @@ msgstr ""
 "Error al establecer el valor predeterminado para la opción «%1». No se "
 "encontró un índice de entrada combinado válido para el valor:"
 
-#: qtgui/jsonwidget.cpp:1532
+#: qtgui/jsonwidget.cpp:1565
 #, qt-format
 msgid "Unhandled table type %1 in collectOptions!"
 msgstr ""
 
-#: qtgui/jsonwidget.cpp:1536
+#: qtgui/jsonwidget.cpp:1568
 #, qt-format
 msgid "Unhandled widget in collectOptions for option '%1'."
 msgstr "Aplicación no incluída en «collectOptions» para la opción «%1»."
 
-#: qtgui/jsonwidget.cpp:1581 qtplugins/cp2kinput/cp2kinputdialog.cpp:451
+#: qtgui/jsonwidget.cpp:1769 qtplugins/cp2kinput/cp2kinputdialog.cpp:451
 #: qtplugins/gamessinput/gamessinputdialog.cpp:531
 msgid "[no molecule]"
 msgstr "[sin molécula]"
@@ -1781,11 +1791,11 @@ msgstr "Ejes de referencia"
 msgid "Untitled"
 msgstr "Sin título"
 
-#: qtgui/moleculemodel.cpp:135
+#: qtgui/moleculemodel.cpp:134
 msgid "Edit molecule"
 msgstr "Editar molécula"
 
-#: qtgui/moleculemodel.cpp:142
+#: qtgui/moleculemodel.cpp:141
 msgid "Not saved"
 msgstr "No guardado"
 
@@ -1863,14 +1873,14 @@ msgstr ""
 "El paquete «%1» no tiene un entorno de Python instalado, por lo que no se "
 "puede ejecutar «%2». Intente instalar el paquete de nuevo."
 
-#: qtgui/pythonscript.cpp:287 qtgui/pythonscript.cpp:409
+#: qtgui/pythonscript.cpp:287 qtgui/pythonscript.cpp:406
 #, qt-format
 msgid "Error running script '%1 %2': Timed out waiting for start (%3)."
 msgstr ""
 "Error al ejecutar la secuencia de órdenes «%1 %2»: Se agotó el tiempo de "
 "espera para comenzar (%3)."
 
-#: qtgui/pythonscript.cpp:296 qtgui/pythonscript.cpp:419
+#: qtgui/pythonscript.cpp:296 qtgui/pythonscript.cpp:416
 #, qt-format
 msgid ""
 "Error running script '%1 %2': failed to write to stdin (len=%3, wrote %4 "
@@ -1879,14 +1889,14 @@ msgstr ""
 "Error al ejecutar la secuencia de órdenes «%1 %2»: fallo al escribir en "
 "stdin (len=%3, escribió %4 bytes, error de QProcess: %5)."
 
-#: qtgui/pythonscript.cpp:310
+#: qtgui/pythonscript.cpp:309
 #, qt-format
 msgid "Error running script '%1 %2': Timed out waiting for finish (%3)."
 msgstr ""
 "Error al ejecutar la secuencia de órdenes «%1 %2»: se agotó el tiempo de "
 "espera para finalizar (%3)."
 
-#: qtgui/pythonscript.cpp:320
+#: qtgui/pythonscript.cpp:319
 #, qt-format
 msgid ""
 "Error running script '%1 %2': Abnormal exit status %3 (%4: %5)\n"
@@ -1900,12 +1910,12 @@ msgstr ""
 "Salida:\n"
 "%6"
 
-#: qtgui/pythonscript.cpp:330
+#: qtgui/pythonscript.cpp:327
 #, qt-format
 msgid "Warning '%1'"
 msgstr "Advertencia «%1»"
 
-#: qtgui/pythonscript.cpp:391
+#: qtgui/pythonscript.cpp:388
 #, qt-format
 msgid ""
 "Error running script '%1': could not resolve a command to run it (no python "
@@ -1914,16 +1924,16 @@ msgstr ""
 "Error al ejecutar la secuencia de órdenes «%1»: no se pudo determinar una "
 "orden para ejecutarla (no hay intérprete de Python ni entorno de pixi)."
 
-#: qtgui/pythonscript.cpp:466
+#: qtgui/pythonscript.cpp:462
 #, qt-format
 msgid "The script exited with error code %1."
 msgstr "La secuencia de órdenes finalizó con el código de error %1."
 
-#: qtgui/pythonscript.cpp:467
+#: qtgui/pythonscript.cpp:463
 msgid "The script crashed."
 msgstr "La secuencia de órdenes colapsó."
 
-#: qtgui/pythonscript.cpp:476
+#: qtgui/pythonscript.cpp:472
 #, qt-format
 msgid ""
 "\n"
@@ -1936,7 +1946,7 @@ msgstr ""
 "Salida de error estándar de la secuencia de órdenes:\n"
 "%1"
 
-#: qtgui/pythonscript.cpp:587
+#: qtgui/pythonscript.cpp:583
 #, qt-format
 msgid ""
 "Error writing raw request to script stdin (len=%1, wrote %2 bytes, QProcess "
@@ -1945,27 +1955,27 @@ msgstr ""
 "Error al escribir solicitud en bruto al guion stdin (len=%1, escribió %2 "
 "bit, error de QProcess: %3)."
 
-#: qtgui/pythonscript.cpp:658
+#: qtgui/pythonscript.cpp:654
 msgid "Script failed to start."
 msgstr "Fallo al iniciar la secuencia de comandos."
 
-#: qtgui/pythonscript.cpp:661
+#: qtgui/pythonscript.cpp:657
 msgid "Script crashed."
 msgstr "La secuencia de comandos colapsó."
 
-#: qtgui/pythonscript.cpp:664
+#: qtgui/pythonscript.cpp:660
 msgid "Script timed out."
 msgstr "Se agotó el tiempo de espera de la secuencia de órdenes."
 
-#: qtgui/pythonscript.cpp:667
+#: qtgui/pythonscript.cpp:663
 msgid "Read error."
 msgstr "Error de lectura."
 
-#: qtgui/pythonscript.cpp:670
+#: qtgui/pythonscript.cpp:666
 msgid "Write error."
 msgstr "Error de escritura."
 
-#: qtgui/pythonscript.cpp:674
+#: qtgui/pythonscript.cpp:670
 msgid "Unknown error."
 msgstr "Error desconocido."
 
@@ -2022,7 +2032,7 @@ msgstr "Reordenar átomos"
 msgid "Adjust Hydrogens"
 msgstr "Ajustar hidrógenos"
 
-#: qtgui/rwmolecule.cpp:215 qtplugins/alchemy/alchemy.cpp:74
+#: qtgui/rwmolecule.cpp:215 qtplugins/alchemy/alchemy.cpp:78
 msgid "Change Elements"
 msgstr "Cambiar elementos"
 
@@ -2345,11 +2355,11 @@ msgstr "&Exportar"
 msgid "ThreeDMol"
 msgstr "ThreeDMol"
 
-#: qtplugins/alchemy/alchemy.cpp:25
+#: qtplugins/alchemy/alchemy.cpp:26
 msgid "Change Elements…"
 msgstr "Cambiar elementos…"
 
-#: qtplugins/alchemy/alchemy.cpp:42 qtplugins/bonding/bonding.cpp:69
+#: qtplugins/alchemy/alchemy.cpp:43 qtplugins/bonding/bonding.cpp:69
 #: qtplugins/centroid/centroid.cpp:48
 #: qtplugins/coordinateeditor/coordinateeditor.cpp:32
 #: qtplugins/customelements/customelements.cpp:41
@@ -2366,7 +2376,7 @@ msgstr "&Construir"
 #. i18n: ectx: property (text), widget (QLabel, label)
 #. i18n: file: qtplugins/templatetool/templatetoolwidget.ui:48
 #. i18n: ectx: property (text), widget (QLabel, elementLabel)
-#: qtplugins/alchemy/alchemy.cpp:74:500 rc.cpp:2199
+#: qtplugins/alchemy/alchemy.cpp:78:500 rc.cpp:2199
 msgid "Element:"
 msgstr "Elemento:"
 
@@ -2480,7 +2490,7 @@ msgstr "Abrir archivo de salida…"
 #: qtplugins/lammpsinput/lammpsinput.cpp:46
 #: qtplugins/openmminput/openmminput.cpp:46
 #: qtplugins/quantuminput/quantuminput.cpp:78
-#: qtplugins/quantuminput/quantuminput.cpp:327
+#: qtplugins/quantuminput/quantuminput.cpp:344
 msgid "&Input"
 msgstr "&Entrada"
 
@@ -2556,16 +2566,16 @@ msgstr "Archivos PQR (*.pqr)"
 
 #: qtplugins/apbs/apbsdialog.cpp:133 qtplugins/apbs/apbsdialog.cpp:143
 #: qtplugins/apbs/apbsdialog.cpp:168 qtplugins/apbs/apbsdialog.cpp:191
-#: qtplugins/commandscripts/command.cpp:236
-#: qtplugins/cp2kinput/cp2kinput.cpp:85 qtplugins/fetchpdb/fetchpdb.cpp:299
-#: qtplugins/gamessinput/gamessinput.cpp:91
+#: qtplugins/commandscripts/command.cpp:237
+#: qtplugins/cp2kinput/cp2kinput.cpp:86 qtplugins/fetchpdb/fetchpdb.cpp:299
+#: qtplugins/gamessinput/gamessinput.cpp:92
 #: qtplugins/insertfragment/insertfragment.cpp:111
 #: qtplugins/insertpolymer/insertpolymer.cpp:81
 #: qtplugins/insertpolymer/insertpolymer.cpp:103
 #: qtplugins/insertpolymer/insertpolymerdialog.cpp:166
 #: qtplugins/insertpolymer/insertpolymerdialog.cpp:616
 #: qtplugins/insertpolymer/insertpolymerdialog.cpp:625
-#: qtplugins/lammpsinput/lammpsinput.cpp:62
+#: qtplugins/lammpsinput/lammpsinput.cpp:63
 #: qtplugins/molecularproperties/molecularview.cpp:150
 #: qtplugins/molecularproperties/molecularview.cpp:184
 #: qtplugins/openbabel/openbabel.cpp:216 qtplugins/openbabel/openbabel.cpp:225
@@ -2580,16 +2590,16 @@ msgstr "Archivos PQR (*.pqr)"
 #: qtplugins/openbabel/openbabel.cpp:841 qtplugins/openbabel/openbabel.cpp:853
 #: qtplugins/openbabel/openbabel.cpp:900 qtplugins/openbabel/openbabel.cpp:950
 #: qtplugins/openbabel/openbabel.cpp:992 qtplugins/openbabel/openbabel.cpp:1024
-#: qtplugins/openmminput/openmminput.cpp:62
+#: qtplugins/openmminput/openmminput.cpp:63
 #: qtplugins/packageinstaller/packagemanagerdialog.cpp:584
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:837
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:835
 #: qtplugins/propertytables/propertyview.cpp:816
 #: qtplugins/propertytables/propertyview.cpp:849
 #: qtplugins/qtaim/qtaimcriticalpointlocator.cpp:162
 #: qtplugins/qtaim/qtaimcriticalpointlocator.cpp:450
 #: qtplugins/qtaim/qtaimwavefunction.h:48
 #: qtplugins/qtaim/qtaimwavefunction.h:81
-#: qtplugins/quantuminput/quantuminput.cpp:151
+#: qtplugins/quantuminput/quantuminput.cpp:152
 #: qtplugins/spacegroup/spacegroup.cpp:859
 msgid "Error"
 msgstr "Error"
@@ -2946,8 +2956,8 @@ msgctxt "control-key 7"
 msgid "Ctrl+7"
 msgstr "Ctrl+7"
 
-#: qtplugins/autoopt/autoopt.cpp:72 qtplugins/autoopt/autoopt.cpp:315
-#: qtplugins/autoopt/autoopt.cpp:455
+#: qtplugins/autoopt/autoopt.cpp:72 qtplugins/autoopt/autoopt.cpp:339
+#: qtplugins/autoopt/autoopt.cpp:479
 msgid "Auto Optimize"
 msgstr "Optimizar automáticamente"
 
@@ -2979,83 +2989,94 @@ msgstr ""
 "moverlos.\n"
 "Botón derecho del ratón:\tPulse en los átomos y arrástrelos para girarlos."
 
-#: qtplugins/autoopt/autoopt.cpp:322
+#: qtplugins/autoopt/autoopt.cpp:293
+msgid ""
+"Start auto optimization. The 'method' option names the energy method (e.g., "
+"UFF)."
+msgstr ""
+
+#: qtplugins/autoopt/autoopt.cpp:295
+msgid "Stop auto optimization."
+msgstr ""
+
+#: qtplugins/autoopt/autoopt.cpp:346
 msgid "Optimize"
 msgstr "Optimizar"
 
-#: qtplugins/autoopt/autoopt.cpp:323
+#: qtplugins/autoopt/autoopt.cpp:347
 msgid "Dynamics"
 msgstr "Dinámicas"
 
-#: qtplugins/autoopt/autoopt.cpp:327
+#: qtplugins/autoopt/autoopt.cpp:351
 msgid "Task:"
 msgstr "Tarea:"
 
 #. i18n: file: qtplugins/cp2kinput/cp2kinputdialog.ui:167
 #. i18n: ectx: property (text), widget (QLabel, label_5)
-#: qtplugins/autoopt/autoopt.cpp:352:344
+#: qtplugins/autoopt/autoopt.cpp:376:344
 msgid "Method:"
 msgstr "Método:"
 
 #. i18n: file: qtplugins/openmminput/openmminputdialog.ui:672
 #. i18n: ectx: property (text), widget (QLabel, label_temperature)
-#: qtplugins/autoopt/autoopt.cpp:364:1696
+#: qtplugins/autoopt/autoopt.cpp:388:1696
 msgid "Temperature:"
 msgstr "Temperatura:"
 
 #. i18n: file: qtplugins/openmminput/openmminputdialog.ui:591
 #. i18n: ectx: property (text), widget (QLabel, label_timestep)
-#: qtplugins/autoopt/autoopt.cpp:376:1682
+#: qtplugins/autoopt/autoopt.cpp:400:1682
 msgid "Timestep:"
 msgstr "Intervalo temporal:"
 
-#: qtplugins/autoopt/autoopt.cpp:386
+#: qtplugins/autoopt/autoopt.cpp:410
 msgid "Stop"
 msgstr "Parar"
 
-#: qtplugins/autoopt/autoopt.cpp:386
+#: qtplugins/autoopt/autoopt.cpp:410
 msgid "Start"
 msgstr "Iniciar"
 
-#: qtplugins/autoopt/autoopt.cpp:631
+#: qtplugins/autoopt/autoopt.cpp:667
 msgid "Relax for Dynamics"
 msgstr "Relax para Dinámicas"
 
-#: qtplugins/autoopt/autoopt.cpp:631 qtplugins/forcefield/forcefield.cpp:79
+#: qtplugins/autoopt/autoopt.cpp:667 qtplugins/autoopt/autoopt.cpp:1114
+#: qtplugins/forcefield/forcefield.cpp:79
 #: qtplugins/forcefield/forcefield.cpp:998
 #: qtplugins/forcefield/forcefield.cpp:1097
 #: qtplugins/openbabel/openbabel.cpp:51 qtplugins/openbabel/openbabel.cpp:604
 msgid "Optimize Geometry"
 msgstr "Optimizar geometría"
 
-#: qtplugins/autoopt/autoopt.cpp:743
+#: qtplugins/autoopt/autoopt.cpp:780
 #: qtplugins/cp2kinput/cp2kinputdialog.cpp:261
 msgid "Molecular Dynamics"
 msgstr "Dinámica molecular"
 
-#: qtplugins/autoopt/autoopt.cpp:830
+#: qtplugins/autoopt/autoopt.cpp:867
 #, qt-format
 msgctxt "pre-relax before dynamics"
 msgid "Relaxing… %1 ΔE = %L2"
 msgstr "Relajando… %1 ΔE = %L2"
 
-#: qtplugins/autoopt/autoopt.cpp:837
+#: qtplugins/autoopt/autoopt.cpp:874
 #, qt-format
 msgctxt "temperature in Kelvin"
 msgid "%1 T = %L2"
 msgstr "%1 T = %L2"
 
-#: qtplugins/autoopt/autoopt.cpp:842
+#: qtplugins/autoopt/autoopt.cpp:879
 #, qt-format
 msgctxt "change in energy in kJ/mol"
 msgid "%1 ΔE = %L2"
 msgstr "%1 ΔE = %L2"
 
-#: qtplugins/autoopt/autoopt.h:51
+#: qtplugins/autoopt/autoopt.h:52
 msgid "Auto Optimize tool"
 msgstr "Herramienta de optimización automática"
 
-#: qtplugins/autoopt/autoopt.h:54
+#: qtplugins/autoopt/autoopt.h:55
 msgid "Interactive optimization of molecular geometry"
 msgstr "Optimización interactiva de la geometría molecular"
 
@@ -3327,12 +3348,12 @@ msgstr "E&xtensiones"
 msgid "Scripts"
 msgstr "Secuencias de órdenes"
 
-#: qtplugins/commandscripts/command.cpp:237
-#: qtplugins/cp2kinput/cp2kinput.cpp:86
-#: qtplugins/gamessinput/gamessinput.cpp:92
-#: qtplugins/lammpsinput/lammpsinput.cpp:63
-#: qtplugins/openmminput/openmminput.cpp:63
-#: qtplugins/quantuminput/quantuminput.cpp:152
+#: qtplugins/commandscripts/command.cpp:238
+#: qtplugins/cp2kinput/cp2kinput.cpp:87
+#: qtplugins/gamessinput/gamessinput.cpp:93
+#: qtplugins/lammpsinput/lammpsinput.cpp:64
+#: qtplugins/openmminput/openmminput.cpp:64
+#: qtplugins/quantuminput/quantuminput.cpp:153
 #, qt-format
 msgid ""
 "Error reading output file '%1':\n"
@@ -3423,14 +3444,14 @@ msgstr "Configurar entornos Python."
 #: qtplugins/configurepython/configurepythondialog.cpp:205
 #: qtplugins/configurepython/configurepythondialog.cpp:217
 #: qtplugins/editor/editortoolwidget.cpp:152
-#: qtplugins/templatetool/templatetoolwidget.cpp:125
-#: qtplugins/templatetool/templatetoolwidget.cpp:504
-#: qtplugins/templatetool/templatetoolwidget.cpp:516
-#: qtplugins/templatetool/templatetoolwidget.cpp:523
-#: qtplugins/templatetool/templatetoolwidget.cpp:530
-#: qtplugins/templatetool/templatetoolwidget.cpp:537
-#: qtplugins/templatetool/templatetoolwidget.cpp:544
-#: qtplugins/templatetool/templatetoolwidget.cpp:607:2319
+#: qtplugins/templatetool/templatetoolwidget.cpp:126
+#: qtplugins/templatetool/templatetoolwidget.cpp:505
+#: qtplugins/templatetool/templatetoolwidget.cpp:517
+#: qtplugins/templatetool/templatetoolwidget.cpp:524
+#: qtplugins/templatetool/templatetoolwidget.cpp:531
+#: qtplugins/templatetool/templatetoolwidget.cpp:538
+#: qtplugins/templatetool/templatetoolwidget.cpp:545
+#: qtplugins/templatetool/templatetoolwidget.cpp:610:2319
 msgid "Other…"
 msgstr "Otro…"
 
@@ -4925,7 +4946,7 @@ msgstr ""
 msgid ""
 "Export the current scene as a glTF binary (.glb) file: {\"fileName\": path, "
 "\"bondColors\": \"split\"|\"gradient\"}. \"bondColors\" says how bonds "
-"between different elements are coloured; it defaults to the choice last made "
+"between different elements are colored; it defaults to the choice last made "
 "in the export dialog (\"split\" at first). An existing file is only replaced "
 "if the export succeeds. Returns {\"fileName\": path}."
 msgstr ""
@@ -4935,7 +4956,7 @@ msgid "Path of the .glb file to write."
 msgstr ""
 
 #: qtplugins/gltf/gltf.cpp:179
-msgid "How to colour bonds between different elements."
+msgid "How to color bonds between different elements."
 msgstr ""
 
 #: qtplugins/gltf/gltf.cpp:197
@@ -6438,7 +6459,7 @@ msgstr "No se pudo seguir la redirección al descargar %1.\n"
 msgid "Failed to download from %1: status %2, %3\n"
 msgstr "No se pudo descargar desde %1: estado %2, %3\n"
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:545
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:546
 #, qt-format
 msgid "Failed to download from %1: %2\n"
 msgstr "No se pudo descargar desde %1: %2\n"
@@ -6459,43 +6480,43 @@ msgid "Extraction complete (%1 files)\n"
 msgstr "Extracción completada (%1 archivos)\n"
 
 #: qtplugins/packageinstaller/packagemanagerdialog.cpp:625
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:644
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:643
 #, qt-format
 msgid "Error: could not move extracted package %1 to %2\n"
 msgstr "Error: no se pudo trasladar el paquete extraído %1 a %2\n"
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:657
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:655
 #, qt-format
 msgid "Extraction error: %1"
 msgstr "Error de extracción: %1"
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:659
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:657
 msgid "Extraction yielded no files.\n"
 msgstr "La extracción no produjo ningún archivo.\n"
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:669
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:667
 #, qt-format
 msgid "Installation complete for %1.\n"
 msgstr "Instalación completada para %1.\n"
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:677
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:675
 #, qt-format
 msgid "Installation failed for %1: %2\n"
 msgstr "Falló la instalación de %1: %2\n"
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:718
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:716
 msgid "Nothing to Remove"
 msgstr "Nada que quitar"
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:719
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:717
 msgid "Select an installed plugin to remove it."
 msgstr "Seleccione un plugin instalado para desinstalarlo."
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:725
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:723
 msgid "Remove Plugins"
 msgstr "Quitar extensiones"
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:726
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:724
 #, qt-plural-format
 msgctxt ""
 msgid "Remove %n selected plugin(s)?"
@@ -6503,19 +6524,19 @@ msgid_plural "Remove %n selected plugin(s)?"
 msgstr[0] "¿Desea quitar %n extensión seleccionada?"
 msgstr[1] "¿Desea quitar %n extensiones seleccionadas?"
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:730
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:728
 msgid "Keep Files"
 msgstr "Conservar archivos"
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:732
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:730
 msgid "Delete Files"
 msgstr "Borrar Archivos"
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:767
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:765
 msgid "Files Not Deleted"
 msgstr ""
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:768
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:766
 #, qt-format
 msgid ""
 "The plugin was unregistered, but its files were kept because they are not "
@@ -6523,48 +6544,48 @@ msgid ""
 "%1"
 msgstr ""
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:784
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:782
 msgid "Select Plugin Directory"
 msgstr "Seleccionar Directorio de Extensiones"
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:790
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:803
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:788
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:801
 msgid "Invalid Directory"
 msgstr "Directorio Invalido"
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:791
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:789
 msgid "The selected directory does not contain a pyproject.toml file."
 msgstr "El directorio seleccionado no contiene un archivo pyproject.toml."
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:804
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:802
 #, qt-format
 msgid ""
 "This directory cannot be installed as a plugin. Choose a plugin directory "
 "outside of the plugins folder (%1)."
 msgstr ""
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:817
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:815
 #, qt-format
 msgid "Plugin already installed as symlink: %1\n"
 msgstr "Extensión ya se encuentra instalada como un enlace simbólico: %1\n"
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:832
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:830
 #, qt-format
 msgid "Created symlink: %1 → %2\n"
 msgstr "Se creó el enlace simbólico: %1 → %2\n"
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:835
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:833
 msgid "Symlink creation failed; copying files instead…\n"
 msgstr ""
 "Falló la creación del enlace simbólico; se copiarán los archivos en su "
 "lugar…\n"
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:838
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:836
 #, qt-format
 msgid "Failed to copy package to %1."
 msgstr "No se pudo copiar el paquete a %1."
 
-#: qtplugins/packageinstaller/packagemanagerdialog.cpp:843
+#: qtplugins/packageinstaller/packagemanagerdialog.cpp:841
 #, qt-format
 msgid "Installing plugin from %1…\n"
 msgstr "Instalando extensiones desde %1…\n"
