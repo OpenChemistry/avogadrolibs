@@ -16,6 +16,7 @@
 namespace Avogadro::Calc {
 
 class EnergyCalculator;
+class InternalPreconditioner;
 
 enum class OptimizationAlgorithm
 {
@@ -62,12 +63,19 @@ struct FireParameters
 struct HybridParameters
 {
   /// |g|_inf threshold at which the Hybrid algorithm hands off from
-  /// ABC-FIRE to L-BFGS. Units match the gradient reported by the energy
-  /// model (kJ/(mol*Angstrom) for Avogadro's built-in force fields). The
-  /// 5.0 default is "FIRE got close, let L-BFGS finish" — tuned on caffeine
-  /// / tpy-Ru / 1CRN UFF. Set lower for tighter FIRE-only runs, higher to
-  /// let L-BFGS take over sooner.
+  /// ABC-FIRE to L-BFGS, checked before every FIRE step (so a geometry that
+  /// starts below it goes straight to L-BFGS). Units match the gradient
+  /// reported by the energy model (kJ/(mol*Angstrom) for Avogadro's built-in
+  /// force fields). The 5.0 default is "FIRE got close, let L-BFGS finish" —
+  /// tuned on caffeine / tpy-Ru / 1CRN UFF. Set lower for tighter FIRE-only
+  /// runs, higher to let L-BFGS take over sooner.
   double switchGradient = 5.0;
+  /// The same threshold when optimizeSteps is given a preconditioner that
+  /// works. Preconditioned L-BFGS copes with much rougher geometries, so FIRE
+  /// is only needed for clashes, and it can get stuck there: on 200 drug-like
+  /// molecules with UFF, 1000 always converged and 500 did not. Without FIRE,
+  /// badly distorted starts invert more stereocenters.
+  double preconditionedSwitchGradient = 1000.0;
 };
 
 struct AVOGADROCALC_EXPORT OptimizationOptions
@@ -140,6 +148,11 @@ struct OptimizerState
   /// A stall while this is set is reported as StopReason::Stalled rather
   /// than restarted again.
   bool lbfgsRestartSpent = false;
+  /// L-BFGS iterations since the preconditioner was last updated, or -1 to
+  /// update it before the next one. Counted here rather than per call so the
+  /// result does not depend on how the run is cut into chunks. Cleared
+  /// together with the history.
+  int preconditionerAge = -1;
 
   /// Set by every optimizeSteps call that returns true: iterations actually
   /// performed (may be fewer than requested) and why the call returned. A
@@ -162,6 +175,7 @@ struct OptimizerState
     stallXViolations = 0;
     stallFViolations = 0;
     lbfgsRestartSpent = false;
+    preconditionerAge = -1;
   }
 };
 
@@ -169,13 +183,23 @@ struct OptimizerState
  * Run a bounded number of optimization iterations on the current position
  * vector.
  *
+ * @param method Provides the energy and gradient
+ * @param positions Cartesian coordinates, updated in place
+ * @param options The algorithm and its settings
+ * @param state Carries the run from one call to the next
+ * @param preconditioner Optional model Hessian for the L-BFGS iterations
+ * (Lbfgs, and Hybrid once it has switched). It must describe the same atoms,
+ * mask and constraints as @p method, and stay with @p state for a whole run.
+ * It is updated here as the geometry changes. If it cannot be used (see
+ * InternalPreconditioner::isValid()), the optimizer runs as if there were none.
  * @return true if the selected algorithm was executed, false if options are
  * invalid or unsupported.
  */
 AVOGADROCALC_EXPORT bool optimizeSteps(
   EnergyCalculator& method, Eigen::VectorXd& positions,
   const OptimizationOptions& options = OptimizationOptions{},
-  OptimizerState* state = nullptr);
+  OptimizerState* state = nullptr,
+  InternalPreconditioner* preconditioner = nullptr);
 
 /**
  * Propose a chunk size for the next optimizeSteps call so that one chunk

@@ -5,6 +5,7 @@
 
 #include <avogadro/calc/energycalculator.h>
 #include <avogadro/calc/energyoptimizer.h>
+#include <avogadro/calc/internalpreconditioner.h>
 #include <avogadro/calc/uff.h>
 
 #include <avogadro/core/molecule.h>
@@ -19,6 +20,7 @@
 #include <iomanip>
 #include <iostream>
 #include <limits>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -31,6 +33,7 @@ using Avogadro::Benchmarks::parseDouble;
 using Avogadro::Benchmarks::parseUnsigned;
 using Avogadro::Benchmarks::readMoleculeFromPath;
 using Avogadro::Benchmarks::resolvePath;
+using Avogadro::Calc::InternalPreconditioner;
 using Avogadro::Calc::OptimizationAlgorithm;
 using Avogadro::Calc::OptimizationOptions;
 using Avogadro::Calc::optimizeSteps;
@@ -78,6 +81,7 @@ struct BenchmarkResult
   RunResult fire2;
   RunResult abcFire;
   RunResult hybrid;
+  RunResult preconditioned; // Hybrid with an InternalPreconditioner
   bool success = false;
   std::string error;
 };
@@ -222,7 +226,8 @@ private:
 };
 
 RunResult runOptimizer(UFF& uff, const Eigen::VectorXd& initialPositions,
-                       OptimizationAlgorithm algorithm, const Options& options)
+                       OptimizationAlgorithm algorithm, const Options& options,
+                       const Molecule* preconditioned = nullptr)
 {
   RunResult result;
 
@@ -253,6 +258,12 @@ RunResult runOptimizer(UFF& uff, const Eigen::VectorXd& initialPositions,
   bool wasFire = (algorithm == OptimizationAlgorithm::Hybrid);
 
   const auto start = Clock::now();
+  // Building the preconditioner is part of the cost.
+  std::unique_ptr<InternalPreconditioner> preconditioner;
+  if (preconditioned)
+    preconditioner = std::make_unique<InternalPreconditioner>(
+      *preconditioned, uff.mask(), uff.constraints());
+
   while (result.iterations < options.maxSteps) {
     // Cap the last chunk so we don't overshoot the iteration budget --
     // matters more in adaptive mode where chunks can grow large.
@@ -261,7 +272,8 @@ RunResult runOptimizer(UFF& uff, const Eigen::VectorXd& initialPositions,
       opts.chunkIterations = remaining;
 
     const auto chunkStart = Clock::now();
-    if (!optimizeSteps(counter, positions, opts, &state)) {
+    if (!optimizeSteps(counter, positions, opts, &state,
+                       preconditioner.get())) {
       result.status = "OptimizeFailed";
       break;
     }
@@ -351,6 +363,8 @@ BenchmarkResult benchmarkFile(const fs::path& moleculePath,
                                 OptimizationAlgorithm::AbcFire, options);
   result.hybrid =
     runOptimizer(uff, initialPositions, OptimizationAlgorithm::Hybrid, options);
+  result.preconditioned = runOptimizer(
+    uff, initialPositions, OptimizationAlgorithm::Hybrid, options, &molecule);
   result.success = true;
   return result;
 }
@@ -413,6 +427,7 @@ void printResults(const std::vector<BenchmarkResult>& results,
     printRow("", result.atoms, "FIRE2", result.fire2);
     printRow("", result.atoms, "ABC-FIRE", result.abcFire);
     printRow("", result.atoms, "Hybrid", result.hybrid);
+    printRow("", result.atoms, "Hybrid+P", result.preconditioned);
     if (result.hybrid.itersBeforeSwitch > 0) {
       std::cout << std::string(20, ' ')
                 << "  (Hybrid switched ABC-FIRE -> L-BFGS at iter "
@@ -449,6 +464,7 @@ void printResults(const std::vector<BenchmarkResult>& results,
   summarize("FIRE2", &BenchmarkResult::fire2);
   summarize("ABC-FIRE", &BenchmarkResult::abcFire);
   summarize("Hybrid", &BenchmarkResult::hybrid);
+  summarize("Hybrid+P", &BenchmarkResult::preconditioned);
 }
 
 } // namespace

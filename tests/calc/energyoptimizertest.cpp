@@ -9,6 +9,7 @@
 
 #include <avogadro/calc/energycalculator.h>
 #include <avogadro/calc/energyoptimizer.h>
+#include <avogadro/calc/internalpreconditioner.h>
 #include <avogadro/calc/lennardjones.h>
 #include <avogadro/calc/uff.h>
 
@@ -1353,4 +1354,203 @@ TEST(EnergyOptimizerTest, LbfgsFallbackTakesDescentStep)
   ASSERT_TRUE(optimizeSteps(f, x, options, &state));
   EXPECT_LT(f.value(x), f.value(start));
   EXPECT_NE(x, start);
+}
+
+// --- Hybrid handoff -------------------------------------------------------
+
+namespace {
+
+struct UffRun
+{
+  Eigen::VectorXd positions;
+  OptimizerState state;
+  size_t evaluations = 0;
+  size_t iterations = 0;
+  double largestGradient() const
+  {
+    return state.gradient.cwiseAbs().maxCoeff();
+  }
+};
+
+// UFF that counts its evaluations.
+class CountingUff : public UFF
+{
+public:
+  Real evaluate(const Eigen::VectorXd& x, Eigen::VectorXd* grad) override
+  {
+    ++evaluations;
+    return UFF::evaluate(x, grad);
+  }
+  size_t evaluations = 0;
+};
+
+// Optimize with UFF in chunks until |g|_inf < tolerance or the iterations run
+// out.
+UffRun optimizeUff(Molecule& molecule, const Eigen::VectorXd& start,
+                   size_t chunk, size_t iterations, bool preconditioned,
+                   double tolerance = 0.0,
+                   const Eigen::VectorXd& mask = Eigen::VectorXd(),
+                   const std::vector<Constraint>& constraints = {})
+{
+  CountingUff uff;
+  uff.setMolecule(&molecule);
+  if (mask.size() > 0)
+    uff.setMask(mask);
+  uff.setConstraints(constraints);
+  InternalPreconditioner preconditioner(molecule, uff.mask(), constraints);
+
+  OptimizationOptions options;
+  options.algorithm = OptimizationAlgorithm::Hybrid;
+  UffRun run;
+  run.positions = start;
+  while (run.iterations < iterations) {
+    options.chunkIterations = std::min(chunk, iterations - run.iterations);
+    EXPECT_TRUE(optimizeSteps(uff, run.positions, options, &run.state,
+                              preconditioned ? &preconditioner : nullptr));
+    if (run.state.iterationsRun == 0)
+      break;
+    run.iterations += run.state.iterationsRun;
+    if (run.largestGradient() < tolerance)
+      break;
+  }
+  run.evaluations = uff.evaluations;
+  return run;
+}
+
+} // namespace
+
+TEST(EnergyOptimizerTest, HybridHandoffIsIndependentOfChunkSize)
+{
+  Eigen::VectorXd start;
+  Molecule molecule = perturbedAlkane(6, start);
+  const UffRun whole = optimizeUff(molecule, start, 400, 400, false);
+  // FIRE ran, and handed off part way through the chunk
+  EXPECT_TRUE(whole.state.hybridSwitched);
+  EXPECT_GT(whole.state.lbfgsCount, 0u);
+  EXPECT_EQ(whole.iterations, 400u);
+
+  for (size_t chunk : { 1, 7 }) {
+    SCOPED_TRACE(chunk);
+    const UffRun cut = optimizeUff(molecule, start, chunk, 400, false);
+    EXPECT_EQ(cut.evaluations, whole.evaluations);
+    EXPECT_LT((cut.positions - whole.positions).cwiseAbs().maxCoeff(), 1.0e-9);
+  }
+}
+
+TEST(EnergyOptimizerTest, HybridSkipsFireOnCleanStart)
+{
+  Eigen::VectorXd start;
+  Molecule molecule = perturbedAlkane(4, start);
+  const Eigen::VectorXd clean =
+    optimizeUff(molecule, start, 50, 3000, false, 1.0).positions;
+
+  const UffRun run = optimizeUff(molecule, clean, 1, 1, false);
+  EXPECT_TRUE(run.state.hybridSwitched);
+  EXPECT_EQ(run.state.lbfgsCount, 1u); // the one iteration was L-BFGS
+  EXPECT_EQ(run.iterations, 1u);
+}
+
+// --- Preconditioned L-BFGS ------------------------------------------------
+
+TEST(EnergyOptimizerTest, PreconditionerSavesEvaluations)
+{
+  if (!InternalPreconditioner::isAvailable())
+    GTEST_SKIP() << "needs Eigen 5";
+
+  for (size_t carbons : { 4, 10 }) {
+    SCOPED_TRACE(carbons);
+    Eigen::VectorXd start;
+    Molecule molecule = perturbedAlkane(carbons, start);
+    const UffRun plain = optimizeUff(molecule, start, 5, 5000, false, 0.1);
+    const UffRun fast = optimizeUff(molecule, start, 5, 5000, true, 0.1);
+    EXPECT_LT(plain.largestGradient(), 0.1);
+    EXPECT_LT(fast.largestGradient(), 0.1);
+    EXPECT_LT(2 * fast.evaluations, plain.evaluations);
+    EXPECT_LT(fast.evaluations, 200u);
+  }
+}
+
+TEST(EnergyOptimizerTest, PreconditionedRunIsIndependentOfChunkSize)
+{
+  if (!InternalPreconditioner::isAvailable())
+    GTEST_SKIP() << "needs Eigen 5";
+
+  // long enough for several updates of the preconditioner
+  Eigen::VectorXd start;
+  Molecule molecule = perturbedAlkane(6, start);
+  start.segment<3>(3) += Vector3(0.6, 0.0, 0.0); // rough enough to need FIRE
+  EXPECT_FALSE(optimizeUff(molecule, start, 1, 1, true).state.hybridSwitched);
+  const UffRun whole = optimizeUff(molecule, start, 45, 45, true);
+  EXPECT_TRUE(whole.state.hybridSwitched);
+
+  for (size_t chunk : { 1, 7 }) {
+    SCOPED_TRACE(chunk);
+    const UffRun cut = optimizeUff(molecule, start, chunk, 45, true);
+    EXPECT_EQ(cut.evaluations, whole.evaluations);
+    EXPECT_EQ(cut.state.preconditionerAge, whole.state.preconditionerAge);
+    EXPECT_LT((cut.positions - whole.positions).cwiseAbs().maxCoeff(), 1.0e-8);
+  }
+}
+
+TEST(EnergyOptimizerTest, PreconditionedRunHoldsFrozenAtomsAndRestraints)
+{
+  if (!InternalPreconditioner::isAvailable())
+    GTEST_SKIP() << "needs Eigen 5";
+
+  Eigen::VectorXd start;
+  Molecule molecule = perturbedAlkane(6, start);
+  Eigen::VectorXd mask = Eigen::VectorXd::Ones(start.size());
+  mask.segment<3>(0).setZero();
+  mask[3 * 8 + 1] = 0.0; // one coordinate only
+  const UffRun run = optimizeUff(molecule, start, 5, 2000, true, 0.1, mask,
+                                 { Constraint(0, 5, MaxIndex, MaxIndex, 5.0) });
+
+  EXPECT_LT(run.largestGradient(), 0.1);
+  EXPECT_EQ(run.positions.segment<3>(0), start.segment<3>(0));
+  EXPECT_EQ(run.positions[3 * 8 + 1], start[3 * 8 + 1]);
+  EXPECT_NE(run.positions[3 * 8], start[3 * 8]);
+  EXPECT_NEAR(
+    (run.positions.segment<3>(0) - run.positions.segment<3>(15)).norm(), 5.0,
+    0.02);
+}
+
+TEST(EnergyOptimizerTest, UnusablePreconditionerChangesNothing)
+{
+  // built for another molecule, so it never becomes valid
+  Eigen::VectorXd start;
+  Molecule molecule = perturbedAlkane(4, start);
+  Molecule other = waterMolecule();
+  InternalPreconditioner wrong(other, Eigen::VectorXd(), {});
+
+  for (auto algorithm :
+       { OptimizationAlgorithm::Lbfgs, OptimizationAlgorithm::Hybrid }) {
+    OptimizationOptions options;
+    options.algorithm = algorithm;
+    options.chunkIterations = 60;
+    auto run = [&](InternalPreconditioner* preconditioner) {
+      UFF uff;
+      uff.setMolecule(&molecule);
+      Eigen::VectorXd x = start;
+      EXPECT_TRUE(optimizeSteps(uff, x, options, nullptr, preconditioner));
+      return x;
+    };
+    EXPECT_EQ(run(&wrong), run(nullptr));
+  }
+  EXPECT_FALSE(wrong.isValid());
+}
+
+TEST(EnergyOptimizerTest, PreconditionerWithoutBondsStillConverges)
+{
+  Molecule molecule = carbonDimerMolecule();
+  LennardJones lj;
+  lj.setMolecule(&molecule);
+  InternalPreconditioner preconditioner(molecule, lj.mask(), {});
+  Eigen::VectorXd x = carbonDimerPositions(1.3);
+  OptimizationOptions options;
+  options.algorithm = OptimizationAlgorithm::Hybrid;
+  options.chunkIterations = 300;
+  OptimizerState state;
+  ASSERT_TRUE(optimizeSteps(lj, x, options, &state, &preconditioner));
+  EXPECT_NEAR((x.segment<3>(0) - x.segment<3>(3)).norm(), carbonDimerSigma(),
+              1.0e-3);
 }

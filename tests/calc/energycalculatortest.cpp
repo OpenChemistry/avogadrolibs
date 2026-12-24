@@ -599,20 +599,14 @@ TEST(EnergyOptimizerTest, HybridSwitchesFireToLbfgsBelowThreshold)
   OptimizationOptions options;
   options.algorithm = OptimizationAlgorithm::Hybrid;
   options.chunkIterations = 5;
-  // For the quadratic, |grad| = 2*|x|; pick a threshold well above the
-  // initial |g|_inf so the first chunk's bootstrap already trips the
-  // switch on the *second* call (state.gradient is then < threshold).
+  // For the quadratic, |grad| = 2*|x|, so this start is already below the
+  // threshold: the first chunk goes straight to L-BFGS.
   options.hybrid.switchGradient = 100.0;
 
   OptimizerState state;
   EXPECT_TRUE(optimizeSteps(calculator, x, options, &state));
-  // First chunk: state.hybridSwitched starts false, no cached gradient,
-  // so dispatch picks ABC-FIRE. ABC-FIRE populates state.gradient.
-  EXPECT_FALSE(state.hybridSwitched);
-
-  EXPECT_TRUE(optimizeSteps(calculator, x, options, &state));
-  // Second chunk: state.gradient is below threshold -> switch.
   EXPECT_TRUE(state.hybridSwitched);
+  EXPECT_EQ(state.iterationsRun, 5u);
 
   // Further calls remain L-BFGS even if gradient grew (it won't for this
   // toy problem, but the flag is sticky).
