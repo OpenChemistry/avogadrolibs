@@ -6,6 +6,7 @@
 #include "energyoptimizer.h"
 
 #include "energycalculator.h"
+#include "internalpreconditioner.h"
 
 #include <cppoptlib/function.h>
 #include <cppoptlib/solver/lbfgs.h>
@@ -33,9 +34,14 @@ private:
   EnergyCalculator& method;
 };
 
+// L-BFGS iterations between updates of the preconditioner. An update costs
+// about as much as one to three UFF evaluations.
+constexpr int PRECONDITIONER_INTERVAL = 10;
+
 bool optimizeLbfgs(EnergyCalculator& method, Eigen::VectorXd& positions,
                    size_t chunkIterations, const LbfgsParameters& params,
-                   OptimizerState* state)
+                   OptimizerState* state,
+                   InternalPreconditioner* preconditioner)
 {
   EnergyObjective objective(method);
   using Solver = cppoptlib::solver::Lbfgs<EnergyObjective>;
@@ -72,6 +78,17 @@ bool optimizeLbfgs(EnergyCalculator& method, Eigen::VectorXd& positions,
       solver.SetMaxAtomStep(params.maxAtomStep);
     if (params.wolfeGtol > 0.0)
       solver.SetWolfeGtol(params.wolfeGtol);
+    if (preconditioner) {
+      solver.SetPreconditioner([preconditioner, &st](const Eigen::VectorXd& at,
+                                                     Eigen::VectorXd& vector) {
+        if (st.preconditionerAge < 0 ||
+            st.preconditionerAge >= PRECONDITIONER_INTERVAL) {
+          preconditioner->update(at);
+          st.preconditionerAge = 0;
+        }
+        return preconditioner->applyInverse(vector);
+      });
+    }
 
     const bool haveCache =
       st.gradient.size() == x.size() && std::isfinite(st.energy);
@@ -133,10 +150,14 @@ bool optimizeLbfgs(EnergyCalculator& method, Eigen::VectorXd& positions,
     // i.e. leaves both counters at zero. The callback sees the counters
     // after every iteration (first call is before any).
     bool sawProgress = false;
-    solver.SetCallback([&sawProgress](const EnergyObjective&, const StateType&,
-                                      const Solver::ProgressType& progress) {
-      if (progress.num_iterations > 0 && progress.x_delta_violations == 0 &&
-          progress.f_delta_violations == 0)
+    solver.SetCallback([&sawProgress,
+                        &st](const EnergyObjective&, const StateType&,
+                             const Solver::ProgressType& progress) {
+      if (progress.num_iterations == 0)
+        return;
+      if (st.preconditionerAge >= 0)
+        ++st.preconditionerAge;
+      if (progress.x_delta_violations == 0 && progress.f_delta_violations == 0)
         sawProgress = true;
     });
 
@@ -204,20 +225,28 @@ bool optimizeLbfgs(EnergyCalculator& method, Eigen::VectorXd& positions,
   return true;
 }
 
+double largestComponent(const Eigen::VectorXd& vector)
+{
+  return vector.size() == 0 ? 0.0 : vector.cwiseAbs().maxCoeff();
+}
+
 // FIRE2 / ABC-FIRE driver. Gradient is evaluated at the *end* of each
 // iteration (not the start) so the persisted state carries (energy,
 // gradient) at the final positions on exit, and the next chunk can skip
 // the bootstrap eval entirely. With a valid state on entry, total cost
 // is N gradient evals per N-iteration chunk; the bootstrap eval only
 // fires on the first call (or on size mismatch / explicit reset).
+// Stops early, possibly before the first step, once |g|_inf is below
+// stopGradient (zero disables).
 bool optimizeFire(EnergyCalculator& method, Eigen::VectorXd& positions,
                   size_t chunkIterations, const FireParameters& p,
-                  OptimizationAlgorithm algorithm, OptimizerState* state)
+                  OptimizationAlgorithm algorithm, OptimizerState* state,
+                  double stopGradient = 0.0)
 {
   const Eigen::Index n = positions.size();
   Eigen::VectorXd v;
   Eigen::VectorXd grad;
-  Eigen::VectorXd dr(n);
+  Eigen::VectorXd dr;
   double dt;
   double alpha;
   int nPos;
@@ -243,7 +272,11 @@ bool optimizeFire(EnergyCalculator& method, Eigen::VectorXd& positions,
     nPos = 0;
   }
 
-  for (size_t step = 0; step < chunkIterations; ++step) {
+  size_t step = 0;
+  for (; step < chunkIterations; ++step) {
+    if (stopGradient > 0.0 && largestComponent(grad) < stopGradient)
+      break;
+
     // grad / lastEnergy are at the current positions on every iteration:
     // either restored from state, freshly bootstrapped, or computed at the
     // end of the previous iteration.
@@ -304,8 +337,10 @@ bool optimizeFire(EnergyCalculator& method, Eigen::VectorXd& positions,
 
   if (state) {
     // FIRE moved the positions, so the L-BFGS pairs no longer describe them.
+    // Clear them even if it took no step: the energy and gradient set below
+    // would make pairs left from another problem look current.
     state->clearLbfgsHistory();
-    state->iterationsRun = chunkIterations;
+    state->iterationsRun = step;
     state->stopReason = OptimizerStopReason::IterationLimit;
     state->velocity = std::move(v);
     state->gradient = std::move(grad);
@@ -315,6 +350,54 @@ bool optimizeFire(EnergyCalculator& method, Eigen::VectorXd& positions,
     state->nPos = nPos;
     state->initialized = true;
   }
+  return true;
+}
+
+// ABC-FIRE until |g|_inf falls below the threshold, then L-BFGS with whatever
+// is left of the chunk and from then on.
+bool optimizeHybrid(EnergyCalculator& method, Eigen::VectorXd& positions,
+                    const OptimizationOptions& options, OptimizerState* state,
+                    InternalPreconditioner* preconditioner)
+{
+  // The handoff needs the gradient FIRE ended with.
+  OptimizerState scratch;
+  OptimizerState& st = state ? *state : scratch;
+
+  size_t iterations = 0;
+  // Continue FIRE until |g|_inf is below the threshold (true) or the chunk is
+  // used up.
+  auto fireUntil = [&](double threshold) {
+    optimizeFire(method, positions, options.chunkIterations - iterations,
+                 options.fire, OptimizationAlgorithm::AbcFire, &st, threshold);
+    iterations += st.iterationsRun;
+    return largestComponent(st.gradient) < threshold;
+  };
+
+  if (!st.hybridSwitched) {
+    const double low = options.hybrid.switchGradient;
+    const double high =
+      preconditioner
+        ? std::max(low, options.hybrid.preconditionedSwitchGradient)
+        : low;
+    st.hybridSwitched = fireUntil(high);
+
+    // The higher threshold is only safe with a preconditioner that works for
+    // this geometry, whether or not it did for an earlier one. Ask only here,
+    // where it matters: before FIRE, the geometry is about to change anyway.
+    if (st.hybridSwitched && largestComponent(st.gradient) >= low) {
+      if (preconditioner->update(positions))
+        st.preconditionerAge = 0; // L-BFGS starts from this geometry
+      else
+        st.hybridSwitched = fireUntil(low);
+    }
+  }
+
+  if (iterations < options.chunkIterations) {
+    optimizeLbfgs(method, positions, options.chunkIterations - iterations,
+                  options.lbfgs, &st, preconditioner);
+    iterations += st.iterationsRun;
+  }
+  st.iterationsRun = iterations;
   return true;
 }
 } // namespace
@@ -350,37 +433,25 @@ size_t adaptChunkIterations(size_t currentChunk, double measuredMs,
 }
 
 bool optimizeSteps(EnergyCalculator& method, Eigen::VectorXd& positions,
-                   const OptimizationOptions& options, OptimizerState* state)
+                   const OptimizationOptions& options, OptimizerState* state,
+                   InternalPreconditioner* preconditioner)
 {
   if (options.chunkIterations == 0)
     return false;
 
-  OptimizationAlgorithm dispatch = options.algorithm;
-  if (dispatch == OptimizationAlgorithm::Hybrid) {
-    // Sticky switch: once L-BFGS has taken over, stay there. Otherwise
-    // dispatch ABC-FIRE while |g|_inf >= threshold. Without state we have
-    // no gradient to consult, so default to the ABC-FIRE phase.
-    bool useFire = !(state && state->hybridSwitched);
-    // Only trust the cached gradient when a FIRE chunk populated it at the
-    // current problem size; stale/wrong-sized entries must not flip the switch.
-    if (useFire && state && state->initialized &&
-        state->gradient.size() == positions.size() &&
-        state->gradient.cwiseAbs().maxCoeff() < options.hybrid.switchGradient) {
-      useFire = false;
-      state->hybridSwitched = true;
-    }
-    dispatch =
-      useFire ? OptimizationAlgorithm::AbcFire : OptimizationAlgorithm::Lbfgs;
-  }
+  if (!InternalPreconditioner::isAvailable())
+    preconditioner = nullptr;
 
-  switch (dispatch) {
+  switch (options.algorithm) {
     case OptimizationAlgorithm::Lbfgs:
       return optimizeLbfgs(method, positions, options.chunkIterations,
-                           options.lbfgs, state);
+                           options.lbfgs, state, preconditioner);
     case OptimizationAlgorithm::Fire2:
     case OptimizationAlgorithm::AbcFire:
       return optimizeFire(method, positions, options.chunkIterations,
-                          options.fire, dispatch, state);
+                          options.fire, options.algorithm, state);
+    case OptimizationAlgorithm::Hybrid:
+      return optimizeHybrid(method, positions, options, state, preconditioner);
     default:
       return false;
   }

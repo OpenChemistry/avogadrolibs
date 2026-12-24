@@ -31,6 +31,10 @@ Q_DECLARE_METATYPE(Avogadro::Calc::EnergyCalculator*)
 Q_DECLARE_METATYPE(std::vector<Eigen::VectorXd>)
 Q_DECLARE_METATYPE(std::vector<double>)
 
+namespace Avogadro::Calc {
+class InternalPreconditioner;
+}
+
 namespace Avogadro::QtGui {
 
 /**
@@ -193,6 +197,10 @@ private:
   // Full-length positions last returned by runOptimizeChunk; the state above
   // is only valid when the next chunk starts from exactly these.
   Eigen::VectorXd m_lastOptimized;
+  // Model Hessian for the optimizer, for the same (reduced) atoms, mask and
+  // constraints as m_calc. Built by the first runOptimizeChunk, since other
+  // calculations have no use for it.
+  std::unique_ptr<Calc::InternalPreconditioner> m_preconditioner;
 };
 
 } // namespace Avogadro::QtGui
