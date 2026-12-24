@@ -11,6 +11,7 @@ set(tests
   EnergyOptimizer
   ForceFieldEdgeCase
   Gradient
+  InternalPreconditioner
   LennardJones
   UFF
 )
