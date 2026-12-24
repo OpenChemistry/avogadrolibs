@@ -756,6 +756,14 @@ QWidget* JsonWidget::createIntegerWidget(const QJsonObject& obj)
   if (obj.contains(u"toolTip"_s) && obj[u"toolTip"_s].isString()) {
     spin->setToolTip(obj[u"toolTip"_s].toString());
   }
+  if (obj.contains(u"hasSentinel"_s) && obj[u"hasSentinel"_s].isBool()) {
+    if (obj[u"hasSentinel"_s].toBool()) {
+      spin->setSpecialValueText(u"Unset"_s);
+      // Set minimum to one below the actual minimum
+      spin->setMinimum(spin->minimum() - 1);
+      spin->setValue(spin->minimum());
+    }
+  }
   connect(spin, &QSpinBox::valueChanged, this, &JsonWidget::optionChanged);
   return spin;
 }
@@ -780,6 +788,14 @@ QWidget* JsonWidget::createFloatWidget(const QJsonObject& obj)
   }
   if (obj.contains(u"toolTip"_s) && obj[u"toolTip"_s].isString()) {
     spin->setToolTip(obj[u"toolTip"_s].toString());
+  }
+  if (obj.contains(u"hasSentinel"_s) && obj[u"hasSentinel"_s].isBool()) {
+    if (obj[u"hasSentinel"_s].toBool()) {
+      spin->setSpecialValueText(u"Unset"_s);
+      // Set minimum to one increment below the existing minimum
+      spin->setMinimum(spin->minimum() - (std::pow(10.0, -spin->decimals())));
+      spin->setValue(spin->minimum());
+    }
   }
   connect(spin, &QDoubleSpinBox::valueChanged, this,
           &JsonWidget::optionChanged);
@@ -813,6 +829,30 @@ QWidget* JsonWidget::createScientificWidget(const QJsonObject& obj)
   if (obj.contains(u"toolTip"_s) && obj[u"toolTip"_s].isString()) {
     spin->setToolTip(obj[u"toolTip"_s].toString());
   }
+  if (obj.contains(u"hasSentinel"_s) && obj[u"hasSentinel"_s].isBool()) {
+    if (obj[u"hasSentinel"_s].toBool()) {
+      spin->setSpecialValueText(u"Unset"_s);
+      // This code is largely a reproduction of ScientificSpinBox::stepBy()
+      double minimum = spin->minimum();
+      auto minExp = spin->minimumExponent();
+      ScientificSpinBox::Parts parts = spin->split(minimum);
+      int exponent = parts.exponent;
+      if (parts.mantissa == 0.0) {
+        exponent = minExp; // zero, or rounds to it, below the floor
+      } else if (std::fabs(parts.mantissa) == 1.0 && exponent > minExp &&
+                 minimum > 0.0) {
+        // Toward zero from a power of ten: 1.00e-3 down gives 9.90e-4.
+        --exponent;
+      }
+      // Change the first digit after the point, or the leading digit when no
+      // decimals are shown, so every step changes the displayed text.
+      const double step =
+        std::pow(10, exponent - std::min(spin->precision(), 1));
+      // Set minimum to one increment below the existing minimum
+      spin->setMinimum(minimum - step);
+      spin->setValue(spin->minimum());
+    }
+  }
   connect(spin, &QDoubleSpinBox::valueChanged, this,
           &JsonWidget::optionChanged);
   return spin;
@@ -821,10 +861,17 @@ QWidget* JsonWidget::createScientificWidget(const QJsonObject& obj)
 QWidget* JsonWidget::createBooleanWidget(const QJsonObject& obj)
 {
   auto* checkBox = new QCheckBox(this);
-  connect(checkBox, &QCheckBox::toggled, this, &JsonWidget::optionChanged);
+  connect(checkBox, &QCheckBox::checkStateChanged, this,
+          &JsonWidget::optionChanged);
 
   if (obj.contains(u"toolTip"_s) && obj[u"toolTip"_s].isString()) {
     checkBox->setToolTip(obj[u"toolTip"_s].toString());
+  }
+  if (obj.contains(u"hasSentinel"_s) && obj[u"hasSentinel"_s].isBool()) {
+    checkBox->setTristate(obj[u"hasSentinel"_s].toBool());
+    // Checked and Unchecked look like normal logic, so don't signal to the user
+    // that the box has 3 possible states, which is confusing
+    checkBox->setCheckState(Qt::PartiallyChecked);
   }
   return checkBox;
 }
@@ -1536,12 +1583,35 @@ QJsonValue JsonWidget::optionValue(const QString& key) const
     return comboValue(combo);
   if (auto* lineEdit = qobject_cast<QLineEdit*>(widget))
     return lineEdit->text();
-  if (auto* spinBox = qobject_cast<QSpinBox*>(widget))
-    return spinBox->value();
-  if (auto* doubleSpinBox = qobject_cast<QDoubleSpinBox*>(widget))
-    return doubleSpinBox->value();
-  if (auto* checkBox = qobject_cast<QCheckBox*>(widget))
-    return checkBox->isChecked();
+  if (auto* spinBox = qobject_cast<QSpinBox*>(widget)) {
+    // Handle widgets with sentinels
+    if (spinBox->specialValueText() != u""_s &&
+        spinBox->value() == spinBox->minimum()) {
+      return QJsonValue();
+    } else {
+      return spinBox->value();
+    }
+  }
+  if (auto* doubleSpinBox = qobject_cast<QDoubleSpinBox*>(widget)) {
+    // Handle widgets with sentinels
+    if (doubleSpinBox->specialValueText() != u""_s &&
+        doubleSpinBox->value() == doubleSpinBox->minimum()) {
+      return QJsonValue();
+    } else {
+      return doubleSpinBox->value();
+    }
+  }
+  if (auto* checkBox = qobject_cast<QCheckBox*>(widget)) {
+    if (checkBox->isTristate()) {
+      if (checkBox->checkState() == Qt::PartiallyChecked) {
+        return QJsonValue();
+      } else {
+        return checkBox->checkState() == Qt::Checked;
+      }
+    } else {
+      return checkBox->isChecked();
+    }
+  }
   if (auto* fileBrowse = qobject_cast<QtGui::FileBrowseWidget*>(widget))
     return fileBrowse->fileName();
   if (auto* table = qobject_cast<QTableWidget*>(widget)) {
