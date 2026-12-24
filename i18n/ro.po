@@ -11,7 +11,7 @@ msgstr ""
 "Project-Id-Version: Avogadro 1.90.0\n"
 "Report-Msgid-Bugs-To: avogadro-devel@lists.sourceforge.net\n"
 "POT-Creation-Date: 2026-12-20 06:29+0000\n"
-"PO-Revision-Date: 2026-12-18 23:26+0000\n"
+"PO-Revision-Date: 2026-12-24 20:46+0000\n"
 "Last-Translator: Remus-Gabriel Chelu <remus-"
 "gabriel@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Romanian <https://hosted.weblate.org/projects/avogadro/"
@@ -3017,10 +3017,12 @@ msgid ""
 "Start auto optimization. The 'method' option names the energy method (e.g., "
 "UFF)."
 msgstr ""
+"Inițiază optimizarea automată. Opțiunea „method” specifică metoda energetică "
+"(de exemplu, UFF)."
 
 #: qtplugins/autoopt/autoopt.cpp:295
 msgid "Stop auto optimization."
-msgstr ""
+msgstr "Oprește optimizarea automată."
 
 #: qtplugins/autoopt/autoopt.cpp:346
 msgid "Optimize"
@@ -4999,6 +5001,12 @@ msgid ""
 "in the export dialog (\"split\" at first). An existing file is only replaced "
 "if the export succeeds. Returns {\"fileName\": path}."
 msgstr ""
+"Exportă scena curentă ca fișier binar glTF (.glb): {„fileName”: ruta, „"
+"bondColors”: „split”|„gradient”}. Parametrul „bondColors” specifică modul în "
+"care sunt colorate legăturile dintre diferite elemente; valoarea implicită "
+"este ultima opțiune selectată în fereastra de dialog de export („split” "
+"inițial). Un fișier existent este înlocuit numai dacă exportul se realizează "
+"cu succes. Returnează {„fileName”: ruta}."
 
 #: qtplugins/gltf/gltf.cpp:175
 msgid "Path of the .glb file to write."
@@ -5006,7 +5014,7 @@ msgstr "Ruta către fișierul .glb în care se va scrie."
 
 #: qtplugins/gltf/gltf.cpp:179
 msgid "How to color bonds between different elements."
-msgstr ""
+msgstr "Cum se colorează legăturile dintre diferite elemente."
 
 #: qtplugins/gltf/gltf.cpp:197
 #, qt-format
