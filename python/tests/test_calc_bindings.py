@@ -722,12 +722,11 @@ def test_hybrid_switch_flag_resets():
     ff = make_ff(calc.UFF, make_alkane(3))
     options = calc.OptimizationOptions()
     options.algorithm = calc.OptimizationAlgorithm.Hybrid
-    options.hybrid.switch_gradient = 1e9  # switch at the first chance
+    options.hybrid.switch_gradient = 1e9  # the start is already below this
     options.chunk_iterations = 5
     state = calc.OptimizerState()
-    x = calc.optimize_steps(ff, None, options, state)
     assert not state.hybrid_switched
-    calc.optimize_steps(ff, x, options, state)
+    calc.optimize_steps(ff, None, options, state)
     assert state.hybrid_switched
     state.reset()
     assert not state.hybrid_switched

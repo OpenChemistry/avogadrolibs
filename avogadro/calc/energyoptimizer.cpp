@@ -381,11 +381,10 @@ bool optimizeHybrid(EnergyCalculator& method, Eigen::VectorXd& positions,
         : low;
     st.hybridSwitched = fireUntil(high);
 
-    // The higher threshold is only safe with a preconditioner that works,
-    // which is not known until it has been updated once. Ask only here, where
-    // it matters: before FIRE, the geometry is about to change anyway.
-    if (st.hybridSwitched && largestComponent(st.gradient) >= low &&
-        !preconditioner->isValid()) {
+    // The higher threshold is only safe with a preconditioner that works for
+    // this geometry, whether or not it did for an earlier one. Ask only here,
+    // where it matters: before FIRE, the geometry is about to change anyway.
+    if (st.hybridSwitched && largestComponent(st.gradient) >= low) {
       if (preconditioner->update(positions))
         st.preconditionerAge = 0; // L-BFGS starts from this geometry
       else

@@ -363,8 +363,10 @@ BenchmarkResult benchmarkFile(const fs::path& moleculePath,
                                 OptimizationAlgorithm::AbcFire, options);
   result.hybrid =
     runOptimizer(uff, initialPositions, OptimizationAlgorithm::Hybrid, options);
-  result.preconditioned = runOptimizer(
-    uff, initialPositions, OptimizationAlgorithm::Hybrid, options, &molecule);
+  if (InternalPreconditioner::isAvailable()) {
+    result.preconditioned = runOptimizer(
+      uff, initialPositions, OptimizationAlgorithm::Hybrid, options, &molecule);
+  }
   result.success = true;
   return result;
 }
@@ -381,8 +383,11 @@ void printResults(const std::vector<BenchmarkResult>& results,
   std::cout << "  Max steps: " << options.maxSteps
             << "  Gradient tol (max-abs): " << std::scientific
             << std::setprecision(2) << options.gradientTolerance
-            << "  Hybrid switch grad: " << options.hybridSwitchGradient
-            << "\n\n";
+            << "  Hybrid switch grad: " << options.hybridSwitchGradient << "\n";
+  const bool preconditioned = InternalPreconditioner::isAvailable();
+  if (!preconditioned)
+    std::cout << "Hybrid+P skipped: the preconditioner needs Eigen 5\n";
+  std::cout << "\n";
 
   std::cout << std::left << std::setw(18) << "Molecule" << std::right
             << std::setw(6) << "Atoms"
@@ -440,8 +445,10 @@ void printResults(const std::vector<BenchmarkResult>& results,
     printRow("", result.atoms, "ABC-FIRE", result.abcFire);
     printRow("", result.atoms, "Hybrid", result.hybrid);
     printHandoff(result.hybrid);
-    printRow("", result.atoms, "Hybrid+P", result.preconditioned);
-    printHandoff(result.preconditioned);
+    if (preconditioned) {
+      printRow("", result.atoms, "Hybrid+P", result.preconditioned);
+      printHandoff(result.preconditioned);
+    }
   }
 
   std::cout << "\nSummary (converged runs only):\n";
@@ -470,7 +477,8 @@ void printResults(const std::vector<BenchmarkResult>& results,
   summarize("FIRE2", &BenchmarkResult::fire2);
   summarize("ABC-FIRE", &BenchmarkResult::abcFire);
   summarize("Hybrid", &BenchmarkResult::hybrid);
-  summarize("Hybrid+P", &BenchmarkResult::preconditioned);
+  if (preconditioned)
+    summarize("Hybrid+P", &BenchmarkResult::preconditioned);
 }
 
 } // namespace

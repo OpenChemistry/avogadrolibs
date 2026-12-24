@@ -1548,6 +1548,70 @@ TEST(EnergyOptimizerTest, UnusablePreconditionerChangesNothing)
   EXPECT_FALSE(wrong.isValid());
 }
 
+// If the correction pairs give an ascent direction, the solver drops them and
+// takes the preconditioned gradient, as if there had been none.
+TEST(EnergyOptimizerTest, PreconditionedFallbackIgnoresBadHistory)
+{
+  if (!InternalPreconditioner::isAvailable())
+    GTEST_SKIP() << "needs Eigen 5";
+
+  Eigen::VectorXd start;
+  Molecule molecule = perturbedAlkane(4, start);
+  UFF uff;
+  uff.setMolecule(&molecule);
+  OptimizationOptions options;
+  options.chunkIterations = 1;
+
+  auto step = [&](bool badHistory, bool preconditioned) {
+    InternalPreconditioner preconditioner(molecule, uff.mask(), {});
+    OptimizerState state;
+    state.gradient = Eigen::VectorXd::Zero(start.size());
+    state.energy = uff.evaluate(start, &state.gradient);
+    if (badHistory) { // s^T y < 0 along the gradient
+      state.lbfgsS = Eigen::MatrixXd::Zero(start.size(), 10);
+      state.lbfgsS.col(0) = 0.1 * state.gradient.normalized();
+      state.lbfgsY = -state.lbfgsS;
+      state.lbfgsCount = 1;
+    }
+    Eigen::VectorXd x = start;
+    EXPECT_TRUE(optimizeSteps(uff, x, options, &state,
+                              preconditioned ? &preconditioner : nullptr));
+    return x;
+  };
+  const Eigen::VectorXd expected = step(false, true);
+  EXPECT_LT((step(true, true) - expected).cwiseAbs().maxCoeff(), 1.0e-10);
+  EXPECT_GT((step(true, false) - expected).cwiseAbs().maxCoeff(), 1.0e-3);
+}
+
+// A preconditioner that worked for an earlier geometry says nothing about the
+// current one, so Hybrid must not leave FIRE early on the strength of it.
+TEST(EnergyOptimizerTest, HybridChecksPreconditionerAtCurrentGeometry)
+{
+  if (!InternalPreconditioner::isAvailable())
+    GTEST_SKIP() << "needs Eigen 5";
+
+  Eigen::VectorXd start;
+  Molecule molecule = perturbedAlkane(4, start);
+  start = optimizeUff(molecule, start, 1, 500, false, 200.0).positions;
+
+  // Valid for its own molecule, but every update for this one fails.
+  Molecule other = waterMolecule();
+  InternalPreconditioner stale(other, Eigen::VectorXd(), {});
+  ASSERT_TRUE(stale.update(distortedWaterPositions()));
+
+  UFF uff;
+  uff.setMolecule(&molecule);
+  OptimizationOptions options;
+  options.algorithm = OptimizationAlgorithm::Hybrid;
+  options.chunkIterations = 1;
+  OptimizerState state;
+  Eigen::VectorXd x = start;
+  ASSERT_TRUE(optimizeSteps(uff, x, options, &state, &stale));
+  EXPECT_GT(state.gradient.cwiseAbs().maxCoeff(),
+            options.hybrid.switchGradient);
+  EXPECT_FALSE(state.hybridSwitched);
+}
+
 TEST(EnergyOptimizerTest, PreconditionerWithoutBondsStillConverges)
 {
   Molecule molecule = carbonDimerMolecule();
