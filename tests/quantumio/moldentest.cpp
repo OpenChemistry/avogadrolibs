@@ -1042,6 +1042,40 @@ TEST(MoldenTest, tabSeparatedColumns)
   EXPECT_NEAR(basis->moEnergy()[0], -0.5 * 27.211386, 1e-4);
 }
 
+// Occupations outside zero to two are clamped, so that a damaged file cannot
+// overflow the electron count (found by the fuzzer).
+TEST(MoldenTest, occupationsOutOfRange)
+{
+  std::string input = "[Molden Format]\n"
+                      "[Atoms] Angs\n"
+                      "H 1 1 0.0 0.0 0.0\n"
+                      "H 2 1 0.0 0.0 0.74\n"
+                      "[GTO]\n"
+                      "1 0\n"
+                      " s 1 1.00\n"
+                      " 3.42525091 0.15432897\n"
+                      "\n"
+                      "2 0\n"
+                      " s 1 1.00\n"
+                      " 3.42525091 0.15432897\n"
+                      "\n"
+                      "[MO]\n";
+  // two, two, two, none, none and one electrons
+  for (const char* occupation :
+       { "2000000000", "2000000000", "1e300", "-2000000000", "nan", "1.0" }) {
+    input += std::string("Ene= -0.5\nSpin= Alpha\nOccup= ") + occupation +
+             "\n1 0.5\n2 0.25\n";
+  }
+
+  MoldenFile format;
+  Molecule molecule;
+  ASSERT_TRUE(format.readString(input, molecule)) << format.error();
+  const auto* basis = dynamic_cast<const GaussianSet*>(molecule.basisSet());
+  ASSERT_NE(basis, nullptr);
+  EXPECT_EQ(basis->molecularOrbitalCount(), 6u);
+  EXPECT_EQ(basis->electronCount(), 7u);
+}
+
 // Number of eigenvalues above a threshold of a symmetric positive
 // semidefinite matrix (the rank, here).
 static int positiveRank(const Avogadro::MatrixX& matrix)

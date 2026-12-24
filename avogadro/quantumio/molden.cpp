@@ -79,6 +79,16 @@ double orcaShellAdjustment(GaussianSet::orbital type, vector<size_t>& flips,
   }
 }
 
+// Electrons in one orbital, rounded to a whole number. An orbital holds zero
+// to two electrons, so clamp anything else: a damaged file could otherwise
+// overflow the electron counts, which are sums over all the orbitals.
+int orbitalElectrons(double occupation)
+{
+  if (std::isnan(occupation))
+    return 0;
+  return static_cast<int>(std::lround(std::clamp(occupation, 0.0, 2.0)));
+}
+
 } // namespace
 
 MoldenFile::MoldenFile()
@@ -308,15 +318,15 @@ void MoldenFile::processLine(std::istream& in)
         string pendingSymmetry;
         bool havePendingSymmetry = false;
         bool pendingSpinBeta = m_currentSpinBeta; // default to current state
-        long pendingOccupation = 0;
+        int pendingOccupation = 0;
 
         // Parse the occupation, spin, energy, etc (Occup, Spin, Ene).
         while (!line.empty() && Core::contains(line, "=")) {
           if (Core::contains(line, "Occup")) {
             // counted below, once the spin is known and (with a basis count)
             // once the orbital is known not to be all-zero padding
-            pendingOccupation =
-              std::lround(Core::lexicalCast<double>(list.back()).value_or(0.0));
+            pendingOccupation = orbitalElectrons(
+              Core::lexicalCast<double>(list.back()).value_or(0.0));
           } else if (Core::contains(line, "Ene")) {
             pendingEnergy =
               Core::lexicalCast<double>(list.back()).value_or(0.0) *
@@ -349,9 +359,9 @@ void MoldenFile::processLine(std::istream& in)
         // coefficients are read, so all-zero "padding" orbitals can be
         // dropped as a unit (see below).
         if (numBasisFunctions == 0) {
-          m_electrons += static_cast<int>(pendingOccupation);
+          m_electrons += pendingOccupation;
           if (m_currentSpinBeta)
-            m_electronsBeta += static_cast<int>(pendingOccupation);
+            m_electronsBeta += pendingOccupation;
           if (havePendingEnergy) {
             if (m_currentSpinBeta)
               m_betaOrbitalEnergy.push_back(pendingEnergy);
@@ -417,9 +427,9 @@ void MoldenFile::processLine(std::istream& in)
           }
 
           if (!allZero) {
-            m_electrons += static_cast<int>(pendingOccupation);
+            m_electrons += pendingOccupation;
             if (m_currentSpinBeta)
-              m_electronsBeta += static_cast<int>(pendingOccupation);
+              m_electronsBeta += pendingOccupation;
             if (havePendingEnergy) {
               if (m_currentSpinBeta)
                 m_betaOrbitalEnergy.push_back(pendingEnergy);
