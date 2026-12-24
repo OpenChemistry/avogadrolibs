@@ -7,6 +7,7 @@
 
 #include <gtest/gtest.h>
 
+#include <avogadro/calc/energyoptimizer.h>
 #include <avogadro/calc/uff.h>
 #include <avogadro/calc/uffdata.h>
 
@@ -20,11 +21,13 @@
 
 #include <avogadro/io/xyzformat.h>
 
+#include <algorithm>
 #include <cctype>
 #include <cmath>
 #include <iterator>
 #include <limits>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace Avogadro::Calc;
@@ -830,30 +833,6 @@ double maxTermGradientError(
 }
 } // namespace
 
-// A seven-coordinate center has no UFF angle form (Rappe et al. only define
-// up to octahedral), so the angle energy is harmonic, k * (theta - theta0)^2.
-// The analytic gradient must be the derivative of exactly that. Si3 with
-// seven ligands reaches the fallback branch ("Other").
-TEST(UffAngleTest, SevenCoordinateFallbackGradientMatchesEnergy)
-{
-  Molecule molecule;
-  Index center = addAt(molecule, 14, 0.0, 0.0, 0.0);
-  // pentagonal bipyramid, with some distortion so no angle is 180 degrees
-  for (int k = 0; k < 5; ++k) {
-    double a = 2.0 * PI_D * k / 5.0 + 0.05 * k;
-    bond(
-      molecule, center,
-      addAt(molecule, 1, 1.5 * std::cos(a), 1.5 * std::sin(a), 0.1 * (k - 2)));
-  }
-  bond(molecule, center, addAt(molecule, 1, 0.1, 0.2, 1.5));
-  bond(molecule, center, addAt(molecule, 1, -0.2, 0.1, -1.5));
-  EXPECT_EQ(uffTypes(molecule)[0], "Si3");
-
-  const double error =
-    maxTermGradientError(molecule, &UFF::angleEnergy, &UFF::angleGradient);
-  EXPECT_LT(error, 1.0e-4);
-}
-
 // Rough starting geometries can have two bonded neighbors almost on top of
 // each other. The energy term covers such angles, so the gradient must too, or
 // the optimizer leaves the pair collapsed.
@@ -913,6 +892,222 @@ TEST(UffAngleTest, ZeroAngleGradientIsFinite)
   EXPECT_TRUE(std::isfinite(uff.angleEnergy(x)));
   EXPECT_TRUE(gradient.allFinite());
 }
+
+// ---- Ligand repulsion above six neighbors ---------------------------------
+
+namespace {
+// UFF 12-6 energy of two atoms at their molecule positions
+double pairEnergy(const UFF& uff, const Molecule& molecule, Index a, Index b)
+{
+  const parameter& rowA = uffparams[rowForLabel(uff.atomTypeLabel(a))];
+  const parameter& rowB = uffparams[rowForLabel(uff.atomTypeLabel(b))];
+  const double r =
+    (molecule.atomPosition3d(a) - molecule.atomPosition3d(b)).norm();
+  const double ratio6 = std::pow(std::sqrt(double(rowA.x1) * rowB.x1) / r, 6.0);
+  return std::sqrt(double(rowA.D1) * rowB.D1) * ratio6 * (ratio6 - 2.0);
+}
+
+// A metal atom with one ligand atom in each of the given directions
+Molecule metalComplex(unsigned char metal, unsigned char ligand,
+                      const std::vector<Vector3>& directions, double length)
+{
+  Molecule molecule;
+  Index center = addAt(molecule, metal, 0.0, 0.0, 0.0);
+  for (const Vector3& direction : directions) {
+    const Vector3 p = length * direction.normalized();
+    bond(molecule, center, addAt(molecule, ligand, p.x(), p.y(), p.z()));
+  }
+  return molecule;
+}
+
+// a pentagonal bipyramid, distorted so that no angle is 180 degrees
+std::vector<Vector3> bipyramid()
+{
+  std::vector<Vector3> directions = { Vector3(0.1, 0.2, 1.5),
+                                      Vector3(-0.2, 0.1, -1.5) };
+  for (int k = 0; k < 5; ++k) {
+    const double a = 2.0 * PI_D * k / 5.0 + 0.05 * k;
+    directions.emplace_back(1.5 * std::cos(a), 1.5 * std::sin(a),
+                            0.1 * (k - 2));
+  }
+  return directions;
+}
+
+double closestLigands(const Eigen::VectorXd& x)
+{
+  double closest = std::numeric_limits<double>::max();
+  for (Eigen::Index i = 3; i < x.size(); i += 3)
+    for (Eigen::Index j = i + 3; j < x.size(); j += 3)
+      closest = std::min(closest, (x.segment<3>(i) - x.segment<3>(j)).norm());
+  return closest;
+}
+
+Eigen::VectorXd optimized(Molecule& molecule)
+{
+  UFF uff;
+  uff.setMolecule(&molecule);
+  Eigen::VectorXd x = positionsOf(molecule);
+  OptimizationOptions options;
+  options.algorithm = OptimizationAlgorithm::Hybrid;
+  OptimizerState state;
+  for (int i = 0; i < 500; ++i) {
+    if (!optimizeSteps(uff, x, options, &state) ||
+        state.gradient.cwiseAbs().maxCoeff() < 0.1)
+      break;
+  }
+  EXPECT_LT(state.gradient.cwiseAbs().maxCoeff(), 0.1);
+  return x;
+}
+} // namespace
+
+// UFF has no angle form above octahedral centers, so the ligands repel each
+// other through the van der Waals term instead. That includes types labeled
+// octahedral, such as Ce6+3.
+TEST(UffRepulsionTest, SevenNeighborsRepelInsteadOfBending)
+{
+  const std::pair<unsigned char, const char*> metals[] = { { 40, "Zr3+4" },
+                                                           { 58, "Ce6+3" } };
+  for (const auto& [metal, type] : metals) {
+    SCOPED_TRACE(type);
+    Molecule molecule = metalComplex(metal, 9, bipyramid(), 2.0);
+    UFF uff;
+    uff.setMolecule(&molecule);
+    EXPECT_EQ(uff.atomTypeLabel(0), type);
+    const Eigen::VectorXd x = positionsOf(molecule);
+    EXPECT_EQ(uff.angleEnergy(x), 0.0);
+
+    double expected = 0.0;
+    for (Index i = 1; i < molecule.atomCount(); ++i)
+      for (Index j = i + 1; j < molecule.atomCount(); ++j)
+        expected += pairEnergy(uff, molecule, i, j);
+    EXPECT_GT(expected, 1.0);
+    EXPECT_NEAR(uff.vdwEnergy(x), expected, 1.0e-5 * expected);
+    EXPECT_LT(
+      maxTermGradientError(molecule, &UFF::vdwEnergy, &UFF::vdwGradient),
+      1.0e-3);
+  }
+}
+
+TEST(UffRepulsionTest, SixNeighborsKeepTheirAngles)
+{
+  std::vector<Vector3> directions = bipyramid();
+  directions.pop_back();
+  Molecule molecule = metalComplex(40, 9, directions, 2.0);
+  UFF uff;
+  uff.setMolecule(&molecule);
+  const Eigen::VectorXd x = positionsOf(molecule);
+  EXPECT_GT(uff.angleEnergy(x), 1.0);
+  EXPECT_EQ(uff.vdwEnergy(x), 0.0);
+}
+
+// Two donors that are bonded to each other, or 1-3 through another atom
+// (chelates), stay excluded.
+TEST(UffRepulsionTest, OtherExclusionsStillApply)
+{
+  Molecule molecule = metalComplex(40, 8, bipyramid(), 2.2);
+  bond(molecule, 1, 3); // axial and equatorial, bonded
+  const Vector3 between =
+    0.8 * (molecule.atomPosition3d(5) + molecule.atomPosition3d(6));
+  Index bridge = addAt(molecule, 7, between.x(), between.y(), between.z());
+  bond(molecule, 5, bridge);
+  bond(molecule, 6, bridge);
+
+  UFF uff;
+  uff.setMolecule(&molecule);
+  double expected = 0.0;
+  for (Index i = 1; i < bridge; ++i) {
+    for (Index j = i + 1; j < bridge; ++j) {
+      const bool excluded = (i == 1 && j == 3) || (i == 5 && j == 6);
+      if (!excluded)
+        expected += pairEnergy(uff, molecule, i, j);
+    }
+    if (i != 5 && i != 6) // 1-4 through the metal, as before
+      expected += pairEnergy(uff, molecule, i, bridge);
+  }
+  EXPECT_NEAR(uff.vdwEnergy(positionsOf(molecule)), expected,
+              1.0e-5 * std::fabs(expected));
+}
+
+// The harmonic term used before pulled fluorines together to 2.0 Angstrom
+TEST(UffRepulsionTest, LigandsSpreadOut)
+{
+  std::vector<Vector3> cube;
+  for (int i = 0; i < 8; ++i)
+    cube.emplace_back(i & 1 ? 1.0 : -1.0, i & 2 ? 1.0 : -1.0,
+                      i & 4 ? 1.0 : -1.0);
+  cube[0].x() += 0.05; // off the symmetric saddle point
+  cube[3].z() -= 0.07;
+  Molecule molecule = metalComplex(40, 9, cube, 2.1);
+  EXPECT_GT(closestLigands(optimized(molecule)), 2.4);
+
+  // two ligands on nearly the same point
+  cube[2] = cube[1] + Vector3(1.0e-3, 0.0, 0.0);
+  Molecule collapsed = metalComplex(40, 9, cube, 2.1);
+  EXPECT_LT(closestLigands(positionsOf(collapsed)), 0.01);
+  EXPECT_GT(closestLigands(optimized(collapsed)), 2.4);
+}
+
+// Fe-C-C angles are near 70 degrees in ferrocene, but the UFF angle for that
+// carbon is 120. With the term, the rings collapse onto the iron.
+TEST(UffRepulsionTest, FerroceneKeepsItsRings)
+{
+  Molecule molecule;
+  Index iron = addAt(molecule, 26, 0.0, 0.0, 0.0);
+  std::vector<Index> carbons;
+  const unsigned char orders[5] = { 2, 1, 2, 1, 1 };
+  for (double z : { 1.66, -1.66 }) {
+    const size_t first = carbons.size();
+    for (int k = 0; k < 5; ++k) {
+      const double c = std::cos(2.0 * PI_D * k / 5.0);
+      const double s = std::sin(2.0 * PI_D * k / 5.0);
+      carbons.push_back(addAt(molecule, 6, 1.21 * c, 1.21 * s, z));
+      bond(molecule, carbons.back(), addAt(molecule, 1, 2.29 * c, 2.29 * s, z));
+      bond(molecule, iron, carbons.back());
+    }
+    for (int k = 0; k < 5; ++k)
+      bond(molecule, carbons[first + k], carbons[first + (k + 1) % 5],
+           orders[k]);
+  }
+
+  const Eigen::VectorXd x = optimized(molecule);
+  for (Index c : carbons) {
+    const double r = (x.segment<3>(3 * c) - x.segment<3>(3 * iron)).norm();
+    EXPECT_NEAR(r, 2.06, 0.06); // experiment: 2.06
+  }
+}
+
+// Low-coordinate surface atoms must not distort a close-packed cluster.
+TEST(UffRepulsionTest, GoldClusterStaysClosePacked)
+{
+  Molecule molecule;
+  const double spacing = 2.88;
+  for (int i = -2; i <= 2; ++i)
+    for (int j = -2; j <= 2; ++j)
+      for (int k = -2; k <= 2; ++k)
+        if ((i + j + k) % 2 == 0 && std::abs(i) + std::abs(j) + std::abs(k) < 5)
+          addAt(molecule, 79, i * spacing / std::sqrt(2.0),
+                j * spacing / std::sqrt(2.0), k * spacing / std::sqrt(2.0));
+  ASSERT_EQ(molecule.atomCount(), 55u);
+  for (Index i = 0; i < molecule.atomCount(); ++i)
+    for (Index j = i + 1; j < molecule.atomCount(); ++j)
+      if ((molecule.atomPosition3d(i) - molecule.atomPosition3d(j)).norm() <
+          1.1 * spacing)
+        bond(molecule, i, j);
+
+  const Eigen::VectorXd x = optimized(molecule);
+  double shortest = std::numeric_limits<double>::max();
+  double longest = 0.0;
+  for (Index b = 0; b < molecule.bondCount(); ++b) {
+    const auto pair = molecule.bondPair(b);
+    const double r =
+      (x.segment<3>(3 * pair.first) - x.segment<3>(3 * pair.second)).norm();
+    shortest = std::min(shortest, r);
+    longest = std::max(longest, r);
+  }
+  EXPECT_LT(longest - shortest, 0.1);
+}
+
+// ---- Inversion terms ------------------------------------------------------
 
 // Inversion terms for P, As, Sb and Bi: E = K (C0 + C1 cos w + C2 cos 2w) with
 // C1 = -4 C2 cos w0 so that the minimum is at w0 (Rappe et al. 1992), and
@@ -1750,6 +1945,57 @@ TEST(UffPeriodicTest, BondedTermsMatchTheUnwrappedCluster)
   }
   // make sure the test really has bonds across the boundary
   EXPECT_GE(straddling, 4);
+}
+
+namespace {
+// UO2(OH2)5 without the hydrogens, slightly bent
+Molecule uranyl(unsigned char order, const Vector3& secondOxo)
+{
+  Molecule molecule;
+  Index uranium = addAt(molecule, 92, 0.0, 0.0, 0.0);
+  bond(molecule, uranium, addAt(molecule, 8, 0.0, 0.1, 1.78), order);
+  bond(molecule, uranium,
+       addAt(molecule, 8, secondOxo.x(), secondOxo.y(), secondOxo.z()), order);
+  for (int k = 0; k < 5; ++k) {
+    const double a = 2.0 * PI_D * k / 5.0;
+    bond(molecule, uranium,
+         addAt(molecule, 8, 2.45 * std::cos(a), 2.45 * std::sin(a),
+               0.1 * (k - 2)));
+  }
+  return molecule;
+}
+
+double angleEnergy(Molecule& molecule)
+{
+  return bondedEnergies(molecule, positionsOf(molecule)).angle;
+}
+} // namespace
+
+// Repulsion alone bends O=U=O in uranyl complexes to 156-169 degrees.
+TEST(UffRepulsionTest, TransMultipleBondsStayLinear)
+{
+  const Vector3 trans(0.2, 0.1, -1.78);
+  Molecule molecule = uranyl(2, trans);
+  EXPECT_EQ(uffTypes(molecule)[0], "U_6+4");
+  const double energy = angleEnergy(molecule);
+  EXPECT_GT(energy, 0.0);
+  EXPECT_LT(
+    maxTermGradientError(molecule, &UFF::angleEnergy, &UFF::angleGradient),
+    1.0e-4);
+  const Eigen::VectorXd x = optimized(molecule);
+  EXPECT_GT(calculateAngle(x.segment<3>(3), x.segment<3>(0), x.segment<3>(6)),
+            175.0);
+
+  // the same with the complex split across a cell boundary
+  Molecule periodic = wrappedInCell(molecule, cubicCell, Vector3::Zero());
+  EXPECT_GT(longestRawBond(periodic), 6.0);
+  EXPECT_NEAR(angleEnergy(periodic), energy, 1.0e-8);
+
+  // not for single bonds, or for ligands that are cis
+  Molecule single = uranyl(1, trans);
+  EXPECT_EQ(angleEnergy(single), 0.0);
+  Molecule cis = uranyl(2, Vector3(1.2, 1.2, 0.6));
+  EXPECT_EQ(angleEnergy(cis), 0.0);
 }
 
 // Analytic gradients are the derivatives of the minimum image energies.

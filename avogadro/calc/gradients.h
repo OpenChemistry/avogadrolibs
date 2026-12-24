@@ -44,14 +44,15 @@ inline bool distanceGradient(const Vector3& a, const Vector3& b, Real& distance,
 /**
  * Calculate the components of the gradient for the angle a-b-c using atan2.
  * @param minCrossNorm the gradient is zeroed (and 0.0 returned) when
- * |ab x cb| is below this, i.e., for nearly collinear atoms where the
- * direction of d(angle)/dx is ill-defined. Energy terms like cos(n * angle)
- * whose derivative vanishes as sin(angle) can use a much smaller value.
+ * |ab x cb| is below this. d(angle)/dx stays finite (1/r) at 0 and 180
+ * degrees and only loses its direction, so the default (in Angstrom^2) is just
+ * above rounding noise. A larger value drops real forces, and a smaller one
+ * pushes exactly linear angles in a random direction.
  * @return the angle between a-b-c in radians or 0.0 if ill-defined
  */
 inline Real angleGradient(const Vector3& a, const Vector3& b, const Vector3& c,
                           Vector3& aGrad, Vector3& bGrad, Vector3& cGrad,
-                          Real minCrossNorm = 1.e-6)
+                          Real minCrossNorm = 1.e-10)
 {
   cGrad = bGrad = aGrad = Vector3::Zero();
 

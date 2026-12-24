@@ -12,6 +12,7 @@
 #include <avogadro/core/angletools.h>
 #include <avogadro/core/aromaticity.h>
 #include <avogadro/core/array.h>
+#include <avogadro/core/atomtuple.h>
 #include <avogadro/core/dihedraliterator.h>
 #include <avogadro/core/elements.h>
 #include <avogadro/core/molecule.h>
@@ -21,6 +22,7 @@
 #include <cmath>
 #include <cstdint>
 #include <iterator>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -32,16 +34,21 @@ using Eigen::Vector3d;
 
 enum Coordination
 {
-  Resonant = 0,             // conjugated / aromatic
-  Linear = 1,               // sp linear
-  Trigonal = 2,             // sp2 planar
-  Tetrahedral = 3,          // sp3 tetrahedral
-  SquarePlanar = 4,         // square planar
-  TrigonalBipyramidal = 5,  // trigonal bipyramidal
-  Octahedral = 6,           // octahedral
-  TrigonalBipentagonal = 7, // trigonal bipentagonal
-  Other = 8                 // including higher coordination
+  Resonant = 0,     // conjugated / aromatic
+  Linear = 1,       // sp linear
+  Trigonal = 2,     // sp2 planar
+  Tetrahedral = 3,  // sp3 tetrahedral
+  SquarePlanar = 4, // square planar
+  Octahedral = 6    // octahedral
 };
+
+// UFF only defines angle terms up to octahedral centers. With more neighbors
+// than this, the 1-3 pairs around the center get the van der Waals term
+// instead, so the ligands spread out by repulsion (as in Open Babel's UFF).
+static constexpr size_t MAX_ANGLE_NEIGHBORS = 6;
+// Two multiply bonded ligands on such a center (e.g., O=U=O in uranyl) are
+// kept linear if they start out wider apart than this angle (degrees).
+static constexpr Real MIN_TRANS_LIGAND_ANGLE = 135.0;
 
 class UFFBond // track the bond parameters
 {
@@ -213,7 +220,7 @@ public:
   std::vector<UFFTorsion> m_torsions;
   std::vector<UFFVdW> m_vdws;
   std::vector<bool> m_aromaticBonds; // per bond, from AromaticityPerceiver
-  std::unordered_set<uint64_t> m_excludedPairs; // 1-2 and 1-3 pairs
+  std::unordered_set<uint64_t> m_excludedPairs; // pairs without VdW terms
   Eigen::VectorXd m_lastVdWPositions; // positions when VdW list was last built
   Core::Molecule* m_molecule;
   Core::UnitCell* m_cell;
@@ -501,20 +508,83 @@ public:
     }
   }
 
+  // More neighbors than UFF has angle terms for
+  bool isCrowded(Index i) const
+  {
+    return m_molecule->graph().degree(i) > MAX_ANGLE_NEIGHBORS;
+  }
+
+  // True for two multiply bonded ligands i and k that are roughly opposite
+  // each other in the molecule as it was set, i.e., this is decided once.
+  // Repulsion alone would bend them.
+  bool areTransMultiplyBonded(Index i, Index j, Index k) const
+  {
+    if (m_molecule->bond(i, j).order() < 2 ||
+        m_molecule->bond(j, k).order() < 2)
+      return false;
+
+    const Core::AtomTuple angle(i, j, k);
+    const Core::Array<Vector3>& positions = m_molecule->atomPositions3d();
+    const std::optional<Real> degrees =
+      usesMinimumImage() ? angle.minimumImageMeasure(positions, *m_cell)
+                         : angle.measure(positions);
+    return degrees.value_or(0.0) > MIN_TRANS_LIGAND_ANGLE;
+  }
+
+  // The form of the angle term for i-j-k, or nothing if it has no term
+  std::optional<Coordination> angleForm(Index i, Index j, Index k) const
+  {
+    if (isCrowded(j)) {
+      if (areTransMultiplyBonded(i, j, k))
+        return Linear;
+      return std::nullopt;
+    }
+    // In a bonded triangle with a crowded i or k (metal clusters, eta
+    // ligands), the bonds already set the angle. A term on j alone would pull
+    // it out of shape, e.g., toward 120 degrees for Fe-C-C in ferrocene.
+    if ((isCrowded(i) || isCrowded(k)) &&
+        m_molecule->graph().containsEdge(i, k))
+      return std::nullopt;
+
+    const std::string& label = uffparams[m_atomTypes[j]].label;
+    if (label.size() < 3)
+      return Linear;
+    switch (label[2]) {
+      case '1':
+        return Linear;
+      case '2':
+      case 'R':
+        return m_molecule->graph().degree(j) == 3 ? Trigonal : Tetrahedral;
+      case '4':
+        return SquarePlanar;
+      case '6':
+        return Octahedral;
+      default:
+        return Tetrahedral;
+    }
+  }
+
   void setAngles()
   {
     AngleIterator ai(m_molecule);
-    auto angle = ai.begin();
-    while (angle != ai.end()) {
+    for (auto angle = ai.begin(); angle != ai.end(); angle = ++ai) {
       Index i = std::get<0>(angle);
       Index j = std::get<1>(angle);
       Index k = std::get<2>(angle);
+      const std::optional<Coordination> form = angleForm(i, j, k);
+      if (!form)
+        continue;
+
       UFFAngle a;
       a._atom1 = i;
       a._atom2 = j;
       a._atom3 = k;
+      a.coordination = *form;
 
-      Real theta0 = uffparams[m_atomTypes[j]].theta0 * DEG_TO_RAD;
+      // linear types have 180 in the table, but trans ligands need it too
+      Real theta0 =
+        (*form == Linear ? 180.0 : uffparams[m_atomTypes[j]].theta0) *
+        DEG_TO_RAD;
       a._theta0 = theta0 * RAD_TO_DEG; // store in degrees for consistency
 
       // calculate the kijk
@@ -537,47 +607,33 @@ public:
       a._kijk *= (3 * rij * rjk * (1 - cosTheta0Sq) - rik * rik * cosTheta0);
 
       // calculate the c0, c1, c2 terms
-      // based on coordination of the central atom
-      const std::string& label = uffparams[m_atomTypes[j]].label;
-      auto neighbors = m_molecule->graph().neighbors(j);
       a._c0 = 0.0;
       a._c1 = 0.0;
       a._c2 = 0.0;
-
-      if (label.size() < 3 || neighbors.size() == 1 || label[2] == '1') {
-        // linear
-        a.coordination = Linear;
-        a._c0 = 1.0;
-      } else if ((label[2] == '2' || label[2] == 'R') &&
-                 neighbors.size() == 3) {
-        a.coordination = Trigonal;
-        a._kijk = a._kijk / 9.0; // divide by n**2
-        a._c0 = 3.0;
-      } else if (label[2] == '4') {
-        a.coordination = SquarePlanar;
-        a._kijk = a._kijk / 16.0;
-        a._c0 = 4.0;
-      } else if (label[2] == '5') {
-        // TODO
-        a.coordination = TrigonalBipyramidal;
-      } else if (label[2] == '6') {
-        a.coordination = Octahedral;
-        a._kijk = a._kijk / 16.0;
-        a._c0 = 4.0;
-      } else if (neighbors.size() > 6) {
-        // TODO - trigonal bipentagonal and higher coordination
-        // (e.g., as a repulsion between the other atoms)
-        a.coordination = Other;
-      } else {
-        a.coordination = Tetrahedral;
-        Real sinTheta0 = sin(theta0);
-        a._c2 = 1.0 / (4.0 * sinTheta0 * sinTheta0);
-        a._c1 = -4.0 * a._c2 * cosTheta0;
-        a._c0 = a._c2 * (2.0 * cosTheta0 * cosTheta0 + 1.0);
+      switch (*form) {
+        case Linear:
+          a._c0 = 1.0;
+          break;
+        case Resonant:
+        case Trigonal:
+          a._kijk = a._kijk / 9.0; // divide by n**2
+          a._c0 = 3.0;
+          break;
+        case SquarePlanar:
+        case Octahedral:
+          a._kijk = a._kijk / 16.0;
+          a._c0 = 4.0;
+          break;
+        case Tetrahedral: {
+          Real sinTheta0 = sin(theta0);
+          a._c2 = 1.0 / (4.0 * sinTheta0 * sinTheta0);
+          a._c1 = -4.0 * a._c2 * cosTheta0;
+          a._c0 = a._c2 * (2.0 * cosTheta0 * cosTheta0 + 1.0);
+          break;
+        }
       }
 
       m_angles.push_back(a);
-      angle = ++ai;
     }
   }
 
@@ -787,26 +843,17 @@ public:
     }
   }
 
-  // Build a hash set of all 1-2 and 1-3 atom pairs for O(1) exclusion lookup
+  // Build a hash set of the atom pairs without VdW terms, for O(1) lookup:
+  // bonded pairs and the two ends of every angle term.
   void buildExclusionSet()
   {
-    const auto& graph = m_molecule->graph();
-    for (Index i = 0; i < m_molecule->atomCount(); ++i) {
-      const std::vector<Index>& neighbors = graph.neighbors(i);
-      for (Index j : neighbors) {
-        // 1-2 pair
-        m_excludedPairs.insert(pairKey(i, j));
-        // 1-3 pairs: neighbors of j that aren't i
-        const std::vector<Index>& neighbors2 = graph.neighbors(j);
-        for (Index k : neighbors2) {
-          if (k != i)
-            m_excludedPairs.insert(pairKey(i, k));
-        }
-      }
-    }
+    for (const UFFBond& bond : m_bonds)
+      m_excludedPairs.insert(pairKey(bond._atom1, bond._atom2));
+    for (const UFFAngle& angle : m_angles)
+      m_excludedPairs.insert(pairKey(angle._atom1, angle._atom3));
   }
 
-  // Check if atoms i and j are 1-2 or 1-3 connected (O(1) lookup)
+  // Check if atoms i and j are excluded from the VdW terms (O(1) lookup)
   bool areExcluded(Index i, Index j) const
   {
     return m_excludedPairs.count(pairKey(i, j)) > 0;
@@ -957,17 +1004,8 @@ public:
       Vector3d grad_j = Vector3d::Zero();
       Vector3d grad_k = Vector3d::Zero();
       if (needsGradient) {
-        // d(theta)/dx ~ 1/sin(theta) is large for nearly linear angles, but
-        // the periodic forms (Linear, Trigonal, SquarePlanar, Octahedral,
-        // Tetrahedral) have dE/dtheta ~ sin(theta), so the product stays
-        // finite and must not be dropped (e.g., trans F-Xe-F in XeF4 is
-        // within 1e-7 radians of 180 degrees). The harmonic fallback has no
-        // such cancellation, so it keeps the default cutoff.
-        const bool harmonic = angle.coordination == TrigonalBipyramidal ||
-                              angle.coordination == TrigonalBipentagonal ||
-                              angle.coordination == Other;
-        thetaGradient = ::Avogadro::Calc::angleGradient(
-          vi, vj, vk, grad_i, grad_j, grad_k, harmonic ? 1.e-6 : 1.e-14);
+        thetaGradient =
+          ::Avogadro::Calc::angleGradient(vi, vj, vk, grad_i, grad_j, grad_k);
       }
 
       if (needsEnergy) {
@@ -1004,13 +1042,6 @@ public:
               kijk * (c0 + c1 * cosTheta + c2 * (2 * cosTheta * cosTheta - 1));
             break;
           }
-          case TrigonalBipyramidal:
-          case TrigonalBipentagonal:
-          case Other:
-          default:
-            // fallback to harmonic potential for unsupported coordinations
-            *energy += kijk * (thetaEnergy - theta0) * (thetaEnergy - theta0);
-            break;
         }
       }
 
@@ -1038,14 +1069,6 @@ public:
             -kijk * (c1 * sinTheta + c2 * 2 * (2 * cosTheta * sinTheta));
           break;
         }
-        case TrigonalBipyramidal:
-        case TrigonalBipentagonal:
-        case Other:
-        default:
-          // E = k (theta - theta0)^2 and angleGradient() gives d(theta)/dx,
-          // so dE/dtheta has no sin(theta) factor
-          dEdTheta = 2.0 * kijk * (thetaGradient - theta0);
-          break;
       }
 
       if (!std::isfinite(dEdTheta))
