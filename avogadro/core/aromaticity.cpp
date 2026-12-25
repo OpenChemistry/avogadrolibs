@@ -5,6 +5,7 @@
 
 #include "aromaticity.h"
 
+#include "elements.h"
 #include "graph.h"
 #include "mdlvalence_p.h"
 #include "molecule.h"
@@ -22,7 +23,7 @@ struct BondContext
 {
   bool ringDouble = false; //!< Double bond to another atom in the same ring.
   bool exocyclicDouble = false; //!< Double bond leaving the ring.
-  Index connections = 0;        //!< Neighbors, implicit hydrogens included.
+  Index connections = 0;        //!< Neighbors, metals and implicit H included.
   unsigned int orderSum = 0;    //!< Sum of the orders of the explicit bonds.
 };
 
@@ -109,6 +110,8 @@ bool huckel(int piElectrons)
  * Mark every bond that lies on a cycle, by finding the bridges: a bond is on a
  * cycle exactly when removing it would not disconnect its two ends.
  *
+ * Bonds to a metal are never ring bonds, and are left out of the search.
+ *
  * This is the iterative form of Tarjan's algorithm, in O(atoms + bonds). It
  * replaces asking RingPerceiver, which is far more expensive and answers a
  * harder question -- see the note on ring systems in perceive().
@@ -117,6 +120,7 @@ std::vector<bool> findRingBonds(const Molecule& mol)
 {
   const Index atomCount = mol.atomCount();
   const Core::Array<std::pair<Index, Index>>& pairs = mol.bondPairs();
+  const Core::Array<unsigned char>& numbers = mol.atomicNumbers();
   std::vector<bool> ringBond(mol.bondCount(), false);
 
   std::vector<Index> discovery(atomCount, MaxIndex);
@@ -134,6 +138,13 @@ std::vector<bool> findRingBonds(const Molecule& mol)
   std::vector<Frame> stack;
   std::vector<std::vector<size_t>> incident(atomCount);
   for (Index bond = 0; bond < mol.bondCount(); ++bond) {
+    // A metal is never part of an aromatic ring here. Keeping its bonds would
+    // let M-C-C triangles hide a face-on ligand ring, and chelate rings make
+    // e.g. the bond joining bipyridine's rings look like a ring bond. It also
+    // keeps metal clusters away from the slow RingPerceiver.
+    if (Elements::isMetal(numbers[pairs[bond].first]) ||
+        Elements::isMetal(numbers[pairs[bond].second]))
+      continue;
     incident[pairs[bond].first].push_back(bond);
     incident[pairs[bond].second].push_back(bond);
   }

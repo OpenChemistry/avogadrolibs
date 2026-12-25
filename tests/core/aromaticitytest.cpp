@@ -6,6 +6,7 @@
 #include <gtest/gtest.h>
 
 #include <avogadro/core/aromaticity.h>
+#include <avogadro/core/kekulize.h>
 #include <avogadro/core/molecule.h>
 
 #include <numeric>
@@ -76,6 +77,119 @@ constexpr unsigned char N = 7;
 constexpr unsigned char O = 8;
 constexpr unsigned char S = 16;
 constexpr unsigned char B = 5;
+constexpr unsigned char H = 1;
+constexpr unsigned char Cl = 17;
+constexpr unsigned char Cr = 24;
+constexpr unsigned char Fe = 26;
+constexpr unsigned char Zn = 30;
+constexpr unsigned char Zr = 40;
+constexpr unsigned char Ru = 44;
+constexpr unsigned char Au = 79;
+
+/** Add an atom bonded to @a neighbor. */
+Index addBonded(Molecule& mol, unsigned char atomicNumber, Index neighbor,
+                unsigned char order = 1)
+{
+  const Index atom = mol.addAtom(atomicNumber).index();
+  mol.addBond(neighbor, atom, order);
+  return atom;
+}
+
+/**
+ * Add a CH ring with every carbon bonded to @a metal: cyclopentadienyl when
+ * @a size is 5, the first carbon then carrying the charge, or benzene when 6.
+ */
+void addFaceOnRing(Molecule& mol, Index metal, int size)
+{
+  const Index first = mol.atomCount();
+  for (int i = 0; i < size; ++i)
+    mol.addAtom(C);
+  if (size == 5)
+    mol.setFormalCharge(first, -1);
+  for (int i = 0; i < size; ++i) {
+    // Double bonds on the last ring positions, never on the charged carbon.
+    const bool isDouble = (size - 1 - i) % 2 == 1;
+    mol.addBond(first + i, first + (i + 1) % size, isDouble ? 2 : 1);
+    addBonded(mol, H, first + i);
+    mol.addBond(metal, first + i, 1);
+  }
+}
+
+/** Exactly the C-C bonds are aromatic, and the metal (atom 0) is not. */
+void expectFaceOnRings(const Molecule& mol, size_t ringSize,
+                       size_t aromaticCount)
+{
+  AromaticityPerceiver perceiver(&mol);
+  size_t found = 0;
+  for (Index bond = 0; bond < mol.bondCount(); ++bond) {
+    const bool carbonCarbon =
+      mol.atomicNumbers()[mol.bondPairs()[bond].first] == C &&
+      mol.atomicNumbers()[mol.bondPairs()[bond].second] == C;
+    EXPECT_EQ(perceiver.aromaticBonds()[bond], carbonCarbon) << bond;
+    if (perceiver.aromaticBonds()[bond])
+      ++found;
+  }
+  EXPECT_EQ(found, aromaticCount);
+  EXPECT_FALSE(perceiver.aromaticAtoms()[0]);
+  ASSERT_EQ(perceiver.ringSystems().size(), 2u);
+  for (const std::vector<Index>& system : perceiver.ringSystems())
+    EXPECT_EQ(system.size(), ringSize);
+}
+
+size_t aromaticBondCount(const Molecule& mol)
+{
+  AromaticityPerceiver perceiver(&mol);
+  size_t count = 0;
+  for (bool aromatic : perceiver.aromaticBonds()) {
+    if (aromatic)
+      ++count;
+  }
+  return count;
+}
+
+/**
+ * The porphine skeleton in Kekule form, two opposite nitrogens capped either
+ * by hydrogens (free base) or, with all four, by zinc.
+ */
+Molecule porphine(bool metal)
+{
+  Molecule mol;
+  // Each pyrrole unit is N, C(alpha), C(beta), C(beta), C(alpha); the four
+  // meso carbons follow.
+  for (int unit = 0; unit < 4; ++unit) {
+    mol.addAtom(N);
+    for (int i = 0; i < 4; ++i)
+      mol.addAtom(C);
+  }
+  for (int i = 0; i < 4; ++i)
+    mol.addAtom(C);
+  for (Index unit = 0; unit < 4; ++unit) {
+    const Index base = 5 * unit;
+    for (Index i = 0; i < 5; ++i)
+      mol.addBond(base + i, base + (i + 1) % 5, 1);
+    mol.addBond(base + 4, 20 + unit, 1);
+    mol.addBond(20 + unit, 5 * ((unit + 1) % 4) + 1, 1);
+  }
+
+  // Kekulize with hydrogens on the pyrrole nitrogens, then swap them out: a
+  // bond to zinc takes the same share of the nitrogen's valence.
+  std::vector<bool> flags(mol.bondCount(), true);
+  if (!metal) {
+    for (Index nitrogen : { 0, 10 }) {
+      addBonded(mol, H, nitrogen);
+      flags.push_back(false);
+    }
+    EXPECT_TRUE(Avogadro::Core::kekulize(mol, flags));
+  } else {
+    const Index zinc = mol.addAtom(Zn).index();
+    Molecule freeBase = porphine(false);
+    for (Index bond = 0; bond < 28; ++bond)
+      mol.setBondOrder(bond, freeBase.bondOrders()[bond]);
+    for (Index nitrogen : { 0, 5, 10, 15 })
+      mol.addBond(zinc, nitrogen, 1);
+  }
+  return mol;
+}
 
 } // namespace
 
@@ -266,4 +380,111 @@ TEST(AromaticityTest, emptyMolecule)
 
   AromaticityPerceiver detached;
   EXPECT_TRUE(detached.aromaticAtoms().empty());
+}
+
+TEST(AromaticityTest, ringsBoundFaceOnToAMetal)
+{
+  Molecule ferrocene;
+  Index iron = ferrocene.addAtom(Fe).index();
+  ferrocene.setFormalCharge(iron, 2);
+  addFaceOnRing(ferrocene, iron, 5);
+  addFaceOnRing(ferrocene, iron, 5);
+  expectFaceOnRings(ferrocene, 5, 10);
+
+  Molecule zirconocene;
+  Index zirconium = zirconocene.addAtom(Zr).index();
+  zirconocene.setFormalCharge(zirconium, 2);
+  addFaceOnRing(zirconocene, zirconium, 5);
+  addFaceOnRing(zirconocene, zirconium, 5);
+  addBonded(zirconocene, Cl, zirconium);
+  addBonded(zirconocene, Cl, zirconium);
+  expectFaceOnRings(zirconocene, 5, 10);
+
+  Molecule dibenzene;
+  Index chromium = dibenzene.addAtom(Cr).index();
+  addFaceOnRing(dibenzene, chromium, 6);
+  addFaceOnRing(dibenzene, chromium, 6);
+  expectFaceOnRings(dibenzene, 6, 12);
+}
+
+TEST(AromaticityTest, chelatedBipyridine)
+{
+  Molecule mol;
+  // Two pyridines, nitrogen first, joined at the neighboring carbons.
+  for (int unit = 0; unit < 2; ++unit) {
+    const Index first = mol.atomCount();
+    mol.addAtom(N);
+    for (int i = 0; i < 5; ++i)
+      mol.addAtom(C);
+    for (int i = 0; i < 6; ++i)
+      mol.addBond(first + i, first + (i + 1) % 6, i % 2 == 0 ? 2 : 1);
+  }
+  const Index bridge = mol.bondCount();
+  mol.addBond(1, 7, 1);
+  const Index zinc = mol.addAtom(Zn).index();
+  mol.addBond(zinc, 0, 1);
+  mol.addBond(zinc, 6, 1);
+  addBonded(mol, Cl, zinc);
+  addBonded(mol, Cl, zinc);
+
+  AromaticityPerceiver perceiver(&mol);
+  EXPECT_EQ(aromaticBondCount(mol), 12u);
+  EXPECT_FALSE(perceiver.aromaticBonds()[bridge]);
+  EXPECT_EQ(perceiver.ringSystems().size(), 2u);
+}
+
+TEST(AromaticityTest, metalPorphine)
+{
+  const Molecule freeBase = porphine(false);
+  const Molecule zinc = porphine(true);
+  EXPECT_EQ(aromaticBondCount(freeBase), 28u);
+  EXPECT_EQ(aromaticBondCount(zinc), 28u);
+
+  AromaticityPerceiver perceiver(&zinc);
+  for (Index bond = 0; bond < zinc.bondCount(); ++bond) {
+    if (zinc.atomicNumbers()[zinc.bondPairs()[bond].first] == Zn ||
+        zinc.atomicNumbers()[zinc.bondPairs()[bond].second] == Zn) {
+      EXPECT_FALSE(perceiver.aromaticBonds()[bond]) << bond;
+    }
+  }
+}
+
+TEST(AromaticityTest, carbeneDoubleBondedToAMetal)
+{
+  // Imidazol-2-ylidene: N, C(=Ru), N, C=C.
+  Molecule mol =
+    ring({ { N, 0, 1 }, { C, 0, 1 }, { N, 0, 1 }, { C, 0, 2 }, { C, 0, 1 } });
+  addBonded(mol, H, 0);
+  addBonded(mol, H, 2);
+  addBonded(mol, Ru, 1, 2);
+
+  EXPECT_TRUE(allAromatic(mol, 5));
+  EXPECT_EQ(aromaticBondCount(mol), 5u);
+}
+
+TEST(AromaticityTest, metalClustersHaveNoRings)
+{
+  // A 13 atom close packed cuboctahedron.
+  const int sites[13][3] = { { 0, 0, 0 },  { 1, 1, 0 },   { 1, -1, 0 },
+                             { -1, 1, 0 }, { -1, -1, 0 }, { 1, 0, 1 },
+                             { 1, 0, -1 }, { -1, 0, 1 },  { -1, 0, -1 },
+                             { 0, 1, 1 },  { 0, 1, -1 },  { 0, -1, 1 },
+                             { 0, -1, -1 } };
+  Molecule mol;
+  for (int i = 0; i < 13; ++i)
+    mol.addAtom(Au);
+  for (Index i = 0; i < 13; ++i) {
+    for (Index j = i + 1; j < 13; ++j) {
+      int distance = 0;
+      for (int k = 0; k < 3; ++k)
+        distance += (sites[i][k] - sites[j][k]) * (sites[i][k] - sites[j][k]);
+      if (distance == 2)
+        mol.addBond(i, j, 1);
+    }
+  }
+  ASSERT_EQ(mol.bondCount(), 36u);
+
+  AromaticityPerceiver perceiver(&mol);
+  EXPECT_TRUE(perceiver.ringSystems().empty());
+  EXPECT_TRUE(noneAromatic(mol));
 }

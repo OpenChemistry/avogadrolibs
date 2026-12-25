@@ -36,6 +36,11 @@ constexpr signed char NotAromaticCandidate = -1;
  * Fused rings are also tested as a whole, which is what makes azulene aromatic
  * even though neither of its rings satisfies the rule alone.
  *
+ * Metals are never part of a ring here: bonds to them are ignored when looking
+ * for rings, so a ligand bound face-on (ferrocene) or chelating (bipyridine)
+ * is judged by its own rings. They still count as neighbors of the atoms they
+ * are bonded to.
+ *
  * The contribution table is hand-transcribed chemistry and is the part of this
  * class most in need of review; piContributions() exposes it directly so it
  * can be tested without going through the ring arithmetic.
@@ -63,7 +68,7 @@ public:
   /**
    * Atoms grouped into fused ring systems: the connected components of the
    * ring bonds. Aromaticity is decided over these as well as over individual
-   * rings.
+   * rings. Metals never belong to a ring system.
    */
   const std::vector<std::vector<Index>>& ringSystems() const;
 
@@ -76,7 +81,10 @@ public:
   /** One entry per atom, true where the atom is in an aromatic system. */
   const std::vector<bool>& aromaticAtoms() const;
 
-  /** One entry per bond, true where both ends share an aromatic system. */
+  /**
+   * One entry per bond, true where both ends share an aromatic system. Bonds
+   * to metals are never aromatic.
+   */
   const std::vector<bool>& aromaticBonds() const;
 
 private:
