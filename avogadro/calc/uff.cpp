@@ -42,6 +42,15 @@ enum Coordination
   Octahedral = 6    // octahedral
 };
 
+// A type label builds in one geometry (e.g., Zn3+2 is tetrahedral), so five
+// and six coordinate centers take their angles from the neighbor count.
+static constexpr size_t BIPYRAMIDAL_NEIGHBORS = 5;
+static constexpr size_t OCTAHEDRAL_NEIGHBORS = 6;
+// Addison's tau5 = (beta - alpha) / 60, from the two largest ligand angles.
+// It is 0 for a square pyramid and 1 for a trigonal bipyramid.
+static constexpr Real TAU5_ANGLE_RANGE = 60.0;
+static constexpr Real MIN_BIPYRAMID_TAU5 = 0.5;
+
 // UFF only defines angle terms up to octahedral centers. With more neighbors
 // than this, the 1-3 pairs around the center get the van der Waals term
 // instead, so the ligands spread out by repulsion (as in Open Babel's UFF).
@@ -210,6 +219,14 @@ static int hypervalentTypeFor(int atomicNumber, int neighborCount,
   return -1;
 }
 
+// The axial ligands of a center whose angles follow its coordination. They
+// are MaxIndex unless it is a trigonal bipyramid.
+struct UFFAxialPair
+{
+  Index first = MaxIndex;
+  Index second = MaxIndex;
+};
+
 class UFFPrivate // track the particular calculations for a molecule
 {
 public:
@@ -221,6 +238,8 @@ public:
   std::vector<UFFVdW> m_vdws;
   std::vector<bool> m_aromaticBonds; // per bond, from AromaticityPerceiver
   std::unordered_set<uint64_t> m_excludedPairs; // pairs without VdW terms
+  // centers whose angles follow their coordination rather than their type
+  std::unordered_map<Index, UFFAxialPair> m_coordinationCenters;
   Eigen::VectorXd m_lastVdWPositions; // positions when VdW list was last built
   Core::Molecule* m_molecule;
   Core::UnitCell* m_cell;
@@ -523,12 +542,95 @@ public:
         m_molecule->bond(j, k).order() < 2)
       return false;
 
+    return ligandAngle(i, j, k).value_or(0.0) > MIN_TRANS_LIGAND_ANGLE;
+  }
+
+  // The i-j-k angle (degrees) in the molecule as it was set, if it has one
+  std::optional<Real> ligandAngle(Index i, Index j, Index k) const
+  {
     const Core::AtomTuple angle(i, j, k);
     const Core::Array<Vector3>& positions = m_molecule->atomPositions3d();
-    const std::optional<Real> degrees =
-      usesMinimumImage() ? angle.minimumImageMeasure(positions, *m_cell)
-                         : angle.measure(positions);
-    return degrees.value_or(0.0) > MIN_TRANS_LIGAND_ANGLE;
+    return usesMinimumImage() ? angle.minimumImageMeasure(positions, *m_cell)
+                              : angle.measure(positions);
+  }
+
+  // The two ligands at the largest angle of a five coordinate center, if the
+  // starting positions make it a trigonal bipyramid. Otherwise (including
+  // missing or degenerate positions) it is treated as a square pyramid.
+  UFFAxialPair findAxialPair(Index center,
+                             const std::vector<size_t>& neighbors) const
+  {
+    UFFAxialPair widest;
+    Real beta = 0.0;  // largest angle
+    Real alpha = 0.0; // second largest
+    for (size_t a = 0; a < neighbors.size(); ++a) {
+      for (size_t b = a + 1; b < neighbors.size(); ++b) {
+        const std::optional<Real> degrees =
+          ligandAngle(neighbors[a], center, neighbors[b]);
+        if (!degrees)
+          return UFFAxialPair();
+        if (*degrees > beta) {
+          alpha = beta;
+          beta = *degrees;
+          widest = { neighbors[a], neighbors[b] };
+        } else if (*degrees > alpha) {
+          alpha = *degrees;
+        }
+      }
+    }
+    const Real tau = (beta - alpha) / TAU5_ANGLE_RANGE;
+    return tau > MIN_BIPYRAMID_TAU5 ? widest : UFFAxialPair();
+  }
+
+  // Bonded neighbors (cages, clusters, eta ligands, small rings) already set
+  // the shape around an atom, so those centers keep their type's angles.
+  bool hasBondedNeighbors(const std::vector<size_t>& neighbors) const
+  {
+    for (size_t a = 0; a < neighbors.size(); ++a) {
+      for (size_t b = a + 1; b < neighbors.size(); ++b) {
+        if (m_molecule->graph().containsEdge(neighbors[a], neighbors[b]))
+          return true;
+      }
+    }
+    return false;
+  }
+
+  // Decided once per center, from the starting geometry
+  void setCoordinationCenters()
+  {
+    m_coordinationCenters.clear();
+    for (Index i = 0; i < m_molecule->atomCount(); ++i) {
+      const size_t degree = m_molecule->graph().degree(i);
+      if (degree != BIPYRAMIDAL_NEIGHBORS && degree != OCTAHEDRAL_NEIGHBORS)
+        continue;
+      const std::vector<size_t> neighbors = m_molecule->graph().neighbors(i);
+      if (hasBondedNeighbors(neighbors))
+        continue;
+      m_coordinationCenters[i] = degree == BIPYRAMIDAL_NEIGHBORS
+                                   ? findAxialPair(i, neighbors)
+                                   : UFFAxialPair();
+    }
+  }
+
+  // The angle term of i-j-k at a center that follows its coordination
+  static Coordination coordinationForm(const UFFAxialPair& axial, Index i,
+                                       Index k)
+  {
+    if (axial.first == MaxIndex)
+      return Octahedral; // octahedron or square pyramid
+    const bool iAxial = i == axial.first || i == axial.second;
+    const bool kAxial = k == axial.first || k == axial.second;
+    if (iAxial && kAxial)
+      return Linear;
+    return (iAxial || kAxial) ? Octahedral : Trigonal;
+  }
+
+  // Ideal angle (degrees) of the forms returned by coordinationForm()
+  static Real coordinationAngle(Coordination form)
+  {
+    if (form == Linear)
+      return 180.0;
+    return form == Trigonal ? 120.0 : 90.0;
   }
 
   // The form of the angle term for i-j-k, or nothing if it has no term
@@ -545,6 +647,10 @@ public:
     if ((isCrowded(i) || isCrowded(k)) &&
         m_molecule->graph().containsEdge(i, k))
       return std::nullopt;
+
+    const auto center = m_coordinationCenters.find(j);
+    if (center != m_coordinationCenters.end())
+      return coordinationForm(center->second, i, k);
 
     const std::string& label = uffparams[m_atomTypes[j]].label;
     if (label.size() < 3)
@@ -566,6 +672,7 @@ public:
 
   void setAngles()
   {
+    setCoordinationCenters();
     AngleIterator ai(m_molecule);
     for (auto angle = ai.begin(); angle != ai.end(); angle = ++ai) {
       Index i = std::get<0>(angle);
@@ -583,7 +690,9 @@ public:
 
       // linear types have 180 in the table, but trans ligands need it too
       Real theta0 =
-        (*form == Linear ? 180.0 : uffparams[m_atomTypes[j]].theta0) *
+        (m_coordinationCenters.count(j) != 0 ? coordinationAngle(*form)
+         : *form == Linear                   ? 180.0
+                           : uffparams[m_atomTypes[j]].theta0) *
         DEG_TO_RAD;
       a._theta0 = theta0 * RAD_TO_DEG; // store in degrees for consistency
 
