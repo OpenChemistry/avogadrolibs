@@ -17,6 +17,9 @@
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QLineEdit>
 #include <QtWidgets/QMessageBox>
+#include <QtWidgets/QScrollArea>
+#include <QtWidgets/QScrollBar>
+#include <QtWidgets/QSizePolicy>
 #include <QtWidgets/QSpinBox>
 #include <QtWidgets/QTableWidget>
 #include <QtWidgets/QTextBrowser>
@@ -472,11 +475,26 @@ void JsonWidget::buildOptionGui()
       currentPage = new QWidget(this);
       auto* tabLayout = new QFormLayout(currentPage);
       currentPage->setLayout(tabLayout);
+
       // Make the created tab the current layout so that the lambda adds the
       // tab's options to it
       m_currentLayout = tabLayout;
       addOptions(tabOptions);
-      tabsWidget->addTab(currentPage, tabName);
+
+      // Make any tab that is not the basic tab scrollable.
+      // This means the basic tab will determine the size of the
+      // dialog instead of the other tabs, which may contain many
+      // advanced options.
+      if (it != tabs.constBegin()) {
+        auto* scrollArea = new QScrollArea;
+        scrollArea->setWidgetResizable(true);
+        scrollArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        scrollArea->setMinimumWidth(currentPage->minimumSizeHint().width());
+        scrollArea->setWidget(currentPage);
+        tabsWidget->addTab(scrollArea, tabName);
+      } else {
+        tabsWidget->addTab(currentPage, tabName);
+      }
     } // End loop over tabs
   } else {
     // Create the form layout for the widgets
@@ -834,6 +852,10 @@ QWidget* JsonWidget::createEditableTableWidget(const QJsonObject& obj)
   auto* tableWidget = new QTableWidget(this);
   connect(tableWidget, &QTableWidget::cellChanged, this,
           &JsonWidget::optionChanged);
+
+  // Make table widget have a fixed size based on its contents.
+  tableWidget->setSizeAdjustPolicy(QAbstractScrollArea::AdjustToContents);
+  tableWidget->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Maximum);
 
   tableWidget->setProperty("type", u"editable"_s);
   if (obj.contains(u"toolTip"_s) && obj[u"toolTip"_s].isString()) {
