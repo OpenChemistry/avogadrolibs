@@ -5,6 +5,7 @@
 
 #include "aromaticity.h"
 
+#include "elements.h"
 #include "graph.h"
 #include "mdlvalence_p.h"
 #include "molecule.h"
@@ -22,7 +23,7 @@ struct BondContext
 {
   bool ringDouble = false; //!< Double bond to another atom in the same ring.
   bool exocyclicDouble = false; //!< Double bond leaving the ring.
-  Index connections = 0;        //!< Neighbors, implicit hydrogens included.
+  Index connections = 0;        //!< Neighbors, metals and implicit H included.
   unsigned int orderSum = 0;    //!< Sum of the orders of the explicit bonds.
 };
 
@@ -106,8 +107,62 @@ bool huckel(int piElectrons)
 }
 
 /**
+ * Complete a face-on ring drawn without its charge. As perceived from geometry,
+ * cyclopentadienyl, cycloheptatrienyl and cyclopropenyl each keep one neutral
+ * carbon with only single bonds. It gets the two electrons of the
+ * cyclopentadienyl carbanion, or none, as the carbocation of the other two.
+ */
+void completeFaceOnRing(const Molecule& mol, const std::vector<Index>& ring,
+                        std::vector<signed char>& piContributions)
+{
+  if (ring.size() % 2 == 0)
+    return;
+
+  // There must be exactly one atom that cannot contribute as drawn.
+  Index open = MaxIndex;
+  int total = 0;
+  for (Index atom : ring) {
+    if (piContributions[atom] != NotAromaticCandidate)
+      total += piContributions[atom];
+    else if (open == MaxIndex)
+      open = atom;
+    else
+      return;
+  }
+  if (open == MaxIndex || mol.atomicNumbers()[open] != 6 ||
+      mol.formalCharge(open) != 0)
+    return;
+
+  bool faceOn = false;
+  Index neighbors = 0; // Not counting metals.
+  for (Index bond : mol.graph().edges(open)) {
+    if (mol.bondOrders()[bond] > 1)
+      return;
+    const std::pair<Index, Index>& ends = mol.bondPairs()[bond];
+    const Index other = (ends.first == open) ? ends.second : ends.first;
+    if (!Elements::isMetal(mol.atomicNumbers()[other])) {
+      ++neighbors;
+      continue;
+    }
+    faceOn = faceOn || std::all_of(ring.begin(), ring.end(), [&](Index atom) {
+               return mol.graph().containsEdge(other, atom);
+             });
+  }
+  // Four neighbors make it sp3, as in a bound cyclopentadiene.
+  if (!faceOn || neighbors > 3)
+    return;
+
+  if (huckel(total + 2))
+    piContributions[open] = 2;
+  else if (huckel(total))
+    piContributions[open] = 0;
+}
+
+/**
  * Mark every bond that lies on a cycle, by finding the bridges: a bond is on a
  * cycle exactly when removing it would not disconnect its two ends.
+ *
+ * Bonds to a metal are never ring bonds, and are left out of the search.
  *
  * This is the iterative form of Tarjan's algorithm, in O(atoms + bonds). It
  * replaces asking RingPerceiver, which is far more expensive and answers a
@@ -117,6 +172,7 @@ std::vector<bool> findRingBonds(const Molecule& mol)
 {
   const Index atomCount = mol.atomCount();
   const Core::Array<std::pair<Index, Index>>& pairs = mol.bondPairs();
+  const Core::Array<unsigned char>& numbers = mol.atomicNumbers();
   std::vector<bool> ringBond(mol.bondCount(), false);
 
   std::vector<Index> discovery(atomCount, MaxIndex);
@@ -134,6 +190,13 @@ std::vector<bool> findRingBonds(const Molecule& mol)
   std::vector<Frame> stack;
   std::vector<std::vector<size_t>> incident(atomCount);
   for (Index bond = 0; bond < mol.bondCount(); ++bond) {
+    // A metal is never part of an aromatic ring here. Keeping its bonds would
+    // let M-C-C triangles hide a face-on ligand ring, and chelate rings make
+    // e.g. the bond joining bipyridine's rings look like a ring bond. It also
+    // keeps metal clusters away from the slow RingPerceiver.
+    if (Elements::isMetal(numbers[pairs[bond].first]) ||
+        Elements::isMetal(numbers[pairs[bond].second]))
+      continue;
     incident[pairs[bond].first].push_back(bond);
     incident[pairs[bond].second].push_back(bond);
   }
@@ -352,8 +415,10 @@ void AromaticityPerceiver::perceive() const
   // handed -- steeply enough to hang on a molecule with a dozen rings -- so
   // give it one ring system at a time. A ring never spans two systems, so the
   // answer is the same, and systems stay small even when molecules do not.
+  const bool hasMetal =
+    std::any_of(numbers.begin(), numbers.end(), Elements::isMetal);
   std::vector<Index> local(atomCount, MaxIndex);
-  std::vector<Index> ringAtoms;
+  std::vector<std::vector<Index>> rings;
   for (Index id = 0; id < m_ringSystems.size(); ++id) {
     const std::vector<Index>& fused = m_ringSystems[id];
 
@@ -368,12 +433,19 @@ void AromaticityPerceiver::perceive() const
     }
 
     RingPerceiver perceiver(&subset);
+    rings.clear();
     for (const std::vector<size_t>& ring : perceiver.rings()) {
-      ringAtoms.clear();
+      rings.emplace_back();
       for (size_t atom : ring)
-        ringAtoms.push_back(fused[atom]);
-      test(ringAtoms);
+        rings.back().push_back(fused[atom]);
     }
+    // Settle every contribution before testing any ring: rings share atoms.
+    if (hasMetal) {
+      for (const std::vector<Index>& ring : rings)
+        completeFaceOnRing(*m_molecule, ring, m_piContributions);
+    }
+    for (const std::vector<Index>& ring : rings)
+      test(ring);
     if (fused.size() > 1)
       test(fused);
 

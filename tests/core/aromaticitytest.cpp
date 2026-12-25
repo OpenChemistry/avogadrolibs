@@ -6,8 +6,10 @@
 #include <gtest/gtest.h>
 
 #include <avogadro/core/aromaticity.h>
+#include <avogadro/core/kekulize.h>
 #include <avogadro/core/molecule.h>
 
+#include <cmath>
 #include <numeric>
 #include <string>
 #include <vector>
@@ -76,6 +78,130 @@ constexpr unsigned char N = 7;
 constexpr unsigned char O = 8;
 constexpr unsigned char S = 16;
 constexpr unsigned char B = 5;
+constexpr unsigned char H = 1;
+constexpr unsigned char Cl = 17;
+constexpr unsigned char Cr = 24;
+constexpr unsigned char Fe = 26;
+constexpr unsigned char Zn = 30;
+constexpr unsigned char Zr = 40;
+constexpr unsigned char Mo = 42;
+constexpr unsigned char Mn = 25;
+constexpr unsigned char Ru = 44;
+constexpr unsigned char Au = 79;
+
+/** Add an atom bonded to @a neighbor. */
+Index addBonded(Molecule& mol, unsigned char atomicNumber, Index neighbor,
+                unsigned char order = 1)
+{
+  const Index atom = mol.addAtom(atomicNumber).index();
+  mol.addBond(neighbor, atom, order);
+  return atom;
+}
+
+/**
+ * Add a CH ring with every carbon bonded to @a metal, returning the first
+ * carbon, which has no double bond when @a size is odd. A five-membered ring
+ * is the cyclopentadienyl anion if @a charged, else drawn all neutral.
+ */
+Index addFaceOnRing(Molecule& mol, Index metal, int size, bool charged = true)
+{
+  const Index first = mol.atomCount();
+  for (int i = 0; i < size; ++i)
+    mol.addAtom(C);
+  if (size == 5 && charged)
+    mol.setFormalCharge(first, -1);
+  for (int i = 0; i < size; ++i) {
+    // Double bonds on the last ring positions, never on the charged carbon.
+    const bool isDouble = (size - 1 - i) % 2 == 1;
+    mol.addBond(first + i, first + (i + 1) % size, isDouble ? 2 : 1);
+    addBonded(mol, H, first + i);
+    mol.addBond(metal, first + i, 1);
+  }
+  return first;
+}
+
+/** Add @a count carbonyls, drawn M=C=O. */
+void addCarbonyls(Molecule& mol, Index metal, int count)
+{
+  for (int i = 0; i < count; ++i)
+    addBonded(mol, O, addBonded(mol, C, metal, 2), 2);
+}
+
+/** Exactly the C-C bonds are aromatic, and the metal (atom 0) is not. */
+void expectFaceOnRings(const Molecule& mol, size_t ringSize,
+                       size_t aromaticCount, size_t systemCount = 2)
+{
+  AromaticityPerceiver perceiver(&mol);
+  size_t found = 0;
+  for (Index bond = 0; bond < mol.bondCount(); ++bond) {
+    const bool carbonCarbon =
+      mol.atomicNumbers()[mol.bondPairs()[bond].first] == C &&
+      mol.atomicNumbers()[mol.bondPairs()[bond].second] == C;
+    EXPECT_EQ(perceiver.aromaticBonds()[bond], carbonCarbon) << bond;
+    if (perceiver.aromaticBonds()[bond])
+      ++found;
+  }
+  EXPECT_EQ(found, aromaticCount);
+  EXPECT_FALSE(perceiver.aromaticAtoms()[0]);
+  ASSERT_EQ(perceiver.ringSystems().size(), systemCount);
+  for (const std::vector<Index>& system : perceiver.ringSystems())
+    EXPECT_EQ(system.size(), ringSize);
+}
+
+size_t aromaticBondCount(const Molecule& mol)
+{
+  AromaticityPerceiver perceiver(&mol);
+  size_t count = 0;
+  for (bool aromatic : perceiver.aromaticBonds()) {
+    if (aromatic)
+      ++count;
+  }
+  return count;
+}
+
+/**
+ * The porphine skeleton in Kekule form, two opposite nitrogens capped either
+ * by hydrogens (free base) or, with all four, by zinc.
+ */
+Molecule porphine(bool metal)
+{
+  Molecule mol;
+  // Each pyrrole unit is N, C(alpha), C(beta), C(beta), C(alpha); the four
+  // meso carbons follow.
+  for (int unit = 0; unit < 4; ++unit) {
+    mol.addAtom(N);
+    for (int i = 0; i < 4; ++i)
+      mol.addAtom(C);
+  }
+  for (int i = 0; i < 4; ++i)
+    mol.addAtom(C);
+  for (Index unit = 0; unit < 4; ++unit) {
+    const Index base = 5 * unit;
+    for (Index i = 0; i < 5; ++i)
+      mol.addBond(base + i, base + (i + 1) % 5, 1);
+    mol.addBond(base + 4, 20 + unit, 1);
+    mol.addBond(20 + unit, 5 * ((unit + 1) % 4) + 1, 1);
+  }
+
+  // Kekulize with hydrogens on the pyrrole nitrogens, then swap them out: a
+  // bond to zinc takes the same share of the nitrogen's valence.
+  std::vector<bool> flags(mol.bondCount(), true);
+  if (!metal) {
+    for (Index nitrogen : { 0, 10 }) {
+      addBonded(mol, H, nitrogen);
+      flags.push_back(false);
+    }
+    EXPECT_TRUE(Avogadro::Core::kekulize(mol, flags));
+  } else {
+    const Index zinc = mol.addAtom(Zn).index();
+    Molecule freeBase = porphine(false);
+    for (Index bond = 0; bond < 28; ++bond)
+      mol.setBondOrder(bond, freeBase.bondOrders()[bond]);
+    for (Index nitrogen : { 0, 5, 10, 15 })
+      mol.addBond(zinc, nitrogen, 1);
+  }
+  return mol;
+}
 
 } // namespace
 
@@ -266,4 +392,249 @@ TEST(AromaticityTest, emptyMolecule)
 
   AromaticityPerceiver detached;
   EXPECT_TRUE(detached.aromaticAtoms().empty());
+}
+
+TEST(AromaticityTest, ringsBoundFaceOnToAMetal)
+{
+  Molecule ferrocene;
+  Index iron = ferrocene.addAtom(Fe).index();
+  ferrocene.setFormalCharge(iron, 2);
+  addFaceOnRing(ferrocene, iron, 5);
+  addFaceOnRing(ferrocene, iron, 5);
+  expectFaceOnRings(ferrocene, 5, 10);
+
+  Molecule zirconocene;
+  Index zirconium = zirconocene.addAtom(Zr).index();
+  zirconocene.setFormalCharge(zirconium, 2);
+  addFaceOnRing(zirconocene, zirconium, 5);
+  addFaceOnRing(zirconocene, zirconium, 5);
+  addBonded(zirconocene, Cl, zirconium);
+  addBonded(zirconocene, Cl, zirconium);
+  expectFaceOnRings(zirconocene, 5, 10);
+
+  Molecule dibenzene;
+  Index chromium = dibenzene.addAtom(Cr).index();
+  addFaceOnRing(dibenzene, chromium, 6);
+  addFaceOnRing(dibenzene, chromium, 6);
+  expectFaceOnRings(dibenzene, 6, 12);
+}
+
+TEST(AromaticityTest, chelatedBipyridine)
+{
+  Molecule mol;
+  // Two pyridines, nitrogen first, joined at the neighboring carbons.
+  for (int unit = 0; unit < 2; ++unit) {
+    const Index first = mol.atomCount();
+    mol.addAtom(N);
+    for (int i = 0; i < 5; ++i)
+      mol.addAtom(C);
+    for (int i = 0; i < 6; ++i)
+      mol.addBond(first + i, first + (i + 1) % 6, i % 2 == 0 ? 2 : 1);
+  }
+  const Index bridge = mol.bondCount();
+  mol.addBond(1, 7, 1);
+  const Index zinc = mol.addAtom(Zn).index();
+  mol.addBond(zinc, 0, 1);
+  mol.addBond(zinc, 6, 1);
+  addBonded(mol, Cl, zinc);
+  addBonded(mol, Cl, zinc);
+
+  AromaticityPerceiver perceiver(&mol);
+  EXPECT_EQ(aromaticBondCount(mol), 12u);
+  EXPECT_FALSE(perceiver.aromaticBonds()[bridge]);
+  EXPECT_EQ(perceiver.ringSystems().size(), 2u);
+}
+
+TEST(AromaticityTest, metalPorphine)
+{
+  const Molecule freeBase = porphine(false);
+  const Molecule zinc = porphine(true);
+  EXPECT_EQ(aromaticBondCount(freeBase), 28u);
+  EXPECT_EQ(aromaticBondCount(zinc), 28u);
+
+  AromaticityPerceiver perceiver(&zinc);
+  for (Index bond = 0; bond < zinc.bondCount(); ++bond) {
+    if (zinc.atomicNumbers()[zinc.bondPairs()[bond].first] == Zn ||
+        zinc.atomicNumbers()[zinc.bondPairs()[bond].second] == Zn) {
+      EXPECT_FALSE(perceiver.aromaticBonds()[bond]) << bond;
+    }
+  }
+}
+
+TEST(AromaticityTest, carbeneDoubleBondedToAMetal)
+{
+  // Imidazol-2-ylidene: N, C(=Ru), N, C=C.
+  Molecule mol =
+    ring({ { N, 0, 1 }, { C, 0, 1 }, { N, 0, 1 }, { C, 0, 2 }, { C, 0, 1 } });
+  addBonded(mol, H, 0);
+  addBonded(mol, H, 2);
+  addBonded(mol, Ru, 1, 2);
+
+  EXPECT_TRUE(allAromatic(mol, 5));
+  EXPECT_EQ(aromaticBondCount(mol), 5u);
+}
+
+TEST(AromaticityTest, metalClustersHaveNoRings)
+{
+  // A 13 atom close packed cuboctahedron.
+  const int sites[13][3] = { { 0, 0, 0 },  { 1, 1, 0 },   { 1, -1, 0 },
+                             { -1, 1, 0 }, { -1, -1, 0 }, { 1, 0, 1 },
+                             { 1, 0, -1 }, { -1, 0, 1 },  { -1, 0, -1 },
+                             { 0, 1, 1 },  { 0, 1, -1 },  { 0, -1, 1 },
+                             { 0, -1, -1 } };
+  Molecule mol;
+  for (int i = 0; i < 13; ++i)
+    mol.addAtom(Au);
+  for (Index i = 0; i < 13; ++i) {
+    for (Index j = i + 1; j < 13; ++j) {
+      int distance = 0;
+      for (int k = 0; k < 3; ++k)
+        distance += (sites[i][k] - sites[j][k]) * (sites[i][k] - sites[j][k]);
+      if (distance == 2)
+        mol.addBond(i, j, 1);
+    }
+  }
+  ASSERT_EQ(mol.bondCount(), 36u);
+
+  AromaticityPerceiver perceiver(&mol);
+  EXPECT_TRUE(perceiver.ringSystems().empty());
+  EXPECT_TRUE(noneAromatic(mol));
+}
+
+namespace {
+
+/** Ferrocene with no charges, and coordinates for bond order perception. */
+Molecule neutralFerrocene()
+{
+  Molecule mol;
+  const Index iron = mol.addAtom(Fe).index();
+  mol.setAtomPosition3d(iron, Avogadro::Vector3(0.0, 0.0, 0.0));
+  for (double height : { -1.66, 1.66 }) {
+    const Index first = addFaceOnRing(mol, iron, 5, false);
+    for (Index atom = first; atom < mol.atomCount(); ++atom) {
+      // Carbons come first, then their hydrogens in the same order.
+      const bool carbon = atom < first + 5;
+      const double angle = 2.0 * 3.14159265358979 * ((atom - first) % 5) / 5.0;
+      const double radius = carbon ? 1.21 : 2.30;
+      mol.setAtomPosition3d(atom, Avogadro::Vector3(radius * std::cos(angle),
+                                                    radius * std::sin(angle),
+                                                    height));
+    }
+  }
+  return mol;
+}
+
+} // namespace
+
+TEST(AromaticityTest, faceOnRingsDrawnWithoutCharges)
+{
+  Molecule ferrocene;
+  Index iron = ferrocene.addAtom(Fe).index();
+  const Index open = addFaceOnRing(ferrocene, iron, 5, false);
+  addFaceOnRing(ferrocene, iron, 5, false);
+  expectFaceOnRings(ferrocene, 5, 10);
+  EXPECT_EQ(AromaticityPerceiver(&ferrocene).piContributions()[open], 2);
+
+  Molecule manganese;
+  Index mn = manganese.addAtom(Mn).index();
+  addFaceOnRing(manganese, mn, 5, false);
+  addCarbonyls(manganese, mn, 3);
+  expectFaceOnRings(manganese, 5, 5, 1);
+
+  Molecule tropylium;
+  Index mo = tropylium.addAtom(Mo).index();
+  const Index cation = addFaceOnRing(tropylium, mo, 7);
+  addCarbonyls(tropylium, mo, 3);
+  expectFaceOnRings(tropylium, 7, 7, 1);
+  EXPECT_EQ(AromaticityPerceiver(&tropylium).piContributions()[cation], 0);
+
+  Molecule benzene;
+  Index metal = benzene.addAtom(Mo).index();
+  addFaceOnRing(benzene, metal, 6);
+  addCarbonyls(benzene, metal, 3);
+  expectFaceOnRings(benzene, 6, 6, 1);
+}
+
+TEST(AromaticityTest, faceOnIndenylDrawnWithoutCharge)
+{
+  // C1, C2, C3, C3a, C4, C5, C6, C7, C7a
+  const int bonds[10][2] = { { 0, 1 }, { 1, 2 }, { 2, 3 }, { 3, 4 }, { 4, 5 },
+                             { 5, 6 }, { 6, 7 }, { 7, 8 }, { 8, 0 }, { 8, 3 } };
+  // The double bonds, leaving C1, C2 or the fusion carbon C3a without one.
+  const std::vector<std::vector<int>> forms = { { 1, 4, 6, 9 },
+                                                { 8, 2, 4, 6 },
+                                                { 8, 1, 4, 6 } };
+  for (const std::vector<int>& doubles : forms) {
+    Molecule mol;
+    for (int i = 0; i < 9; ++i)
+      mol.addAtom(C);
+    for (const auto& bond : bonds)
+      mol.addBond(bond[0], bond[1], 1);
+    for (int bond : doubles)
+      mol.setBondOrder(bond, 2);
+    const Index iron = mol.addAtom(Fe).index();
+    for (Index atom : { 0, 1, 2, 3, 8 })
+      mol.addBond(iron, atom, 1);
+    for (Index atom : { 0, 1, 2, 4, 5, 6, 7 })
+      addBonded(mol, H, atom);
+
+    EXPECT_TRUE(allAromatic(mol, 9));
+    EXPECT_EQ(aromaticBondCount(mol), 10u);
+  }
+}
+
+TEST(AromaticityTest, ferroceneFromPerceivedBondOrders)
+{
+  Molecule mol = neutralFerrocene();
+  for (Index bond = 0; bond < mol.bondCount(); ++bond)
+    mol.setBondOrder(bond, 1);
+  mol.perceiveBondOrders();
+  expectFaceOnRings(mol, 5, 10);
+}
+
+TEST(AromaticityTest, ringsNotBoundFaceOnNeedTheirCharge)
+{
+  const auto cyclopentadiene = []() {
+    Molecule mol =
+      ring({ { C, 0, 1 }, { C, 0, 2 }, { C, 0, 1 }, { C, 0, 2 }, { C, 0, 1 } });
+    for (Index i = 0; i < 5; ++i)
+      addBonded(mol, H, i);
+    return mol;
+  };
+
+  // No metal at all.
+  EXPECT_TRUE(noneAromatic(cyclopentadiene()));
+
+  // eta1: only the sp3 carbon is bonded to the metal.
+  Molecule sigma = cyclopentadiene();
+  addBonded(sigma, Fe, 0);
+  EXPECT_TRUE(noneAromatic(sigma));
+
+  // A CH2 carbon is sp3 even when drawn bonded to the metal with the rest.
+  Molecule diene = cyclopentadiene();
+  addBonded(diene, H, 0);
+  const Index iron = diene.addAtom(Fe).index();
+  for (Index i = 0; i < 5; ++i)
+    diene.addBond(iron, i, 1);
+  EXPECT_TRUE(noneAromatic(diene));
+
+  // eta5-cyclohexadienyl: the CH2 is not bonded to the metal.
+  Molecule dienyl = ring({ { C, 0, 1 },
+                           { C, 0, 2 },
+                           { C, 0, 1 },
+                           { C, 0, 1 },
+                           { C, 0, 2 },
+                           { C, 0, 1 } });
+  const Index manganese = dienyl.addAtom(Mn).index();
+  for (Index i = 1; i < 6; ++i)
+    dienyl.addBond(manganese, i, 1);
+  EXPECT_TRUE(noneAromatic(dienyl));
+
+  // eta4-cyclobutadiene has four electrons.
+  Molecule butadiene =
+    ring({ { C, 0, 2 }, { C, 0, 1 }, { C, 0, 2 }, { C, 0, 1 } });
+  const Index metal = butadiene.addAtom(Fe).index();
+  for (Index i = 0; i < 4; ++i)
+    butadiene.addBond(metal, i, 1);
+  EXPECT_TRUE(noneAromatic(butadiene));
 }
