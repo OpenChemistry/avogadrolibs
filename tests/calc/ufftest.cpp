@@ -2238,6 +2238,182 @@ TEST(UffPeriodicTest, InfiniteChainDoesNotDependOnTheBoundary)
   }
 }
 
+// ---- Angles that follow the coordination number ---------------------------
+
+namespace {
+// The ligand-metal-ligand angles (degrees) of a metalComplex(), sorted
+std::vector<double> ligandAngles(const Eigen::VectorXd& x)
+{
+  std::vector<double> angles;
+  for (Eigen::Index i = 3; i < x.size(); i += 3)
+    for (Eigen::Index j = i + 3; j < x.size(); j += 3)
+      angles.push_back(
+        calculateAngle(x.segment<3>(i), x.segment<3>(0), x.segment<3>(j)));
+  std::sort(angles.begin(), angles.end());
+  return angles;
+}
+
+// Check sorted angles against the ideal values of the polyhedron
+void expectAngles(const Eigen::VectorXd& x, const std::vector<double>& ideal,
+                  double tolerance)
+{
+  const std::vector<double> angles = ligandAngles(x);
+  ASSERT_EQ(angles.size(), ideal.size());
+  for (size_t i = 0; i < angles.size(); ++i)
+    EXPECT_NEAR(angles[i], ideal[i], tolerance) << "angle " << i;
+}
+
+const std::vector<double> octahedronAngles = { 90, 90, 90, 90, 90,  90,  90, 90,
+                                               90, 90, 90, 90, 180, 180, 180 };
+const std::vector<double> bipyramidAngles = { 90, 90,  90,  90,  90,
+                                              90, 120, 120, 120, 180 };
+const std::vector<double> squarePyramidAngles = { 90, 90, 90, 90,  90,
+                                                  90, 90, 90, 180, 180 };
+
+std::vector<Vector3> distortedOctahedron()
+{
+  return { Vector3(1.0, 0.45, -0.2), Vector3(-1.0, 0.35, 0.3),
+           Vector3(0.4, 1.0, 0.35),  Vector3(0.25, -1.0, -0.4),
+           Vector3(-0.35, 0.2, 1.0), Vector3(0.3, -0.45, -1.0) };
+}
+
+// two triangles twisted by only 10 degrees from eclipsed
+std::vector<Vector3> nearTrigonalPrism()
+{
+  std::vector<Vector3> directions;
+  for (int k = 0; k < 3; ++k) {
+    const double top = 2.0 * PI_D * k / 3.0;
+    const double bottom = top + PI_D / 18.0;
+    directions.emplace_back(std::cos(top), std::sin(top), 0.65);
+    directions.emplace_back(std::cos(bottom), std::sin(bottom), -0.65);
+  }
+  return directions;
+}
+
+// axial ligands first, a few degrees off the ideal positions
+std::vector<Vector3> nearTrigonalBipyramid()
+{
+  return { Vector3(0.10, 0.05, 1.0), Vector3(-0.04, -0.09, -1.0),
+           Vector3(1.0, 0.05, 0.08), Vector3(-0.56, 0.84, -0.06),
+           Vector3(-0.45, -0.89, 0.07) };
+}
+
+// the apical ligand first, over a base that is bent away from it
+std::vector<Vector3> nearSquarePyramid()
+{
+  return { Vector3(0.04, -0.03, 1.0), Vector3(1.0, 0.06, -0.17),
+           Vector3(-0.05, 1.0, -0.14), Vector3(-1.0, -0.04, -0.20),
+           Vector3(0.07, -1.0, -0.15) };
+}
+
+// an icosahedral B12H12 cage
+Molecule dodecaborane()
+{
+  const double phi = 0.5 * (1.0 + std::sqrt(5.0));
+  std::vector<Vector3> vertices;
+  for (double a : { -1.0, 1.0 }) {
+    for (double b : { -phi, phi }) {
+      vertices.emplace_back(0.0, a, b);
+      vertices.emplace_back(a, b, 0.0);
+      vertices.emplace_back(b, 0.0, a);
+    }
+  }
+  Molecule molecule;
+  for (const Vector3& v : vertices) {
+    const Vector3 p = 0.89 * v; // B-B 1.78
+    const Vector3 h = p + 1.19 * p.normalized();
+    const Index boron = addAt(molecule, 5, p.x(), p.y(), p.z());
+    bond(molecule, boron, addAt(molecule, 1, h.x(), h.y(), h.z()));
+  }
+  for (Index i = 0; i < molecule.atomCount(); i += 2)
+    for (Index j = i + 2; j < molecule.atomCount(); j += 2)
+      if ((molecule.atomPosition3d(i) - molecule.atomPosition3d(j)).norm() <
+          2.0)
+        bond(molecule, i, j);
+  return molecule;
+}
+} // namespace
+
+// The type labels of these say tetrahedral, linear or square planar
+TEST(UffCoordinationTest, SixLigandsReturnToAnOctahedron)
+{
+  for (unsigned char metal : { 30, 12, 40, 28, 11, 16 }) {
+    SCOPED_TRACE(Elements::symbol(metal));
+    const double length = metal == 16 ? 1.6 : 2.0;
+    for (const auto& directions :
+         { distortedOctahedron(), nearTrigonalPrism() }) {
+      Molecule molecule = metalComplex(metal, 9, directions, length);
+      expectAngles(optimized(molecule), octahedronAngles, 3.0);
+    }
+  }
+}
+
+TEST(UffCoordinationTest, FiveLigandsKeepATrigonalBipyramid)
+{
+  for (unsigned char metal : { 15, 26, 30 }) {
+    SCOPED_TRACE(Elements::symbol(metal));
+    Molecule molecule = metalComplex(metal, 9, nearTrigonalBipyramid(), 1.8);
+    expectAngles(optimized(molecule), bipyramidAngles, 3.0);
+  }
+}
+
+TEST(UffCoordinationTest, FiveLigandsKeepASquarePyramid)
+{
+  for (unsigned char metal : { 15, 26, 30 }) {
+    SCOPED_TRACE(Elements::symbol(metal));
+    Molecule molecule = metalComplex(metal, 9, nearSquarePyramid(), 1.8);
+    expectAngles(optimized(molecule), squarePyramidAngles, 3.0);
+  }
+}
+
+TEST(UffCoordinationTest, GradientsMatchEnergies)
+{
+  for (const auto& directions :
+       { distortedOctahedron(), nearTrigonalBipyramid(),
+         nearSquarePyramid() }) {
+    Molecule molecule = metalComplex(30, 9, directions, 2.0);
+    UFF uff;
+    uff.setMolecule(&molecule);
+    const Eigen::VectorXd x = positionsOf(molecule);
+    Eigen::VectorXd gradient = Eigen::VectorXd::Zero(x.size());
+    uff.angleGradient(x, gradient);
+    // the exp() term is very steep for squeezed angles, so allow for the
+    // finite difference error on a large gradient
+    const double scale = gradient.cwiseAbs().maxCoeff();
+    EXPECT_LT(
+      maxTermGradientError(molecule, &UFF::angleEnergy, &UFF::angleGradient),
+      std::max(1.0e-4, 1.0e-8 * scale));
+  }
+}
+
+// Each boron has six neighbors, but they are bonded to each other, so the
+// cage keeps the angles of its atom type.
+TEST(UffCoordinationTest, CagesKeepTheirTypeAngles)
+{
+  Molecule molecule = dodecaborane();
+  ASSERT_EQ(molecule.bondCount(), 42u);
+  UFF uff;
+  uff.setMolecule(&molecule);
+  // from before the coordination number was used
+  const double expected = 3222.700212247;
+  EXPECT_NEAR(uff.angleEnergy(positionsOf(molecule)), expected,
+              1.0e-8 * expected);
+}
+
+// The bipyramid's axis is chosen with minimum image angles
+TEST(UffCoordinationTest, DoesNotDependOnThePeriodicBoundary)
+{
+  for (const auto& directions :
+       { distortedOctahedron(), nearTrigonalBipyramid() }) {
+    Molecule cluster = metalComplex(30, 9, directions, 2.0);
+    for (const UnitCell* cell : { &cubicCell, &triclinicCell }) {
+      Molecule periodic = wrappedInCell(cluster, *cell, Vector3::Zero());
+      EXPECT_GT(longestRawBond(periodic), 6.0);
+      EXPECT_NEAR(angleEnergy(periodic), angleEnergy(cluster), 1.0e-8);
+    }
+  }
+}
+
 // ---- Van der Waals switching, pair list and soft core ---------------------
 
 namespace {
