@@ -44,6 +44,7 @@ set(plugins
   ScriptFileFormats
   Select
   SpaceGroup
+  Spectra
   Symmetry
   Surfaces
   TemplateTool

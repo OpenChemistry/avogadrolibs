@@ -40,14 +40,13 @@ public:
   bool handleCommand(const QString& command,
                      const QVariantMap& options) override;
 
-  void registerCommands() override;
-
 public slots:
 
   void openDialog();
   void moleculeChanged(unsigned int changes);
 
 private:
+  void registerSpectraCommands();
   void gatherSpectra();
 
   QList<QAction*> m_actions;
