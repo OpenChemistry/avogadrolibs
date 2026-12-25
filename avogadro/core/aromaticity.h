@@ -39,7 +39,9 @@ constexpr signed char NotAromaticCandidate = -1;
  * Metals are never part of a ring here: bonds to them are ignored when looking
  * for rings, so a ligand bound face-on (ferrocene) or chelating (bipyridine)
  * is judged by its own rings. They still count as neighbors of the atoms they
- * are bonded to.
+ * are bonded to. An odd-membered ring bound face-on may be drawn without its
+ * charge, as when bonds are perceived from geometry: one neutral carbon with
+ * only single bonds then completes the sextet (or other 4n+2 count).
  *
  * The contribution table is hand-transcribed chemistry and is the part of this
  * class most in need of review; piContributions() exposes it directly so it

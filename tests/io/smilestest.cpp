@@ -1016,14 +1016,15 @@ void expectRoundTrip(const Molecule& mol, int heavy, int hydrogens, int charge,
 
 /**
  * Add a CH ring with every carbon bonded to @a metal: cyclopentadienyl when
- * @a size is 5, the first carbon then carrying the charge, or benzene when 6.
+ * @a size is 5, the first carbon then carrying the charge unless @a charged is
+ * false. Other sizes are all neutral.
  */
-void addFaceOnRing(Molecule& mol, Index metal, int size)
+void addFaceOnRing(Molecule& mol, Index metal, int size, bool charged = true)
 {
   const Index first = mol.atomCount();
   for (int i = 0; i < size; ++i)
     mol.addAtom(6);
-  if (size == 5)
+  if (size == 5 && charged)
     mol.setFormalCharge(first, -1);
   for (int i = 0; i < size; ++i) {
     // Double bonds on the last ring positions, never on the charged carbon.
@@ -1107,4 +1108,26 @@ TEST(SmilesTest, metalBoundCarbonRingsStayAromatic)
   ASSERT_TRUE(parser.parse("C1=CC=CC=C1[Zn]Cl", mol)) << parser.error();
   EXPECT_EQ(writeImplicit(mol), "c1ccccc1[Zn]Cl");
   expectRoundTrip(mol, 8, 5, 0, 3);
+}
+
+TEST(SmilesTest, faceOnRingsWithoutChargesRoundTrip)
+{
+  Molecule ferrocene;
+  Index iron = ferrocene.addAtom(26).index();
+  addFaceOnRing(ferrocene, iron, 5, false);
+  addFaceOnRing(ferrocene, iron, 5, false);
+  expectRoundTrip(ferrocene, 11, 10, 0, 4);
+
+  // C7H7Mo(CO)3 and C6H6Mo(CO)3, the carbonyls drawn Mo=C=O.
+  for (int size : { 7, 6 }) {
+    Molecule mol;
+    Index molybdenum = mol.addAtom(42).index();
+    addFaceOnRing(mol, molybdenum, size);
+    for (int i = 0; i < 3; ++i) {
+      const Index carbon = mol.addAtom(6).index();
+      mol.addBond(molybdenum, carbon, 2);
+      mol.addBond(carbon, mol.addAtom(8).index(), 2);
+    }
+    expectRoundTrip(mol, size + 7, size, 0, 9);
+  }
 }
