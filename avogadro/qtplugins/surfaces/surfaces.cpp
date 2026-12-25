@@ -550,7 +550,13 @@ void Surfaces::surfacesActivated()
       if (b.rows() > 0 && b.cols() > 0)
         beta = true;
     }
-    m_dialog->setupBasis(m_basis->electronCount(),
+    // Some readers only set the total electron count of an open-shell file,
+    // which says nothing about the beta orbitals.
+    const bool betaKnown = m_basis->electronCount(Core::BasisSet::Beta) > 0 ||
+                           !m_basis->moOccupancy(Core::BasisSet::Beta).empty();
+    const unsigned int homo = m_basis->homo();
+    m_dialog->setupBasis(homo,
+                         betaKnown ? m_basis->homo(Core::BasisSet::Beta) : homo,
                          m_basis->molecularOrbitalCount(), beta);
   }
   // only show cubes from files so we don't duplicate orbitals
@@ -796,12 +802,20 @@ void Surfaces::qmFinished()
   // arriving while its replacement is still running.
   if (watcher == nullptr || watcher->isRunning())
     return;
+  if (!watcher->isCanceled() && m_cubeProducer == CubeProducer::Gaussian &&
+      !m_gaussianConcurrent->succeeded()) {
+    // e.g. more electrons than orbitals: the grid was not filled.
+    // TODO: translate after 2.1 (string freeze)
+    publishCube(true, QStringLiteral("The basis set is inconsistent and cannot "
+                                     "be used."));
+    return;
+  }
   // Canceled from the progress dialog, or by an edit to the molecule: the
   // cube is only partly filled, so it is never shown.
   publishCube(watcher->isCanceled());
 }
 
-void Surfaces::publishCube(bool canceled)
+void Surfaces::publishCube(bool canceled, const QString& reason)
 {
   std::unique_ptr<Cube> cube = std::move(m_pendingCube);
   const bool stale = m_cubeJobStale;
@@ -809,7 +823,7 @@ void Surfaces::publishCube(bool canceled)
   m_cubeJobStale = false;
 
   if (!cube || stale || canceled || m_molecule == nullptr) {
-    reportInterrupted();
+    reportInterrupted(reason);
     return;
   }
 
@@ -821,7 +835,7 @@ void Surfaces::publishCube(bool canceled)
   displayMesh();
 }
 
-void Surfaces::reportInterrupted()
+void Surfaces::reportInterrupted(const QString& reason)
 {
   if (m_dialog != nullptr)
     m_dialog->reenableCalculateButton();
@@ -838,7 +852,8 @@ void Surfaces::reportInterrupted()
   if (m_commandPending) {
     m_commandPending = false;
     m_commandResolution = 0.0f;
-    emit commandFailed(tr("The calculation was interrupted."));
+    emit commandFailed(reason.isEmpty() ? tr("The calculation was interrupted.")
+                                        : reason);
   }
 }
 

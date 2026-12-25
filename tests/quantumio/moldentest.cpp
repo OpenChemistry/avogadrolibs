@@ -8,9 +8,13 @@
 #include <gtest/gtest.h>
 
 #include <avogadro/core/atom.h>
+#include <avogadro/core/cube.h>
 #include <avogadro/core/gaussianset.h>
+#include <avogadro/core/gaussiansettools.h>
 #include <avogadro/core/molecule.h>
 #include <avogadro/core/vector.h>
+
+#include <Eigen/Eigenvalues>
 
 #include <avogadro/quantumio/molden.h>
 
@@ -1036,4 +1040,107 @@ TEST(MoldenTest, tabSeparatedColumns)
   EXPECT_NEAR(moMatrix(1, 0), 0.25, 1e-9);
   ASSERT_EQ(basis->moEnergy().size(), 1u);
   EXPECT_NEAR(basis->moEnergy()[0], -0.5 * 27.211386, 1e-4);
+}
+
+// Occupations outside zero to two are clamped, so that a damaged file cannot
+// overflow the electron count (found by the fuzzer).
+TEST(MoldenTest, occupationsOutOfRange)
+{
+  std::string input = "[Molden Format]\n"
+                      "[Atoms] Angs\n"
+                      "H 1 1 0.0 0.0 0.0\n"
+                      "H 2 1 0.0 0.0 0.74\n"
+                      "[GTO]\n"
+                      "1 0\n"
+                      " s 1 1.00\n"
+                      " 3.42525091 0.15432897\n"
+                      "\n"
+                      "2 0\n"
+                      " s 1 1.00\n"
+                      " 3.42525091 0.15432897\n"
+                      "\n"
+                      "[MO]\n";
+  // two, two, two, none, none and one electrons
+  for (const char* occupation :
+       { "2000000000", "2000000000", "1e300", "-2000000000", "nan", "1.0" }) {
+    input += std::string("Ene= -0.5\nSpin= Alpha\nOccup= ") + occupation +
+             "\n1 0.5\n2 0.25\n";
+  }
+
+  MoldenFile format;
+  Molecule molecule;
+  ASSERT_TRUE(format.readString(input, molecule)) << format.error();
+  const auto* basis = dynamic_cast<const GaussianSet*>(molecule.basisSet());
+  ASSERT_NE(basis, nullptr);
+  EXPECT_EQ(basis->molecularOrbitalCount(), 6u);
+  EXPECT_EQ(basis->electronCount(), 7u);
+}
+
+// Number of eigenvalues above a threshold of a symmetric positive
+// semidefinite matrix (the rank, here).
+static int positiveRank(const Avogadro::MatrixX& matrix)
+{
+  Eigen::SelfAdjointEigenSolver<Avogadro::MatrixX> solver(matrix);
+  int rank = 0;
+  for (Eigen::Index i = 0; i < solver.eigenvalues().size(); ++i)
+    if (solver.eigenvalues()(i) > 1.0e-6)
+      ++rank;
+  return rank;
+}
+
+// Open-shell electron counts. no2.molden (NO2 doublet from ORCA) lists 42 alpha
+// orbitals ("Spin= Alpha") followed by 42 beta ones ("Spin=Beta"). Twelve of
+// the alpha orbitals have "Occup= 1.000000" (the last at line 583) and eleven
+// of the beta ones do (the last at line 2469): 12 + 11 = 23 electrons.
+TEST(MoldenTest, unrestrictedElectronCounts)
+{
+  MoldenFile format;
+  Molecule molecule;
+  ASSERT_TRUE(
+    format.readFile(AVOGADRO_DATA "/data/molden/no2.molden", molecule))
+    << format.error();
+
+  auto* basis = dynamic_cast<GaussianSet*>(molecule.basisSet());
+  ASSERT_NE(basis, nullptr);
+  EXPECT_EQ(basis->scfType(), Avogadro::Core::Uhf);
+
+  EXPECT_EQ(basis->electronCount(BasisSet::Alpha), 12u);
+  EXPECT_EQ(basis->electronCount(BasisSet::Beta), 11u);
+  EXPECT_EQ(basis->molecularOrbitalCount(BasisSet::Alpha), 42u);
+  EXPECT_EQ(basis->molecularOrbitalCount(BasisSet::Beta), 42u);
+
+  // MO numbers count from one
+  EXPECT_EQ(basis->homo(BasisSet::Alpha), 12u);
+  EXPECT_EQ(basis->lumo(BasisSet::Alpha), 13u);
+  // the default type is the highest occupied orbital of either spin
+  EXPECT_EQ(basis->homo(), 12u);
+  EXPECT_EQ(basis->lumo(), 13u);
+  EXPECT_EQ(basis->homo(BasisSet::Beta), 11u);
+  EXPECT_EQ(basis->lumo(BasisSet::Beta), 12u);
+
+  // The alpha and beta densities, (P + Ps) / 2 and (P - Ps) / 2, are built
+  // from the occupied orbitals only, which are linearly independent, so their
+  // ranks are the numbers of electrons of each spin.
+  ASSERT_TRUE(basis->generateDensityMatrix());
+  ASSERT_TRUE(basis->generateSpinDensityMatrix());
+  const Avogadro::MatrixX& density = basis->densityMatrix();
+  const Avogadro::MatrixX& spin = basis->spinDensityMatrix();
+  ASSERT_EQ(density.rows(), basis->moMatrix(BasisSet::Alpha).rows());
+  ASSERT_EQ(spin.rows(), density.rows());
+  const Avogadro::MatrixX alphaDensity = 0.5 * (density + spin);
+  const Avogadro::MatrixX betaDensity = 0.5 * (density - spin);
+  EXPECT_EQ(positiveRank(alphaDensity), 12);
+  EXPECT_EQ(positiveRank(betaDensity), 11);
+
+  // NO2 has one unpaired electron: the spin density integrates to one.
+  Avogadro::Core::Cube cube;
+  ASSERT_TRUE(cube.setLimits(molecule, 0.2f, 4.0f)); // Angstrom
+  const Avogadro::Core::GaussianSetTools tools(&molecule);
+  ASSERT_TRUE(tools.calculateSpinDensity(cube));
+  double sum = 0.0;
+  for (float value : *cube.data())
+    sum += value;
+  const double voxel = // in bohr^3
+    (cube.spacing() * Avogadro::ANGSTROM_TO_BOHR_D).prod();
+  EXPECT_NEAR(sum * voxel, 1.0, 0.02);
 }

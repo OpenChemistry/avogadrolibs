@@ -139,7 +139,7 @@ private:
 
   /// Hand the finished m_pendingCube to the molecule and start meshing it,
   /// or report an interruption when it was canceled or went stale.
-  void publishCube(bool canceled);
+  void publishCube(bool canceled, const QString& reason = QString());
 
   /// Publish @p mesh at @p index, or append it and update @p index when
   /// that slot no longer exists.
@@ -147,7 +147,7 @@ private:
 
   /// A calculation stopped before its surface was published: re-enable the
   /// dialog, stop a movie, and fail a waiting command.
-  void reportInterrupted();
+  void reportInterrupted(const QString& reason = QString());
 
   /// Switch the MO set step; @return whether a calculation was interrupted.
   bool changeStep(int step);

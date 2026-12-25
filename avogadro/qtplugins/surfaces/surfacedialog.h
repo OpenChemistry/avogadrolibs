@@ -34,7 +34,15 @@ public:
                          Qt::WindowFlags f = Qt::WindowFlags());
   ~SurfaceDialog() override;
 
-  void setupBasis(int numElectrons, int numMOs, bool beta);
+  /**
+   * Fill in the orbital list.
+   * @param homo The number of the HOMO, counting from one (BasisSet::homo()),
+   * which is the alpha HOMO if there are separate beta orbitals.
+   * @param betaHomo The number of the beta HOMO, if there is one.
+   * @param numMOs The number of molecular orbitals.
+   * @param beta True if there are separate beta orbitals.
+   */
+  void setupBasis(int homo, int betaHomo, int numMOs, bool beta);
   void setupCubes(QStringList cubeNames);
   void setupSteps(int stepCount);
   void setupModels(
@@ -76,6 +84,7 @@ protected slots:
   void propertyComboChanged(int n);
   void resolutionComboChanged(int n);
   void smoothingComboChanged(int n);
+  void labelOrbitals();
   void calculateClicked();
   void record();
 
@@ -87,6 +96,9 @@ signals:
 private:
   Ui::SurfaceDialog* m_ui;
   bool m_automaticResolution;
+  int m_homo = 0;     // counting from one
+  int m_betaHomo = 0; // the same as m_homo without separate beta orbitals
+  int m_numMOs = 0;
   std::set<std::pair<std::string, std::string>> m_chargeModels;
 };
 

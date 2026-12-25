@@ -7,6 +7,8 @@
 
 #include "ui_surfacedialog.h"
 
+#include <algorithm>
+
 namespace Avogadro::QtPlugins {
 
 namespace {
@@ -47,6 +49,8 @@ SurfaceDialog::SurfaceDialog(QWidget* parent_, Qt::WindowFlags f)
           &SurfaceDialog::resolutionComboChanged);
   connect(m_ui->smoothingCombo, &QComboBox::currentIndexChanged, this,
           &SurfaceDialog::smoothingComboChanged);
+  connect(m_ui->spinCombo, &QComboBox::currentIndexChanged, this,
+          &SurfaceDialog::labelOrbitals);
   connect(m_ui->stepValue, &QSpinBox::valueChanged, this,
           &SurfaceDialog::stepChanged);
   connect(m_ui->calculateButton, &QPushButton::clicked, this,
@@ -174,7 +178,7 @@ void SurfaceDialog::smoothingComboChanged(int n)
   }
 }
 
-void SurfaceDialog::setupBasis(int numElectrons, int numMOs, bool beta)
+void SurfaceDialog::setupBasis(int homo, int betaHomo, int numMOs, bool beta)
 {
   // only if we have electrons
   if (numMOs < 1)
@@ -206,21 +210,38 @@ void SurfaceDialog::setupBasis(int numElectrons, int numMOs, bool beta)
     auto pos = m_ui->surfaceCombo->findData(Surfaces::Type::SpinDensity);
     if (pos != -1)
       m_ui->surfaceCombo->removeItem(pos);
+    // a previous molecule may have left the beta orbitals selected
+    m_ui->spinCombo->setCurrentIndex(0);
+    m_ui->spinCombo->setEnabled(false);
+    m_ui->spinCombo->setVisible(false);
   }
 
-  // TODO: get this from the basis information
-  QString text;
+  m_homo = homo;
+  m_betaHomo = beta ? betaHomo : homo;
+  m_numMOs = numMOs;
   m_ui->orbitalCombo->clear();
-  for (int i = 1; i <= numMOs; ++i) {
-    text = tr("MO %L1", "Molecular orbital").arg(i);
-    if (i == numElectrons / 2)
-      text += ' ' + tr("(HOMO)", "Highest occupied molecular orbital");
-    if (i == numElectrons / 2 + 1)
-      text += ' ' + tr("(LUMO)", "Lowest unoccupied molecular orbital");
-    m_ui->orbitalCombo->addItem(text);
-  }
+  for (int i = 0; i < numMOs; ++i)
+    m_ui->orbitalCombo->addItem(QString());
+  labelOrbitals();
 
-  m_ui->orbitalCombo->setCurrentIndex(numElectrons / 2);
+  // the list counts from zero, so this selects the LUMO, if there is one
+  m_ui->orbitalCombo->setCurrentIndex(
+    std::min(this->beta() ? m_betaHomo : m_homo, numMOs - 1));
+}
+
+void SurfaceDialog::labelOrbitals()
+{
+  const int homo = beta() ? m_betaHomo : m_homo;
+  // any cubes from the file are listed after the orbitals
+  const int count = std::min(m_numMOs, m_ui->orbitalCombo->count());
+  for (int i = 1; i <= count; ++i) {
+    QString text = tr("MO %L1", "Molecular orbital").arg(i);
+    if (i == homo)
+      text += ' ' + tr("(HOMO)", "Highest occupied molecular orbital");
+    if (i == homo + 1)
+      text += ' ' + tr("(LUMO)", "Lowest unoccupied molecular orbital");
+    m_ui->orbitalCombo->setItemText(i - 1, text);
+  }
 }
 
 void SurfaceDialog::setupCubes(QStringList cubeNames)

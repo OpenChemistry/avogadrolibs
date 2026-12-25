@@ -78,6 +78,7 @@ private:
 
   double m_coordFactor;
   int m_electrons;
+  int m_electronsBeta = 0; // part of m_electrons from Spin= Beta orbitals
   unsigned int m_numBasisFunctions = 0;
   std::vector<int> m_aNums;
   std::vector<double> m_aPos;
