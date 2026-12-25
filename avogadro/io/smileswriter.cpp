@@ -5,6 +5,7 @@
 
 #include "smileswriter.h"
 
+#include "../core/mdlvalence_p.h"
 #include "atomequivalence_p.h"
 #include "smilesvalence_p.h"
 
@@ -16,6 +17,7 @@
 #include <avogadro/core/stereo.h>
 #include <avogadro/core/vector.h>
 
+#include <algorithm>
 #include <array>
 #include <charconv>
 #include <string>
@@ -146,6 +148,8 @@ private:
     bool closeParen;
   };
 
+  void kekulizeUnreadableSystems(
+    const std::vector<std::vector<Index>>& systems);
   void suppressHydrogens();
   void buildAdjacency();
   void traverse();
@@ -209,6 +213,7 @@ bool Serializer::run(std::string& smiles, std::string& error)
     Core::AromaticityPerceiver perceiver(&m_mol);
     m_aromaticAtom = perceiver.aromaticAtoms();
     m_aromaticBond = perceiver.aromaticBonds();
+    kekulizeUnreadableSystems(perceiver.ringSystems());
   } else {
     m_aromaticAtom.assign(m_mol.atomCount(), false);
     m_aromaticBond.assign(m_mol.bondCount(), false);
@@ -234,6 +239,59 @@ bool Serializer::run(std::string& smiles, std::string& error)
   }
 
   return emit(smiles, error);
+}
+
+void Serializer::kekulizeUnreadableSystems(
+  const std::vector<std::vector<Index>>& systems)
+{
+  // Core::kekulize() counts an atom's metal bonds against its valence, so an
+  // atom such as a metal-bound pyridine N looks to have no room for the double
+  // bond it really has, and the charged carbon of NaCp seems to need one it
+  // does not have. Write a ring system with such an atom in Kekule form.
+  const Core::Array<unsigned char>& numbers = m_mol.atomicNumbers();
+  if (std::none_of(numbers.begin(), numbers.end(), Elements::isMetal))
+    return;
+
+  const Core::Array<std::pair<Index, Index>>& pairs = m_mol.bondPairs();
+  const Core::Array<unsigned char>& orders = m_mol.bondOrders();
+  std::vector<unsigned int> orderSum(m_mol.atomCount(), 0);
+  std::vector<bool> metalBound(m_mol.atomCount(), false);
+  std::vector<bool> aromaticDouble(m_mol.atomCount(), false);
+  for (Index bond = 0; bond < m_mol.bondCount(); ++bond) {
+    const Index ends[2] = { pairs[bond].first, pairs[bond].second };
+    for (int side = 0; side < 2; ++side) {
+      const Index atom = ends[side];
+      orderSum[atom] += writtenBondOrder(bond);
+      if (Elements::isMetal(numbers[ends[1 - side]]))
+        metalBound[atom] = true;
+      if (m_aromaticBond[bond] && orders[bond] == 2)
+        aromaticDouble[atom] = true;
+    }
+  }
+
+  // The same test the reader makes, with the double bond read as single.
+  const auto misread = [&](Index atom) {
+    if (!m_aromaticAtom[atom] || !metalBound[atom])
+      return false;
+    const unsigned int current =
+      orderSum[atom] - (aromaticDouble[atom] ? 1u : 0u);
+    const bool readAsDouble =
+      current + 1 <=
+      Core::atomValence(numbers[atom], m_mol.formalCharge(atom), current);
+    return readAsDouble != aromaticDouble[atom];
+  };
+
+  for (const std::vector<Index>& system : systems) {
+    if (std::any_of(system.begin(), system.end(), misread)) {
+      for (Index atom : system)
+        m_aromaticAtom[atom] = false;
+    }
+  }
+  for (Index bond = 0; bond < m_mol.bondCount(); ++bond) {
+    if (!m_aromaticAtom[pairs[bond].first] ||
+        !m_aromaticAtom[pairs[bond].second])
+      m_aromaticBond[bond] = false;
+  }
 }
 
 unsigned int Serializer::writtenBondOrder(Index bond) const
