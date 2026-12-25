@@ -1107,6 +1107,173 @@ TEST(UffRepulsionTest, GoldClusterStaysClosePacked)
   EXPECT_LT(longest - shortest, 0.1);
 }
 
+// ---- Small rings ----------------------------------------------------------
+
+namespace {
+struct RingAtom
+{
+  unsigned char element;
+  double x;
+  double y;
+  int hydrogens; // one in the ring plane, or two above and below it
+};
+
+// A planar ring around the origin. orders[i] is the bond from atom i to i + 1.
+Molecule smallRing(const std::vector<RingAtom>& ring,
+                   const std::vector<unsigned char>& orders)
+{
+  Molecule molecule;
+  for (const RingAtom& atom : ring)
+    addAt(molecule, atom.element, atom.x, atom.y, 0.0);
+  for (size_t i = 0; i < ring.size(); ++i)
+    bond(molecule, i, (i + 1) % ring.size(), orders[i]);
+  for (size_t i = 0; i < ring.size(); ++i) {
+    const Vector3 p(ring[i].x, ring[i].y, 0.0);
+    const Vector3 out = p.normalized();
+    for (int h = 0; h < ring[i].hydrogens; ++h) {
+      Vector3 q = p + 1.08 * out;
+      if (ring[i].hydrogens == 2)
+        q = p + 0.6 * out + Vector3(0.0, 0.0, h == 0 ? 0.9 : -0.9);
+      bond(molecule, i, addAt(molecule, 1, q.x(), q.y(), q.z()));
+    }
+  }
+  return molecule;
+}
+
+// near the experimental geometries
+Molecule cyclopropene()
+{
+  return smallRing(
+    { { 6, -0.65, -0.45, 1 }, { 6, 0.65, -0.45, 1 }, { 6, 0.0, 0.91, 2 } },
+    { 2, 1, 1 });
+}
+
+Molecule cyclobutene()
+{
+  return smallRing({ { 6, -0.67, -0.75, 1 },
+                     { 6, 0.67, -0.75, 1 },
+                     { 6, 0.78, 0.76, 2 },
+                     { 6, -0.78, 0.76, 2 } },
+                   { 2, 1, 1, 1 });
+}
+
+Molecule cyclobutadiene()
+{
+  return smallRing({ { 6, -0.67, -0.78, 1 },
+                     { 6, 0.67, -0.78, 1 },
+                     { 6, 0.67, 0.78, 1 },
+                     { 6, -0.67, 0.78, 1 } },
+                   { 2, 1, 2, 1 });
+}
+
+Molecule diazadiboretidine()
+{
+  return smallRing({ { 7, -0.72, -0.72, 1 },
+                     { 5, 0.72, -0.72, 1 },
+                     { 7, 0.72, 0.72, 1 },
+                     { 5, -0.72, 0.72, 1 } },
+                   { 1, 1, 1, 1 });
+}
+
+// Fixed displacements of up to amplitude along each axis
+void distort(Molecule& molecule, double amplitude)
+{
+  for (Index i = 0; i < molecule.atomCount(); ++i) {
+    const Vector3 shift(std::sin(2.1 * i + 0.4), std::sin(3.7 * i + 1.3),
+                        std::sin(5.3 * i + 2.2));
+    molecule.setAtomPosition3d(i,
+                               molecule.atomPosition3d(i) + amplitude * shift);
+  }
+}
+
+double distance(const Eigen::VectorXd& x, Index a, Index b)
+{
+  return (x.segment<3>(3 * a) - x.segment<3>(3 * b)).norm();
+}
+} // namespace
+
+// The exp() term on sp2 angles is millions of kcal/mol at 60 degrees with the
+// natural angle of 120, and used to collapse the C=C bond of cyclopropene.
+TEST(UffSmallRingTest, UnsaturatedRingsKeepTheirBonds)
+{
+  for (double amplitude : { 0.0, 0.1, 0.3 }) {
+    SCOPED_TRACE(amplitude);
+
+    Molecule three = cyclopropene();
+    distort(three, amplitude);
+    Eigen::VectorXd x = optimized(three);
+    EXPECT_NEAR(distance(x, 0, 1), 1.30, 0.12); // C=C
+    EXPECT_NEAR(distance(x, 1, 2), 1.51, 0.12);
+    EXPECT_NEAR(distance(x, 2, 0), 1.51, 0.12);
+
+    Molecule four = cyclobutene();
+    distort(four, amplitude);
+    x = optimized(four);
+    EXPECT_NEAR(distance(x, 0, 1), 1.34, 0.05); // C=C
+    EXPECT_NEAR(distance(x, 1, 2), 1.52, 0.05);
+    EXPECT_NEAR(distance(x, 2, 3), 1.57, 0.08);
+    EXPECT_NEAR(distance(x, 3, 0), 1.52, 0.05);
+
+    // UFF keeps the single bonds of two sp2 carbons short
+    Molecule diene = cyclobutadiene();
+    distort(diene, amplitude);
+    x = optimized(diene);
+    EXPECT_NEAR(distance(x, 0, 1), 1.34, 0.05); // C=C
+    EXPECT_NEAR(distance(x, 2, 3), 1.34, 0.05); // C=C
+    EXPECT_NEAR(distance(x, 1, 2), 1.42, 0.08);
+    EXPECT_NEAR(distance(x, 3, 0), 1.42, 0.08);
+  }
+}
+
+TEST(UffSmallRingTest, GradientsMatchEnergies)
+{
+  for (const Molecule& ring : { cyclopropene(), cyclobutene(), cyclobutadiene(),
+                                diazadiboretidine() }) {
+    SCOPED_TRACE(ring.formula());
+    for (double amplitude : { 0.0, 0.1, 0.2 }) {
+      SCOPED_TRACE(amplitude);
+      Molecule molecule = ring;
+      distort(molecule, amplitude);
+      UFF uff;
+      uff.setMolecule(&molecule);
+      const Eigen::VectorXd x = positionsOf(molecule);
+      Eigen::VectorXd gradient = Eigen::VectorXd::Zero(x.size());
+      uff.angleGradient(x, gradient);
+      const double scale = std::max(1.0, gradient.cwiseAbs().maxCoeff());
+      EXPECT_LT(
+        maxTermGradientError(molecule, &UFF::angleEnergy, &UFF::angleGradient),
+        1.0e-6 * scale);
+
+      gradient.setZero();
+      uff.gradient(x, gradient);
+      Eigen::VectorXd fused;
+      EXPECT_NEAR(uff.evaluate(x, &fused), uff.value(x), 1.0e-6);
+      EXPECT_LT((fused - gradient).cwiseAbs().maxCoeff(), 1.0e-6);
+    }
+  }
+}
+
+// Opposite corners of a four-membered ring have no bond or van der Waals term
+// between them, so the exp() term must still push them apart. Without it, B2N2
+// folds up to a B...B or N...N distance of 1.1 Angstrom.
+TEST(UffSmallRingTest, PinchedFourRingsOpen)
+{
+  for (const Molecule& ring :
+       { cyclobutene(), cyclobutadiene(), diazadiboretidine() }) {
+    SCOPED_TRACE(ring.formula());
+    for (Index corner : { 0, 1 }) {
+      SCOPED_TRACE(corner);
+      Molecule molecule = ring;
+      distort(molecule, 0.05);
+      const Vector3 opposite = molecule.atomPosition3d(corner + 2);
+      molecule.setAtomPosition3d(corner, opposite + Vector3(0.1, 0.05, 0.02));
+      const Eigen::VectorXd x = optimized(molecule);
+      EXPECT_GT(distance(x, 0, 2), 1.8);
+      EXPECT_GT(distance(x, 1, 3), 1.8);
+    }
+  }
+}
+
 // ---- Inversion terms ------------------------------------------------------
 
 // Inversion terms for P, As, Sb and Bi: E = K (C0 + C1 cos w + C2 cos 2w) with

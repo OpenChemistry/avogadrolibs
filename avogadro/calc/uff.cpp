@@ -49,6 +49,10 @@ static constexpr size_t MAX_ANGLE_NEIGHBORS = 6;
 // Two multiply bonded ligands on such a center (e.g., O=U=O in uranyl) are
 // kept linear if they start out wider apart than this angle (degrees).
 static constexpr Real MIN_TRANS_LIGAND_ANGLE = 135.0;
+// Natural angle (degrees) the collapse guard assumes for sp2 centers in a
+// four-membered ring, instead of 120. It costs little at 90 degrees, but keeps
+// rings such as B2N2 from folding into a narrow rhombus.
+static constexpr Real FOUR_RING_GUARD_ANGLE = 100.0;
 
 class UFFBond // track the bond parameters
 {
@@ -71,6 +75,8 @@ public:
   Real _c1;
   Real _c2;
   Coordination coordination;
+  // natural angle (radians) for collapseGuard(), or empty for no guard
+  std::optional<Real> _guardAngle;
 };
 
 class UFFTorsion
@@ -564,6 +570,34 @@ public:
     }
   }
 
+  // The angle (radians) that collapseGuard() uses for i-j-k, or nothing if it
+  // needs no guard. That is the natural angle theta0, except in small rings,
+  // which it would tear apart: at 60 degrees, the guard of an sp2 center is
+  // millions of kcal/mol.
+  std::optional<Real> guardAngle(Index i, Index j, Index k, Real theta0) const
+  {
+    const Graph& graph = m_molecule->graph();
+    // In a three-membered ring, the i-k bond already keeps them apart.
+    if (graph.containsEdge(i, k))
+      return std::nullopt;
+    // Nothing else does in a four-membered ring, so only soften the guard.
+    for (Index l : graph.neighbors(i)) {
+      if (l != j && graph.containsEdge(l, k))
+        return std::min(theta0, FOUR_RING_GUARD_ANGLE * DEG_TO_RAD);
+    }
+    return theta0;
+  }
+
+  // The exp() term added to the cosine angle forms is not in Rappe 1992. It
+  // removes the spurious minimum of 1 - cos(n theta) at theta = 0, which would
+  // otherwise pull two atoms on top of each other in distorted geometries
+  // (same term as Open Babel's UFF). Its derivative is -20 times the value.
+  static Real collapseGuard(const UFFAngle& angle, Real theta)
+  {
+    return angle._guardAngle ? exp(-20.0 * (theta - *angle._guardAngle + 0.25))
+                             : 0.0;
+  }
+
   void setAngles()
   {
     AngleIterator ai(m_molecule);
@@ -618,11 +652,13 @@ public:
         case Trigonal:
           a._kijk = a._kijk / 9.0; // divide by n**2
           a._c0 = 3.0;
+          a._guardAngle = guardAngle(i, j, k, theta0);
           break;
         case SquarePlanar:
         case Octahedral:
           a._kijk = a._kijk / 16.0;
           a._c0 = 4.0;
+          a._guardAngle = guardAngle(i, j, k, theta0);
           break;
         case Tetrahedral: {
           Real sinTheta0 = sin(theta0);
@@ -988,7 +1024,6 @@ public:
       const Index i = angle._atom1;
       const Index j = angle._atom2;
       const Index k = angle._atom3;
-      const Real theta0 = angle._theta0 * DEG_TO_RAD;
       const Real kijk = angle._kijk;
       const Real c0 = angle._c0;
       const Real c1 = angle._c1;
@@ -1028,12 +1063,8 @@ public:
           case Resonant:
           case SquarePlanar:
           case Octahedral:
-            // The exp() term is not in Rappe 1992. It removes the spurious
-            // minimum of 1 - cos(n theta) at theta = 0, which would otherwise
-            // pull two atoms on top of each other in distorted geometries
-            // (same term as Open Babel's UFF).
             *energy += kijk * (1 - cos(c0 * thetaEnergy)) +
-                       exp(-20.0 * (thetaEnergy - theta0 + 0.25));
+                       collapseGuard(angle, thetaEnergy);
             break;
           case Tetrahedral: {
             const Real cosTheta = cos(thetaEnergy);
@@ -1060,7 +1091,7 @@ public:
         case SquarePlanar:
         case Octahedral:
           dEdTheta = kijk * c0 * sin(c0 * thetaGradient) -
-                     20.0 * exp(-20.0 * (thetaGradient - theta0 + 0.25));
+                     20.0 * collapseGuard(angle, thetaGradient);
           break;
         case Tetrahedral: {
           const Real cosTheta = cos(thetaGradient);
