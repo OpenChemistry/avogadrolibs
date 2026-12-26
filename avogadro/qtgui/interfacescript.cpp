@@ -185,6 +185,11 @@ QString InterfaceScript::displayName() const
   return m_displayName;
 }
 
+void InterfaceScript::setDisplayName(const QString& name)
+{
+  m_displayName = name.trimmed();
+}
+
 QString InterfaceScript::menuPath() const
 {
   m_errors.clear();
