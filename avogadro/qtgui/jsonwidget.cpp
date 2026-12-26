@@ -17,6 +17,7 @@
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QLineEdit>
 #include <QtWidgets/QMessageBox>
+#include <QtWidgets/QScrollBar>
 #include <QtWidgets/QSpinBox>
 #include <QtWidgets/QTableWidget>
 #include <QtWidgets/QTextBrowser>
@@ -183,6 +184,25 @@ QString tableToString(const QTableWidget* table)
   for (int row = 0; row < table->rowCount(); ++row)
     lines << rowText(row);
   return lines.join(u"\n"_s);
+}
+
+/**
+ * Widen @a table so that its columns show without scrolling sideways. Very
+ * wide tables stop at a limit and scroll, rather than pushing the dialog off
+ * the screen.
+ */
+void fitTableWidth(QTableWidget* table)
+{
+  if (table->columnCount() == 0)
+    return;
+
+  int width = table->horizontalHeader()->length() + 2 * table->frameWidth() +
+              table->verticalScrollBar()->sizeHint().width();
+  if (!table->verticalHeader()->isHidden())
+    width += table->verticalHeader()->sizeHint().width();
+
+  const int limit = table->fontMetrics().averageCharWidth() * 100;
+  table->setMinimumWidth(std::min(width, limit));
 }
 
 } // namespace
@@ -471,6 +491,7 @@ void JsonWidget::buildOptionGui()
       // Add the new tab
       currentPage = new QWidget(this);
       auto* tabLayout = new QFormLayout(currentPage);
+      tabLayout->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
       currentPage->setLayout(tabLayout);
       // Make the created tab the current layout so that the lambda adds the
       // tab's options to it
@@ -481,6 +502,9 @@ void JsonWidget::buildOptionGui()
   } else {
     // Create the form layout for the widgets
     auto* layout = new QFormLayout;
+    // Not the default in the macOS style, which leaves tables and line edits
+    // at their size hint however wide the dialog is.
+    layout->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
     m_currentLayout = layout;
     m_centralWidget->setLayout(layout);
     // Options are just the top level
@@ -1031,6 +1055,7 @@ QWidget* JsonWidget::createEditableTableWidget(const QJsonObject& obj)
     // This should be redundant, but better to be safe than sorry.
     tableWidget->resizeColumnsToContents();
     tableWidget->resizeRowsToContents();
+    fitTableWidth(tableWidget);
   };
 
   if (obj.contains(u"columns"_s) && obj.contains(u"rows"_s)) {
@@ -1127,8 +1152,12 @@ QWidget* JsonWidget::createTableWidget(const QJsonObject& obj)
 
   // Sorting has to be switched on after the data is in place, or the rows are
   // re-ordered underneath setItem() as they are inserted.
-  if (obj[u"sortable"_s].toBool())
+  if (obj[u"sortable"_s].toBool()) {
     tableWidget->setSortingEnabled(true);
+    // Make room in the headers for the sort indicator.
+    tableWidget->resizeColumnsToContents();
+  }
+  fitTableWidth(tableWidget);
 
   return tableWidget;
 }
@@ -1384,10 +1413,12 @@ void JsonWidget::setTableOption(const QString& name, const QJsonValue& value)
       table->setItem(i, j, new QTableWidgetItem(entry.at(j)));
     }
   }
-  // createTableWidget() only sizes the columns when the JSON carried the data;
-  // a table filled from its default gets its turn here.
-  table->resizeColumnsToContents();
   table->setSortingEnabled(sortingEnabled);
+  // createTableWidget() only sizes the columns when the JSON carried the data;
+  // a table filled from its default gets its turn here. After sorting is back
+  // on, so that the headers have room for the sort indicator.
+  table->resizeColumnsToContents();
+  fitTableWidth(table);
 }
 
 void JsonWidget::setFilePathOption(const QString& name, const QJsonValue& value)

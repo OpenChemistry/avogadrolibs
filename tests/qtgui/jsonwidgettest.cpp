@@ -26,7 +26,9 @@
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QDoubleSpinBox>
 #include <QtWidgets/QFormLayout>
+#include <QtWidgets/QHeaderView>
 #include <QtWidgets/QLineEdit>
+#include <QtWidgets/QScrollBar>
 #include <QtWidgets/QSpinBox>
 #include <QtWidgets/QTableWidget>
 
@@ -591,6 +593,74 @@ TEST_F(JsonWidgetTest, PasswordsStayHiddenWhileTyped)
     ASSERT_NE(edit, nullptr) << name;
     EXPECT_EQ(edit->echoMode(), QLineEdit::Password) << name;
   }
+}
+
+// The macOS style keeps fields at their size hint unless told otherwise.
+TEST_F(JsonWidgetTest, FormFieldsGrowWithTheDialog)
+{
+  QJsonObject plainOptions;
+  plainOptions.insert(QStringLiteral("Server"), stringOption());
+  TestableJsonWidget plain;
+  plain.setOptions(plainOptions);
+
+  QJsonObject server = stringOption();
+  server.insert(QStringLiteral("tab"), QStringLiteral("One"));
+  QJsonObject tabbedOptions;
+  tabbedOptions.insert(QStringLiteral("tabs"), toArray({ "One" }));
+  tabbedOptions.insert(QStringLiteral("Server"), server);
+  TestableJsonWidget tabbed;
+  tabbed.setOptions(tabbedOptions);
+
+  for (const TestableJsonWidget* widget : { &plain, &tabbed }) {
+    QFormLayout* form = widget->formFor(QStringLiteral("Server"));
+    ASSERT_NE(form, nullptr);
+    EXPECT_EQ(form->fieldGrowthPolicy(), QFormLayout::AllNonFixedFieldsGrow);
+  }
+}
+
+TEST_F(JsonWidgetTest, TablesAreWideEnoughForTheirColumns)
+{
+  QJsonArray rows;
+  rows.append(toArray(row0));
+  rows.append(toArray(row1));
+  QJsonObject fromRows;
+  fromRows.insert(QStringLiteral("headers"), toArray(headers));
+  fromRows.insert(QStringLiteral("rows"), rows);
+
+  QJsonObject fromDefault;
+  fromDefault.insert(QStringLiteral("headers"), toArray(headers));
+  fromDefault.insert(QStringLiteral("sortable"), true);
+  fromDefault.insert(QStringLiteral("default"),
+                     row0.join('\t') + '\n' + row1.join('\t'));
+
+  for (const QJsonObject& table : { fromRows, fromDefault }) {
+    TestableJsonWidget widget;
+    QTableWidget* view = buildTable(widget, table);
+    ASSERT_NE(view, nullptr);
+    ASSERT_EQ(view->rowCount(), 2);
+    // The row numbers, frame and scroll bar take room beside the columns.
+    EXPECT_GE(view->minimumWidth(),
+              view->horizontalHeader()->length() + 2 * view->frameWidth() +
+                view->verticalHeader()->sizeHint().width() +
+                view->verticalScrollBar()->sizeHint().width());
+  }
+}
+
+// A very wide table scrolls instead of forcing the dialog off the screen.
+TEST_F(JsonWidgetTest, WideTablesStopGrowing)
+{
+  const QString longCell(1000, QLatin1Char('x'));
+  QJsonArray rows;
+  rows.append(toArray({ longCell, longCell }));
+  QJsonObject table;
+  table.insert(QStringLiteral("rows"), rows);
+
+  TestableJsonWidget widget;
+  QTableWidget* view = buildTable(widget, table);
+  ASSERT_NE(view, nullptr);
+  EXPECT_GT(view->minimumWidth(), 0);
+  EXPECT_LE(view->minimumWidth(), view->fontMetrics().averageCharWidth() * 100);
+  EXPECT_LT(view->minimumWidth(), view->horizontalHeader()->length());
 }
 
 // A script can opt an option out of being remembered.
