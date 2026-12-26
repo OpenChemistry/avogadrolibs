@@ -26,6 +26,7 @@
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QDoubleSpinBox>
 #include <QtWidgets/QFormLayout>
+#include <QtWidgets/QLineEdit>
 #include <QtWidgets/QSpinBox>
 #include <QtWidgets/QTableWidget>
 
@@ -570,6 +571,26 @@ TEST_F(JsonWidgetTest, PasswordsAreNeverSaved)
   // The rest of the form is still remembered.
   EXPECT_EQ(collected.value(QStringLiteral("Server")).toString().toStdString(),
             "webmo.example");
+}
+
+// PasswordEchoOnEdit would show the characters while they are being typed.
+TEST_F(JsonWidgetTest, PasswordsStayHiddenWhileTyped)
+{
+  QJsonObject secret = stringOption();
+  secret.insert(QStringLiteral("password"), true);
+
+  QJsonObject options;
+  options.insert(QStringLiteral("Secret"), secret);
+  options.insert(QStringLiteral("Password"), stringOption());
+
+  TestableJsonWidget widget;
+  widget.setOptions(options);
+
+  for (const char* name : { "Secret", "Password" }) {
+    auto* edit = qobject_cast<QLineEdit*>(widget.widgetFor(name));
+    ASSERT_NE(edit, nullptr) << name;
+    EXPECT_EQ(edit->echoMode(), QLineEdit::Password) << name;
+  }
 }
 
 // A script can opt an option out of being remembered.

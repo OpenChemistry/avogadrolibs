@@ -572,7 +572,7 @@ void JsonWidget::addOptionRow(const QString& key, const QString& name,
     label = tr("Password");
     // make sure the widget has the right echo
     if (auto* lineEdit = qobject_cast<QLineEdit*>(widget)) {
-      lineEdit->setEchoMode(QLineEdit::PasswordEchoOnEdit);
+      lineEdit->setEchoMode(QLineEdit::Password);
     }
   }
 
@@ -697,7 +697,7 @@ QWidget* JsonWidget::createStringWidget(const QJsonObject& obj)
   // don't echo password fields
   if (obj.contains(u"password"_s) && obj[u"password"_s].isBool() &&
       obj[u"password"_s].toBool()) {
-    edit->setEchoMode(QLineEdit::PasswordEchoOnEdit);
+    edit->setEchoMode(QLineEdit::Password);
   }
 
   return edit;
