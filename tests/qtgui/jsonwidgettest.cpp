@@ -537,6 +537,32 @@ TEST_F(JsonWidgetTest, WithoutASettingsKeyNothingIsRemembered)
             "factory.example");
 }
 
+// A text field opens wide enough for its placeholder, up to a limit.
+TEST_F(JsonWidgetTest, PlaceholderFitsItsField)
+{
+  const QString hint = QStringLiteral("https://host.example/cgi-bin/rest.cgi");
+  QJsonObject url = stringOption();
+  url.insert(QStringLiteral("placeholderText"), hint);
+  QJsonObject endless = stringOption();
+  endless.insert(QStringLiteral("placeholderText"), hint.repeated(20));
+
+  QJsonObject options;
+  options.insert(QStringLiteral("Server"), url);
+  options.insert(QStringLiteral("Endless"), endless);
+
+  TestableJsonWidget widget;
+  widget.setOptions(options);
+  const QWidget* server = widget.widgetFor(QStringLiteral("Server"));
+  ASSERT_NE(server, nullptr);
+  EXPECT_GT(server->minimumWidth(),
+            server->fontMetrics().horizontalAdvance(hint));
+
+  const QWidget* capped = widget.widgetFor(QStringLiteral("Endless"));
+  ASSERT_NE(capped, nullptr);
+  EXPECT_LE(capped->minimumWidth(),
+            capped->fontMetrics().averageCharWidth() * 60);
+}
+
 // A password must never reach the disk, however the field was marked.
 TEST_F(JsonWidgetTest, PasswordsAreNeverSaved)
 {

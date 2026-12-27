@@ -717,6 +717,13 @@ QWidget* JsonWidget::createStringWidget(const QJsonObject& obj)
   if (obj.contains(u"placeholderText"_s) &&
       obj[u"placeholderText"_s].isString()) {
     edit->setPlaceholderText(obj[u"placeholderText"_s].toString());
+    // The default width cuts off a hint such as an example URL. The extra
+    // characters allow for the frame and margins; a very long hint is cut.
+    const QFontMetrics metrics = edit->fontMetrics();
+    const int unit = metrics.averageCharWidth();
+    edit->setMinimumWidth(
+      std::min(metrics.horizontalAdvance(edit->placeholderText()) + 4 * unit,
+               60 * unit));
   }
   // don't echo password fields
   if (obj.contains(u"password"_s) && obj[u"password"_s].isBool() &&
