@@ -852,7 +852,7 @@ void InputGeneratorWidget::updateOptions()
     m_inputGenerator.clearErrors();
   }
 
-  m_centralWidget = m_ui->optionsWidget;
+  m_centralWidget = m_ui->settingsPane;
 
   // Create the widgets, etc for the gui
   buildOptionGui();
