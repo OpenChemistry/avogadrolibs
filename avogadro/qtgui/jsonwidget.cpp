@@ -186,25 +186,6 @@ QString tableToString(const QTableWidget* table)
   return lines.join(u"\n"_s);
 }
 
-/**
- * Widen @a table so that its columns show without scrolling sideways. Very
- * wide tables stop at a limit and scroll, rather than pushing the dialog off
- * the screen.
- */
-void fitTableWidth(QTableWidget* table)
-{
-  if (table->columnCount() == 0)
-    return;
-
-  int width = table->horizontalHeader()->length() + 2 * table->frameWidth() +
-              table->verticalScrollBar()->sizeHint().width();
-  if (!table->verticalHeader()->isHidden())
-    width += table->verticalHeader()->sizeHint().width();
-
-  const int limit = table->fontMetrics().averageCharWidth() * 100;
-  table->setMinimumWidth(std::min(width, limit));
-}
-
 } // namespace
 
 JsonWidget::JsonWidget(QWidget* parent_)
@@ -717,13 +698,15 @@ QWidget* JsonWidget::createStringWidget(const QJsonObject& obj)
   if (obj.contains(u"placeholderText"_s) &&
       obj[u"placeholderText"_s].isString()) {
     edit->setPlaceholderText(obj[u"placeholderText"_s].toString());
-    // The default width cuts off a hint such as an example URL. The extra
-    // characters allow for the frame and margins; a very long hint is cut.
-    const QFontMetrics metrics = edit->fontMetrics();
-    const int unit = metrics.averageCharWidth();
-    edit->setMinimumWidth(
-      std::min(metrics.horizontalAdvance(edit->placeholderText()) + 4 * unit,
-               60 * unit));
+    if (m_fitWidthToContents) {
+      // The default width cuts off a hint such as an example URL. The extra
+      // characters allow for the frame and margins; a very long hint is cut.
+      const QFontMetrics metrics = edit->fontMetrics();
+      const int unit = metrics.averageCharWidth();
+      edit->setMinimumWidth(
+        std::min(metrics.horizontalAdvance(edit->placeholderText()) + 4 * unit,
+                 60 * unit));
+    }
   }
   // don't echo password fields
   if (obj.contains(u"password"_s) && obj[u"password"_s].isBool() &&
@@ -858,6 +841,20 @@ QWidget* JsonWidget::createBooleanWidget(const QJsonObject& obj)
     checkBox->setToolTip(obj[u"toolTip"_s].toString());
   }
   return checkBox;
+}
+
+void JsonWidget::fitTableWidth(QTableWidget* table) const
+{
+  if (!m_fitWidthToContents || table->columnCount() == 0)
+    return;
+
+  int width = table->horizontalHeader()->length() + 2 * table->frameWidth() +
+              table->verticalScrollBar()->sizeHint().width();
+  if (!table->verticalHeader()->isHidden())
+    width += table->verticalHeader()->sizeHint().width();
+
+  const int limit = table->fontMetrics().averageCharWidth() * 100;
+  table->setMinimumWidth(std::min(width, limit));
 }
 
 QWidget* JsonWidget::createEditableTableWidget(const QJsonObject& obj)

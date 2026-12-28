@@ -65,6 +65,8 @@ public:
     setRawOptions(wrapOptions(userOptions));
   }
 
+  void setFitWidthToContents(bool fit) { m_fitWidthToContents = fit; }
+
   QWidget* widgetFor(const QString& name) const
   {
     return m_widgets.value(name, nullptr);
@@ -687,6 +689,56 @@ TEST_F(JsonWidgetTest, WideTablesStopGrowing)
   EXPECT_GT(view->minimumWidth(), 0);
   EXPECT_LE(view->minimumWidth(), view->fontMetrics().averageCharWidth() * 100);
   EXPECT_LT(view->minimumWidth(), view->horizontalHeader()->length());
+}
+
+// A form that shares its window, as in the input generators, must not have its
+// width dictated by a wide table or a long placeholder.
+TEST_F(JsonWidgetTest, FittingWidthsToContentsIsOptional)
+{
+  QJsonArray rows;
+  rows.append(toArray(row0));
+  QJsonObject fromRows;
+  fromRows.insert(QStringLiteral("type"), QStringLiteral("table"));
+  fromRows.insert(QStringLiteral("rows"), rows);
+
+  QJsonObject fromDefault;
+  fromDefault.insert(QStringLiteral("type"), QStringLiteral("table"));
+  fromDefault.insert(QStringLiteral("headers"), toArray(headers));
+  fromDefault.insert(QStringLiteral("default"), row0.join('\t'));
+
+  QJsonObject column;
+  column.insert(QStringLiteral("type"), QStringLiteral("string"));
+  column.insert(QStringLiteral("order"), 0);
+  column.insert(QStringLiteral("defaults"), toArray({ "a", "b" }));
+  QJsonObject columns;
+  columns.insert(QStringLiteral("labels"), column);
+  QJsonObject editable;
+  editable.insert(QStringLiteral("type"), QStringLiteral("editableTable"));
+  editable.insert(QStringLiteral("columns"), columns);
+
+  QJsonObject url = stringOption();
+  url.insert(QStringLiteral("placeholderText"),
+             QStringLiteral("https://host.example/cgi-bin/rest.cgi"));
+
+  QJsonObject options;
+  options.insert(QStringLiteral("Rows"), fromRows);
+  options.insert(QStringLiteral("Default"), fromDefault);
+  options.insert(QStringLiteral("Editable"), editable);
+  options.insert(QStringLiteral("Server"), url);
+
+  TestableJsonWidget fitted;
+  fitted.setOptions(options);
+  TestableJsonWidget shared;
+  shared.setFitWidthToContents(false);
+  shared.setOptions(options);
+
+  for (const QString& name : options.keys()) {
+    SCOPED_TRACE(name.toStdString());
+    ASSERT_NE(fitted.widgetFor(name), nullptr);
+    ASSERT_NE(shared.widgetFor(name), nullptr);
+    EXPECT_GT(fitted.widgetFor(name)->minimumWidth(), 0);
+    EXPECT_EQ(shared.widgetFor(name)->minimumWidth(), 0);
+  }
 }
 
 // A script can opt an option out of being remembered.
