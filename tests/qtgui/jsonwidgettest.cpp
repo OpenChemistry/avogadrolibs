@@ -26,6 +26,9 @@
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QDoubleSpinBox>
 #include <QtWidgets/QFormLayout>
+#include <QtWidgets/QHeaderView>
+#include <QtWidgets/QLineEdit>
+#include <QtWidgets/QScrollBar>
 #include <QtWidgets/QSpinBox>
 #include <QtWidgets/QTableWidget>
 
@@ -534,6 +537,32 @@ TEST_F(JsonWidgetTest, WithoutASettingsKeyNothingIsRemembered)
             "factory.example");
 }
 
+// A text field opens wide enough for its placeholder, up to a limit.
+TEST_F(JsonWidgetTest, PlaceholderFitsItsField)
+{
+  const QString hint = QStringLiteral("https://host.example/cgi-bin/rest.cgi");
+  QJsonObject url = stringOption();
+  url.insert(QStringLiteral("placeholderText"), hint);
+  QJsonObject endless = stringOption();
+  endless.insert(QStringLiteral("placeholderText"), hint.repeated(20));
+
+  QJsonObject options;
+  options.insert(QStringLiteral("Server"), url);
+  options.insert(QStringLiteral("Endless"), endless);
+
+  TestableJsonWidget widget;
+  widget.setOptions(options);
+  const QWidget* server = widget.widgetFor(QStringLiteral("Server"));
+  ASSERT_NE(server, nullptr);
+  EXPECT_GT(server->minimumWidth(),
+            server->fontMetrics().horizontalAdvance(hint));
+
+  const QWidget* capped = widget.widgetFor(QStringLiteral("Endless"));
+  ASSERT_NE(capped, nullptr);
+  EXPECT_LE(capped->minimumWidth(),
+            capped->fontMetrics().averageCharWidth() * 60);
+}
+
 // A password must never reach the disk, however the field was marked.
 TEST_F(JsonWidgetTest, PasswordsAreNeverSaved)
 {
@@ -570,6 +599,94 @@ TEST_F(JsonWidgetTest, PasswordsAreNeverSaved)
   // The rest of the form is still remembered.
   EXPECT_EQ(collected.value(QStringLiteral("Server")).toString().toStdString(),
             "webmo.example");
+}
+
+// PasswordEchoOnEdit would show the characters while they are being typed.
+TEST_F(JsonWidgetTest, PasswordsStayHiddenWhileTyped)
+{
+  QJsonObject secret = stringOption();
+  secret.insert(QStringLiteral("password"), true);
+
+  QJsonObject options;
+  options.insert(QStringLiteral("Secret"), secret);
+  options.insert(QStringLiteral("Password"), stringOption());
+
+  TestableJsonWidget widget;
+  widget.setOptions(options);
+
+  for (const char* name : { "Secret", "Password" }) {
+    auto* edit = qobject_cast<QLineEdit*>(widget.widgetFor(name));
+    ASSERT_NE(edit, nullptr) << name;
+    EXPECT_EQ(edit->echoMode(), QLineEdit::Password) << name;
+  }
+}
+
+// The macOS style keeps fields at their size hint unless told otherwise.
+TEST_F(JsonWidgetTest, FormFieldsGrowWithTheDialog)
+{
+  QJsonObject plainOptions;
+  plainOptions.insert(QStringLiteral("Server"), stringOption());
+  TestableJsonWidget plain;
+  plain.setOptions(plainOptions);
+
+  QJsonObject server = stringOption();
+  server.insert(QStringLiteral("tab"), QStringLiteral("One"));
+  QJsonObject tabbedOptions;
+  tabbedOptions.insert(QStringLiteral("tabs"), toArray({ "One" }));
+  tabbedOptions.insert(QStringLiteral("Server"), server);
+  TestableJsonWidget tabbed;
+  tabbed.setOptions(tabbedOptions);
+
+  for (const TestableJsonWidget* widget : { &plain, &tabbed }) {
+    QFormLayout* form = widget->formFor(QStringLiteral("Server"));
+    ASSERT_NE(form, nullptr);
+    EXPECT_EQ(form->fieldGrowthPolicy(), QFormLayout::AllNonFixedFieldsGrow);
+  }
+}
+
+TEST_F(JsonWidgetTest, TablesAreWideEnoughForTheirColumns)
+{
+  QJsonArray rows;
+  rows.append(toArray(row0));
+  rows.append(toArray(row1));
+  QJsonObject fromRows;
+  fromRows.insert(QStringLiteral("headers"), toArray(headers));
+  fromRows.insert(QStringLiteral("rows"), rows);
+
+  QJsonObject fromDefault;
+  fromDefault.insert(QStringLiteral("headers"), toArray(headers));
+  fromDefault.insert(QStringLiteral("sortable"), true);
+  fromDefault.insert(QStringLiteral("default"),
+                     row0.join('\t') + '\n' + row1.join('\t'));
+
+  for (const QJsonObject& table : { fromRows, fromDefault }) {
+    TestableJsonWidget widget;
+    QTableWidget* view = buildTable(widget, table);
+    ASSERT_NE(view, nullptr);
+    ASSERT_EQ(view->rowCount(), 2);
+    // The row numbers, frame and scroll bar take room beside the columns.
+    EXPECT_GE(view->minimumWidth(),
+              view->horizontalHeader()->length() + 2 * view->frameWidth() +
+                view->verticalHeader()->sizeHint().width() +
+                view->verticalScrollBar()->sizeHint().width());
+  }
+}
+
+// A very wide table scrolls instead of forcing the dialog off the screen.
+TEST_F(JsonWidgetTest, WideTablesStopGrowing)
+{
+  const QString longCell(1000, QLatin1Char('x'));
+  QJsonArray rows;
+  rows.append(toArray({ longCell, longCell }));
+  QJsonObject table;
+  table.insert(QStringLiteral("rows"), rows);
+
+  TestableJsonWidget widget;
+  QTableWidget* view = buildTable(widget, table);
+  ASSERT_NE(view, nullptr);
+  EXPECT_GT(view->minimumWidth(), 0);
+  EXPECT_LE(view->minimumWidth(), view->fontMetrics().averageCharWidth() * 100);
+  EXPECT_LT(view->minimumWidth(), view->horizontalHeader()->length());
 }
 
 // A script can opt an option out of being remembered.

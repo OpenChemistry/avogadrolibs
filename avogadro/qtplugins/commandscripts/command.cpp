@@ -499,6 +499,17 @@ void Command::run()
       m_currentScript->setScriptFilePath(iface.scriptFilePath());
       options = collected;
     }
+    // processCommand() names its messages and undo entry with this, and does
+    // not ask the script for it. Package names are menu labels, so drop the
+    // ellipsis.
+    QString name = iface.displayName().trimmed();
+    if (name.endsWith(QChar(0x2026)))
+      name.chop(1);
+    else if (name.endsWith(QLatin1String("...")))
+      name.chop(3);
+    name = name.trimmed();
+    m_currentScript->setDisplayName(name);
+
     connect(m_currentScript, &QtGui::InterfaceScript::finished, this,
             &Command::processFinished);
     connect(m_currentScript, &QtGui::InterfaceScript::progress, this,
@@ -507,7 +518,7 @@ void Command::run()
     // Starts indeterminate; a script that reports progress switches it to a
     // determinate bar, and the dialog then estimates the time remaining from
     // the steps it has seen. See InterfaceScript for the script-side protocol.
-    QString title = tr("Processing %1").arg(iface.displayName());
+    QString title = tr("Processing %1").arg(name);
     m_progress = new TimedProgressDialog(title, tr("Cancel"), 0, 0,
                                          qobject_cast<QWidget*>(parent()));
     m_progress->setMinimumDuration(1000); // 1 second
