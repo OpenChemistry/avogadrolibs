@@ -10,6 +10,7 @@
 #include <avogadro/qtgui/interfacewidget.h>
 #endif
 #include <avogadro/qtgui/jsonwidget.h>
+#include <avogadro/qtgui/molecule.h>
 #include <avogadro/qtgui/scientificspinbox.h>
 
 #include <QtCore/QCoreApplication>
@@ -66,6 +67,12 @@ public:
   }
 
   void setFitWidthToContents(bool fit) { m_fitWidthToContents = fit; }
+
+  void showPseudopotentials(Avogadro::QtGui::Molecule* molecule)
+  {
+    m_molecule = molecule;
+    updatePseudopotentials();
+  }
 
   QWidget* widgetFor(const QString& name) const
   {
@@ -739,6 +746,32 @@ TEST_F(JsonWidgetTest, FittingWidthsToContentsIsOptional)
     EXPECT_GT(fitted.widgetFor(name)->minimumWidth(), 0);
     EXPECT_EQ(shared.widgetFor(name)->minimumWidth(), 0);
   }
+}
+
+// The path needs room beside the browse button, even in a form that otherwise
+// keeps the default widths, but must leave room for a preview.
+TEST_F(JsonWidgetTest, PseudopotentialsLeaveRoomForFileNames)
+{
+  QJsonObject table;
+  table.insert(QStringLiteral("type"), QStringLiteral("editableTable"));
+  table.insert(QStringLiteral("rows"), QJsonObject());
+  QJsonObject options;
+  options.insert(QStringLiteral("Pseudopotentials"), table);
+
+  Avogadro::QtGui::Molecule molecule;
+  molecule.addAtom(30);
+
+  TestableJsonWidget widget;
+  widget.setFitWidthToContents(false);
+  widget.setOptions(options);
+  widget.showPseudopotentials(&molecule);
+
+  const QTableWidget* view = widget.table(QStringLiteral("Pseudopotentials"));
+  ASSERT_NE(view, nullptr);
+  ASSERT_EQ(view->rowCount(), 1);
+  const int unit = view->fontMetrics().averageCharWidth();
+  EXPECT_GE(view->minimumWidth(), 30 * unit);
+  EXPECT_LE(view->minimumWidth(), 50 * unit);
 }
 
 // A script can opt an option out of being remembered.

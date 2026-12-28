@@ -1830,6 +1830,9 @@ void JsonWidget::updatePseudopotentials()
   // Let the table get as large as it can horizontally to hopefully see the full
   // file path.
   table->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Maximum);
+  // Leave room for a file name beside the browse button. This stays modest, as
+  // the input generators show a preview next to the form.
+  table->setMinimumWidth(table->fontMetrics().averageCharWidth() * 45);
   // Make sure the single column stretches to fill the table.
   table->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
   // One column for files
