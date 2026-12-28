@@ -33,6 +33,8 @@
 #include <QtCore/QSettings>
 #include <QtCore/QTimer>
 
+using namespace Qt::StringLiterals;
+
 namespace Avogadro::MoleQueue {
 
 namespace {
@@ -62,7 +64,8 @@ QString moleculeFilenameBase(const QtGui::Molecule* molecule)
     // Unlike a file name, this is free-form text, so replace anything that
     // does not belong in a file name.
     QString name(QString::fromStdString(molecule->data("name").toString()));
-    name.replace(QRegularExpression("[^A-Za-z0-9._-]+"), "_");
+    static const QRegularExpression invalidChars("[^A-Za-z0-9._-]+");
+    name.replace(invalidChars, "_");
     // Avoid a leading '.' or '-', which some tools treat specially.
     while (!name.isEmpty() && (name.startsWith('.') || name.startsWith('-')))
       name.remove(0, 1);
@@ -200,10 +203,19 @@ void InputGeneratorWidget::showEvent(QShowEvent* e)
   }
 
   if (m_molecule != nullptr) {
+    auto hasUserOption = [&](const QString& key) -> bool {
+      if (!m_options.contains(u"userOptions"_s))
+        return false;
+      return m_options[u"userOptions"_s].toObject().contains(key);
+    };
     int charge = static_cast<int>(m_molecule->totalCharge());
     int multiplicity = static_cast<int>(m_molecule->totalSpinMultiplicity());
-    setOption("Charge", charge);
-    setOption("Multiplicity", multiplicity);
+    if (hasUserOption(u"Charge"_s))
+      setOption(u"Charge"_s, charge);
+    if (hasUserOption(u"Multiplicity"_s))
+      setOption(u"Multiplicity"_s, multiplicity);
+    if (hasUserOption(u"Pseudopotentials"_s))
+      updatePseudopotentials();
 
     // Scripts default this to "job", which is rarely what the user wants. Like
     // the charge and multiplicity above, the molecule wins over both the
@@ -216,7 +228,7 @@ void InputGeneratorWidget::showEvent(QShowEvent* e)
   // Update the preview text if an update was requested while hidden. Use a
   // single shot to allow the dialog to show before popping up any warnings.
   if (m_updatePending)
-    QTimer::singleShot(0, this, SLOT(updatePreviewTextImmediately()));
+    QTimer::singleShot(0, this, SLOT(updatePreviewTextIfPending()));
 }
 
 void InputGeneratorWidget::updatePreviewText()
@@ -225,7 +237,13 @@ void InputGeneratorWidget::updatePreviewText()
     return;
 
   m_updatePending = true;
-  QTimer::singleShot(250, this, SLOT(updatePreviewTextImmediately()));
+  QTimer::singleShot(250, this, SLOT(updatePreviewTextIfPending()));
+}
+
+void InputGeneratorWidget::updatePreviewTextIfPending()
+{
+  if (m_updatePending)
+    updatePreviewTextImmediately();
 }
 
 void InputGeneratorWidget::updatePreviewTextImmediately()
@@ -265,12 +283,15 @@ void InputGeneratorWidget::updatePreviewTextImmediately()
       // Restore cached options (updates are blocked by m_updatePending).
       applyOptions(m_optionCache);
       m_updatePending = false;
+      // The user knows about the changes and chose to keep these files.
+      m_previewCurrent = true;
       return;
     }
   }
 
   // Reset the update throttling
   m_updatePending = false;
+  m_previewCurrent = false;
 
   if (!m_molecule)
     return;
@@ -280,26 +301,38 @@ void InputGeneratorWidget::updatePreviewTextImmediately()
   inputOptions["options"] = collectOptions();
   bool success = m_inputGenerator.generateInput(inputOptions, *m_molecule);
 
-  if (!m_inputGenerator.warningList().isEmpty()) {
-    QString warningHtml;
-    warningHtml += "<style>li{color:red;}h3{font-weight:bold;}</style>";
-    warningHtml +=
-      "<h3>" + tr("Problems occurred during input generation:") + "</h3>";
-    warningHtml += "<ul>";
-    foreach (const QString& warning, m_inputGenerator.warningList())
-      warningHtml += QString("<li>%1</li>").arg(warning);
-    warningHtml += "</ul>";
+  QString problemHtml;
+  if (!success) {
+    // Script output is plain text, so escape it and keep its line breaks.
+    problemHtml +=
+      "<h3>" + tr("The input files could not be generated:") + "</h3>";
+    problemHtml +=
+      QString("<p style=\"white-space:pre-wrap;\">%1</p>")
+        .arg(m_inputGenerator.errorList().join("\n\n").toHtmlEscaped());
+    m_inputGenerator.clearErrors();
+  }
 
-    setWarning(warningHtml);
+  if (!m_inputGenerator.warningList().isEmpty()) {
+    problemHtml +=
+      "<h3>" + tr("Problems occurred during input generation:") + "</h3>";
+    problemHtml += "<ul>";
+    foreach (const QString& warning, m_inputGenerator.warningList())
+      problemHtml += QString("<li>%1</li>").arg(warning);
+    problemHtml += "</ul>";
+  }
+
+  // Never open a dialog here: this runs on every molecule change, so a dialog's
+  // nested event loop would run it again and stack dialogs until the stack
+  // overflows (e.g. during auto-optimization).
+  if (!problemHtml.isEmpty()) {
+    setWarning("<style>li{color:red;}h3{font-weight:bold;}</style>" +
+               problemHtml);
   } else {
     resetWarningDisplay();
   }
 
-  if (!success) {
-    showError(m_inputGenerator.errorList().join("\n\n"));
-    m_inputGenerator.clearErrors();
+  if (!success)
     return;
-  }
 
   // Store the currently displayed tab
   QPointer<QWidget> currentWidget(m_ui->tabWidget->currentWidget());
@@ -360,6 +393,9 @@ void InputGeneratorWidget::updatePreviewTextImmediately()
     ++index;
   }
 
+  m_mainFileName = m_inputGenerator.mainFileName();
+  m_previewCurrent = true;
+
   // Reset dirty buffer list and cached option list
   m_dirtyTextEdits.clear();
   m_optionCache = collectOptions();
@@ -381,8 +417,22 @@ void InputGeneratorWidget::defaultsClicked()
   updatePreviewTextImmediately();
 }
 
+bool InputGeneratorWidget::ensurePreviewCurrent()
+{
+  updatePreviewTextIfPending();
+  if (m_previewCurrent)
+    return true;
+
+  showError(tr("The input files could not be generated for the current "
+               "molecule and options, so they cannot be saved or submitted."));
+  return false;
+}
+
 void InputGeneratorWidget::generateClicked()
 {
+  if (!ensurePreviewCurrent())
+    return;
+
   if (m_textEdits.size() == 1)
     saveSingleFile(m_textEdits.firstKey());
   else if (m_textEdits.size() > 1)
@@ -402,8 +452,11 @@ void InputGeneratorWidget::computeClicked()
     return;
   }
 
+  if (!ensurePreviewCurrent())
+    return;
+
   // Collect info for the MoleQueueDialog:
-  const QString mainFileName = m_inputGenerator.mainFileName();
+  const QString mainFileName = m_mainFileName;
 
   QString description;
   if (!optionString("Title", description) || description.isEmpty())
@@ -803,6 +856,16 @@ void InputGeneratorWidget::updateOptions()
 
   // Create the widgets, etc for the gui
   buildOptionGui();
+
+  // Keep the job title placeholder in sync with the standard options.
+  for (const QString& key :
+       { QStringLiteral("Calculation Type"), QStringLiteral("Theory"),
+         QStringLiteral("Basis") }) {
+    if (auto* combo = qobject_cast<QComboBox*>(m_widgets.value(key, nullptr)))
+      connect(combo, &QComboBox::currentIndexChanged, this,
+              &InputGeneratorWidget::updateTitlePlaceholder);
+  }
+
   setOptionDefaults();
 }
 

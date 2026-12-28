@@ -1423,6 +1423,48 @@ TEST(CjsonTest, openShellOrbitalsRoundTrip)
   }
 }
 
+// electronCount is the total, and the two spin counts are kept beside it.
+TEST(CjsonTest, openShellElectronCountsRoundTrip)
+{
+  Molecule molecule;
+  GaussianSet* basis = attachSmallBasis(molecule);
+  basis->setScfType(Avogadro::Core::Uhf);
+  basis->setElectronCount(3, BasisSet::Alpha);
+  basis->setElectronCount(2, BasisSet::Beta);
+
+  CjsonFormat cjson;
+  std::string output;
+  ASSERT_TRUE(cjson.writeString(output, molecule)) << cjson.error();
+  EXPECT_EQ(nlohmann::json::parse(output)["orbitals"]["electronCount"], 5);
+
+  Molecule reread;
+  ASSERT_TRUE(cjson.readString(output, reread)) << cjson.error();
+  auto* copy = dynamic_cast<GaussianSet*>(reread.basisSet());
+  ASSERT_NE(copy, nullptr);
+  EXPECT_EQ(copy->scfType(), Avogadro::Core::Uhf);
+  EXPECT_EQ(copy->electronCount(BasisSet::Alpha), 3u);
+  EXPECT_EQ(copy->electronCount(BasisSet::Beta), 2u);
+
+  // only the total, as in older files
+  auto older = nlohmann::json::parse(output);
+  older["orbitals"].erase("alphaElectronCount");
+  older["orbitals"].erase("betaElectronCount");
+  Molecule fromOlder;
+  ASSERT_TRUE(cjson.readString(older.dump(), fromOlder)) << cjson.error();
+  ASSERT_NE(fromOlder.basisSet(), nullptr);
+  EXPECT_EQ(fromOlder.basisSet()->electronCount(), 5u);
+  EXPECT_EQ(fromOlder.basisSet()->homo(), 3u);
+
+  // closed shell: the total only
+  basis->setScfType(Avogadro::Core::Rhf);
+  basis->setElectronCount(4);
+  ASSERT_TRUE(cjson.writeString(output, molecule)) << cjson.error();
+  const auto orbitals = nlohmann::json::parse(output)["orbitals"];
+  EXPECT_EQ(orbitals["electronCount"], 4);
+  EXPECT_FALSE(orbitals.contains("alphaElectronCount"));
+  EXPECT_FALSE(orbitals.contains("betaElectronCount"));
+}
+
 namespace {
 
 // Cartesian d shell (two primitives) plus an s shell on one atom.

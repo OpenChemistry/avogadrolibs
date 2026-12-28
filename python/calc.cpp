@@ -227,6 +227,8 @@ void validateOptions(const Calc::OptimizationOptions& o)
   const auto& l = o.lbfgs;
   require(std::isfinite(l.maxStep) && l.maxStep >= 0.0,
           "lbfgs.max_step must be finite and >= 0 (0 disables the cap)");
+  require(std::isfinite(l.maxAtomStep) && l.maxAtomStep >= 0.0,
+          "lbfgs.max_atom_step must be finite and >= 0 (0 disables the cap)");
   require(std::isfinite(l.wolfeGtol) && l.wolfeGtol >= 0.0 && l.wolfeGtol < 1.0,
           "lbfgs.wolfe_gtol must be in [0, 1)");
   const auto& f = o.fire;
@@ -368,14 +370,19 @@ PYBIND11_MODULE(calc, m)
   py::class_<Calc::LbfgsParameters>(m, "LbfgsParameters")
     .def(py::init<>())
     .def_readwrite("max_step", &Calc::LbfgsParameters::maxStep,
-                   "Cap on the length of a step |x_new - x|, in Angstrom. 0 "
-                   "disables the cap.")
+                   "Cap on the length of the whole step vector |x_new - x| "
+                   "over all atoms, in Angstrom. 0 disables the cap.")
     .def_readwrite("wolfe_gtol", &Calc::LbfgsParameters::wolfeGtol,
                    "Strong Wolfe curvature tolerance of the line search, "
                    "in [0, 1). Dimensionless; 0 uses the library default.")
+    .def_readwrite("max_atom_step", &Calc::LbfgsParameters::maxAtomStep,
+                   "Largest distance any one atom may move in one step, in "
+                   "Angstrom. 0 disables the cap; ignored when the number of "
+                   "coordinates is not a multiple of three.")
     .def("__repr__", [](const Calc::LbfgsParameters& p) {
       return "LbfgsParameters(max_step=" + std::to_string(p.maxStep) +
-             ", wolfe_gtol=" + std::to_string(p.wolfeGtol) + ")";
+             ", wolfe_gtol=" + std::to_string(p.wolfeGtol) +
+             ", max_atom_step=" + std::to_string(p.maxAtomStep) + ")";
     });
 
   py::class_<Calc::FireParameters>(m, "FireParameters")

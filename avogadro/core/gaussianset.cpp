@@ -7,6 +7,7 @@
 
 #include "molecule.h"
 
+#include <algorithm>
 #include <cmath>
 #include <iostream>
 
@@ -170,6 +171,8 @@ bool GaussianSet::setActiveSetStep(int index)
 
   m_moMatrix[0] = m_moMatrixSet[0][step];
   m_moMatrix[1] = m_moMatrixSet[1][step];
+  // This belongs to the previous orbitals: it is generated again when needed.
+  m_spinDensity.resize(0, 0);
   m_molecule->setCoordinate3d(index);
   return true;
 }
@@ -735,13 +738,30 @@ bool GaussianSet::generateDensityMatrix()
   if (m_scfType != Rhf && m_moMatrix[1].size() == 0)
     return false;
 
+  // The loops below index rows up to m_numMOs, columns up to the counts.
+  if (static_cast<unsigned int>(m_moMatrix[0].rows()) < m_numMOs ||
+      (m_scfType != Rhf &&
+       static_cast<unsigned int>(m_moMatrix[1].rows()) < m_numMOs))
+    return false;
+
+  // Never run past the MO matrices, whatever the electron counts say.
+  const auto maxMOs = [](const MatrixX& mo) {
+    return mo.cols() > 0 ? static_cast<unsigned int>(mo.cols()) : 0u;
+  };
+  const unsigned int numRhf = std::min(
+    static_cast<unsigned int>(m_electrons[0] / 2), maxMOs(m_moMatrix[0]));
+  const unsigned int numAlpha =
+    std::min(static_cast<unsigned int>(m_electrons[0]), maxMOs(m_moMatrix[0]));
+  const unsigned int numBeta =
+    std::min(static_cast<unsigned int>(m_electrons[1]), maxMOs(m_moMatrix[1]));
+
   m_density.resize(m_numMOs, m_numMOs);
   m_density = MatrixX::Zero(m_numMOs, m_numMOs);
   for (unsigned int iBasis = 0; iBasis < m_numMOs; ++iBasis) {
     for (unsigned int jBasis = 0; jBasis <= iBasis; ++jBasis) {
       switch (m_scfType) {
         case Rhf:
-          for (unsigned int iMO = 0; iMO < m_electrons[0] / 2; ++iMO) {
+          for (unsigned int iMO = 0; iMO < numRhf; ++iMO) {
             double icoeff = m_moMatrix[0](iBasis, iMO);
             double jcoeff = m_moMatrix[0](jBasis, iMO);
             m_density(jBasis, iBasis) += 2.0 * icoeff * jcoeff;
@@ -753,13 +773,13 @@ bool GaussianSet::generateDensityMatrix()
           break;
         case Rohf: // ROHF is handled similarly to UHF
         case Uhf:
-          for (unsigned int iaMO = 0; iaMO < m_electrons[0]; ++iaMO) {
+          for (unsigned int iaMO = 0; iaMO < numAlpha; ++iaMO) {
             double icoeff = m_moMatrix[0](iBasis, iaMO);
             double jcoeff = m_moMatrix[0](jBasis, iaMO);
             m_density(jBasis, iBasis) += icoeff * jcoeff;
             m_density(iBasis, jBasis) = m_density(jBasis, iBasis);
           }
-          for (unsigned int ibMO = 0; ibMO < m_electrons[1]; ibMO++) {
+          for (unsigned int ibMO = 0; ibMO < numBeta; ibMO++) {
             double icoeff = m_moMatrix[1](iBasis, ibMO);
             double jcoeff = m_moMatrix[1](jBasis, ibMO);
             m_density(jBasis, iBasis) += icoeff * jcoeff;
@@ -782,24 +802,38 @@ bool GaussianSet::generateSpinDensityMatrix()
   if (m_scfType != Uhf)
     return false;
 
+  // A spin without electrons needs no orbitals (e.g. no beta in a H atom).
+  for (int spin = 0; spin < 2; ++spin) {
+    if (m_electrons[spin] > 0 &&
+        (m_moMatrix[spin].size() == 0 ||
+         static_cast<unsigned int>(m_moMatrix[spin].rows()) < m_numMOs))
+      return false;
+  }
+
+  // Never run past the MO matrices, whatever the electron counts say.
+  const unsigned int numAlpha =
+    std::min(static_cast<unsigned int>(m_electrons[0]),
+             static_cast<unsigned int>(m_moMatrix[0].cols()));
+  const unsigned int numBeta =
+    std::min(static_cast<unsigned int>(m_electrons[1]),
+             static_cast<unsigned int>(m_moMatrix[1].cols()));
+
   m_spinDensity.resize(m_numMOs, m_numMOs);
   m_spinDensity = MatrixX::Zero(m_numMOs, m_numMOs);
   for (unsigned int iBasis = 0; iBasis < m_numMOs; ++iBasis) {
     for (unsigned int jBasis = 0; jBasis <= iBasis; ++jBasis) {
-      for (unsigned int iaMO = 0; iaMO < m_electrons[0]; ++iaMO) {
+      for (unsigned int iaMO = 0; iaMO < numAlpha; ++iaMO) {
         double icoeff = m_moMatrix[0](iBasis, iaMO);
         double jcoeff = m_moMatrix[0](jBasis, iaMO);
         m_spinDensity(jBasis, iBasis) += icoeff * jcoeff;
         m_spinDensity(iBasis, jBasis) = m_spinDensity(jBasis, iBasis);
       }
-      for (unsigned int ibMO = 0; ibMO < m_electrons[1]; ++ibMO) {
+      for (unsigned int ibMO = 0; ibMO < numBeta; ++ibMO) {
         double icoeff = m_moMatrix[1](iBasis, ibMO);
         double jcoeff = m_moMatrix[1](jBasis, ibMO);
         m_spinDensity(jBasis, iBasis) -= icoeff * jcoeff;
         m_spinDensity(iBasis, jBasis) = m_spinDensity(jBasis, iBasis);
       }
-      cout << iBasis << ", " << jBasis << ": " << m_spinDensity(iBasis, jBasis)
-           << '\n';
     }
   }
   return true;

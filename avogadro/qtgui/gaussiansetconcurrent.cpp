@@ -34,6 +34,7 @@ struct GaussianShell
   int iStart;
   int iEnd;
   unsigned int state; // MO index — only used by the orbital path
+  bool filled;        // set by the worker: was the slab calculated?
 };
 
 namespace {
@@ -145,8 +146,19 @@ bool GaussianSetConcurrent::calculateElectronDensity(Core::Cube* cube)
 
 bool GaussianSetConcurrent::calculateSpinDensity(Core::Cube* cube)
 {
-  if (!ensureSetUp())
+  if (!ensureSetUp() || !m_set)
     return false;
+
+  // As for the electron density: the running workers read the set.
+  cancelAndWait();
+
+  const MatrixX& matrix = m_set->spinDensityMatrix();
+  if (matrix.rows() == 0 || matrix.cols() == 0) {
+    // Few files have one, so calculate it from the orbitals. If that fails, so
+    // does the calculation (see succeeded()).
+    m_set->generateSpinDensityMatrix();
+  }
+
   return setUpCalculation(cube, 0, GaussianSetConcurrent::processSpinDensity);
 }
 
@@ -161,6 +173,11 @@ void GaussianSetConcurrent::calculationComplete()
   // mutable access copy it; setMolecule() takes it again for the next job.
   m_basisHandle.reset();
 
+  if (m_gaussianShells != nullptr) {
+    m_succeeded =
+      std::all_of(m_gaussianShells->cbegin(), m_gaussianShells->cend(),
+                  [](const GaussianShell& shell) { return shell.filled; });
+  }
   delete m_gaussianShells;
   m_gaussianShells = nullptr;
   emit finished();
@@ -199,6 +216,7 @@ bool GaussianSetConcurrent::setUpCalculation(Core::Cube* cube,
 
   cancelAndWait();
 
+  m_succeeded = false;
   m_set->initCalculation();
 
   // Partition nx into x-slabs, one per available core (capped at nx).
@@ -212,7 +230,7 @@ bool GaussianSetConcurrent::setUpCalculation(Core::Cube* cube,
   for (int s = 0; s < nSlabs; ++s) {
     int iStart = s * nx / nSlabs;
     int iEnd = (s + 1) * nx / nSlabs;
-    (*m_gaussianShells)[s] = { m_tools, cube, iStart, iEnd, state };
+    (*m_gaussianShells)[s] = { m_tools, cube, iStart, iEnd, state, false };
   }
 
   // Map the work items across the QtConcurrent thread pool.
@@ -223,22 +241,24 @@ bool GaussianSetConcurrent::setUpCalculation(Core::Cube* cube,
 }
 
 // The slab function returns false (leaving the slab untouched) for an invalid
-// basis set; the concurrent map has no way to report that, so the cube is left
-// unfilled. Skewed cubes are rejected earlier, in calculateMolecularOrbital().
+// basis set or a missing orbital. calculationComplete() collects the results
+// for succeeded(). Skewed cubes are rejected earlier, in
+// calculateMolecularOrbital().
 void GaussianSetConcurrent::processOrbital(GaussianShell& shell)
 {
-  shell.tools->calculateMolecularOrbitalSlab(
+  shell.filled = shell.tools->calculateMolecularOrbitalSlab(
     *shell.tCube, static_cast<int>(shell.state), shell.iStart, shell.iEnd);
 }
 
 void GaussianSetConcurrent::processDensity(GaussianShell& shell)
 {
-  shell.tools->calculateElectronDensitySlab(*shell.tCube, shell.iStart,
-                                            shell.iEnd);
+  shell.filled = shell.tools->calculateElectronDensitySlab(
+    *shell.tCube, shell.iStart, shell.iEnd);
 }
 
 void GaussianSetConcurrent::processSpinDensity(GaussianShell& shell)
 {
-  shell.tools->calculateSpinDensitySlab(*shell.tCube, shell.iStart, shell.iEnd);
+  shell.filled = shell.tools->calculateSpinDensitySlab(
+    *shell.tCube, shell.iStart, shell.iEnd);
 }
 } // namespace Avogadro::QtGui

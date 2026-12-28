@@ -7,6 +7,7 @@
 
 #include <avogadro/calc/energycalculator.h>
 #include <avogadro/calc/energyoptimizer.h>
+#include <avogadro/calc/internalpreconditioner.h>
 #include <avogadro/core/hiddenatoms.h>
 
 #include <algorithm>
@@ -40,6 +41,7 @@ void CalcWorker::initCalculator(Calc::EnergyCalculator* calculator,
   m_calc.reset(calculator);
   m_optState.reset();
   m_lastOptimized.resize(0);
+  m_preconditioner.reset();
 
   // Hidden atoms are left out entirely: no energy terms, no forces, and no
   // movement. (Frozen would not do -- a frozen minor disorder site would
@@ -166,13 +168,18 @@ void CalcWorker::runOptimizeChunk(Eigen::VectorXd positions,
     positions = gather(positions);
   }
 
-  bool ok = Calc::optimizeSteps(*m_calc, positions, options, &m_optState);
+  if (!m_preconditioner)
+    m_preconditioner = std::make_unique<Calc::InternalPreconditioner>(
+      m_molSnapshot, m_calc->mask(), m_calc->constraints());
+
+  bool ok = Calc::optimizeSteps(*m_calc, positions, options, &m_optState,
+                                m_preconditioner.get());
 
   if (m_canceled) {
     // The iterations did run before the cancellation arrived.
     const int ran = ok ? static_cast<int>(m_optState.iterationsRun) : 0;
-    m_lastOptimized = reduce ? scatterPositions(positions, fullPositions)
-                             : positions;
+    m_lastOptimized =
+      reduce ? scatterPositions(positions, fullPositions) : positions;
     emit optimizeFinished(m_lastOptimized, Eigen::VectorXd(), 0.0, true, ran,
                           false);
     return;

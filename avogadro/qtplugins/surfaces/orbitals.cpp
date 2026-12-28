@@ -493,9 +493,10 @@ void Orbitals::calculateCubeDone()
   if (m_currentRunningCalculation == -1 || !cube)
     return;
 
-  if (watcher->isCanceled()) {
+  if (watcher->isCanceled() || !m_gaussianConcurrent->succeeded()) {
     // Stopped by someone else, e.g. the Surfaces dialog starting its own
-    // calculation: the cube is only partly filled, so it is never shown.
+    // calculation, or there is no such orbital: the cube is not (or only
+    // partly) filled, so it is never shown.
     // Asking for the orbital again calculates it again.
     m_queue[m_currentRunningCalculation].state = Canceled;
     m_currentRunningCalculation = -1;

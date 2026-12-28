@@ -12,6 +12,8 @@
 #include <avogadro/core/molecule.h>
 #include <avogadro/core/vector.h>
 
+#include <Eigen/Eigenvalues>
+
 #include <avogadro/quantumio/gaussianfchk.h>
 
 #include <fstream>
@@ -202,4 +204,142 @@ TEST(GaussianFchkTest, tabSeparatedArrays)
   EXPECT_NEAR(dipole.x(), 2.541746, 1e-9);
   EXPECT_NEAR(dipole.y(), 2 * 2.541746, 1e-9);
   EXPECT_NEAR(dipole.z(), 3 * 2.541746, 1e-9);
+}
+
+// Number of eigenvalues above a threshold of a symmetric positive
+// semidefinite matrix (the rank, here).
+static int positiveRank(const Avogadro::MatrixX& matrix)
+{
+  Eigen::SelfAdjointEigenSolver<Avogadro::MatrixX> solver(matrix);
+  int rank = 0;
+  for (Eigen::Index i = 0; i < solver.eigenvalues().size(); ++i)
+    if (solver.eigenvalues()(i) > 1.0e-6)
+      ++rank;
+  return rank;
+}
+
+// Open-shell (UHF) electron counts. NO2 is a doublet: no2.fchk lines 8-11 give
+// "Multiplicity 2", "Number of electrons 23", "Number of alpha electrons 12"
+// and "Number of beta electrons 11". Both spin sets have 45 MOs (line 151 and
+// 161: "Alpha/Beta Orbital Energies N= 45").
+TEST(GaussianFchkTest, unrestrictedElectronCounts)
+{
+  GaussianFchk format;
+  Molecule molecule;
+  ASSERT_TRUE(format.readFile(AVOGADRO_DATA "/data/fchk/no2.fchk", molecule))
+    << format.error();
+
+  const auto* basis =
+    dynamic_cast<const Avogadro::Core::GaussianSet*>(molecule.basisSet());
+  ASSERT_NE(basis, nullptr);
+  EXPECT_EQ(basis->scfType(), Avogadro::Core::Uhf);
+
+  using Avogadro::Core::BasisSet;
+  EXPECT_EQ(basis->electronCount(BasisSet::Alpha), 12u);
+  EXPECT_EQ(basis->electronCount(BasisSet::Beta), 11u);
+  EXPECT_EQ(basis->molecularOrbitalCount(BasisSet::Alpha), 45u);
+  EXPECT_EQ(basis->molecularOrbitalCount(BasisSet::Beta), 45u);
+
+  // MO numbers count from one
+  EXPECT_EQ(basis->homo(BasisSet::Alpha), 12u);
+  EXPECT_EQ(basis->lumo(BasisSet::Alpha), 13u);
+  // the default type is the highest occupied orbital of either spin
+  EXPECT_EQ(basis->homo(), 12u);
+  EXPECT_EQ(basis->lumo(), 13u);
+  EXPECT_EQ(basis->homo(BasisSet::Beta), 11u);
+  EXPECT_EQ(basis->lumo(BasisSet::Beta), 12u);
+}
+
+// The density rebuilt from the MOs must match the density in the file, which
+// is only so if every occupied alpha and beta orbital is used (and no more).
+// h2o-unrestricted.fchk has 5 alpha and 5 beta electrons (lines 10-11) in
+// only 7 MOs, so counting the total (10) as alpha electrons read past the
+// matrix. no2.fchk has 12 alpha and 11 beta.
+TEST(GaussianFchkTest, unrestrictedDensityFromMos)
+{
+  for (const char* name : { "h2o-unrestricted.fchk", "no2.fchk" }) {
+    SCOPED_TRACE(name);
+    GaussianFchk format;
+    Molecule molecule;
+    ASSERT_TRUE(format.readFile(std::string(AVOGADRO_DATA "/data/fchk/") + name,
+                                molecule))
+      << format.error();
+
+    auto* basis =
+      dynamic_cast<Avogadro::Core::GaussianSet*>(molecule.basisSet());
+    ASSERT_NE(basis, nullptr);
+    const Avogadro::MatrixX fileDensity = basis->densityMatrix();
+    const Avogadro::MatrixX fileSpin = basis->spinDensityMatrix();
+    ASSERT_GT(fileDensity.rows(), 0);
+
+    ASSERT_TRUE(basis->generateDensityMatrix());
+    const Avogadro::MatrixX& density = basis->densityMatrix();
+    ASSERT_EQ(density.rows(), fileDensity.rows());
+    EXPECT_LT((density - fileDensity).cwiseAbs().maxCoeff(), 1.0e-4);
+
+    // (P + Ps) / 2 and (P - Ps) / 2 are the alpha and beta densities. Their
+    // ranks are the numbers of occupied alpha and beta orbitals used.
+    ASSERT_TRUE(basis->generateSpinDensityMatrix());
+    const Avogadro::MatrixX& spin = basis->spinDensityMatrix();
+    ASSERT_EQ(spin.rows(), density.rows());
+    if (fileSpin.rows() > 0)
+      EXPECT_LT((spin - fileSpin).cwiseAbs().maxCoeff(), 1.0e-4);
+    const Avogadro::MatrixX alphaDensity = 0.5 * (density + spin);
+    const Avogadro::MatrixX betaDensity = 0.5 * (density - spin);
+    EXPECT_EQ(positiveRank(alphaDensity), static_cast<int>(basis->electronCount(
+                                            Avogadro::Core::BasisSet::Alpha)));
+    EXPECT_EQ(positiveRank(betaDensity), static_cast<int>(basis->electronCount(
+                                           Avogadro::Core::BasisSet::Beta)));
+  }
+}
+
+// Without alpha and beta counts in the file they come from the total and the
+// multiplicity, which may be anything in a damaged file (UBSan reports a
+// signed overflow otherwise).
+TEST(GaussianFchkTest, spinCountsFromTheMultiplicity)
+{
+  std::ifstream in(AVOGADRO_DATA "/data/fchk/no2.fchk");
+  std::stringstream buffer;
+  buffer << in.rdbuf();
+  const std::string original = buffer.str();
+
+  struct Case
+  {
+    std::string electrons;
+    std::string multiplicity;
+    unsigned int alpha;
+    unsigned int beta;
+  };
+  const Case cases[] = {
+    { "23", "2", 12, 11 },
+    { "23", "4", 13, 10 },
+    { "23", "3", 12, 11 },          // wrong parity
+    { "23", "2147483647", 12, 11 }, // more unpaired electrons than electrons
+    { "23", "-2147483648", 12, 11 },
+    { "2147483647", "2147483647", 1073741824, 1073741823 },
+    { "2147483647", "2", 1073741824, 1073741823 },
+  };
+  for (const Case& c : cases) {
+    SCOPED_TRACE(c.electrons + " electrons, multiplicity " + c.multiplicity);
+    std::string text;
+    std::istringstream lines(original);
+    for (std::string line; std::getline(lines, line);) {
+      if (line.rfind("Number of alpha electrons", 0) == 0 ||
+          line.rfind("Number of beta electrons", 0) == 0)
+        continue;
+      if (line.rfind("Multiplicity", 0) == 0)
+        line = line.substr(0, 49) + c.multiplicity;
+      else if (line.rfind("Number of electrons", 0) == 0)
+        line = line.substr(0, 49) + c.electrons;
+      text += line + '\n';
+    }
+
+    GaussianFchk format;
+    Molecule molecule;
+    ASSERT_TRUE(format.readString(text, molecule)) << format.error();
+    const auto* basis = molecule.basisSet();
+    ASSERT_NE(basis, nullptr);
+    EXPECT_EQ(basis->electronCount(Avogadro::Core::BasisSet::Alpha), c.alpha);
+    EXPECT_EQ(basis->electronCount(Avogadro::Core::BasisSet::Beta), c.beta);
+  }
 }

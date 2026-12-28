@@ -599,20 +599,14 @@ TEST(EnergyOptimizerTest, HybridSwitchesFireToLbfgsBelowThreshold)
   OptimizationOptions options;
   options.algorithm = OptimizationAlgorithm::Hybrid;
   options.chunkIterations = 5;
-  // For the quadratic, |grad| = 2*|x|; pick a threshold well above the
-  // initial |g|_inf so the first chunk's bootstrap already trips the
-  // switch on the *second* call (state.gradient is then < threshold).
+  // For the quadratic, |grad| = 2*|x|, so this start is already below the
+  // threshold: the first chunk goes straight to L-BFGS.
   options.hybrid.switchGradient = 100.0;
 
   OptimizerState state;
   EXPECT_TRUE(optimizeSteps(calculator, x, options, &state));
-  // First chunk: state.hybridSwitched starts false, no cached gradient,
-  // so dispatch picks ABC-FIRE. ABC-FIRE populates state.gradient.
-  EXPECT_FALSE(state.hybridSwitched);
-
-  EXPECT_TRUE(optimizeSteps(calculator, x, options, &state));
-  // Second chunk: state.gradient is below threshold -> switch.
   EXPECT_TRUE(state.hybridSwitched);
+  EXPECT_EQ(state.iterationsRun, 5u);
 
   // Further calls remain L-BFGS even if gradient grew (it won't for this
   // toy problem, but the flag is sticky).
@@ -936,6 +930,36 @@ TEST(RestraintTest, AngleGradientMatchesFiniteDifference)
   const Real delta = (current - 105.0) * Avogadro::DEG_TO_RAD;
   EXPECT_NEAR(calc.value(x), Constraint::DefaultAngularK * delta * delta, 1e-6);
   EXPECT_LT(maxGradientError(calc, x), 1e-3);
+}
+
+TEST(RestraintTest, AngleGradientNearCollinear)
+{
+  // The restraint keeps its full slope up to 0 and 180 degrees, so it must
+  // still open or bend an almost collinear angle.
+  RestraintOnlyCalculator calc;
+  calc.setConstraints({ Constraint(0, 1, 2, MaxIndex, 105.0) });
+  auto gradientAt = [&calc](Real side, Real offset) {
+    Eigen::VectorXd x(9);
+    x << 1.5, 0.0, 0.0, 0.0, 0.0, 0.0, side * 1.5 * std::cos(offset),
+      1.5 * std::sin(offset), 0.0;
+    Eigen::VectorXd grad = Eigen::VectorXd::Zero(9);
+    calc.constraintGradients(x, grad);
+    return grad;
+  };
+
+  for (Real side : { 1.0, -1.0 }) {
+    SCOPED_TRACE(side);
+    const Eigen::VectorXd expected = gradientAt(side, 1.0e-4);
+    const Real scale = expected.cwiseAbs().maxCoeff();
+    EXPECT_GT(scale, 1.0);
+    for (Real offset : { 1.0e-6, 1.0e-7, 1.0e-9 }) {
+      SCOPED_TRACE(offset);
+      EXPECT_LT((gradientAt(side, offset) - expected).cwiseAbs().maxCoeff(),
+                1.0e-3 * scale);
+    }
+    // exactly collinear atoms have no direction to move in
+    EXPECT_EQ(gradientAt(side, 0.0).norm(), 0.0);
+  }
 }
 
 TEST(RestraintTest, DistanceGradientMatchesFiniteDifference)

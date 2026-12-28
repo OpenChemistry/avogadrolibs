@@ -406,7 +406,7 @@ void CoordinateEditorDialog::validateInputWorker()
             cleanToken.replace(0, 1, cleanToken[0].toUpper());
 
           // Split the label into symbol and number
-          QRegularExpression labelSplitter("([A-Z][a-z]?)(\\d+)");
+          static const QRegularExpression labelSplitter("([A-Z][a-z]?)(\\d+)");
           QRegularExpressionMatch match = labelSplitter.match(cleanToken);
           if (match.hasMatch()) {
             m_ui->text->markInvalid(tokenCursor, tr("Invalid atom label."));

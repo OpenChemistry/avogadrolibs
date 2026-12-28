@@ -147,6 +147,9 @@ protected:
   void setTableOption(const QString& name, const QJsonValue& value);
   /**@}*/
 
+  /** Update the pseudopotentials table if it exists, otherwise a no-op. */
+  void updatePseudopotentials();
+
   /**
    * @brief Search for an option named @a option and convert its value to a
    * string.

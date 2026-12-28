@@ -216,6 +216,8 @@ void JsonWidget::setMolecule(QtGui::Molecule* mol)
       setOption(u"Charge"_s, charge);
     if (hasUserOption(u"Multiplicity"_s))
       setOption(u"Multiplicity"_s, multiplicity);
+    if (hasUserOption(u"Pseudopotentials"_s))
+      updatePseudopotentials();
 
     // check the molecule for "inputParameters" from CJSON
     // e.g.
@@ -398,6 +400,12 @@ void JsonWidget::buildOptionGui()
     combinedOptionRow(u"Theory"_s, u"Basis"_s, tr("Theory"), tr("Basis"),
                       options);
 
+    // Pseudopotentials come next.
+    // This will dynamically resize to provide an option for each element/label
+    if (options.contains(u"Pseudopotentials"_s))
+      addOptionRow(u"Pseudopotentials"_s, tr("Pseudopotentials"),
+                   options.take(u"Pseudopotentials"_s));
+
     // Other special cases: Charge / Multiplicity
     if (options.contains(u"Charge"_s) && options.contains(u"Multiplicity"_s))
       combinedOptionRow(u"Charge"_s, u"Multiplicity"_s, tr("Charge"),
@@ -450,23 +458,6 @@ void JsonWidget::buildOptionGui()
     // Now loop over keys and add them
     for (const QString& key : std::as_const(keys))
       addOptionRow(key, key, options.take(key));
-
-    // Make connections for standard options:
-    if (auto* combo = qobject_cast<QComboBox*>(
-          m_widgets.value(u"Calculation Type"_s, nullptr))) {
-      connect(combo, SIGNAL(currentIndexChanged(int)),
-              SLOT(updateTitlePlaceholder()));
-    }
-    if (auto* combo =
-          qobject_cast<QComboBox*>(m_widgets.value(u"Theory"_s, nullptr))) {
-      connect(combo, SIGNAL(currentIndexChanged(int)),
-              SLOT(updateTitlePlaceholder()));
-    }
-    if (auto* combo =
-          qobject_cast<QComboBox*>(m_widgets.value(u"Basis"_s, nullptr))) {
-      connect(combo, SIGNAL(currentIndexChanged(int)),
-              SLOT(updateTitlePlaceholder()));
-    }
   };
 
   // Create new widgets using the lambda
@@ -1249,24 +1240,34 @@ void JsonWidget::setOption(const QString& name, const QJsonValue& defaultValue)
 {
   QString type = lookupOptionType(name);
 
-  if (type == u"stringList"_s)
-    return setStringListOption(name, defaultValue);
-  else if (type == u"string"_s)
-    return setStringOption(name, defaultValue);
-  else if (type == u"filePath"_s)
-    return setFilePathOption(name, defaultValue);
-  else if (type == u"integer"_s)
-    return setIntegerOption(name, defaultValue);
-  else if (type == u"float"_s)
-    return setFloatOption(name, defaultValue);
-  else if (type == u"scientific"_s)
-    return setFloatOption(name, defaultValue);
-  else if (type == u"boolean"_s)
-    return setBooleanOption(name, defaultValue);
-  else if (type == u"text"_s)
-    return setTextOption(name, defaultValue);
-  else if (type == u"table"_s)
-    return setTableOption(name, defaultValue);
+  if (type == u"stringList"_s) {
+    setStringListOption(name, defaultValue);
+    return;
+  } else if (type == u"string"_s) {
+    setStringOption(name, defaultValue);
+    return;
+  } else if (type == u"filePath"_s) {
+    setFilePathOption(name, defaultValue);
+    return;
+  } else if (type == u"integer"_s) {
+    setIntegerOption(name, defaultValue);
+    return;
+  } else if (type == u"float"_s) {
+    setFloatOption(name, defaultValue);
+    return;
+  } else if (type == u"scientific"_s) {
+    setFloatOption(name, defaultValue);
+    return;
+  } else if (type == u"boolean"_s) {
+    setBooleanOption(name, defaultValue);
+    return;
+  } else if (type == u"text"_s) {
+    setTextOption(name, defaultValue);
+    return;
+  } else if (type == u"table"_s) {
+    setTableOption(name, defaultValue);
+    return;
+  }
 
   qWarning()
     << tr("Unrecognized option type '%1' for option '%2'.").arg(type, name);
@@ -1777,7 +1778,8 @@ QString JsonWidget::generateJobTitle() const
     if (haveTheory)
       theory += "/";
     theory += basis;
-    theory.replace(QRegularExpression("\\s+"), "");
+    static const QRegularExpression whitespace("\\s+");
+    theory.replace(whitespace, "");
     haveTheory = true;
   }
 
@@ -1797,4 +1799,81 @@ QString JsonWidget::generateJobTitle() const
     haveTheory ? " | " + theory : QString());
 }
 
+void JsonWidget::updatePseudopotentials()
+{
+  if (!m_options.contains(u"userOptions"_s))
+    return;
+  if (!m_options[u"userOptions"_s].toObject().contains(u"Pseudopotentials"_s))
+    return;
+
+  const QString name = u"Pseudopotentials"_s;
+  auto* table = qobject_cast<QTableWidget*>(m_widgets.value(name, nullptr));
+  if (table == nullptr) {
+    qWarning() << tr("Error setting default for option '%1'. "
+                     "Bad widget type.")
+                    .arg(name);
+    return;
+  }
+  // Let the table get as large as it can horizontally to hopefully see the full
+  // file path.
+  table->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Maximum);
+  // Make sure the single column stretches to fill the table.
+  table->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+  // One column for files
+  if (table->columnCount() != 1) {
+    table->setColumnCount(1);
+    auto* header = new QTableWidgetItem(tr("Pseudopotential File"));
+    header->setData(Qt::UserRole, u"files"_s);
+    table->setHorizontalHeaderItem(0, header);
+  }
+
+  std::vector<std::pair<QString, unsigned char>> uniqueAtoms;
+  for (int i = 0; i < static_cast<int>(m_molecule->atomCount()); ++i) {
+    // Get all unique atom identifiers.
+    // Use the label if it exists, otherwise the atomic symbol.
+    unsigned char atomicNumber = m_molecule->atomicNumber(i);
+    QString label = QString::fromStdString(m_molecule->atomLabel(i));
+    label = label.length()
+              ? label
+              : QString(Avogadro::Core::Elements::symbol(atomicNumber));
+    if (std::pair<QString, unsigned char> item = { label, atomicNumber };
+        std::find(uniqueAtoms.begin(), uniqueAtoms.end(), item) ==
+        uniqueAtoms.end())
+      uniqueAtoms.push_back(item);
+  }
+
+  // Remove rows for labels no longer present in the molecule
+  for (int i = 0; i < table->rowCount(); i++) {
+    if (std::any_of(uniqueAtoms.begin(), uniqueAtoms.end(),
+                    [table, i](const auto& atom) {
+                      return atom.first == table->verticalHeaderItem(i)->text();
+                    }))
+      table->removeRow(i);
+  }
+
+  const QJsonObject fileSpec{ { u"pathType"_s, u"file"_s } };
+  int row = 0;
+  for (const auto& [label, _] : uniqueAtoms) {
+    auto* rowHeader = table->verticalHeaderItem(row);
+    if (!rowHeader || rowHeader->text() != label) {
+      table->insertRow(row);
+      auto* header = new QTableWidgetItem(label);
+      header->setData(Qt::UserRole, label);
+      table->setVerticalHeaderItem(row, header);
+      auto* fileBrowse =
+        qobject_cast<QtGui::FileBrowseWidget*>(createFilePathWidget(fileSpec));
+      if (!fileBrowse) {
+        qWarning() << tr(
+                        "Failed to create filePath widget for row %1 column %2")
+                        .arg(row)
+                        .arg(1);
+        continue;
+      }
+      table->setCellWidget(row, 0, fileBrowse);
+    }
+    row++;
+  }
+  table->resizeColumnsToContents();
+  table->resizeRowsToContents();
+}
 } // namespace Avogadro::QtGui

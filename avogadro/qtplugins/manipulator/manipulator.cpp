@@ -37,6 +37,8 @@ using QtGui::RWAtom;
 
 class ManipulateWidget : public QWidget, public Ui::ManipulateWidget
 {
+  Q_OBJECT
+
 public:
   ManipulateWidget(QWidget* parent = nullptr) : QWidget(parent)
   {
@@ -514,3 +516,5 @@ void Manipulator::updatePressedButtons(QMouseEvent* e, bool release)
 }
 
 } // namespace Avogadro::QtPlugins
+
+#include "manipulator.moc"

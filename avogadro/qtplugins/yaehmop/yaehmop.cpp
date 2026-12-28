@@ -284,9 +284,9 @@ void Yaehmop::calculateBandStructure()
   input += (QString::number(m_yaehmopSettings.numBandKPoints) + "\n");
 
   // Num special k points
-  int numSK = m_yaehmopSettings.specialKPoints
-                .split(QRegularExpression("[\r\n]"), Qt::SkipEmptyParts)
-                .size();
+  static const QRegularExpression newline("[\r\n]");
+  int numSK =
+    m_yaehmopSettings.specialKPoints.split(newline, Qt::SkipEmptyParts).size();
   input += (QString::number(numSK) + "\n"); // num special k points
 
   // Add the whole string from user input

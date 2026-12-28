@@ -14,6 +14,7 @@
 #include <QCoreApplication>
 #include <QSignalSpy>
 
+#include <cmath>
 #include <utility>
 
 using Avogadro::Vector3;
@@ -130,4 +131,91 @@ TEST(GaussianSetConcurrentTest, laterCalculationsSetUpAgain)
   setUpCube(density);
   EXPECT_TRUE(calculator.calculateElectronDensity(&density));
   ASSERT_TRUE(finished.wait(5000));
+}
+
+// succeeded() tells whether the workers could fill the cube. With two beta
+// electrons but one beta orbital, the density needs one that is missing.
+TEST(GaussianSetConcurrentTest, reportsWhetherTheCubeWasFilled)
+{
+  Molecule molecule;
+  fillHydrogen(molecule);
+  auto* basis = dynamic_cast<GaussianSet*>(molecule.basisSet());
+  ASSERT_NE(basis, nullptr);
+  basis->setScfType(Avogadro::Core::Uhf);
+  basis->setMolecularOrbitals({ 1.0 }, BasisSet::Beta);
+  basis->setElectronCount(1, BasisSet::Alpha);
+  basis->setElectronCount(2, BasisSet::Beta);
+
+  GaussianSetConcurrent calculator;
+  QSignalSpy finished(&calculator, &GaussianSetConcurrent::finished);
+  calculator.setMolecule(&molecule);
+  EXPECT_FALSE(calculator.succeeded());
+
+  Cube cube;
+  setUpCube(cube);
+  ASSERT_TRUE(calculator.calculateElectronDensity(&cube));
+  ASSERT_TRUE(finished.wait(5000));
+  EXPECT_FALSE(calculator.succeeded());
+
+  basis = dynamic_cast<GaussianSet*>(molecule.basisSet());
+  basis->setElectronCount(1, BasisSet::Beta);
+  ASSERT_TRUE(calculator.calculateElectronDensity(&cube));
+  ASSERT_TRUE(finished.wait(5000));
+  EXPECT_TRUE(calculator.succeeded());
+  EXPECT_GT(center(cube), 0.0f);
+}
+
+// Molden and ORCA files have no spin density matrix, so it is calculated from
+// the orbitals: here the density of the first two alpha orbitals less that of
+// the first beta one.
+TEST(GaussianSetConcurrentTest, spinDensityFromTheOrbitals)
+{
+  Molecule molecule;
+  molecule.addAtom(1);
+  molecule.setAtomPosition3d(0, Vector3::Zero());
+  auto* basis = new GaussianSet;
+  basis->setMolecule(&molecule);
+  basis->addBasis(0, GaussianSet::S);
+  basis->addGto(0, 1.0, 1.0);
+  basis->addBasis(0, GaussianSet::S);
+  basis->addGto(1, 1.0, 0.3);
+  basis->setScfType(Avogadro::Core::Uhf);
+  basis->setMolecularOrbitals({ 0.9, 0.2, -0.7, 1.1 }, BasisSet::Alpha);
+  basis->setMolecularOrbitals({ 0.8, 0.3, -0.6, 1.0 }, BasisSet::Beta);
+  basis->setElectronCount(2, BasisSet::Alpha);
+  basis->setElectronCount(1, BasisSet::Beta);
+  molecule.setBasisSet(basis);
+
+  GaussianSetConcurrent calculator;
+  QSignalSpy finished(&calculator, &GaussianSetConcurrent::finished);
+  calculator.setMolecule(&molecule);
+
+  Cube spin, alpha1, alpha2, beta1;
+  for (Cube* cube : { &spin, &alpha1, &alpha2, &beta1 })
+    setUpCube(*cube);
+  ASSERT_TRUE(calculator.calculateSpinDensity(&spin));
+  ASSERT_TRUE(finished.wait(5000));
+  EXPECT_TRUE(calculator.succeeded());
+  ASSERT_TRUE(calculator.calculateMolecularOrbital(&alpha1, 0));
+  ASSERT_TRUE(finished.wait(5000));
+  ASSERT_TRUE(calculator.calculateMolecularOrbital(&alpha2, 1));
+  ASSERT_TRUE(finished.wait(5000));
+  ASSERT_TRUE(calculator.calculateMolecularOrbital(&beta1, 0, true));
+  ASSERT_TRUE(finished.wait(5000));
+
+  EXPECT_GT(std::abs(center(spin)), 1.0e-3f);
+  for (size_t i = 0; i < spin.data()->size(); ++i) {
+    const float a1 = (*alpha1.data())[i];
+    const float a2 = (*alpha2.data())[i];
+    const float b1 = (*beta1.data())[i];
+    EXPECT_NEAR((*spin.data())[i], a1 * a1 + a2 * a2 - b1 * b1, 1.0e-5f) << i;
+  }
+
+  // closed shell: there is none
+  basis = dynamic_cast<GaussianSet*>(molecule.basisSet());
+  basis->setScfType(Avogadro::Core::Rhf);
+  basis->spinDensityMatrix().resize(0, 0);
+  ASSERT_TRUE(calculator.calculateSpinDensity(&spin));
+  ASSERT_TRUE(finished.wait(5000));
+  EXPECT_FALSE(calculator.succeeded());
 }

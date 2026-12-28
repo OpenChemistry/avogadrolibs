@@ -42,6 +42,8 @@ const std::map<char, std::string> threeLetterCodes = {
 
 class InsertPeptideDialog : public QDialog, public Ui::InsertPeptideDialog
 {
+  Q_OBJECT
+
 public:
   InsertPeptideDialog(QWidget* parent = nullptr) : QDialog(parent)
   {
@@ -217,8 +219,8 @@ AminoAcid InsertPeptide::readAminoAcid(const QString& threeLetterCode)
       continue;
 
     // Parse the line
-    QStringList parts =
-      line.split(QRegularExpression("\\s+"), Qt::SkipEmptyParts);
+    static const QRegularExpression whitespace("\\s+");
+    QStringList parts = line.split(whitespace, Qt::SkipEmptyParts);
 
     // Need at least: Element AtomName Distance Angle Dihedral RefAtom1 RefAtom2
     // RefAtom3
@@ -549,3 +551,5 @@ void InsertPeptide::performInsert()
 }
 
 } // namespace Avogadro::QtPlugins
+
+#include "insertpeptide.moc"

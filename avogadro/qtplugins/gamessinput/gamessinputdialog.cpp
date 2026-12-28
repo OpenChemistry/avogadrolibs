@@ -534,7 +534,8 @@ QString GamessInputDialog::generateJobTitle() const
 
   // Merge theory/basis into theory
   theory += "/" + basis;
-  theory.replace(QRegularExpression("\\s+"), "");
+  static const QRegularExpression whitespace("\\s+");
+  theory.replace(whitespace, "");
 
   return QString("%1 | %2 | %3").arg(formula, calculation, theory);
 }
