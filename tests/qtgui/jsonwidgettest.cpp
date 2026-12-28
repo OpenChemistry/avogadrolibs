@@ -37,6 +37,7 @@
 using Avogadro::QtGui::InterfaceWidget;
 #endif
 using Avogadro::QtGui::JsonWidget;
+using Avogadro::QtGui::Molecule;
 
 namespace {
 
@@ -772,6 +773,38 @@ TEST_F(JsonWidgetTest, PseudopotentialsLeaveRoomForFileNames)
   const int unit = view->fontMetrics().averageCharWidth();
   EXPECT_GE(view->minimumWidth(), 30 * unit);
   EXPECT_LE(view->minimumWidth(), 50 * unit);
+}
+
+// The options describe the new molecule, not the one it replaces.
+TEST_F(JsonWidgetTest, OptionsComeFromTheNewMolecule)
+{
+  QJsonObject charge;
+  charge.insert(QStringLiteral("type"), QStringLiteral("integer"));
+  charge.insert(QStringLiteral("minimum"), -5);
+  charge.insert(QStringLiteral("maximum"), 5);
+  charge.insert(QStringLiteral("default"), 0);
+  QJsonObject options;
+  options.insert(QStringLiteral("Charge"), charge);
+
+  Molecule cation;
+  cation.addAtom(11);
+  cation.setData("totalCharge", 1);
+  Molecule anion;
+  anion.addAtom(17);
+  anion.setData("totalCharge", -1);
+
+  TestableJsonWidget widget;
+  widget.setOptions(options);
+  const auto* spin =
+    qobject_cast<QSpinBox*>(widget.widgetFor(QStringLiteral("Charge")));
+  ASSERT_NE(spin, nullptr);
+
+  widget.setMolecule(&cation);
+  EXPECT_EQ(spin->value(), 1);
+  widget.setMolecule(&anion);
+  EXPECT_EQ(spin->value(), -1);
+  widget.setMolecule(nullptr);
+  EXPECT_EQ(spin->value(), -1);
 }
 
 // A script can opt an option out of being remembered.

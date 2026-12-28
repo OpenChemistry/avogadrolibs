@@ -198,6 +198,14 @@ JsonWidget::~JsonWidget() {}
 
 void JsonWidget::setMolecule(QtGui::Molecule* mol)
 {
+  if (mol != m_molecule) {
+    if (m_molecule)
+      m_molecule->disconnect(this);
+    m_molecule = mol;
+  }
+
+  // The same molecule may have changed since the last call, so the options are
+  // always brought up to date.
   if (m_molecule != nullptr) {
     // update charge and multiplicity only if those options exist
     // (command scripts don't have them, unlike input generators)
@@ -242,14 +250,6 @@ void JsonWidget::setMolecule(QtGui::Molecule* mol)
       }
     }
   }
-
-  if (mol == m_molecule)
-    return;
-
-  if (m_molecule)
-    m_molecule->disconnect(this);
-
-  m_molecule = mol;
 }
 
 QString JsonWidget::lookupOptionType(const QString& name) const
