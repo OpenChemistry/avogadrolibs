@@ -1814,7 +1814,7 @@ QString JsonWidget::generateJobTitle() const
 
 void JsonWidget::updatePseudopotentials()
 {
-  if (!m_options.contains(u"userOptions"_s))
+  if (m_molecule == nullptr || !m_options.contains(u"userOptions"_s))
     return;
   if (!m_options[u"userOptions"_s].toObject().contains(u"Pseudopotentials"_s))
     return;
@@ -1843,51 +1843,48 @@ void JsonWidget::updatePseudopotentials()
     table->setHorizontalHeaderItem(0, header);
   }
 
-  std::vector<std::pair<QString, unsigned char>> uniqueAtoms;
-  for (int i = 0; i < static_cast<int>(m_molecule->atomCount()); ++i) {
-    // Get all unique atom identifiers.
-    // Use the label if it exists, otherwise the atomic symbol.
-    unsigned char atomicNumber = m_molecule->atomicNumber(i);
+  // One row for each atom label, or for each element without one.
+  QStringList labels;
+  for (Index i = 0; i < m_molecule->atomCount(); ++i) {
     QString label = QString::fromStdString(m_molecule->atomLabel(i));
-    label = label.length()
-              ? label
-              : QString(Avogadro::Core::Elements::symbol(atomicNumber));
-    if (std::pair<QString, unsigned char> item = { label, atomicNumber };
-        std::find(uniqueAtoms.begin(), uniqueAtoms.end(), item) ==
-        uniqueAtoms.end())
-      uniqueAtoms.push_back(item);
+    if (label.isEmpty())
+      label = Core::Elements::symbol(m_molecule->atomicNumber(i));
+    if (!labels.contains(label))
+      labels << label;
   }
 
-  // Remove rows for labels no longer present in the molecule
-  for (int i = 0; i < table->rowCount(); i++) {
-    if (std::any_of(uniqueAtoms.begin(), uniqueAtoms.end(),
-                    [table, i](const auto& atom) {
-                      return atom.first == table->verticalHeaderItem(i)->text();
-                    }))
-      table->removeRow(i);
+  QStringList oldLabels;
+  QMap<QString, QString> fileNames;
+  for (int row = 0; row < table->rowCount(); ++row) {
+    const QTableWidgetItem* header = table->verticalHeaderItem(row);
+    const QString label = header ? header->text() : QString();
+    oldLabels << label;
+    if (const auto* fileBrowse =
+          qobject_cast<QtGui::FileBrowseWidget*>(table->cellWidget(row, 0)))
+      fileNames.insert(label, fileBrowse->fileName());
   }
+  if (labels == oldLabels)
+    return;
 
+  // Rebuild the rows in the new order, keeping the files already chosen.
   const QJsonObject fileSpec{ { u"pathType"_s, u"file"_s } };
-  int row = 0;
-  for (const auto& [label, _] : uniqueAtoms) {
-    auto* rowHeader = table->verticalHeaderItem(row);
-    if (!rowHeader || rowHeader->text() != label) {
-      table->insertRow(row);
-      auto* header = new QTableWidgetItem(label);
-      header->setData(Qt::UserRole, label);
-      table->setVerticalHeaderItem(row, header);
-      auto* fileBrowse =
-        qobject_cast<QtGui::FileBrowseWidget*>(createFilePathWidget(fileSpec));
-      if (!fileBrowse) {
-        qWarning() << tr(
-                        "Failed to create filePath widget for row %1 column %2")
-                        .arg(row)
-                        .arg(1);
-        continue;
-      }
-      table->setCellWidget(row, 0, fileBrowse);
+  table->setRowCount(0);
+  table->setRowCount(static_cast<int>(labels.size()));
+  for (int row = 0; row < table->rowCount(); ++row) {
+    const QString& label = labels.at(row);
+    auto* header = new QTableWidgetItem(label);
+    header->setData(Qt::UserRole, label);
+    table->setVerticalHeaderItem(row, header);
+    auto* fileBrowse =
+      qobject_cast<QtGui::FileBrowseWidget*>(createFilePathWidget(fileSpec));
+    if (!fileBrowse) {
+      qWarning() << tr("Failed to create filePath widget for row %1 column %2")
+                      .arg(row)
+                      .arg(0);
+      continue;
     }
-    row++;
+    table->setCellWidget(row, 0, fileBrowse);
+    fileBrowse->setFileName(fileNames.value(label));
   }
   table->resizeColumnsToContents();
   table->resizeRowsToContents();

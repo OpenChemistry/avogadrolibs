@@ -9,6 +9,7 @@
 #include <avogadro/qtgui/interfacescript.h>
 #include <avogadro/qtgui/interfacewidget.h>
 #endif
+#include <avogadro/qtgui/filebrowsewidget.h>
 #include <avogadro/qtgui/jsonwidget.h>
 #include <avogadro/qtgui/molecule.h>
 #include <avogadro/qtgui/scientificspinbox.h>
@@ -36,6 +37,7 @@
 #ifdef AVOGADRO_USE_SUBPROCESS
 using Avogadro::QtGui::InterfaceWidget;
 #endif
+using Avogadro::QtGui::FileBrowseWidget;
 using Avogadro::QtGui::JsonWidget;
 using Avogadro::QtGui::Molecule;
 
@@ -68,12 +70,6 @@ public:
   }
 
   void setFitWidthToContents(bool fit) { m_fitWidthToContents = fit; }
-
-  void showPseudopotentials(Avogadro::QtGui::Molecule* molecule)
-  {
-    m_molecule = molecule;
-    updatePseudopotentials();
-  }
 
   QWidget* widgetFor(const QString& name) const
   {
@@ -161,6 +157,41 @@ QJsonObject mixedOptions()
   options.insert(QStringLiteral("Count"), count);
   options.insert(QStringLiteral("Mode"), mode);
   return options;
+}
+
+/// The empty table that a generator declares for its pseudopotentials.
+QJsonObject pseudopotentialOptions()
+{
+  QJsonObject table;
+  table.insert(QStringLiteral("type"), QStringLiteral("editableTable"));
+  table.insert(QStringLiteral("rows"), QJsonObject());
+  QJsonObject options;
+  options.insert(QStringLiteral("Pseudopotentials"), table);
+  return options;
+}
+
+/// The rows of the pseudopotentials table, as "label=file".
+QStringList pseudopotentials(const TestableJsonWidget& widget)
+{
+  QStringList rows;
+  const QTableWidget* view = widget.table(QStringLiteral("Pseudopotentials"));
+  for (int i = 0; view != nullptr && i < view->rowCount(); ++i) {
+    const auto* file = qobject_cast<FileBrowseWidget*>(view->cellWidget(i, 0));
+    const QTableWidgetItem* label = view->verticalHeaderItem(i);
+    rows << (label ? label->text() : QStringLiteral("?")) + '=' +
+              (file ? file->fileName() : QStringLiteral("?"));
+  }
+  return rows;
+}
+
+void setPseudopotential(const TestableJsonWidget& widget, int row,
+                        const QString& fileName)
+{
+  const QTableWidget* view = widget.table(QStringLiteral("Pseudopotentials"));
+  ASSERT_NE(view, nullptr);
+  auto* file = qobject_cast<FileBrowseWidget*>(view->cellWidget(row, 0));
+  ASSERT_NE(file, nullptr);
+  file->setFileName(fileName);
 }
 
 const QStringList headers = { "Job", "Name", "Calculation" };
@@ -753,19 +784,13 @@ TEST_F(JsonWidgetTest, FittingWidthsToContentsIsOptional)
 // keeps the default widths, but must leave room for a preview.
 TEST_F(JsonWidgetTest, PseudopotentialsLeaveRoomForFileNames)
 {
-  QJsonObject table;
-  table.insert(QStringLiteral("type"), QStringLiteral("editableTable"));
-  table.insert(QStringLiteral("rows"), QJsonObject());
-  QJsonObject options;
-  options.insert(QStringLiteral("Pseudopotentials"), table);
-
-  Avogadro::QtGui::Molecule molecule;
+  Molecule molecule;
   molecule.addAtom(30);
 
   TestableJsonWidget widget;
   widget.setFitWidthToContents(false);
-  widget.setOptions(options);
-  widget.showPseudopotentials(&molecule);
+  widget.setOptions(pseudopotentialOptions());
+  widget.setMolecule(&molecule);
 
   const QTableWidget* view = widget.table(QStringLiteral("Pseudopotentials"));
   ASSERT_NE(view, nullptr);
@@ -773,6 +798,53 @@ TEST_F(JsonWidgetTest, PseudopotentialsLeaveRoomForFileNames)
   const int unit = view->fontMetrics().averageCharWidth();
   EXPECT_GE(view->minimumWidth(), 30 * unit);
   EXPECT_LE(view->minimumWidth(), 50 * unit);
+}
+
+// Command dialogs set the molecule each time they open.
+TEST_F(JsonWidgetTest, PseudopotentialFilesSurviveReopening)
+{
+  Molecule molecule;
+  molecule.addAtom(30);
+  molecule.addAtom(16);
+
+  TestableJsonWidget widget;
+  widget.setOptions(pseudopotentialOptions());
+  widget.setMolecule(&molecule);
+  EXPECT_EQ(pseudopotentials(widget), QStringList({ "Zn=", "S=" }));
+  setPseudopotential(widget, 0, "zn.upf");
+  setPseudopotential(widget, 1, "s.upf");
+
+  widget.setMolecule(&molecule);
+  EXPECT_EQ(pseudopotentials(widget), QStringList({ "Zn=zn.upf", "S=s.upf" }));
+}
+
+TEST_F(JsonWidgetTest, PseudopotentialFilesFollowTheirElements)
+{
+  Molecule first;
+  first.addAtom(30);
+  first.addAtom(16);
+  first.addAtom(8);
+
+  TestableJsonWidget widget;
+  widget.setOptions(pseudopotentialOptions());
+  widget.setMolecule(&first);
+  ASSERT_EQ(pseudopotentials(widget), QStringList({ "Zn=", "S=", "O=" }));
+  setPseudopotential(widget, 0, "zn.upf");
+  setPseudopotential(widget, 1, "s.upf");
+  setPseudopotential(widget, 2, "o.upf");
+
+  // Reordered, with one element gone and another added.
+  Molecule second;
+  second.addAtom(8);
+  second.addAtom(6);
+  second.addAtom(30);
+  widget.setMolecule(&second);
+  EXPECT_EQ(pseudopotentials(widget),
+            QStringList({ "O=o.upf", "C=", "Zn=zn.upf" }));
+
+  Molecule empty;
+  widget.setMolecule(&empty);
+  EXPECT_TRUE(pseudopotentials(widget).isEmpty());
 }
 
 // The options describe the new molecule, not the one it replaces.
