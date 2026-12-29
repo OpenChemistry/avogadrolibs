@@ -9,7 +9,9 @@
 #include <avogadro/qtgui/interfacescript.h>
 #include <avogadro/qtgui/interfacewidget.h>
 #endif
+#include <avogadro/qtgui/filebrowsewidget.h>
 #include <avogadro/qtgui/jsonwidget.h>
+#include <avogadro/qtgui/molecule.h>
 #include <avogadro/qtgui/scientificspinbox.h>
 
 #include <QtCore/QCoreApplication>
@@ -35,7 +37,9 @@
 #ifdef AVOGADRO_USE_SUBPROCESS
 using Avogadro::QtGui::InterfaceWidget;
 #endif
+using Avogadro::QtGui::FileBrowseWidget;
 using Avogadro::QtGui::JsonWidget;
+using Avogadro::QtGui::Molecule;
 
 namespace {
 
@@ -64,6 +68,8 @@ public:
   {
     setRawOptions(wrapOptions(userOptions));
   }
+
+  void setFitWidthToContents(bool fit) { m_fitWidthToContents = fit; }
 
   QWidget* widgetFor(const QString& name) const
   {
@@ -151,6 +157,41 @@ QJsonObject mixedOptions()
   options.insert(QStringLiteral("Count"), count);
   options.insert(QStringLiteral("Mode"), mode);
   return options;
+}
+
+/// The empty table that a generator declares for its pseudopotentials.
+QJsonObject pseudopotentialOptions()
+{
+  QJsonObject table;
+  table.insert(QStringLiteral("type"), QStringLiteral("editableTable"));
+  table.insert(QStringLiteral("rows"), QJsonObject());
+  QJsonObject options;
+  options.insert(QStringLiteral("Pseudopotentials"), table);
+  return options;
+}
+
+/// The rows of the pseudopotentials table, as "label=file".
+QStringList pseudopotentials(const TestableJsonWidget& widget)
+{
+  QStringList rows;
+  const QTableWidget* view = widget.table(QStringLiteral("Pseudopotentials"));
+  for (int i = 0; view != nullptr && i < view->rowCount(); ++i) {
+    const auto* file = qobject_cast<FileBrowseWidget*>(view->cellWidget(i, 0));
+    const QTableWidgetItem* label = view->verticalHeaderItem(i);
+    rows << (label ? label->text() : QStringLiteral("?")) + '=' +
+              (file ? file->fileName() : QStringLiteral("?"));
+  }
+  return rows;
+}
+
+void setPseudopotential(const TestableJsonWidget& widget, int row,
+                        const QString& fileName)
+{
+  const QTableWidget* view = widget.table(QStringLiteral("Pseudopotentials"));
+  ASSERT_NE(view, nullptr);
+  auto* file = qobject_cast<FileBrowseWidget*>(view->cellWidget(row, 0));
+  ASSERT_NE(file, nullptr);
+  file->setFileName(fileName);
 }
 
 const QStringList headers = { "Job", "Name", "Calculation" };
@@ -687,6 +728,221 @@ TEST_F(JsonWidgetTest, WideTablesStopGrowing)
   EXPECT_GT(view->minimumWidth(), 0);
   EXPECT_LE(view->minimumWidth(), view->fontMetrics().averageCharWidth() * 100);
   EXPECT_LT(view->minimumWidth(), view->horizontalHeader()->length());
+}
+
+// A form that shares its window, as in the input generators, must not have its
+// width dictated by a wide table or a long placeholder.
+TEST_F(JsonWidgetTest, FittingWidthsToContentsIsOptional)
+{
+  QJsonArray rows;
+  rows.append(toArray(row0));
+  QJsonObject fromRows;
+  fromRows.insert(QStringLiteral("type"), QStringLiteral("table"));
+  fromRows.insert(QStringLiteral("rows"), rows);
+
+  QJsonObject fromDefault;
+  fromDefault.insert(QStringLiteral("type"), QStringLiteral("table"));
+  fromDefault.insert(QStringLiteral("headers"), toArray(headers));
+  fromDefault.insert(QStringLiteral("default"), row0.join('\t'));
+
+  QJsonObject column;
+  column.insert(QStringLiteral("type"), QStringLiteral("string"));
+  column.insert(QStringLiteral("order"), 0);
+  column.insert(QStringLiteral("defaults"), toArray({ "a", "b" }));
+  QJsonObject columns;
+  columns.insert(QStringLiteral("labels"), column);
+  QJsonObject editable;
+  editable.insert(QStringLiteral("type"), QStringLiteral("editableTable"));
+  editable.insert(QStringLiteral("columns"), columns);
+
+  QJsonObject url = stringOption();
+  url.insert(QStringLiteral("placeholderText"),
+             QStringLiteral("https://host.example/cgi-bin/rest.cgi"));
+
+  QJsonObject options;
+  options.insert(QStringLiteral("Rows"), fromRows);
+  options.insert(QStringLiteral("Default"), fromDefault);
+  options.insert(QStringLiteral("Editable"), editable);
+  options.insert(QStringLiteral("Server"), url);
+
+  TestableJsonWidget fitted;
+  fitted.setOptions(options);
+  TestableJsonWidget shared;
+  shared.setFitWidthToContents(false);
+  shared.setOptions(options);
+
+  for (const QString& name : options.keys()) {
+    SCOPED_TRACE(name.toStdString());
+    ASSERT_NE(fitted.widgetFor(name), nullptr);
+    ASSERT_NE(shared.widgetFor(name), nullptr);
+    EXPECT_GT(fitted.widgetFor(name)->minimumWidth(), 0);
+    EXPECT_EQ(shared.widgetFor(name)->minimumWidth(), 0);
+  }
+}
+
+// The path needs room beside the browse button, even in a form that otherwise
+// keeps the default widths, but must leave room for a preview.
+TEST_F(JsonWidgetTest, PseudopotentialsLeaveRoomForFileNames)
+{
+  Molecule molecule;
+  molecule.addAtom(30);
+
+  TestableJsonWidget widget;
+  widget.setFitWidthToContents(false);
+  widget.setOptions(pseudopotentialOptions());
+  widget.setMolecule(&molecule);
+
+  const QTableWidget* view = widget.table(QStringLiteral("Pseudopotentials"));
+  ASSERT_NE(view, nullptr);
+  ASSERT_EQ(view->rowCount(), 1);
+  const int unit = view->fontMetrics().averageCharWidth();
+  EXPECT_GE(view->minimumWidth(), 30 * unit);
+  EXPECT_LE(view->minimumWidth(), 50 * unit);
+}
+
+// Command dialogs set the molecule each time they open.
+TEST_F(JsonWidgetTest, PseudopotentialFilesSurviveReopening)
+{
+  Molecule molecule;
+  molecule.addAtom(30);
+  molecule.addAtom(16);
+
+  TestableJsonWidget widget;
+  widget.setOptions(pseudopotentialOptions());
+  widget.setMolecule(&molecule);
+  EXPECT_EQ(pseudopotentials(widget), QStringList({ "Zn=", "S=" }));
+  setPseudopotential(widget, 0, "zn.upf");
+  setPseudopotential(widget, 1, "s.upf");
+
+  widget.setMolecule(&molecule);
+  EXPECT_EQ(pseudopotentials(widget), QStringList({ "Zn=zn.upf", "S=s.upf" }));
+}
+
+TEST_F(JsonWidgetTest, PseudopotentialFilesFollowTheirElements)
+{
+  Molecule first;
+  first.addAtom(30);
+  first.addAtom(16);
+  first.addAtom(8);
+
+  TestableJsonWidget widget;
+  widget.setOptions(pseudopotentialOptions());
+  widget.setMolecule(&first);
+  ASSERT_EQ(pseudopotentials(widget), QStringList({ "Zn=", "S=", "O=" }));
+  setPseudopotential(widget, 0, "zn.upf");
+  setPseudopotential(widget, 1, "s.upf");
+  setPseudopotential(widget, 2, "o.upf");
+
+  // Reordered, with one element gone and another added.
+  Molecule second;
+  second.addAtom(8);
+  second.addAtom(6);
+  second.addAtom(30);
+  widget.setMolecule(&second);
+  EXPECT_EQ(pseudopotentials(widget),
+            QStringList({ "O=o.upf", "C=", "Zn=zn.upf" }));
+
+  Molecule empty;
+  widget.setMolecule(&empty);
+  EXPECT_TRUE(pseudopotentials(widget).isEmpty());
+}
+
+// The options describe the new molecule, not the one it replaces.
+TEST_F(JsonWidgetTest, OptionsComeFromTheNewMolecule)
+{
+  QJsonObject charge;
+  charge.insert(QStringLiteral("type"), QStringLiteral("integer"));
+  charge.insert(QStringLiteral("minimum"), -5);
+  charge.insert(QStringLiteral("maximum"), 5);
+  charge.insert(QStringLiteral("default"), 0);
+  QJsonObject options;
+  options.insert(QStringLiteral("Charge"), charge);
+
+  Molecule cation;
+  cation.addAtom(11);
+  cation.setData("totalCharge", 1);
+  Molecule anion;
+  anion.addAtom(17);
+  anion.setData("totalCharge", -1);
+
+  TestableJsonWidget widget;
+  widget.setOptions(options);
+  const auto* spin =
+    qobject_cast<QSpinBox*>(widget.widgetFor(QStringLiteral("Charge")));
+  ASSERT_NE(spin, nullptr);
+
+  widget.setMolecule(&cation);
+  EXPECT_EQ(spin->value(), 1);
+  widget.setMolecule(&anion);
+  EXPECT_EQ(spin->value(), -1);
+  widget.setMolecule(nullptr);
+  EXPECT_EQ(spin->value(), -1);
+}
+
+// A CJSON file can carry the settings of the calculation it came from.
+TEST_F(JsonWidgetTest, AllInputParametersAreApplied)
+{
+  QJsonObject number;
+  number.insert(QStringLiteral("type"), QStringLiteral("integer"));
+  number.insert(QStringLiteral("minimum"), 1);
+  number.insert(QStringLiteral("maximum"), 64);
+  number.insert(QStringLiteral("default"), 2);
+  QJsonObject choice;
+  choice.insert(QStringLiteral("type"), QStringLiteral("stringList"));
+  choice.insert(QStringLiteral("values"),
+                toArray({ "initial", "def2-SVP", "PBE0", "Optimize" }));
+  choice.insert(QStringLiteral("default"), 0);
+
+  QJsonObject options;
+  options.insert(QStringLiteral("Processor Cores"), number);
+  options.insert(QStringLiteral("Memory"), number);
+  options.insert(QStringLiteral("Basis"), choice);
+  options.insert(QStringLiteral("Theory"), choice);
+  options.insert(QStringLiteral("Calculation Type"), choice);
+
+  struct Case
+  {
+    const char* parameters;
+    QJsonObject expected;
+  };
+  const auto expect = [](int cores, int memory, const QString& basis,
+                         const QString& theory, const QString& task) {
+    QJsonObject values;
+    values.insert(QStringLiteral("Processor Cores"), cores);
+    values.insert(QStringLiteral("Memory"), memory);
+    values.insert(QStringLiteral("Basis"), basis);
+    values.insert(QStringLiteral("Theory"), theory);
+    values.insert(QStringLiteral("Calculation Type"), task);
+    return values;
+  };
+  const Case cases[] = {
+    { R"({"processors": 4, "memory": 8, "basis": "def2-SVP",
+          "functional": "PBE0", "task": "Optimize"})",
+      expect(4, 8, "def2-SVP", "PBE0", "Optimize") },
+    // The schema has the numbers as strings.
+    { R"({"processors": "4", "memory": "8", "functional": "PBE0"})",
+      expect(4, 8, "initial", "PBE0", "initial") },
+    // Unset or unusable values leave the options alone.
+    { R"({"processors": null, "memory": "8 GB", "basis": null,
+          "functional": "", "task": "Optimize"})",
+      expect(2, 2, "initial", "initial", "Optimize") },
+  };
+
+  for (const Case& test : cases) {
+    SCOPED_TRACE(test.parameters);
+    Molecule molecule;
+    molecule.addAtom(6);
+    molecule.setData("inputParameters", std::string(test.parameters));
+    TestableJsonWidget widget;
+    widget.setOptions(options);
+    widget.setMolecule(&molecule);
+    const QJsonObject collected = widget.collectOptions();
+    for (const QString& key : test.expected.keys()) {
+      EXPECT_EQ(collected.value(key).toVariant().toString().toStdString(),
+                test.expected.value(key).toVariant().toString().toStdString())
+        << key.toStdString();
+    }
+  }
 }
 
 // A script can opt an option out of being remembered.

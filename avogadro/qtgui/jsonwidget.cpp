@@ -186,25 +186,6 @@ QString tableToString(const QTableWidget* table)
   return lines.join(u"\n"_s);
 }
 
-/**
- * Widen @a table so that its columns show without scrolling sideways. Very
- * wide tables stop at a limit and scroll, rather than pushing the dialog off
- * the screen.
- */
-void fitTableWidth(QTableWidget* table)
-{
-  if (table->columnCount() == 0)
-    return;
-
-  int width = table->horizontalHeader()->length() + 2 * table->frameWidth() +
-              table->verticalScrollBar()->sizeHint().width();
-  if (!table->verticalHeader()->isHidden())
-    width += table->verticalHeader()->sizeHint().width();
-
-  const int limit = table->fontMetrics().averageCharWidth() * 100;
-  table->setMinimumWidth(std::min(width, limit));
-}
-
 } // namespace
 
 JsonWidget::JsonWidget(QWidget* parent_)
@@ -217,6 +198,14 @@ JsonWidget::~JsonWidget() {}
 
 void JsonWidget::setMolecule(QtGui::Molecule* mol)
 {
+  if (mol != m_molecule) {
+    if (m_molecule)
+      m_molecule->disconnect(this);
+    m_molecule = mol;
+  }
+
+  // The same molecule may have changed since the last call, so the options are
+  // always brought up to date.
   if (m_molecule != nullptr) {
     // update charge and multiplicity only if those options exist
     // (command scripts don't have them, unlike input generators)
@@ -244,31 +233,27 @@ void JsonWidget::setMolecule(QtGui::Molecule* mol)
         m_molecule->data("inputParameters").toString().c_str());
       QJsonDocument doc = QJsonDocument::fromJson(inputData);
       if (!doc.isNull() && doc.isObject()) {
-        QJsonObject inputParameters = doc.object();
-        // check for a few known keys
-        if (inputParameters.contains(u"processors"_s))
-          setOption(u"Processor Cores"_s,
-                    inputParameters[u"processors"_s].toInt());
-        else if (inputParameters.contains(u"memory"_s))
-          setOption(u"Memory"_s, inputParameters[u"memory"_s].toInt());
-        else if (inputParameters.contains(u"basis"_s))
-          setOption(u"Basis"_s, inputParameters[u"basis"_s].toString());
-        else if (inputParameters.contains(u"functional"_s))
-          setOption(u"Theory"_s, inputParameters[u"functional"_s].toString());
-        else if (inputParameters.contains(u"task"_s))
-          setOption(u"Calculation Type"_s,
-                    inputParameters[u"task"_s].toString());
+        const QJsonObject inputParameters = doc.object();
+        // The schema has numbers as strings, and unset values may be null.
+        auto setNumber = [&](const QString& key, const QString& option) {
+          bool ok = false;
+          const int value = inputParameters[key].toVariant().toInt(&ok);
+          if (ok && hasUserOption(option))
+            setOption(option, value);
+        };
+        auto setText = [&](const QString& key, const QString& option) {
+          const QString value = inputParameters[key].toString();
+          if (!value.isEmpty() && hasUserOption(option))
+            setOption(option, value);
+        };
+        setNumber(u"processors"_s, u"Processor Cores"_s);
+        setNumber(u"memory"_s, u"Memory"_s);
+        setText(u"basis"_s, u"Basis"_s);
+        setText(u"functional"_s, u"Theory"_s);
+        setText(u"task"_s, u"Calculation Type"_s);
       }
     }
   }
-
-  if (mol == m_molecule)
-    return;
-
-  if (m_molecule)
-    m_molecule->disconnect(this);
-
-  m_molecule = mol;
 }
 
 QString JsonWidget::lookupOptionType(const QString& name) const
@@ -717,13 +702,15 @@ QWidget* JsonWidget::createStringWidget(const QJsonObject& obj)
   if (obj.contains(u"placeholderText"_s) &&
       obj[u"placeholderText"_s].isString()) {
     edit->setPlaceholderText(obj[u"placeholderText"_s].toString());
-    // The default width cuts off a hint such as an example URL. The extra
-    // characters allow for the frame and margins; a very long hint is cut.
-    const QFontMetrics metrics = edit->fontMetrics();
-    const int unit = metrics.averageCharWidth();
-    edit->setMinimumWidth(
-      std::min(metrics.horizontalAdvance(edit->placeholderText()) + 4 * unit,
-               60 * unit));
+    if (m_fitWidthToContents) {
+      // The default width cuts off a hint such as an example URL. The extra
+      // characters allow for the frame and margins; a very long hint is cut.
+      const QFontMetrics metrics = edit->fontMetrics();
+      const int unit = metrics.averageCharWidth();
+      edit->setMinimumWidth(
+        std::min(metrics.horizontalAdvance(edit->placeholderText()) + 4 * unit,
+                 60 * unit));
+    }
   }
   // don't echo password fields
   if (obj.contains(u"password"_s) && obj[u"password"_s].isBool() &&
@@ -858,6 +845,20 @@ QWidget* JsonWidget::createBooleanWidget(const QJsonObject& obj)
     checkBox->setToolTip(obj[u"toolTip"_s].toString());
   }
   return checkBox;
+}
+
+void JsonWidget::fitTableWidth(QTableWidget* table) const
+{
+  if (!m_fitWidthToContents || table->columnCount() == 0)
+    return;
+
+  int width = table->horizontalHeader()->length() + 2 * table->frameWidth() +
+              table->verticalScrollBar()->sizeHint().width();
+  if (!table->verticalHeader()->isHidden())
+    width += table->verticalHeader()->sizeHint().width();
+
+  const int limit = table->fontMetrics().averageCharWidth() * 100;
+  table->setMinimumWidth(std::min(width, limit));
 }
 
 QWidget* JsonWidget::createEditableTableWidget(const QJsonObject& obj)
@@ -1817,7 +1818,7 @@ QString JsonWidget::generateJobTitle() const
 
 void JsonWidget::updatePseudopotentials()
 {
-  if (!m_options.contains(u"userOptions"_s))
+  if (m_molecule == nullptr || !m_options.contains(u"userOptions"_s))
     return;
   if (!m_options[u"userOptions"_s].toObject().contains(u"Pseudopotentials"_s))
     return;
@@ -1833,6 +1834,9 @@ void JsonWidget::updatePseudopotentials()
   // Let the table get as large as it can horizontally to hopefully see the full
   // file path.
   table->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Maximum);
+  // Leave room for a file name beside the browse button. This stays modest, as
+  // the input generators show a preview next to the form.
+  table->setMinimumWidth(table->fontMetrics().averageCharWidth() * 45);
   // Make sure the single column stretches to fill the table.
   table->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
   // One column for files
@@ -1843,51 +1847,48 @@ void JsonWidget::updatePseudopotentials()
     table->setHorizontalHeaderItem(0, header);
   }
 
-  std::vector<std::pair<QString, unsigned char>> uniqueAtoms;
-  for (int i = 0; i < static_cast<int>(m_molecule->atomCount()); ++i) {
-    // Get all unique atom identifiers.
-    // Use the label if it exists, otherwise the atomic symbol.
-    unsigned char atomicNumber = m_molecule->atomicNumber(i);
+  // One row for each atom label, or for each element without one.
+  QStringList labels;
+  for (Index i = 0; i < m_molecule->atomCount(); ++i) {
     QString label = QString::fromStdString(m_molecule->atomLabel(i));
-    label = label.length()
-              ? label
-              : QString(Avogadro::Core::Elements::symbol(atomicNumber));
-    if (std::pair<QString, unsigned char> item = { label, atomicNumber };
-        std::find(uniqueAtoms.begin(), uniqueAtoms.end(), item) ==
-        uniqueAtoms.end())
-      uniqueAtoms.push_back(item);
+    if (label.isEmpty())
+      label = Core::Elements::symbol(m_molecule->atomicNumber(i));
+    if (!labels.contains(label))
+      labels << label;
   }
 
-  // Remove rows for labels no longer present in the molecule
-  for (int i = 0; i < table->rowCount(); i++) {
-    if (std::any_of(uniqueAtoms.begin(), uniqueAtoms.end(),
-                    [table, i](const auto& atom) {
-                      return atom.first == table->verticalHeaderItem(i)->text();
-                    }))
-      table->removeRow(i);
+  QStringList oldLabels;
+  QMap<QString, QString> fileNames;
+  for (int row = 0; row < table->rowCount(); ++row) {
+    const QTableWidgetItem* header = table->verticalHeaderItem(row);
+    const QString label = header ? header->text() : QString();
+    oldLabels << label;
+    if (const auto* fileBrowse =
+          qobject_cast<QtGui::FileBrowseWidget*>(table->cellWidget(row, 0)))
+      fileNames.insert(label, fileBrowse->fileName());
   }
+  if (labels == oldLabels)
+    return;
 
+  // Rebuild the rows in the new order, keeping the files already chosen.
   const QJsonObject fileSpec{ { u"pathType"_s, u"file"_s } };
-  int row = 0;
-  for (const auto& [label, _] : uniqueAtoms) {
-    auto* rowHeader = table->verticalHeaderItem(row);
-    if (!rowHeader || rowHeader->text() != label) {
-      table->insertRow(row);
-      auto* header = new QTableWidgetItem(label);
-      header->setData(Qt::UserRole, label);
-      table->setVerticalHeaderItem(row, header);
-      auto* fileBrowse =
-        qobject_cast<QtGui::FileBrowseWidget*>(createFilePathWidget(fileSpec));
-      if (!fileBrowse) {
-        qWarning() << tr(
-                        "Failed to create filePath widget for row %1 column %2")
-                        .arg(row)
-                        .arg(1);
-        continue;
-      }
-      table->setCellWidget(row, 0, fileBrowse);
+  table->setRowCount(0);
+  table->setRowCount(static_cast<int>(labels.size()));
+  for (int row = 0; row < table->rowCount(); ++row) {
+    const QString& label = labels.at(row);
+    auto* header = new QTableWidgetItem(label);
+    header->setData(Qt::UserRole, label);
+    table->setVerticalHeaderItem(row, header);
+    auto* fileBrowse =
+      qobject_cast<QtGui::FileBrowseWidget*>(createFilePathWidget(fileSpec));
+    if (!fileBrowse) {
+      qWarning() << tr("Failed to create filePath widget for row %1 column %2")
+                      .arg(row)
+                      .arg(0);
+      continue;
     }
-    row++;
+    table->setCellWidget(row, 0, fileBrowse);
+    fileBrowse->setFileName(fileNames.value(label));
   }
   table->resizeColumnsToContents();
   table->resizeRowsToContents();

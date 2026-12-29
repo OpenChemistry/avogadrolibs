@@ -14,6 +14,7 @@
 #include <QtWidgets/QWidget>
 
 class QJsonValue;
+class QTableWidget;
 class QTextEdit;
 class QWidget;
 
@@ -124,6 +125,13 @@ protected:
   /**@}*/
 
   /**
+   * Widen @a table so that its columns show without scrolling sideways. Very
+   * wide tables stop at a limit and scroll, rather than pushing the dialog off
+   * the screen. Does nothing unless m_fitWidthToContents is set.
+   */
+  void fitTableWidth(QTableWidget* table) const;
+
+  /**
    * Set the simulation settings to their default values.
    * @{
    */
@@ -173,6 +181,12 @@ protected:
 
   bool m_empty;
   bool m_batchMode;
+  /**
+   * Whether tables and placeholder text set a minimum width for the form.
+   * Subclasses that show the form beside something else should clear this, or
+   * the widest table on any tab takes the room from its neighbor.
+   */
+  bool m_fitWidthToContents = true;
   QFormLayout* m_currentLayout;
   QWidget* m_centralWidget;
   QString m_settingsKey;
