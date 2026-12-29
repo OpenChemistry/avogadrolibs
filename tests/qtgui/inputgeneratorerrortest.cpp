@@ -192,7 +192,7 @@ TEST(InputGeneratorErrorTest, StaleFilesAreNotSaved)
 
 // The form shares the window with the preview, so a wide table must scroll
 // rather than set the width of the form.
-TEST(InputGeneratorWidgetTest, TablesLeaveRoomForThePreview)
+TEST(InputGeneratorErrorTest, TablesLeaveRoomForThePreview)
 {
   QJsonArray row;
   row.append("a fairly long cell");
