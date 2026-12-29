@@ -879,6 +879,72 @@ TEST_F(JsonWidgetTest, OptionsComeFromTheNewMolecule)
   EXPECT_EQ(spin->value(), -1);
 }
 
+// A CJSON file can carry the settings of the calculation it came from.
+TEST_F(JsonWidgetTest, AllInputParametersAreApplied)
+{
+  QJsonObject number;
+  number.insert(QStringLiteral("type"), QStringLiteral("integer"));
+  number.insert(QStringLiteral("minimum"), 1);
+  number.insert(QStringLiteral("maximum"), 64);
+  number.insert(QStringLiteral("default"), 2);
+  QJsonObject choice;
+  choice.insert(QStringLiteral("type"), QStringLiteral("stringList"));
+  choice.insert(QStringLiteral("values"),
+                toArray({ "initial", "def2-SVP", "PBE0", "Optimize" }));
+  choice.insert(QStringLiteral("default"), 0);
+
+  QJsonObject options;
+  options.insert(QStringLiteral("Processor Cores"), number);
+  options.insert(QStringLiteral("Memory"), number);
+  options.insert(QStringLiteral("Basis"), choice);
+  options.insert(QStringLiteral("Theory"), choice);
+  options.insert(QStringLiteral("Calculation Type"), choice);
+
+  struct Case
+  {
+    const char* parameters;
+    QJsonObject expected;
+  };
+  const auto expect = [](int cores, int memory, const QString& basis,
+                         const QString& theory, const QString& task) {
+    QJsonObject values;
+    values.insert(QStringLiteral("Processor Cores"), cores);
+    values.insert(QStringLiteral("Memory"), memory);
+    values.insert(QStringLiteral("Basis"), basis);
+    values.insert(QStringLiteral("Theory"), theory);
+    values.insert(QStringLiteral("Calculation Type"), task);
+    return values;
+  };
+  const Case cases[] = {
+    { R"({"processors": 4, "memory": 8, "basis": "def2-SVP",
+          "functional": "PBE0", "task": "Optimize"})",
+      expect(4, 8, "def2-SVP", "PBE0", "Optimize") },
+    // The schema has the numbers as strings.
+    { R"({"processors": "4", "memory": "8", "functional": "PBE0"})",
+      expect(4, 8, "initial", "PBE0", "initial") },
+    // Unset or unusable values leave the options alone.
+    { R"({"processors": null, "memory": "8 GB", "basis": null,
+          "functional": "", "task": "Optimize"})",
+      expect(2, 2, "initial", "initial", "Optimize") },
+  };
+
+  for (const Case& test : cases) {
+    SCOPED_TRACE(test.parameters);
+    Molecule molecule;
+    molecule.addAtom(6);
+    molecule.setData("inputParameters", std::string(test.parameters));
+    TestableJsonWidget widget;
+    widget.setOptions(options);
+    widget.setMolecule(&molecule);
+    const QJsonObject collected = widget.collectOptions();
+    for (const QString& key : test.expected.keys()) {
+      EXPECT_EQ(collected.value(key).toVariant().toString().toStdString(),
+                test.expected.value(key).toVariant().toString().toStdString())
+        << key.toStdString();
+    }
+  }
+}
+
 // A script can opt an option out of being remembered.
 TEST_F(JsonWidgetTest, SaveFalseOptsAnOptionOut)
 {

@@ -233,20 +233,24 @@ void JsonWidget::setMolecule(QtGui::Molecule* mol)
         m_molecule->data("inputParameters").toString().c_str());
       QJsonDocument doc = QJsonDocument::fromJson(inputData);
       if (!doc.isNull() && doc.isObject()) {
-        QJsonObject inputParameters = doc.object();
-        // check for a few known keys
-        if (inputParameters.contains(u"processors"_s))
-          setOption(u"Processor Cores"_s,
-                    inputParameters[u"processors"_s].toInt());
-        else if (inputParameters.contains(u"memory"_s))
-          setOption(u"Memory"_s, inputParameters[u"memory"_s].toInt());
-        else if (inputParameters.contains(u"basis"_s))
-          setOption(u"Basis"_s, inputParameters[u"basis"_s].toString());
-        else if (inputParameters.contains(u"functional"_s))
-          setOption(u"Theory"_s, inputParameters[u"functional"_s].toString());
-        else if (inputParameters.contains(u"task"_s))
-          setOption(u"Calculation Type"_s,
-                    inputParameters[u"task"_s].toString());
+        const QJsonObject inputParameters = doc.object();
+        // The schema has numbers as strings, and unset values may be null.
+        auto setNumber = [&](const QString& key, const QString& option) {
+          bool ok = false;
+          const int value = inputParameters[key].toVariant().toInt(&ok);
+          if (ok && hasUserOption(option))
+            setOption(option, value);
+        };
+        auto setText = [&](const QString& key, const QString& option) {
+          const QString value = inputParameters[key].toString();
+          if (!value.isEmpty() && hasUserOption(option))
+            setOption(option, value);
+        };
+        setNumber(u"processors"_s, u"Processor Cores"_s);
+        setNumber(u"memory"_s, u"Memory"_s);
+        setText(u"basis"_s, u"Basis"_s);
+        setText(u"functional"_s, u"Theory"_s);
+        setText(u"task"_s, u"Calculation Type"_s);
       }
     }
   }
