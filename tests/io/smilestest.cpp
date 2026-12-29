@@ -7,6 +7,7 @@
 
 #include <gtest/gtest.h>
 
+#include <avogadro/core/elements.h>
 #include <avogadro/core/molecule.h>
 #include <avogadro/core/vector.h>
 
@@ -19,15 +20,19 @@
 #include <avogadro/io/smilesparser.h>
 #include <avogadro/io/smileswriter.h>
 
+#include <algorithm>
 #include <cmath>
 #include <map>
 #include <memory>
 #include <set>
 #include <string>
+#include <tuple>
 #include <utility>
+#include <vector>
 
 using Avogadro::Index;
 using Avogadro::Vector3;
+using Avogadro::Core::Elements;
 using Avogadro::Core::Molecule;
 using Avogadro::Io::CmlFormat;
 using Avogadro::Io::MdlFormat;
@@ -993,6 +998,63 @@ Composition composition(const Molecule& mol)
   return result;
 }
 
+/** The heavy atoms, in index order. */
+std::vector<Index> heavyAtoms(const Molecule& mol)
+{
+  std::vector<Index> atoms;
+  for (Index atom = 0; atom < mol.atomCount(); ++atom) {
+    if (mol.atomicNumbers()[atom] != 1)
+      atoms.push_back(atom);
+  }
+  return atoms;
+}
+
+/**
+ * The heavy atoms of @a mol in the order they are written, read back from the
+ * atom maps. Hydrogens are leaves, so writing them as atoms, which the maps
+ * require, does not change the order of the others.
+ */
+std::vector<Index> writtenOrder(const Molecule& mol)
+{
+  const std::string smiles = writeMapped(mol);
+  Io::SmilesParser parser;
+  Molecule mapped;
+  EXPECT_TRUE(parser.parse(smiles, mapped)) << smiles << ": " << parser.error();
+
+  std::vector<Index> order;
+  for (Index atom : heavyAtoms(mapped))
+    order.push_back(parser.atomMaps()[atom] - 1);
+  return order;
+}
+
+/**
+ * The bonds between heavy atoms, with atom i of @a atoms named names[i].
+ * Bonds to a metal carry their order; the others may be read back as another
+ * Kekule form, so theirs is left as zero.
+ */
+std::set<std::tuple<Index, Index, int>> heavyBonds(
+  const Molecule& mol, const std::vector<Index>& atoms,
+  const std::vector<Index>& names)
+{
+  std::map<Index, Index> nameOf;
+  for (size_t i = 0; i < atoms.size(); ++i)
+    nameOf[atoms[i]] = names[i];
+
+  std::set<std::tuple<Index, Index, int>> result;
+  for (Index bond = 0; bond < mol.bondCount(); ++bond) {
+    const std::pair<Index, Index> ends = mol.bondPairs()[bond];
+    const unsigned char first = mol.atomicNumbers()[ends.first];
+    const unsigned char second = mol.atomicNumbers()[ends.second];
+    if (first == 1 || second == 1)
+      continue;
+    const bool metal = Elements::isMetal(first) || Elements::isMetal(second);
+    const auto named = std::minmax({ nameOf[ends.first], nameOf[ends.second] });
+    result.emplace(named.first, named.second,
+                   metal ? mol.bondOrders()[bond] : 0);
+  }
+  return result;
+}
+
 void expectRoundTrip(const Molecule& mol, int heavy, int hydrogens, int charge,
                      int doubleBonds)
 {
@@ -1012,6 +1074,16 @@ void expectRoundTrip(const Molecule& mol, int heavy, int hydrogens, int charge,
     EXPECT_EQ(found.charge, charge) << smiles;
     EXPECT_EQ(found.doubleBonds, doubleBonds) << smiles;
   }
+
+  // Every heavy atom keeps its neighbors, and its bonds to metals their order.
+  EXPECT_EQ(back.bondCount(), mol.bondCount()) << smiles;
+  const std::vector<Index> atoms = heavyAtoms(mol);
+  const std::vector<Index> order = writtenOrder(mol);
+  const std::vector<Index> readAtoms = heavyAtoms(back);
+  ASSERT_EQ(order.size(), atoms.size()) << smiles;
+  ASSERT_EQ(readAtoms.size(), atoms.size()) << smiles;
+  EXPECT_EQ(heavyBonds(back, readAtoms, order), heavyBonds(mol, atoms, atoms))
+    << smiles;
 }
 
 /**
@@ -1073,6 +1145,16 @@ TEST(SmilesTest, cyclopentadienideWithOneMetalBondRoundTrips)
     const int hydrogens = composition(mol).hydrogens;
     expectRoundTrip(mol, 6, hydrogens, 0, 2);
   }
+}
+
+TEST(SmilesTest, ringAtomWithoutMetalBondRoundTrips)
+{
+  // The charged carbon is the one a reader would get wrong, and it is the only
+  // one the metal is not bonded to.
+  Io::SmilesParser parser;
+  Molecule mol;
+  ASSERT_TRUE(parser.parse("[C-]1C2=C3C4=C1[Fe]234", mol)) << parser.error();
+  expectRoundTrip(mol, 6, composition(mol).hydrogens, -1, 2);
 }
 
 TEST(SmilesTest, metalBoundNitrogenRingsRoundTrip)

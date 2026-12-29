@@ -247,7 +247,9 @@ void Serializer::kekulizeUnreadableSystems(
   // Core::kekulize() counts an atom's metal bonds against its valence, so an
   // atom such as a metal-bound pyridine N looks to have no room for the double
   // bond it really has, and the charged carbon of NaCp seems to need one it
-  // does not have. Write a ring system with such an atom in Kekule form.
+  // does not have. Write a ring system with such an atom in Kekule form. Every
+  // atom of a metal-bound system has to pass, not only those the metal is
+  // bonded to: one that fails leaves the whole system unreadable.
   const Core::Array<unsigned char>& numbers = m_mol.atomicNumbers();
   if (std::none_of(numbers.begin(), numbers.end(), Elements::isMetal))
     return;
@@ -271,7 +273,7 @@ void Serializer::kekulizeUnreadableSystems(
 
   // The same test the reader makes, with the double bond read as single.
   const auto misread = [&](Index atom) {
-    if (!m_aromaticAtom[atom] || !metalBound[atom])
+    if (!m_aromaticAtom[atom])
       return false;
     const unsigned int current =
       orderSum[atom] - (aromaticDouble[atom] ? 1u : 0u);
@@ -282,7 +284,10 @@ void Serializer::kekulizeUnreadableSystems(
   };
 
   for (const std::vector<Index>& system : systems) {
-    if (std::any_of(system.begin(), system.end(), misread)) {
+    const bool affected =
+      std::any_of(system.begin(), system.end(),
+                  [&](Index atom) { return metalBound[atom]; });
+    if (affected && std::any_of(system.begin(), system.end(), misread)) {
       for (Index atom : system)
         m_aromaticAtom[atom] = false;
     }
