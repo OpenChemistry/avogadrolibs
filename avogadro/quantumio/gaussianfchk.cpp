@@ -439,9 +439,28 @@ void GaussianFchk::load(GaussianSet* basis)
 {
   // Now load up our basis set
   basis->setScfType(m_scftype);
-  basis->setElectronCount(m_electrons);
-  // basis->setElectronCount(m_electronsAlpha, Core::GaussianSet::alpha);
-  // basis->setElectronCount(m_electronsBeta, Core::GaussianSet::beta);
+  if (m_scftype == Rhf) {
+    basis->setElectronCount(m_electrons);
+  } else {
+    // Unrestricted (or restricted open-shell): the alpha and beta spin sets
+    // have different numbers of electrons. If the file did not give them,
+    // derive them from the total and the multiplicity (N_a - N_b = mult - 1).
+    int alpha = m_electronsAlpha;
+    int beta = m_electronsBeta;
+    if (alpha == 0 && beta == 0 && m_electrons > 0) {
+      // The file may hold any values: subtracting cannot overflow here. If
+      // the multiplicity does not fit, assume the lowest spin state.
+      int unpaired = std::max(m_spin, 1) - 1;
+      if (unpaired > m_electrons || (m_electrons - unpaired) % 2 != 0)
+        unpaired = m_electrons % 2;
+      beta = (m_electrons - unpaired) / 2;
+      alpha = m_electrons - beta;
+    }
+    basis->setElectronCount(static_cast<unsigned int>(std::max(alpha, 0)),
+                            BasisSet::Alpha);
+    basis->setElectronCount(static_cast<unsigned int>(std::max(beta, 0)),
+                            BasisSet::Beta);
+  }
 
   if (m_shellTypes.empty()) {
     cout << "GaussianFchk: no shell types found.\n";

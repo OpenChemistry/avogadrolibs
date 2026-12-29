@@ -204,7 +204,7 @@ public:
 
   /**
    * @return true if @p cell looks like a primitive cell although the space
-   * group (@p hallNumber) has a centred lattice (F, I, A, B or C), i.e. the
+   * group (@p hallNumber) has a centered lattice (F, I, A, B or C), i.e. the
    * cell is probably not the conventional cell the group's operations expect.
    *
    * The test is on the cell angles, with a tolerance of 5 degrees from 90.

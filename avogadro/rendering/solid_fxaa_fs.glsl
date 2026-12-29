@@ -49,8 +49,8 @@ const float SUBPIX = 0.75;
 const int SEARCH_STEPS = 4;
 const float SEARCH_STEP[4] = float[](1.5, 2.0, 4.0, 12.0);
 
-// The colour is premultiplied. Geometry as dark as a transparent background
-// has no colour contrast with it, so coverage is added when there is one.
+// The color is premultiplied. Geometry as dark as a transparent background
+// has no color contrast with it, so coverage is added when there is one.
 float luma(vec4 c)
 {
   return dot(c.rgb, vec3(0.299, 0.587, 0.114)) + inAlphaWeight * c.a;
@@ -74,8 +74,8 @@ void main()
   vec2 rcp = vec2(1.0 / width, 1.0 / height);
   float depth = texelFetch(inDepthTex, ivec2(UV * vec2(width, height)), 0).x;
 
-  vec4 centre = fetch(UV);
-  float lumaM = luma(centre);
+  vec4 center = fetch(UV);
+  float lumaM = luma(center);
   float lumaS = lumaOff(UV, ivec2(0, 1));
   float lumaE = lumaOff(UV, ivec2(1, 0));
   float lumaN = lumaOff(UV, ivec2(0, -1));
@@ -90,7 +90,7 @@ void main()
   if (range < max(EDGE_THRESHOLD_MIN, rangeMax * EDGE_THRESHOLD)) {
     if (depth >= 1.0)
       discard;
-    outColor = centre;
+    outColor = center;
     gl_FragDepth = depth;
     return;
   }

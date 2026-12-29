@@ -366,8 +366,7 @@ bool InputGenerator::parseJson(const QByteArray& json, QJsonDocument& doc) const
   if (error.error != QJsonParseError::NoError) {
     m_errors << tr("Parse error at offset %L1: '%2'\nRaw JSON:\n\n%3")
                   .arg(error.offset)
-                  .arg(error.errorString())
-                  .arg(QString(json));
+                  .arg(error.errorString(), QString(json));
     return false;
   }
   return true;
@@ -412,8 +411,7 @@ bool InputGenerator::insertMolecule(QJsonObject& json,
       m_errors << tr("Error generating cjson object: Parse error at offset %1: "
                      "%2\nRaw JSON:\n\n%3")
                     .arg(error.offset)
-                    .arg(error.errorString())
-                    .arg(QString::fromStdString(str));
+                    .arg(error.errorString(), QString::fromStdString(str));
       return false;
     }
 
@@ -559,7 +557,8 @@ void InputGenerator::replaceKeywords(QString& str, const Core::Molecule& mol,
 
   // Find each coordinate block keyword in the file, then generate and replace
   // it with the appropriate values.
-  QRegularExpression coordParser(R"(\$\$(coords|zmat|zmatpad):([^\$]*)\$\$)");
+  static const QRegularExpression coordParser(
+    R"(\$\$(coords|zmat|zmatpad):([^\$]*)\$\$)");
 
   // Only a file offering both forms has anything to choose between. One that
   // offers a single form gets it whatever the option says: a file whose only

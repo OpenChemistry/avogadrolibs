@@ -93,6 +93,7 @@ TEST_F(PluginLayerManagerTest, AtomEnabledAndBondEnabledTrackLayer)
   info->layer.setActiveLayer(1);
   info->visible.push_back(true);
   info->locked.push_back(false);
+  info->names.emplace_back();
   molecule.addAtom(1);
   molecule.addAtom(1); // atoms 2,3 -> layer 1
 
@@ -244,6 +245,59 @@ TEST_F(PluginLayerManagerTest, GetSettingCreatesDefaultAndPersists)
   EXPECT_EQ(second->value(), 7);
 }
 
+// CjsonFormat can only construct the LayerData base for saved settings, and
+// only a plugin's process() used to convert them. Opening a settings widget
+// for a disabled plugin goes straight to getSetting(), which must convert too.
+TEST_F(PluginLayerManagerTest, GetSettingConvertsSettingsReadFromFile)
+{
+  Molecule molecule;
+  molecule.addAtom(1);
+  setActiveMolecule(&molecule);
+
+  auto info = LayerManager::getMoleculeInfo(&molecule);
+  info->settings["Plugin"] = Avogadro::Core::Array<LayerDataPtr>();
+  info->settings["Plugin"].push_back(std::make_shared<LayerData>("13"));
+  info->settings["Plugin"].push_back(nullptr);
+
+  PluginLayerManager plugin("Plugin");
+  auto* setting = plugin.getSetting<TestLayerData>(); // no load() first
+  ASSERT_NE(setting, nullptr);
+  LayerDataPtr slot = info->settings["Plugin"][0];
+  EXPECT_NE(dynamic_cast<TestLayerData*>(slot.get()), nullptr);
+  EXPECT_EQ(setting, slot.get());
+  EXPECT_EQ(setting->value(), 13);
+
+  // A null slot still becomes a default-constructed T.
+  auto* other = plugin.getSetting<TestLayerData>(1);
+  ASSERT_NE(other, nullptr);
+  EXPECT_EQ(other->value(), 0);
+  EXPECT_NE(dynamic_cast<TestLayerData*>(info->settings["Plugin"][1].get()),
+            nullptr);
+
+  // Converted once: edits survive later calls.
+  setting->setValue(21);
+  EXPECT_EQ(plugin.getSetting<TestLayerData>(0)->value(), 21);
+}
+
+TEST_F(PluginLayerManagerTest, SnapshotConvertsSettingsReadFromFile)
+{
+  Molecule molecule;
+  molecule.addAtom(1);
+  setActiveMolecule(&molecule);
+
+  auto info = LayerManager::getMoleculeInfo(&molecule);
+  info->settings["Plugin"] = Avogadro::Core::Array<LayerDataPtr>();
+  info->settings["Plugin"].push_back(std::make_shared<LayerData>("5"));
+
+  PluginLayerManager plugin("Plugin");
+  auto snap = plugin.snapshot<TestLayerData>();
+  auto* setting = snap.setting(0);
+  ASSERT_NE(setting, nullptr);
+  EXPECT_EQ(setting,
+            dynamic_cast<TestLayerData*>(info->settings["Plugin"][0].get()));
+  EXPECT_EQ(setting->value(), 5);
+}
+
 // Cloning happens whenever a MoleculeInfo is copied (see
 // MoleculeInfo::cloneSettings()); a plugin's setting must come along as an
 // independent copy, not a shared pointer to the original.
@@ -384,8 +438,9 @@ void checkSnapshot(const SnapshotConfig& c,
               plugin.getSetting<TestLayerData>(plugin.getLayerID(a)))
       << "atom " << a;
     for (Index b = 0; b < n; ++b)
-      EXPECT_EQ(snap.atomEnabled(a) || snap.atomEnabled(b),
-                plugin.bondEnabled(a, b));
+      EXPECT_EQ(snap.bondEnabled(snap.getLayerID(a), snap.getLayerID(b)),
+                plugin.bondEnabled(a, b))
+        << "atoms " << a << " " << b;
   }
   for (size_t layer = 0; layer < c.layerCount; ++layer)
     EXPECT_EQ(snap.setting(layer), plugin.getSetting<TestLayerData>(layer));
@@ -526,4 +581,52 @@ TEST_F(PluginLayerManagerTest, SnapshotWithNoActiveMolecule)
   EXPECT_EQ(snap.setting(MaxIndex), nullptr);
   EXPECT_EQ(snap.setting(0), nullptr);
   EXPECT_EQ(snap.setting(snap.getLayerID(3)), nullptr);
+}
+
+// A bond is drawn only if neither end is on a hidden layer, and at least one
+// end's layer has the plugin enabled; the snapshot and the per-call API agree.
+TEST_F(PluginLayerManagerTest, BondsToHiddenLayersAreNotDrawn)
+{
+  Molecule molecule;
+  for (int i = 0; i < 4; ++i)
+    molecule.addAtom(6);
+  molecule.layer().addAtom(1, 2);
+  molecule.layer().addAtom(2, 3);
+  auto info = LayerManager::getMoleculeInfo(&molecule);
+  info->visible = { true, true, true };
+  info->locked.assign(3, false);
+  // enabled on layers 0 and 2 only
+  info->enable["Plugin"] = { true, false, true };
+  setActiveMolecule(&molecule);
+  PluginLayerManager plugin("Plugin");
+
+  auto check = [&](Index a, Index b, bool expected) {
+    EXPECT_EQ(plugin.bondEnabled(a, b), expected) << a << "-" << b;
+    auto snap = plugin.snapshot<TestLayerData>();
+    EXPECT_EQ(snap.bondEnabled(snap.getLayerID(a), snap.getLayerID(b)),
+              expected)
+      << a << "-" << b;
+  };
+  // both visible: drawn when either end's layer has the plugin enabled
+  check(0, 1, true); // both enabled
+  check(1, 2, true); // only atom 1's layer (0) enabled; 2 is on layer 1
+  check(2, 3, true); // layer 1 disabled, layer 2 enabled
+  info->enable["Plugin"] = { true, false, false };
+  check(2, 3, false); // plugin on neither end's layer
+
+  // a hidden layer hides every bond to its atoms, enabled or not
+  info->enable["Plugin"] = { true, true, true };
+  info->visible[1] = false;
+  check(0, 1, true);
+  check(1, 2, false);
+  check(2, 3, false);
+  EXPECT_FALSE(plugin.atomEnabled(2));
+  EXPECT_TRUE(plugin.atomEnabled(0));
+
+  // a layer past the visibility list is not visible, as for atoms
+  info->visible = { true };
+  check(0, 1, true);
+  check(1, 2, false);
+  // an atom that is in no layer is never drawn, nor its bonds
+  check(0, 7, false);
 }

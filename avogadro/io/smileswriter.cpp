@@ -59,7 +59,7 @@ Direction opposite(Direction direction)
 
 /**
  * A tetrahedron flatter than this is treated as having no usable handedness.
- * Real centres are far from the threshold -- four bonds of about 1.5 A give a
+ * Real centers are far from the threshold -- four bonds of about 1.5 A give a
  * magnitude in the tens -- so this only catches degenerate input such as a
  * molecule whose coordinates were never set.
  */
@@ -174,7 +174,7 @@ private:
   std::vector<bool> m_aromaticAtom;
   std::vector<bool> m_aromaticBond;
 
-  // Hydrogens folded into a neighbour rather than written as their own atom.
+  // Hydrogens folded into a neighbor rather than written as their own atom.
   std::vector<bool> m_suppressed;
   std::vector<unsigned char> m_implicitH;
   std::vector<Index> m_suppressedHydrogen;
@@ -284,7 +284,7 @@ void Serializer::suppressHydrogens()
       // deuterium and hydride survive as atoms without any special case.
       //
       // A hydrogen on a chiral atom may be folded away: it keeps a defined
-      // slot in the neighbour ordering, immediately after the atom the centre
+      // slot in the neighbor ordering, immediately after the atom the center
       // was reached from, and writtenNeighbors() places it there.
       if (numbers[hydrogen] != 1 || numbers[neighbor] == 1)
         continue;
@@ -422,7 +422,7 @@ void Serializer::linkClosures()
 
 bool Serializer::writtenNeighbors(Index atom, Index neighbors[4]) const
 {
-  // The order SMILES assigns to a chiral atom's neighbours is the order they
+  // The order SMILES assigns to a chiral atom's neighbors is the order they
   // appear in the string: the atom it was reached from, then a hydrogen folded
   // into the bracket, then the ring closure digits, then the branches. That is
   // exactly the order this writer emits them in.
@@ -437,7 +437,7 @@ bool Serializer::writtenNeighbors(Index atom, Index neighbors[4]) const
     add(m_parent[atom]);
 
   // Two or more folded hydrogens are indistinguishable, so such an atom is
-  // never a stereocentre and there is no need to order them.
+  // never a stereocenter and there is no need to order them.
   if (m_implicitH[atom] == 1)
     add(m_suppressedHydrogen[atom]);
   else if (m_implicitH[atom] > 1)
@@ -475,7 +475,7 @@ void Serializer::markRingBonds()
 
 std::vector<Index> Serializer::ringSystems() const
 {
-  // Connected components of the ring bonds: two centres in the same component
+  // Connected components of the ring bonds: two centers in the same component
   // can constrain each other's configuration.
   const Index atomCount = m_mol.atomCount();
   const Core::Array<std::pair<Index, Index>>& pairs = m_mol.bondPairs();
@@ -519,7 +519,7 @@ std::vector<Index> Serializer::ringSystems() const
 
 bool Serializer::hasStereoCandidates() const
 {
-  // A centre needs four written neighbours to have a handedness at all.
+  // A center needs four written neighbors to have a handedness at all.
   Index neighbors[4];
   for (Index atom = 0; atom < m_mol.atomCount(); ++atom) {
     if (!m_suppressed[atom] && writtenNeighbors(atom, neighbors))
@@ -547,8 +547,8 @@ void Serializer::assignChirality(const std::vector<Index>& classes)
   const Core::Array<Vector3>& positions = m_mol.atomPositions3d();
 
   // Which atoms are stereogenic, and on what grounds. A "ring dependent"
-  // centre is one whose two equivalent substituents are the two ways round a
-  // ring: it means nothing by itself, but paired with another such centre it
+  // center is one whose two equivalent substituents are the two ways round a
+  // ring: it means nothing by itself, but paired with another such center it
   // describes cis/trans across the ring.
   enum class Candidacy : char
   {
@@ -569,7 +569,7 @@ void Serializer::assignChirality(const std::vector<Index>& classes)
       continue;
 
     // Count how many substituents share a class with another. None means a
-    // classical stereocentre; exactly two means a single tied pair, which may
+    // classical stereocenter; exactly two means a single tied pair, which may
     // still be stereogenic if the tie is a ring closing back on itself.
     int tied = 0;
     int tiedIndex[2] = { -1, -1 };
@@ -604,9 +604,9 @@ void Serializer::assignChirality(const std::vector<Index>& classes)
       candidacy[atom] = Candidacy::RingDependent;
   }
 
-  // A ring dependent centre needs a partner: cyclohexanol has exactly one and
+  // A ring dependent center needs a partner: cyclohexanol has exactly one and
   // is achiral, while 4-methylcyclohexanol has two and is cis/trans isomeric.
-  // Most molecules have no such centre, so do not walk the rings for nothing.
+  // Most molecules have no such center, so do not walk the rings for nothing.
   bool anyRingDependent = false;
   for (Index atom = 0; atom < atomCount && !anyRingDependent; ++atom)
     anyRingDependent = candidacy[atom] == Candidacy::RingDependent;
@@ -638,9 +638,9 @@ void Serializer::assignChirality(const std::vector<Index>& classes)
     if (!writtenNeighbors(atom, neighbors))
       continue;
 
-    // Viewed with the first neighbour between the viewer and the centre, are
+    // Viewed with the first neighbor between the viewer and the center, are
     // the other three arranged anticlockwise? That is the sign of the volume
-    // of the tetrahedron they span, taken from the first neighbour.
+    // of the tetrahedron they span, taken from the first neighbor.
     const Vector3& first = positions[neighbors[0]];
     const Real volume = (positions[neighbors[1]] - first)
                           .dot((positions[neighbors[2]] - first)
@@ -705,7 +705,7 @@ void Serializer::assignBondStereo(const std::vector<Index>& classes)
     if (m_suppressed[first] || m_suppressed[second])
       continue;
 
-    // Each end has to be a plain sp2 centre with something to orient. More
+    // Each end has to be a plain sp2 center with something to orient. More
     // than one double bond means a cumulated system, whose stereochemistry is
     // axial rather than cis/trans.
     bool usable = true;

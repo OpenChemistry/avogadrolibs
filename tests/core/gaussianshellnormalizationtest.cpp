@@ -28,13 +28,13 @@ namespace {
 // a primitive Gaussian shell component with itself is 1 by construction of
 // the normalization constants in GaussianSet::initCalculation. Spherical
 // (pure-l) shells must additionally be orthogonal to each other and to
-// every lower-l shell on the same centre, because real solid harmonics of
+// every lower-l shell on the same center, because real solid harmonics of
 // different (l, m) are orthogonal over the sphere.
 //
 // Cartesian shells are deliberately *not* subject to the orthogonality
 // checks: x^2 exp(-a r^2) genuinely contains an s component (x^2 = r^2/3 +
 // pure-l=2 part), so a non-zero overlap with an s function is correct
-// behaviour there, not a bug.
+// behavior there, not a bug.
 //
 // These invariants are checked by numerical integration of the real
 // evaluator, GaussianSetTools::calculateMolecularOrbital(). With the MO
@@ -233,7 +233,7 @@ TEST_P(GaussianShellNormalizationTest, sphericalShellComponentsAreOrthogonal)
 
 // The check that actually pins down "is this really an l-shell": a pure-l
 // function must be orthogonal to every function of lower l on the same
-// centre. This is what the d0 bug violated (<d0|s> was -1.1547), and it is
+// center. This is what the d0 bug violated (<d0|s> was -1.1547), and it is
 // the only one of these three tests that would reject the tempting wrong
 // fix of simply rescaling the broken d0 to unit norm -- that variant has
 // norm 1 and a clean off-diagonal block, but is still 70% s.

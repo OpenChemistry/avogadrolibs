@@ -223,9 +223,11 @@ void Cp2kInputDialog::updateOptionCache()
 
 void Cp2kInputDialog::restoreOptionCache()
 {
-  foreach (QComboBox* combo, m_optionCache.keys()) {
+  for (auto it = m_optionCache.constBegin(); it != m_optionCache.constEnd();
+       ++it) {
+    QComboBox* combo = it.key();
     combo->blockSignals(true);
-    combo->setCurrentIndex(m_optionCache.value(combo, 0));
+    combo->setCurrentIndex(it.value());
     combo->blockSignals(false);
   }
 }
@@ -585,25 +587,14 @@ void Cp2kInputDialog::updatePreviewText()
   // Generate text.
   //   Variables:
   QString runTyp;
-  QString scfTyp;
   QString gbasis;
   QString gfunc;
   QString gmethod;
-  QString mult;
   QString ewaldtype;
   QString lsd;
 
   QString scfGuess;
   QString otMinimizer;
-
-  // Extra options for lines
-  QString extraBasis;
-  QString extraContrl;
-
-  // Optional lines
-  QString statPt;
-  QString force;
-  QString pcm;
 
   runTyp = fromCalcEnum(calculate);
 
@@ -781,7 +772,7 @@ void Cp2kInputDialog::updatePreviewText()
         file += QString(
           "        ! XXX you may have to manually modify/append '-qn' suffix, "
           "where n is the number of valence electrons\n");
-        file += QString("        POTENTIAL GTH-%1%2\n").arg(gfunc).arg(suffix);
+        file += QString("        POTENTIAL GTH-%1%2\n").arg(gfunc, suffix);
         file += QString("    &END KIND\n");
       }
     }

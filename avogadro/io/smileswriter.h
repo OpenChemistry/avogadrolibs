@@ -25,11 +25,11 @@ namespace Avogadro::Io {
  * Tetrahedral chirality and double bond direction markers are read out of the
  * molecule's coordinates, so they are written only for a molecule that has
  * them; a structure without 3D positions is written without stereochemistry
- * rather than with a guess. Which centres count as stereogenic is decided
+ * rather than with a guess. Which centers count as stereogenic is decided
  * constitutionally, within the limits documented in atomequivalence_p.h.
  *
  * Where a source marked a configuration undefined -- see Core::stereo.h --
- * that is honoured and no descriptor is written, since the coordinates in that
+ * that is honored and no descriptor is written, since the coordinates in that
  * case are a placement rather than a claim.
  */
 
@@ -81,7 +81,7 @@ public:
    * the lowercase form is what most toolkits produce and expect, so it is
    * enabled by default and callers wanting Kekule output must ask for it.
    *
-   * Perception is Core::AromaticityPerceiver; anything it does not recognise
+   * Perception is Core::AromaticityPerceiver; anything it does not recognize
    * is written with its bond orders as stored.
    */
   void setAromatic(bool enable) { m_aromatic = enable; }

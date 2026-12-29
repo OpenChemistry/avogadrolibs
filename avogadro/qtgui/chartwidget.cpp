@@ -13,6 +13,8 @@
 #include <QEvent>
 #include <QHBoxLayout>
 
+#include <utility>
+
 namespace Avogadro::QtGui {
 
 class ChartWidget::ChartWidgetImpl
@@ -282,7 +284,7 @@ void ChartWidget::setFontSize(int size)
 void ChartWidget::setLineWidth(float width)
 {
   m_lineWidth = width;
-  for (auto* g : m_impl->plot->getGraphs()) {
+  for (auto* g : std::as_const(m_impl->plot->getGraphs())) {
     auto* lineGraph = dynamic_cast<JKQTPXYLineGraph*>(g);
     if (lineGraph != nullptr)
       lineGraph->setLineWidth(m_lineWidth);

@@ -209,7 +209,7 @@ void Command::setMolecule(QtGui::Molecule* mol)
     connect(m_molecule, &QtGui::Molecule::changed, this,
             &Command::moleculeChanged);
 
-  foreach (InterfaceWidget* dlg, m_dialogs.values())
+  foreach (InterfaceWidget* dlg, m_dialogs)
     dlg->setMolecule(mol);
 }
 
@@ -233,10 +233,10 @@ bool Command::readMolecule(QtGui::Molecule& mol)
   Io::FileFormat* reader = m_outputFormat->newInstance();
   bool success = reader->readFile(m_outputFileName.toStdString(), mol);
   if (!success) {
-    QMessageBox::information(qobject_cast<QWidget*>(parent()), tr("Error"),
-                             tr("Error reading output file '%1':\n%2")
-                               .arg(m_outputFileName)
-                               .arg(QString::fromStdString(reader->error())));
+    QMessageBox::information(
+      qobject_cast<QWidget*>(parent()), tr("Error"),
+      tr("Error reading output file '%1':\n%2")
+        .arg(m_outputFileName, QString::fromStdString(reader->error())));
   }
 
   m_outputFormat = nullptr;
@@ -265,6 +265,11 @@ QJsonObject packageOptions(const QAction* action, const QString& packageDir,
   if (!inputFormat.isEmpty())
     options.insert(QStringLiteral("inputMoleculeFormat"), inputFormat);
 
+  // "include" asks for the atoms on hidden layers too (see InterfaceScript).
+  const QString hiddenAtoms = action->property("packageHiddenAtoms").toString();
+  if (!hiddenAtoms.isEmpty())
+    options.insert(QStringLiteral("hiddenAtoms"), hiddenAtoms);
+
   // Not read by InterfaceScript; it only rides along with the cached options
   // so run() can find out what the feature asked for.
   const QString inputScene = action->property("packageInputScene").toString();
@@ -272,7 +277,7 @@ QJsonObject packageOptions(const QAction* action, const QString& packageDir,
     options.insert(QStringLiteral("inputScene"), inputScene);
 
   // The definitions must be wrapped under "userOptions" so that
-  // JsonWidget::buildOptionGui() recognises them and builds the dialog.
+  // JsonWidget::buildOptionGui() recognizes them and builds the dialog.
   if (!userOptionsValue.isEmpty()) {
     const QJsonObject userOptions = QtGui::PackageManager::resolveUserOptions(
       userOptionsValue, packageDir, command, identifier);
@@ -447,7 +452,7 @@ bool Command::writeSceneGlb(Rendering::Scene* scene, Rendering::Camera* camera,
 
 void Command::releaseSceneFile()
 {
-  // A cancelled script may still be shutting down; on POSIX that is harmless
+  // A canceled script may still be shutting down; on POSIX that is harmless
   // for a file it already opened.
   m_sceneDir.reset();
 }
@@ -472,7 +477,7 @@ void Command::run()
 
   if (m_currentInterface) {
     QJsonObject collected = m_currentInterface->collectOptions();
-    // Only on OK: a cancelled dialog must not change what comes back next
+    // Only on OK: a canceled dialog must not change what comes back next
     // time, and run() is reached only once the user has accepted.
     m_currentInterface->saveOptionValues();
     const auto& iface = m_currentInterface->interfaceScript();
@@ -494,6 +499,17 @@ void Command::run()
       m_currentScript->setScriptFilePath(iface.scriptFilePath());
       options = collected;
     }
+    // processCommand() names its messages and undo entry with this, and does
+    // not ask the script for it. Package names are menu labels, so drop the
+    // ellipsis.
+    QString name = iface.displayName().trimmed();
+    if (name.endsWith(QChar(0x2026)))
+      name.chop(1);
+    else if (name.endsWith(QLatin1String("...")))
+      name.chop(3);
+    name = name.trimmed();
+    m_currentScript->setDisplayName(name);
+
     connect(m_currentScript, &QtGui::InterfaceScript::finished, this,
             &Command::processFinished);
     connect(m_currentScript, &QtGui::InterfaceScript::progress, this,
@@ -502,7 +518,7 @@ void Command::run()
     // Starts indeterminate; a script that reports progress switches it to a
     // determinate bar, and the dialog then estimates the time remaining from
     // the steps it has seen. See InterfaceScript for the script-side protocol.
-    QString title = tr("Processing %1").arg(iface.displayName());
+    QString title = tr("Processing %1").arg(name);
     m_progress = new TimedProgressDialog(title, tr("Cancel"), 0, 0,
                                          qobject_cast<QWidget*>(parent()));
     m_progress->setMinimumDuration(1000); // 1 second
@@ -846,6 +862,8 @@ void Command::registerFeature(const QString& type, const QString& packageDir,
                       metadata.value("input-format").toString());
   action->setProperty("packageInputScene",
                       metadata.value("input-scene").toString());
+  action->setProperty("packageHiddenAtoms",
+                      metadata.value("hidden-atoms").toString());
   action->setEnabled(true);
 
   // TODO priorities in higher level menus? Probably needs change in MenuBuilder

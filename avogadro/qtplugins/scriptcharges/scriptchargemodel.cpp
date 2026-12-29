@@ -250,7 +250,7 @@ MatrixX ScriptChargeModel::partialCharges(const Core::Molecule& mol) const
 
   // Backward compatibility: accept legacy line-delimited numeric output.
   QString resultString = QString::fromUtf8(result);
-  QStringList lines = resultString.split('\n');
+  const QStringList lines = resultString.split('\n');
   // keep a separate atom counter in case there is other text
   // (e.g., "normal termination, etc.")
   unsigned int atom = 0;
@@ -378,7 +378,7 @@ Core::Array<double> ScriptChargeModel::potentials(
 
   // Backward compatibility: accept legacy line-delimited numeric output.
   QString resultString = QString::fromUtf8(result);
-  QStringList lines = resultString.split('\n');
+  const QStringList lines = resultString.split('\n');
   unsigned int point = 0;
   for (const QString& line : lines) {
     if (line.isEmpty())
@@ -574,8 +574,8 @@ void ScriptChargeModel::processElementString(const QString& str)
   QString str2(str);
   str2.replace(',', ' ');
   // then split on whitespace
-  QStringList strList =
-    str2.split(QRegularExpression("\\s+"), Qt::SkipEmptyParts);
+  static const QRegularExpression whitespace("\\s+");
+  QStringList strList = str2.split(whitespace, Qt::SkipEmptyParts);
   foreach (QString sstr, strList) {
     // these should be numbers or ranges (e.g., 1-84)
     if (sstr.contains('-')) {
@@ -594,6 +594,7 @@ void ScriptChargeModel::processElementString(const QString& str)
         return;
       for (int i = start; i <= end; ++i)
         m_elements.set(i);
+      continue;
     }
 
     bool ok;

@@ -368,23 +368,26 @@ void MolecularModel::updateTable(unsigned int flags)
   const auto* basis = std::as_const(*m_molecule).basisSet();
   const GaussianSet* gaussianSet = dynamic_cast<const GaussianSet*>(basis);
   if (gaussianSet != nullptr && gaussianSet->scfType() == Core::Rhf) {
-    unsigned int homo = gaussianSet->homo();
-    unsigned int lumo = gaussianSet->lumo();
+    // homo() and lumo() count orbitals from one, the energies from zero.
+    // The file readers store the MO energies in eV already.
+    const unsigned int homo = gaussianSet->homo();
     const auto moEnergies = gaussianSet->moEnergy();
-    if (moEnergies.size() > homo) {
-      m_propertiesCache.setValue("homoEnergy",
-                                 moEnergies[homo] * HARTREE_TO_EV_D);
+    if (homo > 0 && moEnergies.size() >= homo) {
+      const unsigned int homoIndex = homo - 1;
+      m_propertiesCache.setValue("homoEnergy", moEnergies[homoIndex]);
+
+      // look for the lumo if there's a degenerate HOMO
+      // 0.01 eV minimal separation
+      const double threshold = 0.01;
+      unsigned int lumoIndex = gaussianSet->lumo() - 1;
+      while (moEnergies.size() > lumoIndex &&
+             std::abs(moEnergies[lumoIndex] - moEnergies[homoIndex]) <
+               threshold) {
+        lumoIndex += 1;
+      }
+      if (moEnergies.size() > lumoIndex)
+        m_propertiesCache.setValue("lumoEnergy", moEnergies[lumoIndex]);
     }
-    // look for the lumo if there's a degenerate HOMO
-    // 0.01 eV minimal separation
-    const double threshold = 0.01 / HARTREE_TO_EV_D;
-    while (moEnergies.size() > lumo &&
-           std::abs(moEnergies[lumo] - moEnergies[homo]) < threshold) {
-      lumo += 1;
-    }
-    if (moEnergies.size() > lumo)
-      m_propertiesCache.setValue("lumoEnergy",
-                                 moEnergies[lumo] * HARTREE_TO_EV_D);
   }
   // m_propertiesCache.setValue("somoEnergy", energy);
 

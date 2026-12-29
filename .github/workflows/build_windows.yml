@@ -24,12 +24,12 @@ env:
   QT_VERSION: 6.8.3
   FEATURES: -DBUILD_GPL_PLUGINS=ON -DWITH_COORDGEN=OFF -DQT_VERSION=6 -DUSE_3DCONNEXION=OFF -DBUILD_MOLEQUEUE=OFF
 
-# Never cancel a master run: a cancelled run never saves its compiler cache,
+# Never cancel a master run: a canceled run never saves its compiler cache,
 # and the slowest jobs, which gain the most from the cache, are exactly the
 # ones a following merge would cancel. The group still allows only one running
 # and one pending master run, so master runs queue one after another instead
 # of stacking up, and release-asset uploads never overlap. PRs and other
-# branches keep cancelling superseded runs.
+# branches keep canceling superseded runs.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
@@ -68,7 +68,7 @@ jobs:
         # crash reports come from, and ASan is the only sanitizer this
         # toolchain has -- TSan, MSan and LSan are Linux-only, so this finds
         # the heap-layout and uninitialized-stack differences that make the
-        # same undefined behaviour crash here and not there. The flags live in
+        # same undefined behavior crash here and not there. The flags live in
         # cmake/CompilerFlags.cmake under the MSVC branch, and the "Run tests"
         # step below switches them on for avogadrolibs only -- see the comment
         # there for why the superbuild cannot be built in that configuration.
@@ -174,7 +174,7 @@ jobs:
         if [ "${{ matrix.config.asan }}" = "true" ]; then
           # AddressSanitizer goes on here, for avogadrolibs alone, rather than
           # by building the whole superbuild in an "asan" configuration the way
-          # the Linux job does. A configuration name MSVC does not recognise
+          # the Linux job does. A configuration name MSVC does not recognize
           # leaves CMAKE_CXX_FLAGS_<CONFIG> empty for every subproject that
           # does not define one, and under CMP0091 OLD -- which is where Open
           # Babel sits -- that is exactly where its /MD comes from. cl then
@@ -341,7 +341,7 @@ jobs:
 
     - name: Sign Windows release
       if: github.event_name == 'push' && startsWith(github.event.ref, 'refs/tags/')
-      uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3.2
+      uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
       continue-on-error: true
       with:
         api-token: '${{ secrets.SIGNPATH_API_TOKEN }}'

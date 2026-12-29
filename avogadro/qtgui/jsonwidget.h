@@ -14,6 +14,7 @@
 #include <QtWidgets/QWidget>
 
 class QJsonValue;
+class QTableWidget;
 class QTextEdit;
 class QWidget;
 
@@ -116,10 +117,19 @@ protected:
   QWidget* createFilePathWidget(const QJsonObject& obj);
   QWidget* createIntegerWidget(const QJsonObject& obj);
   QWidget* createFloatWidget(const QJsonObject& obj);
+  QWidget* createScientificWidget(const QJsonObject& obj);
   QWidget* createBooleanWidget(const QJsonObject& obj);
   QWidget* createTextWidget(const QJsonObject& obj);
+  QWidget* createEditableTableWidget(const QJsonObject& obj);
   QWidget* createTableWidget(const QJsonObject& obj);
   /**@}*/
+
+  /**
+   * Widen @a table so that its columns show without scrolling sideways. Very
+   * wide tables stop at a limit and scroll, rather than pushing the dialog off
+   * the screen. Does nothing unless m_fitWidthToContents is set.
+   */
+  void fitTableWidth(QTableWidget* table) const;
 
   /**
    * Set the simulation settings to their default values.
@@ -145,6 +155,9 @@ protected:
   void setTableOption(const QString& name, const QJsonValue& value);
   /**@}*/
 
+  /** Update the pseudopotentials table if it exists, otherwise a no-op. */
+  void updatePseudopotentials();
+
   /**
    * @brief Search for an option named @a option and convert its value to a
    * string.
@@ -168,11 +181,74 @@ protected:
 
   bool m_empty;
   bool m_batchMode;
+  /**
+   * Whether tables and placeholder text set a minimum width for the form.
+   * Subclasses that show the form beside something else should clear this, or
+   * the widest table on any tab takes the room from its neighbor.
+   */
+  bool m_fitWidthToContents = true;
   QFormLayout* m_currentLayout;
   QWidget* m_centralWidget;
   QString m_settingsKey;
   QMap<QString, QWidget*> m_widgets;
   QMap<QString, QTextEdit*> m_textEdits;
+
+private:
+  /**
+   * A "visibleWhen" or "enabledWhen" condition, checked once when the form
+   * is built. A condition that failed the check is unsatisfiable: it
+   * evaluates false.
+   */
+  struct Condition
+  {
+    enum class Op
+    {
+      Equals,
+      NotEquals,
+      In,
+      NotIn,
+      GreaterThan,
+      LessThan
+    };
+    bool valid = false;
+    QString key;
+    Op op = Op::Equals;
+    QJsonValue operand;
+    QJsonValue raw; // as written in the options, until validated
+  };
+
+  /**
+   * Parse @a condition.raw into its key, operator and operand. Returns an
+   * empty string on success, else why the condition is unusable.
+   */
+  static QString parseCondition(Condition& condition);
+
+  /**
+   * The current value of the control named @a key, as collectOptions() would
+   * report it. Undefined if there is no such control or it holds no value.
+   */
+  QJsonValue optionValue(const QString& key) const;
+
+  /**
+   * Check every condition recorded while building the form. Called once all
+   * widgets exist; warns once for each condition that cannot be satisfied.
+   */
+  void validateConditions();
+
+  /** Whether @a condition holds for the current control values. */
+  bool evaluateCondition(const Condition& condition) const;
+
+  /**
+   * Re-evaluate every condition and show/hide or enable/disable rows to
+   * match. Safe to call on a partly built form.
+   */
+  void updateConditions();
+
+  /** Any option's value changed: re-check conditions, then the preview. */
+  void optionChanged();
+
+  QMap<QString, Condition> m_visibleWhen;
+  QMap<QString, Condition> m_enabledWhen;
 };
 
 } // namespace Avogadro::QtGui

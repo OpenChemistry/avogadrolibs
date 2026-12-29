@@ -63,6 +63,7 @@ avogadro_headers(Core
   gaussianset.h
   gaussiansettools.h
   graph.h
+  hiddenatoms.h
   internalcoordinates.h
   kekulize.h
   layer.h
@@ -105,6 +106,7 @@ target_sources(Core PRIVATE
   gaussianset.cpp
   gaussiansettools.cpp
   graph.cpp
+  hiddenatoms.cpp
   internalcoordinates.cpp
   kekulize.cpp
   layer.cpp

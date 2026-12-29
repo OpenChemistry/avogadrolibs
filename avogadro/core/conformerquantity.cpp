@@ -226,7 +226,7 @@ std::vector<ConformerQuantity> conformerQuantities(const Molecule& molecule)
 
   std::vector<ConformerQuantity> quantities;
 
-  // Velocities are differenced between neighbouring sets, so a single
+  // Velocities are differenced between neighboring sets, so a single
   // geometry has none -- and the frame interval supplies what the file leaves
   // out, which puts these on offer for any trajectory rather than only one
   // that stored velocities.

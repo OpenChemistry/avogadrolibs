@@ -20,9 +20,9 @@ class Molecule;
  * @file stereo.h
  * @brief Marking stereochemistry as deliberately undefined.
  *
- * A molecule always has coordinates, so any stereocentre in it has some
+ * A molecule always has coordinates, so any stereocenter in it has some
  * geometry -- but that geometry is not always meaningful. A structure drawn in
- * two dimensions, or imported from a file whose author marked a centre
+ * two dimensions, or imported from a file whose author marked a center
  * "unknown", has atoms placed somewhere without any claim about the
  * configuration. Reading such a placement as though it were real invents
  * stereochemistry the source never asserted.

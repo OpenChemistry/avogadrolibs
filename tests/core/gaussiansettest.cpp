@@ -151,6 +151,134 @@ TEST(GaussianSetTest, electronCount)
   EXPECT_EQ(gs.electronCount(BasisSet::Beta), static_cast<unsigned int>(1));
 }
 
+namespace {
+
+// Two basis functions; the MO coefficients are listed orbital by orbital.
+void addTwoFunctions(GaussianSet& gs)
+{
+  gs.addBasis(0, GaussianSet::S);
+  gs.addBasis(0, GaussianSet::S);
+}
+
+} // namespace
+
+// RHF: each orbital holds a pair, and electrons beyond the orbitals are
+// ignored rather than read past the matrix.
+TEST(GaussianSetTest, restrictedDensityMatrixStopsAtTheLastOrbital)
+{
+  GaussianSet gs;
+  addTwoFunctions(gs);
+  gs.setMolecularOrbitals({ 1.0, 2.0, 3.0, -1.0 });
+
+  gs.setElectronCount(2); // the first orbital only
+  ASSERT_TRUE(gs.generateDensityMatrix());
+  EXPECT_DOUBLE_EQ(gs.densityMatrix()(0, 0), 2.0);
+  EXPECT_DOUBLE_EQ(gs.densityMatrix()(0, 1), 4.0);
+  EXPECT_DOUBLE_EQ(gs.densityMatrix()(1, 0), 4.0);
+  EXPECT_DOUBLE_EQ(gs.densityMatrix()(1, 1), 8.0);
+
+  gs.setElectronCount(10); // five pairs in two orbitals
+  ASSERT_TRUE(gs.generateDensityMatrix());
+  EXPECT_DOUBLE_EQ(gs.densityMatrix()(0, 0), 20.0);
+  EXPECT_DOUBLE_EQ(gs.densityMatrix()(0, 1), -2.0);
+  EXPECT_DOUBLE_EQ(gs.densityMatrix()(1, 1), 10.0);
+}
+
+// UHF: one electron per orbital, for each spin.
+TEST(GaussianSetTest, unrestrictedDensityMatricesStopAtTheLastOrbital)
+{
+  GaussianSet gs;
+  addTwoFunctions(gs);
+  gs.setScfType(Uhf);
+  gs.setMolecularOrbitals({ 1.0, 2.0, 3.0, -1.0 }, BasisSet::Alpha);
+  gs.setMolecularOrbitals({ 2.0, 1.0 }, BasisSet::Beta);
+  gs.setElectronCount(5, BasisSet::Alpha);
+  gs.setElectronCount(4, BasisSet::Beta);
+
+  // alpha {{10, -1}, {-1, 5}}, beta {{4, 2}, {2, 1}}
+  ASSERT_TRUE(gs.generateDensityMatrix());
+  EXPECT_DOUBLE_EQ(gs.densityMatrix()(0, 0), 14.0);
+  EXPECT_DOUBLE_EQ(gs.densityMatrix()(0, 1), 1.0);
+  EXPECT_DOUBLE_EQ(gs.densityMatrix()(1, 1), 6.0);
+  ASSERT_TRUE(gs.generateSpinDensityMatrix());
+  EXPECT_DOUBLE_EQ(gs.spinDensityMatrix()(0, 0), 6.0);
+  EXPECT_DOUBLE_EQ(gs.spinDensityMatrix()(0, 1), -3.0);
+  EXPECT_DOUBLE_EQ(gs.spinDensityMatrix()(1, 1), 4.0);
+}
+
+TEST(GaussianSetTest, spinDensityMatrixWithoutBetaElectrons)
+{
+  GaussianSet gs;
+  addTwoFunctions(gs);
+  gs.setScfType(Uhf);
+  gs.setMolecularOrbitals({ 1.0, 2.0 }, BasisSet::Alpha);
+  gs.setElectronCount(1, BasisSet::Alpha);
+  gs.setElectronCount(0, BasisSet::Beta);
+
+  // no beta electrons, so no beta orbitals are needed
+  ASSERT_TRUE(gs.generateSpinDensityMatrix());
+  EXPECT_DOUBLE_EQ(gs.spinDensityMatrix()(0, 0), 1.0);
+  EXPECT_DOUBLE_EQ(gs.spinDensityMatrix()(0, 1), 2.0);
+  EXPECT_DOUBLE_EQ(gs.spinDensityMatrix()(1, 1), 4.0);
+
+  // with one, they are
+  gs.setElectronCount(1, BasisSet::Beta);
+  EXPECT_FALSE(gs.generateSpinDensityMatrix());
+}
+
+// Each step of a trajectory has its own orbitals, so the spin density matrix
+// of one must not be used for another.
+TEST(GaussianSetTest, changingTheStepDropsTheSpinDensityMatrix)
+{
+  Molecule molecule;
+  molecule.addAtom(1);
+  molecule.setCoordinate3d(Avogadro::Core::Array<Vector3>(1, Vector3::Zero()),
+                           0);
+  molecule.setCoordinate3d(Avogadro::Core::Array<Vector3>(1, Vector3::UnitX()),
+                           1);
+  GaussianSet gs;
+  gs.setMolecule(&molecule);
+  gs.addBasis(0, GaussianSet::S);
+  gs.setScfType(Uhf);
+  gs.setMolecularOrbitals({ 1.0 }, BasisSet::Alpha, 0);
+  gs.setMolecularOrbitals({ 3.0 }, BasisSet::Alpha, 1);
+  gs.setMolecularOrbitals({ 0.0 }, BasisSet::Beta, 0);
+  gs.setMolecularOrbitals({ 0.0 }, BasisSet::Beta, 1);
+  gs.setElectronCount(1, BasisSet::Alpha);
+
+  ASSERT_TRUE(gs.setActiveSetStep(0));
+  ASSERT_TRUE(gs.generateSpinDensityMatrix());
+  EXPECT_DOUBLE_EQ(gs.spinDensityMatrix()(0, 0), 1.0);
+  ASSERT_TRUE(gs.setActiveSetStep(1));
+  EXPECT_EQ(gs.spinDensityMatrix().size(), 0);
+  ASSERT_TRUE(gs.generateSpinDensityMatrix());
+  EXPECT_DOUBLE_EQ(gs.spinDensityMatrix()(0, 0), 9.0);
+}
+
+TEST(GaussianSetTest, densityMatricesNeedARowPerBasisFunction)
+{
+  GaussianSet restricted;
+  addTwoFunctions(restricted);
+  restricted.setMolecularOrbitals({ 1.0, 2.0 });
+  restricted.setElectronCount(2);
+  ASSERT_TRUE(restricted.generateDensityMatrix());
+  restricted.addBasis(0, GaussianSet::S); // now one row short
+  EXPECT_FALSE(restricted.generateDensityMatrix());
+
+  GaussianSet unrestricted;
+  addTwoFunctions(unrestricted);
+  unrestricted.setScfType(Uhf);
+  unrestricted.setMolecularOrbitals({ 1.0, 2.0 }, BasisSet::Alpha);
+  unrestricted.setMolecularOrbitals({ 2.0, 1.0 }, BasisSet::Beta);
+  unrestricted.setElectronCount(1, BasisSet::Alpha);
+  unrestricted.setElectronCount(1, BasisSet::Beta);
+  ASSERT_TRUE(unrestricted.generateDensityMatrix());
+  ASSERT_TRUE(unrestricted.generateSpinDensityMatrix());
+  unrestricted.addBasis(0, GaussianSet::S);
+  EXPECT_FALSE(unrestricted.generateDensityMatrix());
+  EXPECT_FALSE(unrestricted.generateSpinDensityMatrix());
+}
+
 TEST(GaussianSetTest, clone)
 {
   GaussianSet gs;

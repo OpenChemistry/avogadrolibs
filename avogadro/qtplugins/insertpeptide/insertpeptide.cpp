@@ -42,6 +42,8 @@ const std::map<char, std::string> threeLetterCodes = {
 
 class InsertPeptideDialog : public QDialog, public Ui::InsertPeptideDialog
 {
+  Q_OBJECT
+
 public:
   InsertPeptideDialog(QWidget* parent = nullptr) : QDialog(parent)
   {
@@ -55,7 +57,7 @@ InsertPeptide::InsertPeptide(QObject* parent_)
 {
   auto* action = new QAction(tr("Peptide…"), this);
   action->setProperty("menu priority", 880);
-  connect(action, SIGNAL(triggered()), SLOT(showDialog()));
+  connect(action, &QAction::triggered, this, &InsertPeptide::showDialog);
   m_actions.append(action);
 }
 
@@ -84,17 +86,17 @@ void InsertPeptide::showDialog()
   if (m_dialog == nullptr) {
     m_dialog = new InsertPeptideDialog(qobject_cast<QWidget*>(parent()));
 
-    connect(m_dialog->insertButton, SIGNAL(clicked()), this,
-            SLOT(performInsert()));
+    connect(m_dialog->insertButton, &QPushButton::clicked, this,
+            &InsertPeptide::performInsert);
 
     // Set the amino buttons to update the sequence
     foreach (const QToolButton* child, m_dialog->findChildren<QToolButton*>()) {
-      connect(child, SIGNAL(clicked()), this, SLOT(updateText()));
+      connect(child, &QToolButton::clicked, this, &InsertPeptide::updateText);
     }
 
     // connect the structure menu to set the phi / psi
-    connect(m_dialog->structureCombo, SIGNAL(currentIndexChanged(int)), this,
-            SLOT(setStructureType(int)));
+    connect(m_dialog->structureCombo, &QComboBox::currentIndexChanged, this,
+            &InsertPeptide::setStructureType);
   }
 
   QSettings settings;
@@ -128,8 +130,6 @@ void InsertPeptide::showDialog()
   // Mac and Windows use relative path from application location
   dirs << QCoreApplication::applicationDirPath() + "/../share/avogadro2";
 #endif
-
-  QDir dir;
 
   foreach (const QString& dirStr, dirs) {
     qDebug() << "Checking for " << directory << " data in" << dirStr;
@@ -219,8 +219,8 @@ AminoAcid InsertPeptide::readAminoAcid(const QString& threeLetterCode)
       continue;
 
     // Parse the line
-    QStringList parts =
-      line.split(QRegularExpression("\\s+"), Qt::SkipEmptyParts);
+    static const QRegularExpression whitespace("\\s+");
+    QStringList parts = line.split(whitespace, Qt::SkipEmptyParts);
 
     // Need at least: Element AtomName Distance Angle Dihedral RefAtom1 RefAtom2
     // RefAtom3
@@ -551,3 +551,5 @@ void InsertPeptide::performInsert()
 }
 
 } // namespace Avogadro::QtPlugins
+
+#include "insertpeptide.moc"
