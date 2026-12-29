@@ -9,6 +9,7 @@
 #include <avogadro/core/kekulize.h>
 #include <avogadro/core/molecule.h>
 
+#include <algorithm>
 #include <cmath>
 #include <numeric>
 #include <string>
@@ -581,6 +582,37 @@ TEST(AromaticityTest, faceOnIndenylDrawnWithoutCharge)
     EXPECT_TRUE(allAromatic(mol, 9));
     EXPECT_EQ(aromaticBondCount(mol), 10u);
   }
+}
+
+TEST(AromaticityTest, sharedOpenCarbonDoesNotDependOnNumbering)
+{
+  // The open carbon is in two rings that would complete it differently: with
+  // two electrons for the all-carbon ring, none for the one with two N-H.
+  const unsigned char elements[7] = { C, C, C, C, C, N, N };
+  const int bonds[8][3] = {
+    { 0, 1, 1 }, { 1, 2, 2 }, { 2, 3, 1 }, { 3, 4, 2 },
+    { 4, 0, 1 }, { 1, 5, 1 }, { 5, 6, 1 }, { 6, 4, 1 }
+  };
+  std::vector<int> position(7);
+  std::iota(position.begin(), position.end(), 0);
+  do {
+    Molecule mol;
+    for (int i = 0; i < 7; ++i)
+      mol.addAtom(C);
+    for (int i = 0; i < 7; ++i)
+      mol.setAtomicNumber(position[i], elements[i]);
+    for (const auto& bond : bonds) {
+      mol.addBond(position[bond[0]], position[bond[1]],
+                  static_cast<unsigned char>(bond[2]));
+    }
+    const Index iron = mol.addAtom(Fe).index();
+    for (Index i = 0; i < 7; ++i)
+      mol.addBond(iron, i, 1);
+
+    AromaticityPerceiver perceiver(&mol);
+    ASSERT_EQ(perceiver.piContributions()[position[0]], NotAromaticCandidate);
+    ASSERT_TRUE(noneAromatic(mol));
+  } while (std::next_permutation(position.begin(), position.end()));
 }
 
 TEST(AromaticityTest, ferroceneFromPerceivedBondOrders)

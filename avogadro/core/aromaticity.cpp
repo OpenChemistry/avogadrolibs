@@ -106,17 +106,25 @@ bool huckel(int piElectrons)
   return piElectrons >= 2 && ((piElectrons - 2) % 4) == 0;
 }
 
+/** The pi electrons a ring needs from an atom that has none as drawn. */
+struct Completion
+{
+  Index atom = MaxIndex; //!< MaxIndex when the ring needs nothing.
+  signed char piElectrons = NotAromaticCandidate;
+};
+
 /**
  * Complete a face-on ring drawn without its charge. As perceived from geometry,
  * cyclopentadienyl, cycloheptatrienyl and cyclopropenyl each keep one neutral
  * carbon with only single bonds. It gets the two electrons of the
  * cyclopentadienyl carbanion, or none, as the carbocation of the other two.
  */
-void completeFaceOnRing(const Molecule& mol, const std::vector<Index>& ring,
-                        std::vector<signed char>& piContributions)
+Completion completeFaceOnRing(const Molecule& mol,
+                              const std::vector<Index>& ring,
+                              const std::vector<signed char>& piContributions)
 {
   if (ring.size() % 2 == 0)
-    return;
+    return {};
 
   // There must be exactly one atom that cannot contribute as drawn.
   Index open = MaxIndex;
@@ -127,17 +135,17 @@ void completeFaceOnRing(const Molecule& mol, const std::vector<Index>& ring,
     else if (open == MaxIndex)
       open = atom;
     else
-      return;
+      return {};
   }
   if (open == MaxIndex || mol.atomicNumbers()[open] != 6 ||
       mol.formalCharge(open) != 0)
-    return;
+    return {};
 
   bool faceOn = false;
   Index neighbors = 0; // Not counting metals.
   for (Index bond : mol.graph().edges(open)) {
     if (mol.bondOrders()[bond] > 1)
-      return;
+      return {};
     const std::pair<Index, Index>& ends = mol.bondPairs()[bond];
     const Index other = (ends.first == open) ? ends.second : ends.first;
     if (!Elements::isMetal(mol.atomicNumbers()[other])) {
@@ -150,12 +158,42 @@ void completeFaceOnRing(const Molecule& mol, const std::vector<Index>& ring,
   }
   // Four neighbors make it sp3, as in a bound cyclopentadiene.
   if (!faceOn || neighbors > 3)
-    return;
+    return {};
 
   if (huckel(total + 2))
-    piContributions[open] = 2;
-  else if (huckel(total))
-    piContributions[open] = 0;
+    return { open, 2 };
+  if (huckel(total))
+    return { open, 0 };
+  return {};
+}
+
+/**
+ * Complete every face-on ring of a fused system. The rings are all judged as
+ * drawn, before any of them is completed, and a carbon that two rings would
+ * complete differently is left alone. Otherwise the answer would depend on the
+ * order of the rings, and so on how the atoms are numbered.
+ */
+void completeFaceOnRings(const Molecule& mol,
+                         const std::vector<std::vector<Index>>& rings,
+                         std::vector<signed char>& piContributions)
+{
+  std::vector<Completion> completions;
+  for (const std::vector<Index>& ring : rings) {
+    const Completion completion =
+      completeFaceOnRing(mol, ring, piContributions);
+    if (completion.atom != MaxIndex)
+      completions.push_back(completion);
+  }
+
+  for (const Completion& completion : completions) {
+    const bool agreed = std::all_of(
+      completions.begin(), completions.end(), [&](const Completion& other) {
+        return other.atom != completion.atom ||
+               other.piElectrons == completion.piElectrons;
+      });
+    if (agreed)
+      piContributions[completion.atom] = completion.piElectrons;
+  }
 }
 
 /**
@@ -440,10 +478,8 @@ void AromaticityPerceiver::perceive() const
         rings.back().push_back(fused[atom]);
     }
     // Settle every contribution before testing any ring: rings share atoms.
-    if (hasMetal) {
-      for (const std::vector<Index>& ring : rings)
-        completeFaceOnRing(*m_molecule, ring, m_piContributions);
-    }
+    if (hasMetal)
+      completeFaceOnRings(*m_molecule, rings, m_piContributions);
     for (const std::vector<Index>& ring : rings)
       test(ring);
     if (fused.size() > 1)
