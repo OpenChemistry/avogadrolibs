@@ -41,6 +41,7 @@ set(plugins
   PropertyTables
   QTAIMExtension
   ResetView
+  ScriptCharges
   ScriptFileFormats
   Select
   SpaceGroup
