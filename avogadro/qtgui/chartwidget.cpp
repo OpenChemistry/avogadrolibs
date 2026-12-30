@@ -45,7 +45,8 @@ public:
   JKQTPlotter* plot; // widget
 };
 
-ChartWidget::ChartWidget(QWidget* p) : QWidget(p), m_impl(new ChartWidgetImpl)
+ChartWidget::ChartWidget(QWidget* p)
+  : QWidget(p), m_impl(std::make_unique<ChartWidgetImpl>())
 {
   auto* hLayout = new QHBoxLayout(this);
   auto* plot = m_impl->plot;
