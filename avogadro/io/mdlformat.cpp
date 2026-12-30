@@ -55,6 +55,19 @@ std::string normalizeSymbol(const std::string& symbol)
     result[0] = static_cast<char>(result[0] - 'a' + 'A');
   return result;
 }
+
+// Read the number of entries on an "M  CHG", "M  RAD" or "M  ISO" line and
+// check that the line is long enough to hold them: 9 columns, then 8 for each
+// entry. The caller has checked for the 6-column tag. A negative count must be
+// rejected before it becomes a size_t, or the length check wraps around.
+bool readEntryCount(const std::string& line, size_t& entryCount)
+{
+  const int count = lexicalCast<int>(line.substr(6, 3)).value_or(0);
+  if (count < 0)
+    return false;
+  entryCount = static_cast<size_t>(count);
+  return line.size() >= 9 + 8 * entryCount;
+}
 } // namespace
 
 namespace Avogadro::Io {
@@ -383,8 +396,8 @@ bool MdlFormat::read(std::istream& in, Core::Molecule& mol)
       if (!foundChgProperty)
         chargeList.clear(); // Forget old-style charges
       foundChgProperty = true;
-      size_t entryCount(lexicalCast<int>(buffer.substr(6, 3), ok));
-      if (buffer.length() < 17 + 8 * (entryCount - 1)) {
+      size_t entryCount = 0;
+      if (!readEntryCount(buffer, entryCount)) {
         appendError("Error parsing charge block.");
         std::cout << " " << entryCount << " " << buffer.length() << '\n';
         return false;
@@ -412,8 +425,8 @@ bool MdlFormat::read(std::istream& in, Core::Molecule& mol)
       if (!foundRadProperty)
         spinMultiplicity = 1; // reset and count
       foundRadProperty = true;
-      size_t entryCount(lexicalCast<int>(buffer.substr(6, 3), ok));
-      if (buffer.length() < 17 + 8 * (entryCount - 1)) {
+      size_t entryCount = 0;
+      if (!readEntryCount(buffer, entryCount)) {
         appendError("Error parsing radical block.");
         return false;
       }
@@ -441,8 +454,8 @@ bool MdlFormat::read(std::istream& in, Core::Molecule& mol)
       }
     } else if (buffer.size() >= 6 && buffer.substr(0, 6) == "M  ISO") {
       // isotope
-      size_t entryCount(lexicalCast<int>(buffer.substr(6, 3), ok));
-      if (buffer.length() < 17 + 8 * (entryCount - 1)) {
+      size_t entryCount = 0;
+      if (!readEntryCount(buffer, entryCount)) {
         appendError("Error parsing isotope block.");
         return false;
       }
