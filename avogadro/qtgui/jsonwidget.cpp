@@ -26,6 +26,7 @@
 #include <QtWidgets/QTextEdit>
 
 #include <QtCore/QDebug>
+#include <QtCore/QEvent>
 #include <QtCore/QItemSelectionModel>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
@@ -187,6 +188,40 @@ QString tableToString(const QTableWidget* table)
     lines << rowText(row);
   return lines.join(u"\n"_s);
 }
+
+/**
+ * A scroll area that only scrolls vertically, so it is never narrower than its
+ * contents. The width follows them, as a form can widen after it is built, for
+ * example when a table is filled or a hidden row is shown.
+ */
+class VerticalScrollArea : public QScrollArea
+{
+public:
+  explicit VerticalScrollArea(QWidget* parent = nullptr) : QScrollArea(parent)
+  {
+    setWidgetResizable(true);
+    setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+  }
+
+  QSize minimumSizeHint() const override
+  {
+    QSize size = QScrollArea::minimumSizeHint();
+    if (widget() != nullptr) {
+      size.setWidth(widget()->minimumSizeHint().width() + 2 * frameWidth() +
+                    verticalScrollBar()->sizeHint().width());
+    }
+    return size;
+  }
+
+protected:
+  bool eventFilter(QObject* object, QEvent* event) override
+  {
+    // QScrollArea already watches its widget, but keeps its own size hint.
+    if (object == widget() && event->type() == QEvent::LayoutRequest)
+      updateGeometry();
+    return QScrollArea::eventFilter(object, event);
+  }
+};
 
 } // namespace
 
@@ -491,10 +526,7 @@ void JsonWidget::buildOptionGui()
       // dialog instead of the other tabs, which may contain many
       // advanced options.
       if (it != tabs.constBegin()) {
-        auto* scrollArea = new QScrollArea;
-        scrollArea->setWidgetResizable(true);
-        scrollArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-        scrollArea->setMinimumWidth(currentPage->minimumSizeHint().width());
+        auto* scrollArea = new VerticalScrollArea;
         scrollArea->setWidget(currentPage);
         tabsWidget->addTab(scrollArea, tabName);
       } else {
