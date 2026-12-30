@@ -184,6 +184,9 @@ foreach(plugin ${testNames})
     # autoopttest.cpp also defines AutoOptVelocityTest and AutoOptLockedTest.
     set(filter
       "AutoOptCommandTest.*:AutoOptVelocityTest.*:AutoOptLockedTest.*")
+  elseif(plugin STREQUAL "Spectra")
+    # spectratest.cpp also defines SpectraDialogTest.
+    set(filter "SpectraCommandTest.*:SpectraDialogTest.*")
   elseif(plugin STREQUAL "Surfaces")
     # surfacestest.cpp also defines SurfacesResolutionTest and
     # SurfacesDistanceFieldTest. SurfacesSolventExcludedTest runs separately

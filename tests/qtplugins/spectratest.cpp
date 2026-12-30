@@ -6,11 +6,15 @@
 #include "commandtestharness.h"
 
 #include "spectra.h"
+#include "spectradialog.h"
 
 #include <avogadro/core/array.h>
 #include <avogadro/core/matrix.h>
 
 #include <QtWidgets/QDialog>
+#include <QtWidgets/QDoubleSpinBox>
+#include <QtWidgets/QLineEdit>
+#include <QtWidgets/QTabWidget>
 #include <QtWidgets/QWidget>
 
 #include <gtest/gtest.h>
@@ -18,6 +22,7 @@
 using Avogadro::MatrixX;
 using Avogadro::Core::Array;
 using Avogadro::QtPlugins::Spectra;
+using Avogadro::QtPlugins::SpectraDialog;
 using Avogadro::QtPluginsTests::CommandOutcome;
 using Avogadro::QtPluginsTests::CommandStatus;
 using Avogadro::QtPluginsTests::CommandTestHarness;
@@ -141,4 +146,40 @@ TEST_F(SpectraCommandTest, opensDialogWithNamedSpectra)
   ASSERT_NE(dlg, nullptr);
   EXPECT_TRUE(dlg->isVisible());
   hideDialog();
+}
+
+// Hiding a spin box commits its pending edit, which emits valueChanged(). That
+// must happen before the dialog's slots and UI are gone.
+TEST(SpectraDialogTest, destroyWithPendingEdit)
+{
+  bool committed = false;
+  {
+    SpectraDialog dialog;
+    MatrixX data(2, 2);
+    data << 250.0, 0.5, 320.0, 1.0;
+    dialog.setSpectra({ { "Electronic", data } });
+    dialog.show();
+    dialog.activateWindow();
+
+    auto* spinBox = dialog.findChild<QDoubleSpinBox*>("xAxisMinimum");
+    ASSERT_NE(spinBox, nullptr);
+    auto* lineEdit = spinBox->findChild<QLineEdit*>();
+    ASSERT_NE(lineEdit, nullptr);
+    // The options are hidden until requested, and may be on another tab.
+    auto* options = dialog.findChild<QTabWidget*>("tab_widget");
+    ASSERT_NE(options, nullptr);
+    options->show();
+    for (int i = 0; i < options->count(); ++i) {
+      if (options->widget(i)->isAncestorOf(spinBox))
+        options->setCurrentIndex(i);
+    }
+    ASSERT_TRUE(spinBox->isVisible());
+    spinBox->setKeyboardTracking(false);
+    spinBox->setFocus();
+    const double newValue = spinBox->value() > 1.0 ? 1.0 : 2.0;
+    lineEdit->setText(spinBox->locale().toString(newValue, 'f', 2));
+    QObject::connect(spinBox, &QDoubleSpinBox::valueChanged, spinBox,
+                     [&committed](double) { committed = true; });
+  }
+  EXPECT_TRUE(committed);
 }

@@ -205,7 +205,11 @@ SpectraDialog::SpectraDialog(QWidget* parent)
 
 SpectraDialog::~SpectraDialog()
 {
+  // Commit any pending edits now, while the slots can still use m_ui. Otherwise
+  // ~QDialog hides the widgets and their signals arrive too late.
+  hide();
   writeSettings();
+  delete m_ui;
 }
 
 void SpectraDialog::connectOptions()
