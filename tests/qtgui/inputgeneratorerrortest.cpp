@@ -9,6 +9,8 @@
 #include <avogadro/qtgui/molecule.h>
 
 #include <QtCore/QFile>
+#include <QtCore/QJsonArray>
+#include <QtCore/QJsonObject>
 #include <QtCore/QTemporaryDir>
 #include <QtCore/QTimer>
 #include <QtTest/QTest>
@@ -17,6 +19,7 @@
 #include <QtWidgets/QMessageBox>
 #include <QtWidgets/QPushButton>
 #include <QtWidgets/QTabWidget>
+#include <QtWidgets/QTableWidget>
 #include <QtWidgets/QTextBrowser>
 #include <QtWidgets/QTextEdit>
 
@@ -185,4 +188,31 @@ TEST(InputGeneratorErrorTest, StaleFilesAreNotSaved)
   EXPECT_EQ(edit->toPlainText().toStdString(), "good");
 
   QCoreApplication::setAttribute(Qt::AA_DontUseNativeDialogs, nativeOff);
+}
+
+// The form shares the window with the preview, so a wide table must scroll
+// rather than set the width of the form.
+TEST(InputGeneratorErrorTest, TablesLeaveRoomForThePreview)
+{
+  QJsonArray row;
+  row.append("a fairly long cell");
+  row.append("another fairly long cell");
+  QJsonArray rows;
+  rows.append(row);
+  QJsonObject table;
+  table.insert("type", "table");
+  table.insert("rows", rows);
+  QJsonObject userOptions;
+  userOptions.insert("Table", table);
+  QJsonObject options;
+  options.insert("userOptions", userOptions);
+
+  InputGeneratorWidget widget;
+  widget.inputGenerator().setOptionsJson(options);
+  widget.reloadOptions();
+
+  const auto* view = widget.findChild<QTableWidget*>();
+  ASSERT_NE(view, nullptr);
+  ASSERT_EQ(view->columnCount(), 2);
+  EXPECT_EQ(view->minimumWidth(), 0);
 }

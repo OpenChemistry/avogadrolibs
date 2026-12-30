@@ -665,6 +665,13 @@ public:
   QString displayName() const;
 
   /**
+   * Set the name returned by displayName(), for a caller which knows it
+   * already, so that the script need not be asked. It is cleared by
+   * setScriptFilePath().
+   */
+  void setDisplayName(const QString& name);
+
+  /**
    * Query the script for the menu path (<tt>--menu-path</tt>).
    * @note The results will be cached the first time this function is called
    * and reused in subsequent calls.

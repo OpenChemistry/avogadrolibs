@@ -5,14 +5,15 @@
 # Eisuke Kawashima <e.kawaschima+weblate@gmail.com>, 2024, 2025, 2026.
 # Daniel Nylander <yeagersthlm@gmail.com>, 2026.
 # Daniel Nylander <yeagersthlm2@users.noreply.hosted.weblate.org>, 2026.
+# bittin1ddc447d824349b2 <bittin1ddc447d824349b2@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: avogadro\n"
 "Report-Msgid-Bugs-To: avogadro-devel@lists.sourceforge.net\n"
 "POT-Creation-Date: 2026-12-20 06:29+0000\n"
-"PO-Revision-Date: 2026-12-20 12:00+0000\n"
-"Last-Translator: Daniel Nylander "
-"<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
+"PO-Revision-Date: 2026-12-24 07:55+0000\n"
+"Last-Translator: bittin1ddc447d824349b2 "
+"<bittin1ddc447d824349b2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/avogadro/"
 "avogadrolibs/sv/>\n"
 "Language: sv\n"
@@ -2943,10 +2944,12 @@ msgid ""
 "Start auto optimization. The 'method' option names the energy method (e.g., "
 "UFF)."
 msgstr ""
+"Starta automatisk optimering. Alternativet ”method” anger energimetoden "
+"(t.ex. UFF)."
 
 #: qtplugins/autoopt/autoopt.cpp:295
 msgid "Stop auto optimization."
-msgstr ""
+msgstr "Stoppa automatisk optimering."
 
 #: qtplugins/autoopt/autoopt.cpp:346
 msgid "Optimize"
@@ -4896,6 +4899,12 @@ msgid ""
 "in the export dialog (\"split\" at first). An existing file is only replaced "
 "if the export succeeds. Returns {\"fileName\": path}."
 msgstr ""
+"Exportera den aktuella scenen som en binär glTF-fil (.glb): {\"fileName\": "
+"path, \"bondColors\": \"split\"|\"gradient\"}. \"bondColors\" anger hur "
+"bindningar mellan olika grundämnen färgläggs; standardvärdet är det val som "
+"senast gjordes i exportdialogrutan (\"split\" till att börja med). En "
+"befintlig fil ersätts endast om exporten lyckas. Returnerar {\"fileName\": "
+"path}."
 
 #: qtplugins/gltf/gltf.cpp:175
 msgid "Path of the .glb file to write."
@@ -4903,7 +4912,7 @@ msgstr "Sökväg till .glb-filen som ska skrivas."
 
 #: qtplugins/gltf/gltf.cpp:179
 msgid "How to color bonds between different elements."
-msgstr ""
+msgstr "Hur man färgar bindningar mellan olika element."
 
 #: qtplugins/gltf/gltf.cpp:197
 #, qt-format

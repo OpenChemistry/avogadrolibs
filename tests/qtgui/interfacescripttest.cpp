@@ -14,6 +14,7 @@
 #include <avogadro/qtgui/interfacescript.h>
 #include <avogadro/qtgui/molecule.h>
 #include <avogadro/qtgui/pythonscript.h>
+#include <avogadro/qtgui/rwmolecule.h>
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QDir>
@@ -1058,4 +1059,36 @@ TEST(InterfaceScriptTest, GeneratorChecksSpinAgainstTheFinalCell)
     << interface.errorList().join(QLatin1Char('\n')).toStdString();
   EXPECT_EQ(interface.fileContents(QStringLiteral("job.inp")),
             QStringLiteral("1 2"));
+}
+
+TEST(InterfaceScriptTest, SetDisplayNameIsReturned)
+{
+  InterfaceScript interface(QStringLiteral("no-such-script.py"));
+  interface.setDisplayName(QStringLiteral(" Open Job "));
+  EXPECT_EQ(interface.displayName(), QStringLiteral("Open Job"));
+}
+
+// The undo entry takes its text from the display name, which Command sets
+// without ever asking the script for it.
+TEST(InterfaceScriptTest, ReplacementUndoEntryIsNamed)
+{
+  QTemporaryDir directory;
+  ASSERT_TRUE(directory.isValid());
+  InterfaceScript interface(
+    writeEchoScript(directory, directory.filePath("sent.json"),
+                    "{'moleculeFormat': 'xyz', " + threeAtomsXyz + "}"));
+  interface.setOptionsJson(hiddenTestOptions());
+  interface.setDisplayName(QStringLiteral("Open Job"));
+
+  Avogadro::QtGui::Molecule molecule;
+  molecule.addAtom(1);
+
+  QSignalSpy finishedSpy(&interface, &InterfaceScript::finished);
+  ASSERT_TRUE(interface.runCommand(QJsonObject(), &molecule));
+  ASSERT_TRUE(finishedSpy.wait(30000));
+  ASSERT_TRUE(interface.processCommand(&molecule));
+
+  ASSERT_EQ(molecule.atomCount(), 3u);
+  EXPECT_EQ(molecule.undoMolecule()->undoStack().undoText(),
+            QStringLiteral("Open Job"));
 }

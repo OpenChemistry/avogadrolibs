@@ -594,6 +594,7 @@ void ScriptChargeModel::processElementString(const QString& str)
         return;
       for (int i = start; i <= end; ++i)
         m_elements.set(i);
+      continue;
     }
 
     bool ok;

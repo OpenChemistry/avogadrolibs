@@ -7,6 +7,7 @@
 
 #include <gtest/gtest.h>
 
+#include <avogadro/core/elements.h>
 #include <avogadro/core/molecule.h>
 #include <avogadro/core/vector.h>
 
@@ -16,17 +17,22 @@
 #include <avogadro/io/fileformatmanager.h>
 #include <avogadro/io/mdlformat.h>
 #include <avogadro/io/smilesformat.h>
+#include <avogadro/io/smilesparser.h>
 #include <avogadro/io/smileswriter.h>
 
+#include <algorithm>
 #include <cmath>
 #include <map>
 #include <memory>
 #include <set>
 #include <string>
+#include <tuple>
 #include <utility>
+#include <vector>
 
 using Avogadro::Index;
 using Avogadro::Vector3;
+using Avogadro::Core::Elements;
 using Avogadro::Core::Molecule;
 using Avogadro::Io::CmlFormat;
 using Avogadro::Io::MdlFormat;
@@ -962,4 +968,248 @@ TEST(SmilesTest, structuralInvariantsOnRealMolecule)
   EXPECT_TRUE(parenthesesBalanced(smiles)) << smiles;
   EXPECT_TRUE(ringNumbersPaired(smiles)) << smiles;
   EXPECT_TRUE(everyAtomMapped(smiles, mol.atomCount())) << smiles;
+}
+
+namespace {
+
+/** What a SMILES round trip has to preserve. */
+struct Composition
+{
+  int heavy = 0;
+  int hydrogens = 0;
+  int charge = 0;
+  int doubleBonds = 0;
+};
+
+Composition composition(const Molecule& mol)
+{
+  Composition result;
+  for (Index atom = 0; atom < mol.atomCount(); ++atom) {
+    if (mol.atomicNumbers()[atom] == 1)
+      ++result.hydrogens;
+    else
+      ++result.heavy;
+    result.charge += mol.formalCharge(atom);
+  }
+  for (Index bond = 0; bond < mol.bondCount(); ++bond) {
+    if (mol.bondOrders()[bond] == 2)
+      ++result.doubleBonds;
+  }
+  return result;
+}
+
+/** The heavy atoms, in index order. */
+std::vector<Index> heavyAtoms(const Molecule& mol)
+{
+  std::vector<Index> atoms;
+  for (Index atom = 0; atom < mol.atomCount(); ++atom) {
+    if (mol.atomicNumbers()[atom] != 1)
+      atoms.push_back(atom);
+  }
+  return atoms;
+}
+
+/**
+ * The heavy atoms of @a mol in the order they are written, read back from the
+ * atom maps. Hydrogens are leaves, so writing them as atoms, which the maps
+ * require, does not change the order of the others.
+ */
+std::vector<Index> writtenOrder(const Molecule& mol)
+{
+  const std::string smiles = writeMapped(mol);
+  Io::SmilesParser parser;
+  Molecule mapped;
+  EXPECT_TRUE(parser.parse(smiles, mapped)) << smiles << ": " << parser.error();
+
+  std::vector<Index> order;
+  for (Index atom : heavyAtoms(mapped))
+    order.push_back(parser.atomMaps()[atom] - 1);
+  return order;
+}
+
+/**
+ * The bonds between heavy atoms, with atom i of @a atoms named names[i].
+ * Bonds to a metal carry their order; the others may be read back as another
+ * Kekule form, so theirs is left as zero.
+ */
+std::set<std::tuple<Index, Index, int>> heavyBonds(
+  const Molecule& mol, const std::vector<Index>& atoms,
+  const std::vector<Index>& names)
+{
+  std::map<Index, Index> nameOf;
+  for (size_t i = 0; i < atoms.size(); ++i)
+    nameOf[atoms[i]] = names[i];
+
+  std::set<std::tuple<Index, Index, int>> result;
+  for (Index bond = 0; bond < mol.bondCount(); ++bond) {
+    const std::pair<Index, Index> ends = mol.bondPairs()[bond];
+    const unsigned char first = mol.atomicNumbers()[ends.first];
+    const unsigned char second = mol.atomicNumbers()[ends.second];
+    if (first == 1 || second == 1)
+      continue;
+    const bool metal = Elements::isMetal(first) || Elements::isMetal(second);
+    const auto named = std::minmax({ nameOf[ends.first], nameOf[ends.second] });
+    result.emplace(named.first, named.second,
+                   metal ? mol.bondOrders()[bond] : 0);
+  }
+  return result;
+}
+
+void expectRoundTrip(const Molecule& mol, int heavy, int hydrogens, int charge,
+                     int doubleBonds)
+{
+  SmilesWriter writer;
+  std::string smiles;
+  ASSERT_TRUE(writer.write(mol, smiles)) << writer.error();
+
+  Io::SmilesParser parser;
+  Molecule back;
+  ASSERT_TRUE(parser.parse(smiles, back)) << smiles << ": " << parser.error();
+
+  for (const Molecule* molecule :
+       { &mol, static_cast<const Molecule*>(&back) }) {
+    const Composition found = composition(*molecule);
+    EXPECT_EQ(found.heavy, heavy) << smiles;
+    EXPECT_EQ(found.hydrogens, hydrogens) << smiles;
+    EXPECT_EQ(found.charge, charge) << smiles;
+    EXPECT_EQ(found.doubleBonds, doubleBonds) << smiles;
+  }
+
+  // Every heavy atom keeps its neighbors, and its bonds to metals their order.
+  EXPECT_EQ(back.bondCount(), mol.bondCount()) << smiles;
+  const std::vector<Index> atoms = heavyAtoms(mol);
+  const std::vector<Index> order = writtenOrder(mol);
+  const std::vector<Index> readAtoms = heavyAtoms(back);
+  ASSERT_EQ(order.size(), atoms.size()) << smiles;
+  ASSERT_EQ(readAtoms.size(), atoms.size()) << smiles;
+  EXPECT_EQ(heavyBonds(back, readAtoms, order), heavyBonds(mol, atoms, atoms))
+    << smiles;
+}
+
+/**
+ * Add a CH ring with every carbon bonded to @a metal: cyclopentadienyl when
+ * @a size is 5, the first carbon then carrying the charge unless @a charged is
+ * false. Other sizes are all neutral.
+ */
+void addFaceOnRing(Molecule& mol, Index metal, int size, bool charged = true)
+{
+  const Index first = mol.atomCount();
+  for (int i = 0; i < size; ++i)
+    mol.addAtom(6);
+  if (size == 5 && charged)
+    mol.setFormalCharge(first, -1);
+  for (int i = 0; i < size; ++i) {
+    // Double bonds on the last ring positions, never on the charged carbon.
+    const bool isDouble = (size - 1 - i) % 2 == 1;
+    mol.addBond(first + i, first + (i + 1) % size, isDouble ? 2 : 1);
+    addHydrogens(mol, first + i, 1);
+    mol.addBond(metal, first + i, 1);
+  }
+}
+
+} // namespace
+
+TEST(SmilesTest, faceOnRingsRoundTrip)
+{
+  Molecule ferrocene;
+  Index iron = ferrocene.addAtom(26).index();
+  ferrocene.setFormalCharge(iron, 2);
+  addFaceOnRing(ferrocene, iron, 5);
+  addFaceOnRing(ferrocene, iron, 5);
+  expectRoundTrip(ferrocene, 11, 10, 0, 4);
+
+  Molecule zirconocene;
+  Index zirconium = zirconocene.addAtom(40).index();
+  zirconocene.setFormalCharge(zirconium, 2);
+  addFaceOnRing(zirconocene, zirconium, 5);
+  addFaceOnRing(zirconocene, zirconium, 5);
+  for (int i = 0; i < 2; ++i)
+    zirconocene.addBond(zirconium, zirconocene.addAtom(17).index(), 1);
+  expectRoundTrip(zirconocene, 13, 10, 0, 4);
+
+  Molecule dibenzene;
+  Index chromium = dibenzene.addAtom(24).index();
+  addFaceOnRing(dibenzene, chromium, 6);
+  addFaceOnRing(dibenzene, chromium, 6);
+  expectRoundTrip(dibenzene, 13, 12, 0, 6);
+}
+
+TEST(SmilesTest, cyclopentadienideWithOneMetalBondRoundTrips)
+{
+  // The metal on the charged carbon, then on one of the others.
+  for (const char* smiles :
+       { "[CH-]1([Na+])C=CC=C1", "[CH-]1C([Na+])=CC=C1" }) {
+    Io::SmilesParser parser;
+    Molecule mol;
+    ASSERT_TRUE(parser.parse(smiles, mol)) << parser.error();
+    const int hydrogens = composition(mol).hydrogens;
+    expectRoundTrip(mol, 6, hydrogens, 0, 2);
+  }
+}
+
+TEST(SmilesTest, ringAtomWithoutMetalBondRoundTrips)
+{
+  // The charged carbon is the one a reader would get wrong, and it is the only
+  // one the metal is not bonded to.
+  Io::SmilesParser parser;
+  Molecule mol;
+  ASSERT_TRUE(parser.parse("[C-]1C2=C3C4=C1[Fe]234", mol)) << parser.error();
+  expectRoundTrip(mol, 6, composition(mol).hydrogens, -1, 2);
+}
+
+TEST(SmilesTest, metalBoundNitrogenRingsRoundTrip)
+{
+  const struct
+  {
+    const char* smiles;
+    int heavy;
+    int hydrogens;
+    int doubleBonds;
+  } cases[] = {
+    // pyridine-ZnCl2
+    { "C1=CC=CC=[N]1[Zn](Cl)Cl", 9, 5, 3 },
+    // Zn(bipyridine)Cl2
+    { "C1=CC=CC2=[N]1[Zn](Cl)(Cl)[N]3=CC=CC=C23", 15, 8, 6 },
+    // Zn porphine
+    { "C1=CC2=CC3=CC=C6N3[Zn]78[N]2=C1C=C9C=CC(N79)=CC4=[N]8C(C=C4)=C6", 25, 12,
+      11 }
+  };
+  for (const auto& entry : cases) {
+    Io::SmilesParser parser;
+    Molecule mol;
+    ASSERT_TRUE(parser.parse(entry.smiles, mol)) << parser.error();
+    expectRoundTrip(mol, entry.heavy, entry.hydrogens, 0, entry.doubleBonds);
+  }
+}
+
+TEST(SmilesTest, metalBoundCarbonRingsStayAromatic)
+{
+  // A ring carbon bonded to a metal can still be read back, so no Kekule form.
+  Io::SmilesParser parser;
+  Molecule mol;
+  ASSERT_TRUE(parser.parse("C1=CC=CC=C1[Zn]Cl", mol)) << parser.error();
+  EXPECT_EQ(writeImplicit(mol), "c1ccccc1[Zn]Cl");
+  expectRoundTrip(mol, 8, 5, 0, 3);
+}
+
+TEST(SmilesTest, faceOnRingsWithoutChargesRoundTrip)
+{
+  Molecule ferrocene;
+  Index iron = ferrocene.addAtom(26).index();
+  addFaceOnRing(ferrocene, iron, 5, false);
+  addFaceOnRing(ferrocene, iron, 5, false);
+  expectRoundTrip(ferrocene, 11, 10, 0, 4);
+
+  // C7H7Mo(CO)3 and C6H6Mo(CO)3, the carbonyls drawn Mo=C=O.
+  for (int size : { 7, 6 }) {
+    Molecule mol;
+    Index molybdenum = mol.addAtom(42).index();
+    addFaceOnRing(mol, molybdenum, size);
+    for (int i = 0; i < 3; ++i) {
+      const Index carbon = mol.addAtom(6).index();
+      mol.addBond(molybdenum, carbon, 2);
+      mol.addBond(carbon, mol.addAtom(8).index(), 2);
+    }
+    expectRoundTrip(mol, size + 7, size, 0, 9);
+  }
 }

@@ -85,6 +85,10 @@ InputGeneratorWidget::InputGeneratorWidget(QWidget* parent_)
 {
   m_ui->setupUi(this);
 
+  // The options share the window with the preview, so a wide table scrolls
+  // rather than squeezing the preview.
+  m_fitWidthToContents = false;
+
   // Options on one side, file preview on the other. The splitter and boxes
   // mirror automatically for right-to-left layouts. Neither side collapses
   // by dragging, so the preview button always matches the preview state.

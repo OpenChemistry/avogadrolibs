@@ -1036,6 +1036,25 @@ TEST(MdlTest, radicalLinesAccumulate)
   EXPECT_EQ(mol2.totalSpinMultiplicity(), 4); // triplet + doublet
 }
 
+// A count of -1 used to wrap around in the line length check and pass it, and
+// the reader then ran off the end of the line (found by fuzzing).
+TEST(MdlTest, negativePropertyEntryCount)
+{
+  for (const char* tag : { "CHG", "RAD", "ISO" }) {
+    for (const char* count : { " -1", "-1 ", "-01", " -2", "-99" }) {
+      const std::string line =
+        std::string("M  ") + tag + count + "   1   1   2   1\n";
+      SCOPED_TRACE(line);
+      std::istringstream in(makeV2000(3, {}, line));
+      MdlFormat mdl;
+      Molecule mol;
+      // read() rather than readString(), which would catch an exception
+      EXPECT_FALSE(mdl.read(in, mol));
+      EXPECT_NE(mdl.error().find("block."), std::string::npos) << mdl.error();
+    }
+  }
+}
+
 TEST(MdlTest, writesAtomBlockChargeField)
 {
   // CTfile charge codes: 1 = +3, 2 = +2, 3 = +1, 0 = none, 5 = -1, 6 = -2
