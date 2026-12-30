@@ -406,3 +406,95 @@ TEST(GAMESSUSTest, finalBlockWithOneMOIsRead)
   EXPECT_DOUBLE_EQ(moMatrix(0, 5), 0.6);
   EXPECT_DOUBLE_EQ(moMatrix(3, 5), 0.63);
 }
+
+namespace {
+
+// GAMESS prints the basis set only for the symmetry-unique atoms. Every
+// occupied MO that is not a 1s core orbital (too sharp for the grid) has to
+// integrate to one.
+void expectSymmetricBasisNormalized(const std::string& file, int cores,
+                                    float spacing, double tolerance)
+{
+  GAMESSUSOutput format;
+  Molecule molecule;
+  ASSERT_TRUE(format.readFile(AVOGADRO_DATA "/data/gamess/" + file, molecule))
+    << file << ": " << format.error();
+  auto* basis = dynamic_cast<GaussianSet*>(molecule.basisSet());
+  ASSERT_NE(basis, nullptr);
+  ASSERT_EQ(basis->molecularOrbitalCount(),
+            static_cast<unsigned int>(basis->moMatrix().rows()));
+  const int occupied = static_cast<int>(basis->electronCount()) / 2;
+  ASSERT_GT(occupied, cores);
+  for (int mo = cores; mo < occupied; ++mo)
+    EXPECT_NEAR(orbitalNorm(molecule, mo, spacing, 3.0f), 1.0, tolerance)
+      << file << " MO " << mo + 1;
+}
+
+} // namespace
+
+// 10 carbons and 10 hydrogens, from 10 unique atoms.
+TEST(GAMESSUSTest, symmetryUniqueBasisDvb)
+{
+  expectSymmetricBasisNormalized("dvb_sp.gamess", 10, 0.25f, 0.03);
+}
+
+// P, O and three hydrogens, from three unique atoms. The 1s, 2s and 2p
+// orbitals of phosphorus and the 1s of oxygen are the six core orbitals.
+TEST(GAMESSUSTest, symmetryUniqueBasisPhosphorus)
+{
+  expectSymmetricBasisNormalized("exam26.gamess", 6, 0.25f, 0.03);
+}
+
+// An ECP run: the core potential note must not be taken for an electron
+// count, and the unique phosphorus gives the basis of both.
+TEST(GAMESSUSTest, symmetryUniqueBasisWithCorePotential)
+{
+  GAMESSUSOutput format;
+  Molecule molecule;
+  ASSERT_TRUE(
+    format.readFile(AVOGADRO_DATA "/data/gamess/exam18.gamess", molecule));
+  auto* basis = dynamic_cast<GaussianSet*>(molecule.basisSet());
+  ASSERT_NE(basis, nullptr);
+  EXPECT_EQ(basis->electronCount(), 10u);
+  for (int mo = 0; mo < 5; ++mo)
+    EXPECT_NEAR(orbitalNorm(molecule, mo, 0.2f, 3.0f), 1.0, 0.02)
+      << "MO " << mo + 1;
+}
+
+// CIS and CI output mention eigenvectors in other lines; only the title of
+// the block starts the orbitals.
+TEST(GAMESSUSTest, otherEigenvectorLinesAreIgnored)
+{
+  for (const char* file : { "exam34.gamess", "exam36.gamess" }) {
+    GAMESSUSOutput format;
+    Molecule molecule;
+    EXPECT_TRUE(format.readFile(
+      std::string(AVOGADRO_DATA "/data/gamess/") + file, molecule))
+      << file << ": " << format.error();
+  }
+}
+
+// UHF prints the beta orbitals after the alpha ones, and GVB adds the GI
+// orbitals; neither is a single set of MOs. ROHF is one set and still reads.
+TEST(GAMESSUSTest, openShellAndGVBOrbitalsAreRefused)
+{
+  for (const char* file :
+       { "dvb_un_sp.gamess", "exam02.gamess", "exam22.gamess", "exam04.gamess",
+         "exam21.gamess" }) {
+    GAMESSUSOutput format;
+    Molecule molecule;
+    EXPECT_FALSE(format.readFile(
+      std::string(AVOGADRO_DATA "/data/gamess/") + file, molecule))
+      << file;
+    EXPECT_NE(format.error().find("Open-shell (UHF) or GVB"), std::string::npos)
+      << file << ": " << format.error();
+  }
+  for (const char* file :
+       { "dvb_sp.gamess", "exam26.gamess", "exam03.gamess", "exam42.gamess" }) {
+    GAMESSUSOutput format;
+    Molecule molecule;
+    EXPECT_TRUE(format.readFile(
+      std::string(AVOGADRO_DATA "/data/gamess/") + file, molecule))
+      << file << ": " << format.error();
+  }
+}
