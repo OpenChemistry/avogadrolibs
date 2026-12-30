@@ -82,7 +82,8 @@ public:
    * enabled by default and callers wanting Kekule output must ask for it.
    *
    * Perception is Core::AromaticityPerceiver; anything it does not recognize
-   * is written with its bond orders as stored.
+   * is written with its bond orders as stored, as is a ring system whose
+   * double bonds a reader could not recover because of bonds to a metal.
    */
   void setAromatic(bool enable) { m_aromatic = enable; }
   bool aromatic() const { return m_aromatic; }
