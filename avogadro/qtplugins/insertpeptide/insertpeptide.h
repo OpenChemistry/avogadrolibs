@@ -6,20 +6,11 @@
 #ifndef AVOGADRO_QTPLUGINS_INSERTPEPTIDE_H
 #define AVOGADRO_QTPLUGINS_INSERTPEPTIDE_H
 
-#include <avogadro/core/internalcoordinates.h>
 #include <avogadro/qtgui/extensionplugin.h>
 
 namespace Avogadro::QtPlugins {
 
 class InsertPeptideDialog;
-
-// Used to store the amino acids as they are built
-struct AminoAcid
-{
-  std::vector<unsigned char> atomicNumbers;
-  std::vector<std::string> atomNames;
-  std::vector<Avogadro::Core::InternalCoordinate> internalCoords;
-};
 
 /**
  * @brief Insert oligopeptide sequences
@@ -49,8 +40,6 @@ private slots:
   void setStructureType(int);
 
 private:
-  AminoAcid readAminoAcid(const QString& threeLetterCode);
-
   QList<QAction*> m_actions;
   QtGui::Molecule* m_molecule;
   InsertPeptideDialog* m_dialog;

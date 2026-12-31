@@ -1,11 +1,16 @@
 include(ExternalProject)
 
+set(insertpeptide_srcs
+  insertpeptide.cpp
+  peptidebuilder.cpp
+)
+
 avogadro_plugin(InsertPeptide
   "Insert oligopeptide chains"
   ExtensionPlugin
   insertpeptide.h
   InsertPeptide
-  insertpeptide.cpp
+  "${insertpeptide_srcs}"
   insertpeptidedialog.ui
 )
 

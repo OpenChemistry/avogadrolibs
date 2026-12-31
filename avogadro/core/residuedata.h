@@ -1256,7 +1256,7 @@ ResidueData ACEData("ACE",
                       { "H", 1 },
                       { "H1", 1 },
                       { "H2", 1 },
-                      { "H2", 1 } },
+                      { "H3", 1 } },
                     // Single Bonds
                     { { "C", "CH3" },
                       { "C", "H" },
