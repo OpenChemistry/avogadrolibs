@@ -30,8 +30,10 @@
 #include <QtWidgets/QFormLayout>
 #include <QtWidgets/QHeaderView>
 #include <QtWidgets/QLineEdit>
+#include <QtWidgets/QScrollArea>
 #include <QtWidgets/QScrollBar>
 #include <QtWidgets/QSpinBox>
+#include <QtWidgets/QTabWidget>
 #include <QtWidgets/QTableWidget>
 
 #ifdef AVOGADRO_USE_SUBPROCESS
@@ -798,6 +800,52 @@ TEST_F(JsonWidgetTest, PseudopotentialsLeaveRoomForFileNames)
   const int unit = view->fontMetrics().averageCharWidth();
   EXPECT_GE(view->minimumWidth(), 30 * unit);
   EXPECT_LE(view->minimumWidth(), 50 * unit);
+}
+
+// Tabs after the first scroll, but only vertically, so they have to follow a
+// table that widens once the molecule is set or nothing can reach its edge.
+TEST_F(JsonWidgetTest, ScrollableTabsFollowTheirContents)
+{
+  QJsonObject options = pseudopotentialOptions();
+  QJsonObject table =
+    options.value(QStringLiteral("Pseudopotentials")).toObject();
+  table.insert(QStringLiteral("tab"), QStringLiteral("Two"));
+  options.insert(QStringLiteral("Pseudopotentials"), table);
+  QJsonObject server = stringOption();
+  server.insert(QStringLiteral("tab"), QStringLiteral("One"));
+  options.insert(QStringLiteral("Server"), server);
+  options.insert(QStringLiteral("tabs"), toArray({ "One", "Two" }));
+
+  Molecule molecule;
+  molecule.addAtom(30);
+
+  TestableJsonWidget widget;
+  widget.setFitWidthToContents(false);
+  widget.setOptions(options);
+  widget.setMolecule(&molecule);
+
+  auto* tabs = widget.findChild<QTabWidget*>();
+  ASSERT_NE(tabs, nullptr);
+  ASSERT_EQ(tabs->count(), 2);
+  EXPECT_EQ(qobject_cast<QScrollArea*>(tabs->widget(0)), nullptr);
+  auto* scrollArea = qobject_cast<QScrollArea*>(tabs->widget(1));
+  ASSERT_NE(scrollArea, nullptr);
+
+  tabs->setCurrentIndex(1);
+  widget.show();
+  QCoreApplication::processEvents();
+  widget.resize(widget.minimumSizeHint());
+  QCoreApplication::processEvents();
+  EXPECT_LE(scrollArea->widget()->width(), scrollArea->viewport()->width());
+
+  // The same while the tab is showing.
+  QTableWidget* view = widget.table(QStringLiteral("Pseudopotentials"));
+  ASSERT_NE(view, nullptr);
+  view->setMinimumWidth(2 * view->minimumWidth());
+  // Each pass of the event loop carries the new size up a few parents.
+  for (int i = 0; i < 10; ++i)
+    QCoreApplication::processEvents();
+  EXPECT_LE(scrollArea->widget()->width(), scrollArea->viewport()->width());
 }
 
 // Command dialogs set the molecule each time they open.

@@ -17,13 +17,16 @@
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QLineEdit>
 #include <QtWidgets/QMessageBox>
+#include <QtWidgets/QScrollArea>
 #include <QtWidgets/QScrollBar>
+#include <QtWidgets/QSizePolicy>
 #include <QtWidgets/QSpinBox>
 #include <QtWidgets/QTableWidget>
 #include <QtWidgets/QTextBrowser>
 #include <QtWidgets/QTextEdit>
 
 #include <QtCore/QDebug>
+#include <QtCore/QEvent>
 #include <QtCore/QItemSelectionModel>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
@@ -185,6 +188,40 @@ QString tableToString(const QTableWidget* table)
     lines << rowText(row);
   return lines.join(u"\n"_s);
 }
+
+/**
+ * A scroll area that only scrolls vertically, so it is never narrower than its
+ * contents. The width follows them, as a form can widen after it is built, for
+ * example when a table is filled or a hidden row is shown.
+ */
+class VerticalScrollArea : public QScrollArea
+{
+public:
+  explicit VerticalScrollArea(QWidget* parent = nullptr) : QScrollArea(parent)
+  {
+    setWidgetResizable(true);
+    setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+  }
+
+  QSize minimumSizeHint() const override
+  {
+    QSize size = QScrollArea::minimumSizeHint();
+    if (widget() != nullptr) {
+      size.setWidth(widget()->minimumSizeHint().width() + 2 * frameWidth() +
+                    verticalScrollBar()->sizeHint().width());
+    }
+    return size;
+  }
+
+protected:
+  bool eventFilter(QObject* object, QEvent* event) override
+  {
+    // QScrollArea already watches its widget, but keeps its own size hint.
+    if (object == widget() && event->type() == QEvent::LayoutRequest)
+      updateGeometry();
+    return QScrollArea::eventFilter(object, event);
+  }
+};
 
 } // namespace
 
@@ -478,11 +515,23 @@ void JsonWidget::buildOptionGui()
       auto* tabLayout = new QFormLayout(currentPage);
       tabLayout->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
       currentPage->setLayout(tabLayout);
+
       // Make the created tab the current layout so that the lambda adds the
       // tab's options to it
       m_currentLayout = tabLayout;
       addOptions(tabOptions);
-      tabsWidget->addTab(currentPage, tabName);
+
+      // Make any tab that is not the basic tab scrollable.
+      // This means the basic tab will determine the size of the
+      // dialog instead of the other tabs, which may contain many
+      // advanced options.
+      if (it != tabs.constBegin()) {
+        auto* scrollArea = new VerticalScrollArea;
+        scrollArea->setWidget(currentPage);
+        tabsWidget->addTab(scrollArea, tabName);
+      } else {
+        tabsWidget->addTab(currentPage, tabName);
+      }
     } // End loop over tabs
   } else {
     // Create the form layout for the widgets
@@ -866,6 +915,10 @@ QWidget* JsonWidget::createEditableTableWidget(const QJsonObject& obj)
   auto* tableWidget = new QTableWidget(this);
   connect(tableWidget, &QTableWidget::cellChanged, this,
           &JsonWidget::optionChanged);
+
+  // Make table widget have a fixed size based on its contents.
+  tableWidget->setSizeAdjustPolicy(QAbstractScrollArea::AdjustToContents);
+  tableWidget->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Maximum);
 
   tableWidget->setProperty("type", u"editable"_s);
   if (obj.contains(u"toolTip"_s) && obj[u"toolTip"_s].isString()) {
