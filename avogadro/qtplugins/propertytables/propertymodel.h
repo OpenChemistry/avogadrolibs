@@ -154,7 +154,6 @@ private:
   // Returns true if the RMSF column needs repainting after this change.
   bool updateFluctuations(unsigned int flags, bool renumbered,
                           bool countsChanged);
-  void takeSelection();
   // NaN for an atom that was not measured.
   double fluctuation(Index atom) const;
 

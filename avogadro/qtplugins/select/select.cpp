@@ -209,11 +209,6 @@ void Select::selectElement(int element)
   m_molecule->emitChanged(Molecule::Selection);
 }
 
-bool Select::isWaterOxygen(Index i)
-{
-  return m_molecule->isWaterOxygen(i);
-}
-
 void Select::selectWater()
 {
   if (m_molecule == nullptr || m_molecule->atomCount() == 0)
@@ -223,7 +218,7 @@ void Select::selectWater()
 
   for (Index i = 0; i < m_molecule->atomCount(); ++i) {
     auto atomicNumber = m_molecule->atomicNumber(i);
-    if (atomicNumber == 8 && isWaterOxygen(i)) {
+    if (atomicNumber == 8 && m_molecule->isWaterOxygen(i)) {
       m_molecule->undoMolecule()->setAtomSelected(i, evalSelect(true, i));
       continue;
     } else if (atomicNumber == 1) {
@@ -232,7 +227,7 @@ void Select::selectWater()
       bool isWater = false;
       // check the bonds for a water oxygen
       for (auto& bond : bonds) {
-        if (isWaterOxygen(bond.getOtherAtom(i).index())) {
+        if (m_molecule->isWaterOxygen(bond.getOtherAtom(i).index())) {
           m_molecule->undoMolecule()->setAtomSelected(i, evalSelect(true, i),
                                                       undoText);
           isWater = true;

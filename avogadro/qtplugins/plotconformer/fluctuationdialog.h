@@ -8,6 +8,7 @@
 
 #include "fluctuationseries.h"
 
+#include <avogadro/core/conformerquantity.h>
 #include <avogadro/qtgui/pluginlayermanager.h>
 
 #include <QtCore/QPointer>
@@ -53,6 +54,8 @@ private slots:
 private:
   // Measure the molecule again and replot.
   void refresh();
+  // Offer the modes the values allow, and plot them.
+  void showFluctuations();
   // Replot the values already measured.
   void plot();
   void updateControls();
@@ -76,7 +79,8 @@ private:
   std::vector<double> m_fluctuations;
   std::vector<FluctuationSeries> m_series;
   FluctuationRanges m_ranges;
-  // As last measured, to tell a new frame from a new structure.
+  // As last measured, to tell whether a change alters the values.
+  Core::ConformerAtoms m_countedAtoms;
   Index m_atomCount = 0;
   size_t m_frameCount = 0;
 };

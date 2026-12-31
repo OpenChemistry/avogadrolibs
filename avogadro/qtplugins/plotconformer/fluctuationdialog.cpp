@@ -7,7 +7,6 @@
 
 #include "plotconformer.h"
 
-#include <avogadro/core/conformerquantity.h>
 #include <avogadro/core/elements.h>
 #include <avogadro/core/hiddenatoms.h>
 #include <avogadro/core/residue.h>
@@ -158,44 +157,42 @@ void FluctuationDialog::moleculeChanged(unsigned int changes)
 
   const bool countsChanged = m_molecule->atomCount() != m_atomCount ||
                              m_molecule->coordinate3dCount() != m_frameCount;
-  const bool selectionChanged = (changes & Molecule::Selection) != 0;
-  const bool remeasureSelection =
-    selectionChanged && Core::conformerSelectionOnly(*m_molecule);
-
-  // Showing another frame, as playback does, leaves every value as it was,
-  // and measuring walks the whole trajectory.
-  if (!countsChanged && !remeasureSelection &&
-      (changes & Molecule::Conformer) &&
-      !(changes &
-        (Molecule::Modified | Molecule::Properties | Molecule::Constraints)))
+  if (!countsChanged && !(changes & Molecule::Selection) &&
+      Molecule::isFrameChangeOnly(changes))
     return;
 
-  constexpr unsigned int edits = Molecule::Modified | Molecule::Moved |
-                                 Molecule::Added | Molecule::Removed |
-                                 Molecule::Reordered | Molecule::Residues |
-                                 Molecule::UnitCell | Molecule::Properties;
-  if (countsChanged || remeasureSelection || (changes & edits))
+  // Measuring walks the whole trajectory, so do it only for a change that can
+  // alter the answer.
+  constexpr unsigned int geometry = Molecule::Modified | Molecule::Moved |
+                                    Molecule::Added | Molecule::Removed |
+                                    Molecule::Reordered | Molecule::UnitCell;
+  if (countsChanged || (changes & geometry) ||
+      Core::conformerAtoms(*m_molecule) != m_countedAtoms)
     refresh();
-  else if (selectionChanged)
+  else if (changes & Molecule::Residues)
+    showFluctuations();
+  else
     updateControls();
 }
 
 void FluctuationDialog::refresh()
 {
   m_fluctuations.clear();
-  bool hasResidues = false;
   if (m_molecule) {
     m_atomCount = m_molecule->atomCount();
     m_frameCount = m_molecule->coordinate3dCount();
-    if (m_frameCount > 1) {
-      m_fluctuations =
-        Core::atomFluctuations(*m_molecule, Core::conformerAtoms(*m_molecule));
-      hasResidues = !fluctuationSeries(*m_molecule, m_fluctuations,
-                                       FluctuationMode::Residue)
-                       .empty();
-    }
+    m_countedAtoms = Core::conformerAtoms(*m_molecule);
+    m_fluctuations = Core::atomFluctuations(*m_molecule, m_countedAtoms);
   }
+  showFluctuations();
+}
 
+void FluctuationDialog::showFluctuations()
+{
+  const bool hasResidues =
+    m_molecule &&
+    !fluctuationSeries(*m_molecule, m_fluctuations, FluctuationMode::Residue)
+       .empty();
   {
     QSignalBlocker blocker(m_modeCombo);
     m_modeCombo->clear();
@@ -223,8 +220,8 @@ void FluctuationDialog::updateControls()
   m_selectedOnlyCheck->setChecked(selectionOnly);
   m_selectedOnlyCheck->setEnabled(selectionOnly ||
                                   !m_molecule->isSelectionEmpty());
-  m_countedAtomsLabel->setText(QtGui::ConformerQuantityTranslator::countedAtoms(
-    Core::conformerAtoms(*m_molecule)));
+  m_countedAtomsLabel->setText(
+    QtGui::ConformerQuantityTranslator::countedAtoms(m_countedAtoms));
 }
 
 FluctuationMode FluctuationDialog::mode() const

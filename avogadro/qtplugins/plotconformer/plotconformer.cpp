@@ -42,18 +42,6 @@ namespace Avogadro::QtPlugins {
 using Core::Array;
 using QtGui::EnergyUnits;
 
-// The selected atoms, in ascending index order. Molecule stores selection as a
-// flag per atom, so the order the user clicked them in is not available.
-static std::vector<Index> selectedAtoms(const QtGui::Molecule& molecule)
-{
-  std::vector<Index> selection;
-  for (Index i = 0; i < molecule.atomCount(); ++i) {
-    if (molecule.atomSelected(i))
-      selection.push_back(i);
-  }
-  return selection;
-}
-
 static bool bonded(const QtGui::Molecule& molecule, Index a, Index b)
 {
   return molecule.bond(a, b).isValid();
@@ -273,9 +261,12 @@ void PlotConformer::moleculeChanged(unsigned int c)
 
   if (selectionChange && !structural && !constraintChange && !propertyChange) {
     updateSelectionButton();
-    // Unless the selection says which atoms are counted, selecting changes
-    // nothing that is plotted.
-    if (!Core::conformerSelectionOnly(*m_molecule)) {
+    // Selecting changes nothing that is plotted unless it says which atoms are
+    // counted, and an axis counts them. It can still change what is on offer.
+    const bool selectionOnly = Core::conformerSelectionOnly(*m_molecule);
+    if (!selectionOnly || !plotsConformerAtoms()) {
+      if (selectionOnly)
+        populateQuantityCombos();
       updateSelectedOnly();
       return;
     }
@@ -430,7 +421,7 @@ void PlotConformer::updateSelectionButton()
     return;
   }
 
-  const size_t count = selectedAtoms(*m_molecule).size();
+  const size_t count = m_molecule->selectedAtoms().size();
   m_addSelectionButton->setEnabled(count >= 2 && count <= 4);
   m_addSelectionButton->setToolTip(
     tr("Select 2, 3 or 4 atoms to follow a distance, angle or dihedral "
@@ -442,7 +433,9 @@ void PlotConformer::addCoordinateFromSelection()
   if (!m_molecule)
     return;
 
-  std::vector<Index> atoms = selectedAtoms(*m_molecule);
+  // The selection is a flag per atom, so the order the user clicked them in is
+  // not available.
+  std::vector<Index> atoms = m_molecule->selectedAtoms();
   if (atoms.size() < 2 || atoms.size() > 4)
     return;
 
@@ -474,35 +467,37 @@ void PlotConformer::addCoordinateFromSelection()
   m_molecule->emitChanged(Molecule::Properties);
 }
 
+bool PlotConformer::plotsConformerAtoms() const
+{
+  const Core::ConformerQuantity* x = quantityAt(xQuantity());
+  const Core::ConformerQuantity* y = quantityAt(yQuantity());
+  return (x && x->usesConformerAtoms()) || (y && y->usesConformerAtoms());
+}
+
 void PlotConformer::updateSelectedOnly()
 {
   if (!m_molecule || !m_selectedOnlyCheck || !m_countedAtomsLabel)
     return;
 
-  using Type = Core::ConformerQuantity::Type;
-  const auto isGyration = [](const Core::ConformerQuantity& quantity) {
-    return quantity.type() == Type::RadiusOfGyration;
-  };
-
-  const Core::ConformerQuantity* x = quantityAt(xQuantity());
-  const Core::ConformerQuantity* y = quantityAt(yQuantity());
-  const bool plotting =
-    (x && x->usesConformerAtoms()) || (y && y->usesConformerAtoms());
-
+  const bool plotting = plotsConformerAtoms();
   const bool selectionOnly = Core::conformerSelectionOnly(*m_molecule);
   const bool hasSelection = !m_molecule->isSelectionEmpty();
   // In a crystal the radius of gyration is only on offer for a selection, so
   // this box has to work before it can be put on an axis.
-  const bool needsSelection =
-    m_molecule->unitCell() != nullptr && hasSelection &&
-    std::none_of(m_quantities.begin(), m_quantities.end(), isGyration);
+  const bool gyrationHidden =
+    m_molecule->unitCell() != nullptr &&
+    std::none_of(m_quantities.begin(), m_quantities.end(),
+                 [](const Core::ConformerQuantity& quantity) {
+                   return quantity.type() ==
+                          Core::ConformerQuantity::Type::RadiusOfGyration;
+                 });
 
   QSignalBlocker blocker(m_selectedOnlyCheck);
   m_selectedOnlyCheck->setChecked(selectionOnly);
   // While it is on it can always be turned off again, even after clearing the
   // selection has taken the radius of gyration off the axes.
-  m_selectedOnlyCheck->setEnabled(selectionOnly || needsSelection ||
-                                  (plotting && hasSelection));
+  m_selectedOnlyCheck->setEnabled(
+    selectionOnly || (hasSelection && (plotting || gyrationHidden)));
 
   if (plotting) {
     m_countedAtomsLabel->setText(

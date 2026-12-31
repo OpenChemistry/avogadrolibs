@@ -95,6 +95,9 @@ private:
   // Enable the selection button only for a selection that names a coordinate.
   void updateSelectionButton();
 
+  // Whether an axis shows something measured over the counted atoms.
+  bool plotsConformerAtoms() const;
+
   // Bring the "Selected atoms only" box, and the note saying which atoms are
   // counted, in step with the molecule and the axes.
   void updateSelectedOnly();

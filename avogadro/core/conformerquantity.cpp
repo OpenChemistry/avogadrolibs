@@ -113,7 +113,7 @@ std::vector<WalkStep> bondWalk(const Molecule& molecule,
                                const std::vector<Index>& counted)
 {
   const Graph& graph = molecule.graph();
-  const Index atoms = std::min<Index>(molecule.atomCount(), graph.size());
+  const Index atoms = molecule.atomCount();
 
   std::vector<WalkStep> walk;
   std::vector<bool> visited(atoms, false);
@@ -125,6 +125,8 @@ std::vector<WalkStep> bondWalk(const Molecule& molecule,
     walk.push_back({ root, MaxIndex });
     for (; head < walk.size(); ++head) {
       const Index atom = walk[head].atom;
+      if (atom >= graph.size())
+        continue;
       for (size_t neighbor : graph.neighbors(atom)) {
         if (neighbor < atoms && !visited[neighbor]) {
           visited[neighbor] = true;
@@ -138,12 +140,14 @@ std::vector<WalkStep> bondWalk(const Molecule& molecule,
 
 // Fill @p whole with the atoms of @p frame moved to the periodic images that
 // keep bonded atoms together, and every later fragment next to the first.
-// @p whole must already hold a copy of the frame.
+// Only the atoms of @p walk are written, since the solvent around them can be
+// most of the frame.
 void makeWhole(const UnitCell& cell, const std::vector<WalkStep>& walk,
                const std::vector<bool>& counted, const Array<Vector3>& frame,
                std::vector<Vector3>& whole)
 {
-  const size_t size = std::min(frame.size(), whole.size());
+  const size_t size = frame.size();
+  whole.resize(size);
   Vector3 anchor = Vector3::Zero();
   bool haveAnchor = false;
 
@@ -166,6 +170,8 @@ void makeWhole(const UnitCell& cell, const std::vector<WalkStep>& walk,
       if (reference != MaxIndex) {
         whole[atom] =
           whole[reference] + cell.minimumImage(frame[atom] - whole[reference]);
+      } else {
+        whole[atom] = frame[atom];
       }
       if (first == MaxIndex)
         first = atom;
@@ -246,7 +252,6 @@ public:
     positions.resize(present);
 
     if (m_cell != nullptr && m_periodic == Periodic::MakeWhole) {
-      m_whole.assign(frame.begin(), frame.end());
       makeWhole(*m_cell, m_walk, m_counted, frame, m_whole);
       for (size_t j = 0; j < present; ++j)
         positions[j] = m_whole[m_atoms[j]];
@@ -310,27 +315,23 @@ std::vector<double> gyrationSeries(const Molecule& molecule)
     if (equalWeights)
       totalMass = static_cast<double>(positions.size());
 
+    const auto weight = [&](size_t j) {
+      return equalWeights ? 1.0 : masses[j];
+    };
+
     Vector3 center = Vector3::Zero();
     for (size_t j = 0; j < positions.size(); ++j)
-      center += (equalWeights ? 1.0 : masses[j]) * positions[j];
+      center += weight(j) * positions[j];
     center /= totalMass;
 
     double sum = 0.0;
     for (size_t j = 0; j < positions.size(); ++j) {
-      sum += (equalWeights ? 1.0 : masses[j]) *
-             (positions[j] - center).squaredNorm();
+      sum += weight(j) * (positions[j] - center).squaredNorm();
     }
     values[i] = std::sqrt(sum / totalMass);
   }
 
   return values;
-}
-
-// A periodic system with nothing set apart from its surroundings has no overall
-// orientation to fit: rotating it would tear it from its cell.
-bool followsAtoms(const Molecule& molecule, ConformerAtomScope scope)
-{
-  return molecule.unitCell() != nullptr && scope == ConformerAtomScope::All;
 }
 
 // Remove the rigid-body motion of @p positions relative to @p reference, which
@@ -361,7 +362,7 @@ std::vector<double> rmsdSeries(const Molecule& molecule)
 
   std::vector<double> values(count, 0.0);
   const ConformerAtoms counted = conformerAtoms(molecule);
-  const bool follow = followsAtoms(molecule, counted.scope);
+  const bool follow = fillsUnitCell(molecule, counted.scope);
   CountedFrames frames(molecule, counted.indices,
                        follow ? CountedFrames::Periodic::Follow
                               : CountedFrames::Periodic::MakeWhole);
@@ -495,7 +496,7 @@ std::vector<double> atomFluctuations(const Molecule& molecule,
   if (count < 2)
     return {};
 
-  const bool follow = followsAtoms(molecule, atoms.scope);
+  const bool follow = fillsUnitCell(molecule, atoms.scope);
   CountedFrames frames(molecule, atoms.indices,
                        follow ? CountedFrames::Periodic::Follow
                               : CountedFrames::Periodic::MakeWhole);
@@ -561,14 +562,7 @@ std::vector<double> atomFluctuations(const Molecule& molecule,
 
 ConformerAtoms conformerAtoms(const Molecule& molecule)
 {
-  std::vector<Index> selected;
-  if (conformerSelectionOnly(molecule)) {
-    for (Index i = 0; i < molecule.atomCount(); ++i) {
-      if (molecule.atomSelected(i))
-        selected.push_back(i);
-    }
-  }
-  return conformerAtoms(molecule, selected);
+  return conformerAtoms(molecule, molecule.selectedAtoms());
 }
 
 ConformerAtoms conformerAtoms(const Molecule& molecule,
@@ -622,6 +616,11 @@ ConformerAtoms conformerAtoms(const Molecule& molecule,
   return result;
 }
 
+bool fillsUnitCell(const Molecule& molecule, ConformerAtomScope scope)
+{
+  return molecule.unitCell() != nullptr && scope == ConformerAtomScope::All;
+}
+
 bool conformerSelectionOnly(const Molecule& molecule)
 {
   return molecule.hasData(SelectionOnlyKey) &&
@@ -650,11 +649,7 @@ std::vector<ConformerQuantity> conformerQuantities(const Molecule& molecule)
     quantities.emplace_back(Type::Time);
   quantities.emplace_back(Type::Rmsd);
   const ConformerAtoms counted = conformerAtoms(molecule);
-  // With nothing to set apart from its periodic surroundings, the radius of
-  // gyration only measures the cell.
-  if (counted.indices.size() >= 2 &&
-      !(molecule.unitCell() != nullptr &&
-        counted.scope == ConformerAtomScope::All)) {
+  if (counted.indices.size() >= 2 && !fillsUnitCell(molecule, counted.scope)) {
     quantities.emplace_back(Type::RadiusOfGyration);
   }
   if (molecule.hasData("energies"))

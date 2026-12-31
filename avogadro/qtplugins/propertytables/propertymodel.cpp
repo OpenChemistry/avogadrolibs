@@ -508,15 +508,6 @@ QString PropertyModel::partialCharge(int atom) const
   return QString("%L1").arg(static_cast<float>(charges(atom, 0)), 0, 'f', 3);
 }
 
-void PropertyModel::takeSelection()
-{
-  m_selectedAtoms.clear();
-  for (Index i = 0; i < m_molecule->atomCount(); ++i) {
-    if (m_molecule->atomSelected(i))
-      m_selectedAtoms.push_back(i);
-  }
-}
-
 void PropertyModel::resetFluctuations()
 {
   m_fluctuations.reset();
@@ -527,7 +518,7 @@ void PropertyModel::resetFluctuations()
   if (m_type != AtomType || m_molecule == nullptr)
     return;
 
-  takeSelection();
+  m_selectedAtoms = m_molecule->selectedAtoms();
   m_selectionOnly = Core::conformerSelectionOnly(*m_molecule);
   m_countedAtoms = Core::conformerAtoms(*m_molecule, m_selectedAtoms);
   m_hasFluctuations = m_molecule->coordinate3dCount() > 1;
@@ -543,20 +534,16 @@ bool PropertyModel::updateFluctuations(unsigned int flags, bool renumbered,
     renumbered || externalSelection || selectionOnly != m_selectionOnly;
 
   // Showing another coordinate set, as playback does, changes no result.
-  constexpr unsigned int edits =
-    Molecule::Modified | Molecule::Properties | Molecule::Constraints;
-  if (!newSelection && !countsChanged && (flags & Molecule::Conformer) &&
-      !(flags & edits))
+  if (!newSelection && !countsChanged && Molecule::isFrameChangeOnly(flags))
     return false;
 
   if (newSelection)
-    takeSelection();
+    m_selectedAtoms = m_molecule->selectedAtoms();
   m_selectionOnly = selectionOnly;
 
   Core::ConformerAtoms counted =
     Core::conformerAtoms(*m_molecule, m_selectedAtoms);
-  const bool scopeChanged = counted.scope != m_countedAtoms.scope ||
-                            counted.indices != m_countedAtoms.indices;
+  const bool scopeChanged = counted != m_countedAtoms;
   m_countedAtoms = std::move(counted);
 
   constexpr unsigned int geometry = Molecule::Atoms | Molecule::Bonds |
@@ -1035,8 +1022,7 @@ QVariant PropertyModel::headerData(int section, Qt::Orientation orientation,
       QString tip = QtGui::ConformerQuantityTranslator::countedAtoms(atoms);
       if (m_conformerQuantities[section].type() ==
           Core::ConformerQuantity::Type::Rmsd) {
-        const bool rotated = m_molecule->unitCell() == nullptr ||
-                             atoms.scope != Core::ConformerAtomScope::All;
+        const bool rotated = !Core::fillsUnitCell(*m_molecule, atoms.scope);
         tip += QLatin1Char('\n') +
                QtGui::ConformerQuantityTranslator::alignment(rotated);
       }
@@ -1744,9 +1730,7 @@ void PropertyModel::updateTable(unsigned int flags)
       // Every conformer is already in the table, so showing another one, as
       // playback does, leaves the cache good. Rebuilding it walks the whole
       // trajectory.
-      constexpr unsigned int edits =
-        Molecule::Modified | Molecule::Properties | Molecule::Constraints;
-      if ((flags & Molecule::Conformer) && !(flags & edits))
+      if (Molecule::isFrameChangeOnly(flags))
         return;
       // Likewise a selection that no column is measured over.
       if (flags == Molecule::Selection &&
@@ -1815,13 +1799,14 @@ void PropertyModel::refreshCache()
 
   // Columns came or went, which views only follow through a reset. Put the old
   // ones back until it has begun.
-  m_conformerQuantities.swap(quantities);
-  m_conformerValues.swap(values);
-  m_customColumns.swap(customColumns);
+  const auto swapColumns = [&]() {
+    m_conformerQuantities.swap(quantities);
+    m_conformerValues.swap(values);
+    m_customColumns.swap(customColumns);
+  };
+  swapColumns();
   beginResetModel();
-  m_conformerQuantities.swap(quantities);
-  m_conformerValues.swap(values);
-  m_customColumns.swap(customColumns);
+  swapColumns();
   endResetModel();
 }
 

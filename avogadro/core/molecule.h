@@ -533,6 +533,9 @@ public:
   /** @return whether the selection is empty or not */
   bool isSelectionEmpty() const;
 
+  /** @return the indices of the selected atoms, in ascending order. */
+  std::vector<Index> selectedAtoms() const;
+
   /**
    * @return true when the atom at @p atomId is an oxygen bonded to exactly two
    * atoms, both hydrogen -- the oxygen of a water molecule.
@@ -2056,6 +2059,16 @@ inline bool Molecule::isSelectionEmpty() const
       return false;
   }
   return true;
+}
+
+inline std::vector<Index> Molecule::selectedAtoms() const
+{
+  std::vector<Index> selected;
+  for (Index i = 0; i < atomCount(); ++i) {
+    if (atomSelected(i))
+      selected.push_back(i);
+  }
+  return selected;
 }
 
 inline Vector3 Molecule::forceVector(Index atomId) const

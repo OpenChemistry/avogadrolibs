@@ -147,6 +147,15 @@ struct ConformerAtoms
   ConformerAtomScope scope = ConformerAtomScope::All;
   /** Atom indices, in ascending order. */
   std::vector<Index> indices;
+
+  bool operator==(const ConformerAtoms& other) const
+  {
+    return scope == other.scope && indices == other.indices;
+  }
+  bool operator!=(const ConformerAtoms& other) const
+  {
+    return !(*this == other);
+  }
 };
 
 /**
@@ -167,6 +176,15 @@ AVOGADROCORE_EXPORT ConformerAtoms conformerAtoms(const Molecule& molecule);
  */
 AVOGADROCORE_EXPORT ConformerAtoms
 conformerAtoms(const Molecule& molecule, const std::vector<Index>& selected);
+
+/**
+ * @return whether the counted atoms are a whole periodic system -- a crystal or
+ * a neat liquid -- rather than something inside a cell. It then has no size or
+ * orientation of its own, so sets are only shifted onto each other and never
+ * rotated, and the radius of gyration is not offered.
+ */
+AVOGADROCORE_EXPORT bool fillsUnitCell(const Molecule& molecule,
+                                       ConformerAtomScope scope);
 
 /**
  * @return the root mean square fluctuation of each atom of @p molecule about
