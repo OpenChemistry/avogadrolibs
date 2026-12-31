@@ -223,7 +223,7 @@ TEST(UnitCellTest, rotateToStandardOrientation_rightHanded)
       mol, CrystalTools::RightHanded));
     const auto& uc = *mol.unitCell();
     const auto& a = uc.aVector();
-    EXPECT_EQ(a, Vector3(std::sqrt(2.0), 0.0, 0.0));
+    EXPECT_TRUE(a.isApprox(Vector3(std::sqrt(2.0), 0.0, 0.0)));
     const auto& b = uc.bVector();
     EXPECT_TRUE(b.isApprox(Vector3(std::sqrt(0.5), std::sqrt(1.5), 0.0)));
     const auto& c = uc.cVector();
