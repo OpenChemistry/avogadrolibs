@@ -18,6 +18,7 @@
 
 #include <QtCore/QLocale>
 #include <QtCore/QSignalBlocker>
+#include <QtGui/QColor>
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QHBoxLayout>
@@ -30,6 +31,33 @@
 using Avogadro::QtGui::Molecule;
 
 namespace Avogadro::QtPlugins {
+
+namespace {
+
+// More points than this in a line run into each other and hide it.
+constexpr size_t MaximumMarkers = 100;
+
+// The hue used when drawing residues of this chain. Those colors are pastels
+// meant for a dark scene, so deepen them to show on a white chart.
+QtGui::color4ub chainColor(char chainId)
+{
+  Core::Residue chain;
+  chain.setChainId(chainId);
+  const Vector3ub rgb = chain.color();
+  int hue = 0;
+  int saturation = 0;
+  int value = 0;
+  QColor(rgb[0], rgb[1], rgb[2]).getHsv(&hue, &saturation, &value);
+  if (hue >= 0) // not a gray
+    saturation = std::max(saturation, 180);
+  const QColor deep =
+    QColor::fromHsv(hue, saturation, std::min(value, 190)).toRgb();
+  return { static_cast<unsigned char>(deep.red()),
+           static_cast<unsigned char>(deep.green()),
+           static_cast<unsigned char>(deep.blue()), 255 };
+}
+
+} // namespace
 
 FluctuationDialog::FluctuationDialog(QWidget* parent_)
   : QDialog(parent_), m_layerManager("PlotConformer"),
@@ -217,7 +245,6 @@ void FluctuationDialog::plot()
     m_pointLabel->setText(tr("No fluctuations to plot."));
 
   const bool byResidue = mode() == FluctuationMode::Residue;
-  m_chartWidget->setShowPoints(true);
   m_chartWidget->setLegendLocation(
     m_series.size() > 1 ? QtGui::ChartWidget::LegendLocation::TopRight
                         : QtGui::ChartWidget::LegendLocation::None);
@@ -225,13 +252,10 @@ void FluctuationDialog::plot()
     QtGui::color4ub color{ 255, 0, 0, 255 };
     QString name;
     if (byResidue) {
-      // The chain color used when drawing residues.
-      Core::Residue chain;
-      chain.setChainId(line.chain);
-      const Vector3ub rgb = chain.color();
-      color = { rgb[0], rgb[1], rgb[2], 255 };
+      color = chainColor(line.chain);
       name = tr("Chain %1").arg(QLatin1Char(line.chain));
     }
+    m_chartWidget->setShowPoints(line.x.size() <= MaximumMarkers);
     m_chartWidget->addPlot(line.x, line.y, color, QStringLiteral("x"), name);
   }
 
