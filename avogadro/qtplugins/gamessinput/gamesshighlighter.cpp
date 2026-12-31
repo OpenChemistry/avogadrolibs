@@ -16,12 +16,19 @@
 
 #include "gamesshighlighter.h"
 
+#include <avogadro/qtgui/colortheme.h>
+
+#include <QtGui/QColor>
+
 namespace Avogadro::QtPlugins {
 
 GamessHighlighter::GamessHighlighter(QTextDocument* parent_)
   : QSyntaxHighlighter(parent_)
 {
   HighlightingRule rule;
+
+  const bool darkMode =
+    Avogadro::QtGui::colorTheme() == Avogadro::QtGui::ColorTheme::Dark;
 
   m_keywordFormat.setForeground(Qt::darkBlue);
   m_keywordFormat.setFontWeight(QFont::Bold);
@@ -171,18 +178,19 @@ GamessHighlighter::GamessHighlighter(QTextDocument* parent_)
   rule.pattern = QRegularExpression(R"(\s\$END\b)");
   m_highlightingRules.append(rule);
 
-  m_singleLineCommentFormat.setForeground(Qt::green);
+  m_singleLineCommentFormat.setForeground(darkMode ? QColor(0, 255, 127)
+                                                   : QColor(0, 100, 0));
   rule.pattern = QRegularExpression("![^\n]*");
   rule.format = m_singleLineCommentFormat;
   m_highlightingRules.append(rule);
 
-  m_numberFormat.setForeground(Qt::blue);
+  m_numberFormat.setForeground(darkMode ? QColor(100, 160, 255) : Qt::blue);
   rule.pattern =
     QRegularExpression(R"((\b|[\s-])[0-9]+\.([0-9]+\b)?|\.[0-9]+\b)");
   rule.format = m_numberFormat;
   m_highlightingRules.append(rule);
 
-  m_numberFormat.setForeground(Qt::blue);
+  m_numberFormat.setForeground(darkMode ? QColor(100, 160, 255) : Qt::blue);
   rule.pattern =
     QRegularExpression(R"((\b|[\s-])[0-9]+\.([0-9]+\b)?|\.[0-9]+\b)");
   rule.format = m_numberFormat;
@@ -195,7 +203,7 @@ GamessHighlighter::GamessHighlighter(QTextDocument* parent_)
   m_inDataBlockFormat.setForeground(Qt::gray);
 
   m_errorFormat.setForeground(Qt::red);
-  m_errorFormat.setBackground(Qt::yellow);
+  m_errorFormat.setUnderlineStyle(QTextCharFormat::SpellCheckUnderline);
 }
 
 void GamessHighlighter::highlightBlock(const QString& text)
