@@ -9,6 +9,7 @@
 #include <gwavi.h>
 
 #include <avogadro/core/vector.h>
+#include <avogadro/qtgui/commandregistry.h>
 #include <avogadro/qtgui/molecule.h>
 #include <avogadro/qtgui/utilities.h>
 #include <avogadro/qtopengl/glwidget.h>
@@ -74,6 +75,8 @@ PlayerTool::PlayerTool(QObject* parent_)
   m_activateAction->setText(tr("Player"));
   m_activateAction->setToolTip(tr("Animation Tool\t(%1)").arg(shortcut));
   setIcon();
+
+  registerPlayerToolCommands();
 }
 
 PlayerTool::~PlayerTool() {}
@@ -931,8 +934,7 @@ void PlayerTool::recordMovie()
     QStringList args;
     args << "-y"
          << "-r" << QString::number(m_animationFPS->value()) << "-i"
-         << baseName + "%0" + QString::number(numberLength) + "d.png"
-         << "-c:v"
+         << baseName + "%0" + QString::number(numberLength) + "d.png" << "-c:v"
          << "libx264"
          << "-r"
          << "30"
@@ -1039,59 +1041,120 @@ QVariantMap PlayerTool::frameResult() const
   return result;
 }
 
-void PlayerTool::registerCommands()
+bool PlayerTool::stepFrame(int delta)
 {
-  emit registerCommand(
-    "nextFrame",
-    tr("Advance one frame of the current animation source, looping to the "
-       "first frame after the last. Returns {\"frame\": …, \"count\": …, "
-       "\"source\": …}."));
-  emit registerCommand(
-    "previousFrame",
-    tr("Step back one frame of the current animation source, looping to the "
-       "last frame before the first. Returns {\"frame\": …, \"count\": …, "
-       "\"source\": …}."));
-  emit registerCommand(
-    "setCoordinateSet",
-    tr("Jump to a frame of the current animation source, given as a "
-       "zero-based index: {\"index\": n}. Returns {\"frame\": …, "
-       "\"count\": …, \"source\": …}."));
-  emit registerCommand(
-    "coordinateSetCount",
-    tr("Report the current frame and the number of frames in the current "
-       "animation source, without changing anything. Returns {\"frame\": …, "
-       "\"count\": …, \"source\": …}."));
-  emit registerCommand(
-    "listAnimationSources",
-    tr("List what the animation tool can play: the trajectory and any "
-       "published frames such as a vibration. Returns {\"sources\": [{\"id\": "
-       "…, \"label\": …, \"frames\": …}, …], \"current\": id}."));
-  emit registerCommand(
-    "setAnimationSource",
-    tr("Choose what the animation tool plays, by id: {\"source\": id}. "
-       "Returns {\"frame\": …, \"count\": …, \"source\": …}."));
+  const int count = frameTotal();
+  if (count < 1)
+    return false;
+
+  const int frame = ((shownFrame() + delta) % count + count) % count;
+  return setFrame(frame);
 }
 
-bool PlayerTool::handleCommand(const QString& command,
-                               const QVariantMap& options)
+void PlayerTool::registerPlayerToolCommands()
 {
-  const bool frameCommand = command == QLatin1String("nextFrame") ||
-                            command == QLatin1String("previousFrame") ||
-                            command == QLatin1String("setCoordinateSet") ||
-                            command == QLatin1String("coordinateSetCount");
-  const bool sourceCommand = command == QLatin1String("listAnimationSources") ||
-                             command == QLatin1String("setAnimationSource");
-  if (!frameCommand && !sourceCommand) {
-    // Not one of ours.
-    return false;
-  }
+  using QtGui::CommandArguments;
+  using QtGui::CommandArgumentSpec;
+  using QtGui::CommandSpec;
 
-  if (!m_molecule) {
-    emit commandFailed(tr("There is no molecule."));
+  auto requireFrames = [this]() -> bool {
+    if (frameTotal() == 0) {
+      emit commandFailed(onPublished()
+                           ? tr("The animation source has no frames.")
+                           : tr("The molecule has no coordinate sets."));
+      return false;
+    }
     return true;
-  }
+  };
 
-  if (command == QLatin1String("listAnimationSources")) {
+  CommandSpec nextFrameSpec;
+  nextFrameSpec.name = QStringLiteral("nextFrame");
+  nextFrameSpec.description =
+    tr("Advance one frame across the full 0 to count - 1 range of the "
+       "current animation source (ignoring the panel's Start/End range), "
+       "looping to the first frame after the last. Returns {\"frame\": …, "
+       "\"count\": …, \"source\": …}.");
+  nextFrameSpec.handler = [this, requireFrames](const CommandArguments&) {
+    if (!requireFrames())
+      return;
+    if (!stepFrame(1)) {
+      emit commandFailed(tr("The frame cannot be shown."));
+      return;
+    }
+    emit commandFinished(QString(), frameResult());
+  };
+  commandRegistry().add(std::move(nextFrameSpec));
+
+  CommandSpec previousFrameSpec;
+  previousFrameSpec.name = QStringLiteral("previousFrame");
+  previousFrameSpec.description =
+    tr("Step back one frame across the full 0 to count - 1 range of the "
+       "current animation source (ignoring the panel's Start/End range), "
+       "looping to the last frame before the first. Returns {\"frame\": …, "
+       "\"count\": …, \"source\": …}.");
+  previousFrameSpec.handler = [this, requireFrames](const CommandArguments&) {
+    if (!requireFrames())
+      return;
+    if (!stepFrame(-1)) {
+      emit commandFailed(tr("The frame cannot be shown."));
+      return;
+    }
+    emit commandFinished(QString(), frameResult());
+  };
+  commandRegistry().add(std::move(previousFrameSpec));
+
+  CommandSpec setCoordinateSetSpec;
+  setCoordinateSetSpec.name = QStringLiteral("setCoordinateSet");
+  setCoordinateSetSpec.description =
+    tr("Jump to a frame across the full 0 to count - 1 range of the current "
+       "animation source (ignoring the panel's Start/End range), given as a "
+       "zero-based index: {\"index\": n}. Returns {\"frame\": …, "
+       "\"count\": …, \"source\": …}.");
+  setCoordinateSetSpec.arguments = { CommandArgumentSpec::integer(
+                                       QStringLiteral("index"),
+                                       tr("Zero-based frame index."))
+                                       .withRequired()
+                                       .withRange(0, std::nullopt) };
+  setCoordinateSetSpec.handler = [this,
+                                  requireFrames](const CommandArguments& args) {
+    if (!requireFrames())
+      return;
+    const auto count = static_cast<qlonglong>(frameTotal());
+    const qlonglong index = args.integer(QStringLiteral("index"));
+    if (index < 0 || index >= count) {
+      emit commandFailed(
+        tr("index must be a whole number from 0 to %1.").arg(count - 1));
+      return;
+    }
+    if (!setFrame(static_cast<int>(index))) {
+      emit commandFailed(tr("The frame cannot be shown."));
+      return;
+    }
+    emit commandFinished(QString(), frameResult());
+  };
+  commandRegistry().add(std::move(setCoordinateSetSpec));
+
+  CommandSpec coordinateSetCountSpec;
+  coordinateSetCountSpec.name = QStringLiteral("coordinateSetCount");
+  coordinateSetCountSpec.description =
+    tr("Report the current frame and the number of frames in the current "
+       "animation source, without changing anything. Returns {\"frame\": …, "
+       "\"count\": …, \"source\": …}.");
+  coordinateSetCountSpec.handler = [this,
+                                    requireFrames](const CommandArguments&) {
+    if (!requireFrames())
+      return;
+    emit commandFinished(QString(), frameResult());
+  };
+  commandRegistry().add(std::move(coordinateSetCountSpec));
+
+  CommandSpec listAnimationSourcesSpec;
+  listAnimationSourcesSpec.name = QStringLiteral("listAnimationSources");
+  listAnimationSourcesSpec.description =
+    tr("List what the animation tool can play: the trajectory and any "
+       "published frames such as a vibration. Returns {\"sources\": "
+       "[{\"id\": …, \"label\": …, \"frames\": …}, …], \"current\": id}.");
+  listAnimationSourcesSpec.handler = [this](const CommandArguments&) {
     QVariantList sources;
     auto addSource = [&sources](const QString& id, const QString& label,
                                 int frames) {
@@ -1115,66 +1178,40 @@ bool PlayerTool::handleCommand(const QString& command,
     result.insert(QStringLiteral("sources"), sources);
     result.insert(QStringLiteral("current"), m_source);
     emit commandFinished(QString(), result);
-    return true;
-  }
+  };
+  commandRegistry().add(std::move(listAnimationSourcesSpec));
 
-  if (command == QLatin1String("setAnimationSource")) {
-    const QString id = options.value(QStringLiteral("source")).toString();
+  CommandSpec setAnimationSourceSpec;
+  setAnimationSourceSpec.name = QStringLiteral("setAnimationSource");
+  setAnimationSourceSpec.description =
+    tr("Choose what the animation tool plays, by id: {\"source\": id}. "
+       "Returns {\"frame\": …, \"count\": …, \"source\": …}.");
+  setAnimationSourceSpec.arguments = {
+    CommandArgumentSpec::string(
+      QStringLiteral("source"),
+      tr("Animation source id (for example, \"trajectory\" or "
+         "\"vibration\")."))
+      .withRequired()
+  };
+  setAnimationSourceSpec.handler = [this](const CommandArguments& args) {
+    const QString id = args.string(QStringLiteral("source"));
     if (id.isEmpty()) {
       emit commandFailed(tr("source is required."));
-      return true;
+      return;
     }
     if (!selectSource(id, true)) {
       emit commandFailed(tr("There is no animation source \"%1\".").arg(id));
-      return true;
+      return;
     }
     emit commandFinished(QString(), frameResult());
-    return true;
-  }
+  };
+  commandRegistry().add(std::move(setAnimationSourceSpec));
+}
 
-  if (frameTotal() == 0) {
-    emit commandFailed(onPublished()
-                         ? tr("The animation source has no frames.")
-                         : tr("The molecule has no coordinate sets."));
-    return true;
-  }
-
-  const QString cannotShow = tr("The frame cannot be shown.");
-  if (command == QLatin1String("nextFrame")) {
-    if (!animate(1)) {
-      emit commandFailed(cannotShow);
-      return true;
-    }
-  } else if (command == QLatin1String("previousFrame")) {
-    if (!animate(-1)) {
-      emit commandFailed(cannotShow);
-      return true;
-    }
-  } else if (command == QLatin1String("setCoordinateSet")) {
-    if (!options.contains(QStringLiteral("index"))) {
-      emit commandFailed(tr("index is required."));
-      return true;
-    }
-
-    bool ok = false;
-    int index = options.value(QStringLiteral("index")).toInt(&ok);
-    const int count = frameTotal();
-    if (!ok || index < 0 || index >= count) {
-      emit commandFailed(
-        tr("index must be a whole number from 0 to %1.").arg(count - 1));
-      return true;
-    }
-
-    if (!setFrame(index)) {
-      emit commandFailed(cannotShow);
-      return true;
-    }
-  }
-  // coordinateSetCount falls through here: it reports state without
-  // changing it.
-
-  emit commandFinished(QString(), frameResult());
-  return true;
+bool PlayerTool::handleCommand(const QString& command,
+                               const QVariantMap& options)
+{
+  return commandRegistry().handle(command, options, m_molecule);
 }
 
 } // namespace Avogadro::QtPlugins
