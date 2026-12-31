@@ -1648,8 +1648,9 @@ void PropertyModel::updateTable(unsigned int flags)
     // adds no rows and moves no atoms, but the lock a constrained value
     // carries, or the property itself, is part of what the cell says.
     unsigned int repaint = Molecule::Constraints | Molecule::Properties;
+    // The conformer columns also depend on the selection and the unit cell.
     if (conformers)
-      repaint |= Molecule::Selection;
+      repaint |= Molecule::Selection | Molecule::UnitCell;
 
     if (flags & repaint) {
       refreshCache();

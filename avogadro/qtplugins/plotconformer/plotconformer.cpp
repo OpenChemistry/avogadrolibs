@@ -486,8 +486,10 @@ void PlotConformer::updateSelectedOnly()
 
   QSignalBlocker blocker(m_selectedOnlyCheck);
   m_selectedOnlyCheck->setChecked(selectionOnly);
-  m_selectedOnlyCheck->setEnabled(
-    needsSelection || (plotting && (hasSelection || selectionOnly)));
+  // While it is on it can always be turned off again, even after clearing the
+  // selection has taken the radius of gyration off the axes.
+  m_selectedOnlyCheck->setEnabled(selectionOnly || needsSelection ||
+                                  (plotting && hasSelection));
 
   if (plotting) {
     m_countedAtomsLabel->setText(

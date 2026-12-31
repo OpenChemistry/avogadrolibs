@@ -396,7 +396,7 @@ void MolecularModel::updateTable(unsigned int flags)
   for (const auto& key : properties.names()) {
     if (key == "formula" || key == "name" || key == "fileName" ||
         key == "energies" || key == "markup_name" || key == "totalCharge" ||
-        key == "totalSpinMultiplicity" ||
+        key == "totalSpinMultiplicity" || key == "conformerSelectionOnly" ||
         Core::SpaceGroups::isSpaceGroupDataKey(key))
       continue; // skip these
 

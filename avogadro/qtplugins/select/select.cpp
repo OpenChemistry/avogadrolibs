@@ -545,7 +545,7 @@ void Select::selectResidue()
                                                         undoText);
           }
         } // residue matches label
-      }   // for(residues)
+      } // for(residues)
       continue;
     } // 3-character labels
   }
