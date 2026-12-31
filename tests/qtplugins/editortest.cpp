@@ -433,7 +433,7 @@ TEST_F(EditorCommandTest, lockedAtomRefusesEveryCommandTouchingIt)
     expectRefused(name, options, name);
 }
 
-TEST_F(EditorCommandTest, lockedAtomRefusesDeletingItOrItsNeighbours)
+TEST_F(EditorCommandTest, lockedAtomRefusesDeletingItOrItsNeighbors)
 {
   lockAtomInOtherLayer(m_harness, 3);
   // The locked atom itself, and unlocked O2 which is bonded to it.
@@ -565,7 +565,7 @@ private:
 
 // Drag from atom 0 (origin) to atom 1, offset along x by 'x' and in depth by
 // 'z', stopping first just outside atom 1 where the provisional atom, which
-// follows the cursor at atom 0's depth, overlaps atom 1's centre.
+// follows the cursor at atom 0's depth, overlaps atom 1's center.
 void dragBondTo(Editor& editor, CommandTestHarness& harness, double x, double z,
                 float approachPixels, bool provisionalCoversTarget)
 {
@@ -589,7 +589,7 @@ void dragBondTo(Editor& editor, CommandTestHarness& harness, double x, double z,
 
   scene.press(start);
   scene.move(approach);
-  // The provisional atom exists, and (behind case) covers atom 1's centre.
+  // The provisional atom exists, and (behind case) covers atom 1's center.
   ASSERT_EQ(harness.molecule()->atomCount(), Index(3));
   if (provisionalCoversTarget)
     ASSERT_EQ(scene.atomAt(target), Index(2));

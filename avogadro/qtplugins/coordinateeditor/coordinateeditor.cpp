@@ -57,7 +57,7 @@ void CoordinateEditor::pastedMolecule()
 {
   // We went from no atoms to something, don't edit by default
   // PR#394
-  requestActiveTool("Navigator");
+  emit requestActiveTool("Navigator");
 }
 
 } // namespace Avogadro::QtPlugins

@@ -20,24 +20,24 @@ namespace Avogadro::Io {
  * Partition the atoms of @a mol into constitutional equivalence classes by
  * Morgan-style iterative refinement: atoms start out separated by element,
  * degree, charge and isotope, and are then repeatedly re-separated by the
- * multiset of their neighbours' classes until the partition stops growing.
+ * multiset of their neighbors' classes until the partition stops growing.
  *
  * Two atoms share a class when nothing about the connectivity around them
- * tells them apart. That is what makes this usable as a stereocentre test: an
- * atom whose neighbours all land in different classes has four constitutionally
+ * tells them apart. That is what makes this usable as a stereocenter test: an
+ * atom whose neighbors all land in different classes has four constitutionally
  * distinct substituents.
  *
- * Known limitations, all of which lose stereocentres rather than invent them:
+ * Known limitations, all of which lose stereocenters rather than invent them:
  *
  * - The refinement is purely constitutional, so it cannot separate branches
  *   that differ only in their own stereochemistry. Meso compounds and
- *   pseudo-asymmetric centres come out symmetric.
- * - Ring cis/trans centres share a class here even though they are
+ *   pseudo-asymmetric centers come out symmetric.
+ * - Ring cis/trans centers share a class here even though they are
  *   stereogenic. In 4-methylcyclohexanol the two ring branches leaving C1
  *   really are constitutionally identical -- the molecule has a symmetry plane
  *   through C1 and C4 -- so this function cannot separate them. Callers that
  *   care handle it on top: the SMILES writer treats a tie between two ring
- *   neighbours as stereogenic when another such centre shares the ring system,
+ *   neighbors as stereogenic when another such center shares the ring system,
  *   which is what tells 4-methylcyclohexanol apart from cyclohexanol.
  *
  * The first is resolved by re-running the refinement with stereo descriptors
@@ -84,7 +84,7 @@ inline std::vector<Index> atomEquivalenceClasses(const Core::Molecule& mol)
   for (Index atom = 0; atom < atomCount; ++atom)
     maxDegree = std::max(maxDegree, start[atom + 1] - start[atom]);
 
-  // One key per atom: its own invariant, then its neighbours' sorted codes,
+  // One key per atom: its own invariant, then its neighbors' sorted codes,
   // zero padded so every key compares as a fixed-width tuple.
   const Index stride = maxDegree + 1;
   std::vector<uint64_t> keys(atomCount * stride, 0);
@@ -124,7 +124,7 @@ inline std::vector<Index> atomEquivalenceClasses(const Core::Molecule& mol)
   // long chain needs one round per bond to tell its ends apart, which would
   // make this quadratic on a polymer or a protein backbone. Capping the rounds
   // bounds that: atoms whose environments only differ further away than the
-  // cap stay in one class, which loses stereocentres rather than inventing
+  // cap stay in one class, which loses stereocenters rather than inventing
   // them -- the same direction as this function's other limits.
   const Index maxRounds = std::min<Index>(atomCount, 32);
   for (Index round = 0; round < maxRounds; ++round) {

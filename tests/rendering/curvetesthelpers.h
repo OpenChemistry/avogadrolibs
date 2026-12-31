@@ -4,7 +4,7 @@
 ******************************************************************************/
 
 // Shared by the curve and cartoon tests: synthetic chains, a way to read the
-// rings of a tessellated tube back as centres and owners, and C-alpha traces
+// rings of a tessellated tube back as centers and owners, and C-alpha traces
 // from the PDB files in avogadrodata.
 
 #ifndef AVOGADRO_TESTS_RENDERING_CURVETESTHELPERS_H
@@ -33,7 +33,7 @@ using Avogadro::Vector3f;
 using Avogadro::Vector3ub;
 using Avogadro::Rendering::ColorNormalVertex;
 
-// A 24-bit id in a colour, so that a vertex says which residue it belongs to.
+// A 24-bit id in a color, so that a vertex says which residue it belongs to.
 inline Vector3ub idColor(size_t id)
 {
   return Vector3ub(static_cast<unsigned char>(id & 255),
@@ -77,11 +77,11 @@ inline bool allFinite(const std::vector<ColorNormalVertex>& vertices)
 }
 
 // The rings of a tube, one entry per ring in drawing order (a ring is
-// repeated where the colour changes): the centre of its vertices, the id
-// in its colour, and the distance of its first vertex from the centre.
+// repeated where the color changes): the center of its vertices, the id
+// in its color, and the distance of its first vertex from the center.
 struct Rings
 {
-  std::vector<Vector3f> centre;
+  std::vector<Vector3f> center;
   std::vector<size_t> owner;
   std::vector<float> radius;
 };
@@ -94,7 +94,7 @@ inline Rings ringsOf(const std::vector<ColorNormalVertex>& v, size_t sides)
     for (size_t j = 0; j < sides; ++j)
       c += v[base + j].vertex;
     c /= static_cast<float>(sides);
-    r.centre.push_back(c);
+    r.center.push_back(c);
     r.owner.push_back(colorId(v[base].color));
     r.radius.push_back((v[base].vertex - c).norm());
   }
@@ -131,7 +131,7 @@ inline StepStats steps(const std::vector<Vector3f>& p)
   return r;
 }
 
-// Longest distance between neighbouring points.
+// Longest distance between neighboring points.
 inline float longestChord(const std::vector<Vector3f>& pts)
 {
   float longest = 0.0f;
@@ -148,14 +148,14 @@ inline float longestChord(const std::vector<Vector3f>& pts)
 inline float checkChain(const std::vector<Vector3f>& pts, const Rings& r,
                         size_t segments = 15)
 {
-  EXPECT_FALSE(r.centre.empty());
-  if (r.centre.empty())
+  EXPECT_FALSE(r.center.empty());
+  if (r.center.empty())
     return 0.0f;
-  EXPECT_LT((r.centre.front() - pts.front()).norm(), 1e-3f);
-  EXPECT_LT((r.centre.back() - pts.back()).norm(), 1e-3f);
+  EXPECT_LT((r.center.front() - pts.front()).norm(), 1e-3f);
+  EXPECT_LT((r.center.back() - pts.back()).norm(), 1e-3f);
   EXPECT_EQ(r.owner.front(), 0u);
   EXPECT_EQ(r.owner.back(), pts.size() - 1);
-  const StepStats stats = steps(r.centre);
+  const StepStats stats = steps(r.center);
   EXPECT_EQ(stats.reversals, 0u);
   const float bound = longestChord(pts) / static_cast<float>(segments);
   EXPECT_LE(stats.max, bound * (1.0f + 1e-3f));

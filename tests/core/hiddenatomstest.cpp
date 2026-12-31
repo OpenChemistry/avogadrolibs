@@ -331,3 +331,254 @@ TEST(HiddenAtomsTest, SpinParityMismatchDropsStoredMultiplicity)
   EXPECT_TRUE(kept.hasData("totalSpinMultiplicity"));
   EXPECT_EQ(kept.totalSpinMultiplicity(), 4);
 }
+
+TEST(HiddenAtomsTest, NoLockedLayers)
+{
+  Molecule mol = makeChain();
+  for (Index i = 0; i < mol.atomCount(); ++i)
+    EXPECT_FALSE(Core::isAtomLocked(mol, i));
+  const std::vector<bool> locked = Core::lockedAtomMask(mol);
+  ASSERT_EQ(locked.size(), 5u);
+  for (bool flag : locked)
+    EXPECT_FALSE(flag);
+
+  EXPECT_TRUE(Core::frozenCoordinateMask(mol).isOnes());
+  EXPECT_TRUE(Core::activeCoordinateMask(mol).isOnes());
+
+  // layers that exist but are all unlocked change nothing either
+  setLayers(mol, { 1, 3 }, { true, true });
+  mol.layerInfo()->locked = { false, false };
+  EXPECT_FALSE(Core::isAtomLocked(mol, 1));
+  EXPECT_TRUE(Core::frozenCoordinateMask(mol).isOnes());
+  EXPECT_TRUE(Core::activeCoordinateMask(mol).isOnes());
+}
+
+TEST(HiddenAtomsTest, LockedLayerZeroesCoordinates)
+{
+  Molecule mol = makeChain();
+  setLayers(mol, { 1, 3 }, { true, true });
+  mol.layerInfo()->locked = { false, true };
+
+  EXPECT_TRUE(Core::isAtomLocked(mol, 1));
+  EXPECT_TRUE(Core::isAtomLocked(mol, 3));
+  EXPECT_FALSE(Core::isAtomLocked(mol, 0));
+  EXPECT_FALSE(Core::isAtomLocked(mol, 2));
+  EXPECT_FALSE(Core::isAtomLocked(mol, 99));
+
+  for (const Eigen::VectorXd& mask :
+       { Core::frozenCoordinateMask(mol), Core::activeCoordinateMask(mol) }) {
+    ASSERT_EQ(mask.rows(), 15);
+    for (Index i = 0; i < 5; ++i) {
+      const bool locked = (i == 1 || i == 3);
+      for (int axis = 0; axis < 3; ++axis)
+        EXPECT_EQ(mask[3 * i + axis], locked ? 0.0 : 1.0) << i << " " << axis;
+    }
+  }
+}
+
+TEST(HiddenAtomsTest, LockedCombinesWithFrozenAxesAndHidden)
+{
+  Molecule mol = makeChain();
+  mol.setFrozenAtomAxis(0, 1, true); // atom 0, y axis
+  setLayers(mol, { 2 }, { true, true });
+  mol.layerInfo()->locked = { false, true };
+  mol.setLayer(4, 2);
+  mol.layerInfo()->visible = { true, true, false };
+  mol.layerInfo()->locked.resize(3, false);
+
+  const Eigen::VectorXd mask = Core::activeCoordinateMask(mol);
+  ASSERT_EQ(mask.rows(), 15);
+  EXPECT_EQ(mask[0], 1.0);
+  EXPECT_EQ(mask[1], 0.0); // frozen axis survives
+  EXPECT_EQ(mask[2], 1.0);
+  EXPECT_TRUE(mask.segment<3>(6).isZero());  // locked
+  EXPECT_TRUE(mask.segment<3>(12).isZero()); // hidden
+  EXPECT_TRUE(mask.segment<3>(3).isOnes());
+  EXPECT_TRUE(mask.segment<3>(9).isOnes());
+
+  // frozenCoordinateMask leaves hidden atoms alone but keeps locks and axes
+  const Eigen::VectorXd plain = Core::frozenCoordinateMask(mol);
+  ASSERT_EQ(plain.rows(), 15);
+  EXPECT_EQ(plain[1], 0.0);
+  EXPECT_TRUE(plain.segment<3>(6).isZero());
+  EXPECT_TRUE(plain.segment<3>(12).isOnes());
+}
+
+TEST(HiddenAtomsTest, AtomInNoLayerIsNotLocked)
+{
+  Molecule mol = makeChain();
+  mol.setLayer(1, 1);
+  mol.layerInfo()->visible = { true, true };
+  // lock list shorter than the layer list, then a lock on layer 0 only
+  mol.layerInfo()->locked = { true };
+  EXPECT_FALSE(Core::isAtomLocked(mol, 1)); // layer 1 is past the list
+}
+
+TEST(HiddenAtomsTest, MoleculeWithoutAtomsKeepsOrderBondsAndCell)
+{
+  Molecule mol = makeChain();
+  mol.setUnitCell(new Core::UnitCell(Vector3(10, 0, 0), Vector3(0, 10, 0),
+                                     Vector3(0, 0, 10)));
+  mol.setData("totalCharge", 2);
+
+  // Remove atoms 1 and 2; the mask is shorter than the molecule, so atoms
+  // past its end are kept.
+  std::vector<bool> remove = { false, true, true, false };
+  std::vector<Index> map;
+  Molecule copy = Core::moleculeWithoutAtoms(mol, remove, &map);
+  ASSERT_EQ(copy.atomCount(), 3u);
+  ASSERT_EQ(map.size(), 3u);
+  EXPECT_EQ(map[0], 0u);
+  EXPECT_EQ(map[1], 3u);
+  EXPECT_EQ(map[2], 4u);
+  EXPECT_EQ(copy.atomicNumber(0), 6);
+  EXPECT_EQ(copy.atomicNumber(1), 16);
+  EXPECT_EQ(copy.atomicNumber(2), 9);
+  EXPECT_DOUBLE_EQ(copy.atomPosition3d(1).x(), 3.0);
+  EXPECT_EQ(copy.bondCount(), 1u);
+  EXPECT_TRUE(copy.bond(1, 2).isValid());
+  EXPECT_NE(copy.unitCell(), nullptr);
+  // The structural function leaves the stored charge alone.
+  EXPECT_EQ(copy.totalCharge(), 2);
+
+  // Nothing flagged: plain copy, identity map
+  Molecule same = Core::moleculeWithoutAtoms(mol, {}, &map);
+  EXPECT_EQ(same.atomCount(), 5u);
+  ASSERT_EQ(map.size(), 5u);
+  for (Index i = 0; i < 5; ++i)
+    EXPECT_EQ(map[i], i);
+}
+
+namespace {
+
+// Na, Na image, Cl, Na image, Na image in a 10 A cubic cell. Only atoms 0 and
+// 2 are unique: the others sit at fractional 1.0 in one or more directions.
+Molecule makeCellWithImages()
+{
+  Molecule mol;
+  mol.setUnitCell(new Core::UnitCell(Vector3(10, 0, 0), Vector3(0, 10, 0),
+                                     Vector3(0, 0, 10)));
+  mol.addAtom(11).setPosition3d(Vector3(0, 0, 0));
+  mol.addAtom(11).setPosition3d(Vector3(10, 0, 0));
+  mol.addAtom(17).setPosition3d(Vector3(5, 5, 5));
+  mol.addAtom(11).setPosition3d(Vector3(0, 10, 0));
+  mol.addAtom(11).setPosition3d(Vector3(10, 10, 10));
+  mol.addBond(0, 2, 1);
+  mol.addBond(1, 2, 1);
+  return mol;
+}
+
+} // namespace
+
+TEST(HiddenAtomsTest, PeriodicImagesAreDropped)
+{
+  Molecule mol = makeCellWithImages();
+  std::vector<Index> map;
+  Molecule copy = Core::moleculeWithoutPeriodicImages(mol, &map);
+  ASSERT_EQ(copy.atomCount(), 2u);
+  ASSERT_EQ(map.size(), 2u);
+  EXPECT_EQ(map[0], 0u);
+  EXPECT_EQ(map[1], 2u);
+  EXPECT_EQ(copy.atomicNumber(0), 11);
+  EXPECT_EQ(copy.atomicNumber(1), 17);
+  // Positions are not wrapped or moved
+  EXPECT_DOUBLE_EQ(copy.atomPosition3d(1).x(), 5.0);
+  EXPECT_NE(copy.unitCell(), nullptr);
+  EXPECT_TRUE(copy.bond(0, 1).isValid());
+  EXPECT_EQ(mol.atomCount(), 5u);
+}
+
+TEST(HiddenAtomsTest, PeriodicImagesNeedAUnitCell)
+{
+  Molecule mol = makeChain();
+  std::vector<Index> map;
+  Molecule copy = Core::moleculeWithoutPeriodicImages(mol, &map);
+  EXPECT_EQ(copy.atomCount(), 5u);
+  EXPECT_EQ(map.size(), 5u);
+
+  // Nothing to drop in a cell with no duplicates either
+  Molecule cell;
+  cell.setUnitCell(new Core::UnitCell(Vector3(10, 0, 0), Vector3(0, 10, 0),
+                                      Vector3(0, 0, 10)));
+  cell.addAtom(11).setPosition3d(Vector3(1, 1, 1));
+  cell.addAtom(17).setPosition3d(Vector3(5, 5, 5));
+  EXPECT_EQ(Core::moleculeWithoutPeriodicImages(cell).atomCount(), 2u);
+}
+
+TEST(HiddenAtomsTest, PeriodicImagesKeepChargeUnchanged)
+{
+  Molecule mol = makeCellWithImages();
+  // Images carry no formal charge of their own that is subtracted: the stored
+  // total applies to the unique cell as it is.
+  mol.setData("totalCharge", 1);
+  mol.setData("totalSpinMultiplicity", 2); // Na + Cl = 28 e, minus 1 = 27
+  Molecule copy = Core::moleculeWithoutPeriodicImages(mol);
+  ASSERT_EQ(copy.atomCount(), 2u);
+  EXPECT_TRUE(copy.hasData("totalCharge"));
+  EXPECT_EQ(copy.totalCharge(), 1);
+  EXPECT_TRUE(copy.hasData("totalSpinMultiplicity"));
+  EXPECT_EQ(copy.totalSpinMultiplicity(), 2);
+}
+
+TEST(HiddenAtomsTest, PeriodicImagesDropSpinThatDoesNotFit)
+{
+  Molecule mol = makeCellWithImages();
+  mol.setData("totalCharge", 0);
+  mol.setData("totalSpinMultiplicity", 2); // 28 electrons need an odd value
+  Molecule copy = Core::moleculeWithoutPeriodicImages(mol);
+  ASSERT_EQ(copy.atomCount(), 2u);
+  EXPECT_EQ(copy.totalCharge(), 0);
+  EXPECT_FALSE(copy.hasData("totalSpinMultiplicity"));
+
+  // No stored charge stays unstored
+  Molecule plain = makeCellWithImages();
+  Molecule plainCopy = Core::moleculeWithoutPeriodicImages(plain);
+  EXPECT_FALSE(plainCopy.hasData("totalCharge"));
+}
+
+TEST(HiddenAtomsTest, PeriodicImagesKeepBondedAtomsInLongCells)
+{
+  // In a 2000 Angstrom cell a fractional tolerance of 0.001 would span 2
+  // Angstrom and merge the two bonded carbons. Only the image goes.
+  Molecule mol;
+  mol.setUnitCell(new Core::UnitCell(Vector3(2000, 0, 0), Vector3(0, 10, 0),
+                                     Vector3(0, 0, 10)));
+  mol.addAtom(6).setPosition3d(Vector3(100.0, 5, 5));
+  mol.addAtom(6).setPosition3d(Vector3(101.5, 5, 5));
+  mol.addBond(0, 1);
+  mol.addAtom(6).setPosition3d(Vector3(2101.5, 5, 5)); // image of atom 1
+  std::vector<Index> map;
+  Molecule copy = Core::moleculeWithoutPeriodicImages(mol, &map);
+  ASSERT_EQ(copy.atomCount(), 2u);
+  EXPECT_EQ(map[0], 0u);
+  EXPECT_EQ(map[1], 1u);
+  EXPECT_TRUE(copy.bond(0, 1).isValid());
+}
+
+TEST(HiddenAtomsTest, PeriodicImagesAcrossTheCellFace)
+{
+  // An atom just inside the far face is an image of one just past the near
+  // face; distinct atoms near opposite faces are not.
+  Molecule mol;
+  mol.setUnitCell(new Core::UnitCell(Vector3(10, 0, 0), Vector3(0, 10, 0),
+                                     Vector3(0, 0, 10)));
+  mol.addAtom(8).setPosition3d(Vector3(0.001, 5, 5));
+  mol.addAtom(8).setPosition3d(Vector3(10.001, 5, 5)); // image
+  mol.addAtom(8).setPosition3d(Vector3(9.5, 5, 5));    // 0.5 A away, distinct
+  Molecule copy = Core::moleculeWithoutPeriodicImages(mol);
+  EXPECT_EQ(copy.atomCount(), 2u);
+}
+
+TEST(HiddenAtomsTest, PeriodicImagesNeedEveryPosition)
+{
+  // Without a position an atom reads as the origin, which must not make it
+  // an image of an atom that really is there.
+  Molecule mol;
+  mol.setUnitCell(new Core::UnitCell(Vector3(10, 0, 0), Vector3(0, 10, 0),
+                                     Vector3(0, 0, 10)));
+  mol.addAtom(11).setPosition3d(Vector3(0, 0, 0));
+  mol.addAtom(11).setPosition3d(Vector3(10, 0, 0));
+  mol.addAtom(11);
+  ASSERT_LT(mol.atomPositions3d().size(), mol.atomCount());
+  EXPECT_EQ(Core::moleculeWithoutPeriodicImages(mol).atomCount(), 3u);
+}

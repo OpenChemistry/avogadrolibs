@@ -18,7 +18,7 @@ using namespace Avogadro::Core;
 namespace {
 
 // A 5 Angstrom cubic cell holding a carbon at the origin and an oxygen at the
-// body centre, bonded to each other.
+// body center, bonded to each other.
 Molecule cubicCell()
 {
   Molecule mol;
@@ -160,7 +160,7 @@ TEST(CrystalToolsTest, buildSupercellFractionalRangeKeepsCell)
   EXPECT_NEAR(mol.unitCell()->c(), 5.0, 1e-6);
 
   // The carbon at the origin has only one image in [-0.5, 0.5]; the oxygen at
-  // the body centre has one in each of the eight octants.
+  // the body center has one in each of the eight octants.
   EXPECT_EQ(mol.atomCount(), 9);
   EXPECT_EQ(countAtomsAt(mol, Vector3(0.0, 0.0, 0.0)), 1);
   EXPECT_EQ(countAtomsAt(mol, Vector3(-0.5, -0.5, -0.5)), 1);
@@ -250,7 +250,7 @@ Real longestBond(const Molecule& mol)
 
 TEST(CrystalToolsTest, perceivePeriodicBondsFindsCrossingBond)
 {
-  // Nothing bonds these two in Cartesian space, but they are neighbours across
+  // Nothing bonds these two in Cartesian space, but they are neighbors across
   // the a boundary.
   Molecule mol = splitAcrossBoundary(false);
   EXPECT_EQ(mol.bondCount(), 0);

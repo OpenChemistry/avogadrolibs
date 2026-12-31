@@ -194,8 +194,7 @@ QWidget* Navigator::toolWidget() const
     swapZoom->setToolTip(
       tr("Default:\tScroll down to shrink, scroll up to zoom\n"
          "Reversed:\tScroll up to shrink, scroll down to zoom"));
-    connect(swapZoom, SIGNAL(toggled(bool)), this,
-            SLOT(swapZoomDirection(bool)));
+    connect(swapZoom, &QCheckBox::toggled, this, &Navigator::swapZoomDirection);
     layout->addWidget(swapZoom);
 
     layout->addStretch(1);

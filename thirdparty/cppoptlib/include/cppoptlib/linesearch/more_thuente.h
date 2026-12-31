@@ -153,13 +153,18 @@ class MoreThuente {
     int infoc = 1;
     constexpr ScalarType xtol = ScalarType(1e-15);
     constexpr ScalarType ftol = ScalarType(1e-4);
-    constexpr ScalarType stpmin = ScalarType(1e-15);
+    // Avogadro patch: never above stpmax, or a tight trust radius on a very
+    // large direction would be overridden by the minimum step.
+    const ScalarType stpmin = std::min<ScalarType>(ScalarType(1e-15), stpmax);
+    // Avogadro patch: upper bound, lowered when a trial is non-finite.
+    ScalarType stplimit = stpmax;
     constexpr ScalarType xtrapf = ScalarType(4);
     constexpr int maxfev = 20;
     int nfev = 0;
 
     ScalarType dginit = g->dot(s);
-    if (dginit >= ScalarType(0)) {
+    // Avogadro patch: written so that a NaN slope also returns.
+    if (!(dginit < ScalarType(0))) {
       // There is no descent direction.
       // TODO(patwie): Handle this case.
       return -1;
@@ -195,7 +200,7 @@ class MoreThuente {
       }
 
       // Force the step to be within the bounds stpmax and stpmin.
-      *stp = std::clamp(*stp, stpmin, stpmax);
+      *stp = std::clamp(*stp, stpmin, stplimit);
 
       // Oops, let us return the last reliable values.
       if ((brackt && ((*stp <= stmin) || (*stp >= stmax))) ||
@@ -209,13 +214,23 @@ class MoreThuente {
       *f = function(*x, g);
       nfev++;
       ScalarType dg = g->dot(s);
+
+      // Avogadro patch: the trial left the region where the function is
+      // defined. cstep cannot interpolate NaN (it would extrapolate), so back
+      // off toward the best point, stx. Without a bracket, also stop later
+      // steps from extrapolating back. Once the budget is spent, fall through.
+      if ((!std::isfinite(*f) || !std::isfinite(dg)) && nfev < maxfev) {
+        *stp = stx + ScalarType(0.5) * (*stp - stx);
+        if (!brackt) stplimit = std::max<ScalarType>(*stp, stpmin);
+        continue;
+      }
       ScalarType ftest1 = finit + *stp * dgtest;
 
       // All possible convergence tests.
       if ((brackt & ((*stp <= stmin) | (*stp >= stmax))) | (infoc == 0))
         info = 6;
 
-      if ((*stp == stpmax) & (*f <= ftest1) & (dg <= dgtest)) info = 5;
+      if ((*stp == stplimit) & (*f <= ftest1) & (dg <= dgtest)) info = 5;
 
       if ((*stp == stpmin) & ((*f > ftest1) | (dg >= dgtest))) info = 4;
 

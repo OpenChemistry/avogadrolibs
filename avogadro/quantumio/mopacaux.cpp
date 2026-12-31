@@ -327,7 +327,7 @@ bool MopacAux::processLine(std::istream& in)
     // Otherwise the modes end up keyed to the frame before the one on screen
     // and the molecule reads as having no vibrations at all.
     //
-    // Tested by name rather than by substring so that an unrecognised ATOM_X*
+    // Tested by name rather than by substring so that an unrecognized ATOM_X*
     // key from a future MOPAC does not silently match "FORCE" anywhere in it.
     const bool analysisFrame = Core::contains(key, "ORIENTATION_ATOM_X") ||
                                Core::contains(key, "ATOM_X_FORCE");

@@ -59,10 +59,10 @@ public:
    * Fill @p cube on worker threads; finished() is emitted when done.
    *
    * The workers write into @p cube until the calculation finishes or is
-   * cancelled, so the caller must own it and keep it alive for the whole
+   * canceled, so the caller must own it and keep it alive for the whole
    * job. Do not pass a cube the molecule holds: fill one of your own, then
    * hand it over with Molecule::addCube() or setCube() taking a
-   * std::unique_ptr. A cancelled calculation leaves the cube partly filled
+   * std::unique_ptr. A canceled calculation leaves the cube partly filled
    * (watcher().isCanceled() tells), so it should be discarded.
    * @return False, with nothing started, if the basis set cannot be used.
    * @{

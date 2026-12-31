@@ -24,6 +24,7 @@
 #include <QtCore/QSettings>
 
 #include <memory>
+#include <utility>
 
 using namespace Qt::StringLiterals;
 
@@ -97,7 +98,7 @@ QJsonObject PackageManager::loadOptionsFromFile(const QString& userOptionsPath)
     return {};
   }
   // Accept either a bare array (new style, multiple tabs) or a wrapping
-  // object (old style, with a "userOptions" key).  A bare array is normalised
+  // object (old style, with a "userOptions" key).  A bare array is normalized
   // to {"userOptions": <array>} so the rest of the code sees a uniform object.
   if (doc.isArray()) {
     QJsonObject wrapped;
@@ -417,7 +418,7 @@ static bool hasNonExecutablePixiPython(const QString& packageDir)
 }
 
 // ---------------------------------------------------------------------------
-// QSettings serialisation helpers (features stored as JSON)
+// QSettings serialization helpers (features stored as JSON)
 // ---------------------------------------------------------------------------
 
 QJsonObject PackageManager::featureEntryToJson(const FeatureEntry& entry)
@@ -879,7 +880,7 @@ void PackageManager::installPackages(const QStringList& packageDirs)
   connect(
     installThread, &QThread::finished, this,
     [this, outcomes, packageHashes, installThread]() {
-      for (const InstallOutcome& outcome : *outcomes) {
+      for (const InstallOutcome& outcome : std::as_const(*outcomes)) {
         const QString& packageDir = outcome.packageDir;
         const QString failKey = failureSettingsKey(packageDir);
         const QByteArray hash = packageHashes.value(packageDir);
@@ -1053,7 +1054,7 @@ bool PackageManager::unregisterPackage(const QString& packageName)
     return false;
 
   // Notify consumers so they can clean up
-  for (const auto& f : features)
+  for (const auto& f : std::as_const(features))
     emit featureRemoved(f.type, info.directory, info.command, f.identifier);
 
   removeFromCache(packageName);
@@ -1209,7 +1210,7 @@ void PackageManager::loadRegisteredPackages(const QString& typeFilter)
     }
 
     QList<FeatureEntry> filtered;
-    for (const auto& feature : features) {
+    for (const auto& feature : std::as_const(features)) {
       if (feature.type == typeFilter)
         filtered.append(feature);
     }

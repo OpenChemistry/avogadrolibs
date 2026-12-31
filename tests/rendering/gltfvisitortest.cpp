@@ -374,7 +374,7 @@ TEST(GltfVisitorTest, containerAndAccessors)
     std::sort(expectedTriples.begin(), expectedTriples.end());
     EXPECT_EQ(decoded, expectedTriples);
 
-    // The gradient cylinder is not flat coloured.
+    // The gradient cylinder is not flat colored.
     if (source.name == "cylinders") {
       const Json& ca =
         glb.json["accessors"][primitive["attributes"]["COLOR_0"].get<int>()];
@@ -389,7 +389,7 @@ TEST(GltfVisitorTest, containerAndAccessors)
   EXPECT_NE(findPrimitive(glb, "mesh"), nullptr);
 }
 
-TEST(GltfVisitorTest, normalsAreRenormalised)
+TEST(GltfVisitorTest, normalsAreRenormalized)
 {
   GltfVisitor visitor;
   Glb glb = exportQuad(visitor);
@@ -434,7 +434,7 @@ TEST(GltfVisitorTest, uniformColorBecomesBaseColorFactor)
   const Json* primitive = findPrimitive(glb, "spheres");
   ASSERT_NE(primitive, nullptr);
   EXPECT_FALSE((*primitive)["attributes"].contains("COLOR_0"));
-  // No colour data is written at all.
+  // No color data is written at all.
   EXPECT_EQ(glb.json["accessors"].size(), static_cast<size_t>(3));
 
   const Json& material =

@@ -80,7 +80,7 @@ struct SamplePosition
   float f;           // within it, [0, 1)
   size_t owner;      // control point passed to computeScale()
   float ownerT;      // position within that control point's stretch, [0, 1]
-  size_t colorOwner; // control point whose colour the strip ending here uses
+  size_t colorOwner; // control point whose color the strip ending here uses
 };
 
 SamplePosition samplePosition(size_t q, size_t perSegment, size_t n)
@@ -101,7 +101,7 @@ SamplePosition samplePosition(size_t q, size_t perSegment, size_t n)
   return s;
 }
 
-// A frame along the curve and the control point whose colour it carries.
+// A frame along the curve and the control point whose color it carries.
 struct CurveFrame
 {
   Eigen::Affine3f transform;
@@ -178,7 +178,7 @@ void CurveGeometry::tessellate(size_t lineIndex,
   const size_t qttyPoints = line->points.size();
 
   // Sample q of the curve gets a frame; the strip between frames i - 1 and i
-  // takes the colour of frame i. The first frame looks towards the second
+  // takes the color of frame i. The first frame looks towards the second
   // sample.
   const size_t totalSamples =
     qttyPoints >= 2 ? qttyPoints * lineResolution + 1 : 0;
@@ -238,7 +238,7 @@ void CurveGeometry::tessellate(size_t lineIndex,
     const size_t resolution = circleResolution(line->flat);
     const size_t segmentCount = frames.size() > 1 ? frames.size() - 1 : 0;
     // Each ring is shared by the two segments that meet there; it is only
-    // duplicated where the colour changes between consecutive segments.
+    // duplicated where the color changes between consecutive segments.
     vertices.reserve(ringVertices(qttyPoints, lineResolution, resolution) +
                      resolution);
     indices.reserve(segmentCount * resolution * 6);

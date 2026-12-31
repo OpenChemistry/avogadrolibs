@@ -58,7 +58,7 @@ void ElementDetail::paint(QPainter* painter, const QStyleOptionGraphicsItem*,
                  static_cast<int>(colorTmp[2]));
   }
 
-  // Draw the element detail border and fill with the element colour
+  // Draw the element detail border and fill with the element color
   painter->setBrush(color);
   painter->setPen(Qt::black);
   QRectF rect(-m_width / 2, -m_height / 2, m_width, m_height);

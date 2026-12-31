@@ -385,7 +385,7 @@ private:
   void emitFeatures(const PackageInfo& info,
                     const QList<FeatureEntry>& features);
 
-  // JSON serialisation for QSettings cache
+  // JSON serialization for QSettings cache
   static QJsonObject featureEntryToJson(const FeatureEntry& entry);
   static FeatureEntry featureEntryFromJson(const QJsonObject& obj);
 

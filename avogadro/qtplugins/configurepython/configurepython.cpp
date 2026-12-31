@@ -33,7 +33,7 @@ ConfigurePython::ConfigurePython(QObject* parent_)
   m_action->setEnabled(true);
   m_action->setText(tr("Python Settings…"));
   m_action->setProperty("menu priority", 510);
-  connect(m_action, SIGNAL(triggered()), SLOT(showDialog()));
+  connect(m_action, &QAction::triggered, this, &ConfigurePython::showDialog);
 
   // check for Python on first launch
   QSettings settings;
@@ -235,7 +235,8 @@ void ConfigurePython::showDialog()
 {
   if (m_dialog == nullptr) {
     m_dialog = new ConfigurePythonDialog(qobject_cast<QWidget*>(parent()));
-    connect(m_dialog, SIGNAL(accepted()), SLOT(accept()));
+    connect(m_dialog, &ConfigurePythonDialog::accepted, this,
+            &ConfigurePython::accept);
   }
 
   // Populate the dialog with the current settings

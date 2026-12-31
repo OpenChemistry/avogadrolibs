@@ -50,7 +50,7 @@ int DisplacementDialog::structureCount() const
 
 bool DisplacementDialog::isZeroScale() const
 {
-  // The spin box is quantised to three decimals, so this is really an exact
+  // The spin box is quantized to three decimals, so this is really an exact
   // comparison written so it does not read as one.
   return std::fabs(scaleFactor()) < 1e-9;
 }

@@ -12,6 +12,7 @@
 #include <avogadro/core/spacegroups.h>
 #include <avogadro/core/unitcell.h>
 
+#include <avogadro/qtgui/commandregistry.h>
 #include <avogadro/qtgui/molecule.h>
 #include <avogadro/qtgui/rwmolecule.h>
 #include <avogadro/qtgui/richtextdelegate.h>
@@ -196,6 +197,8 @@ SpaceGroup::SpaceGroup(QObject* parent_)
   m_fillTranslationalCellAction->setProperty("menu priority", 184);
 
   updateActions();
+
+  registerSpaceGroupCommands();
 }
 
 SpaceGroup::~SpaceGroup()
@@ -217,37 +220,94 @@ QStringList SpaceGroup::menuPath(QAction* action) const
   return QStringList() << tr("&Crystal") << tr("Space Group");
 }
 
-void SpaceGroup::registerCommands()
+void SpaceGroup::registerSpaceGroupCommands()
 {
-  emit registerCommand(
-    "fillUnitCell",
-    tr("Fill symmetric atoms based on the crystal space group."));
-  emit registerCommand("fillTranslationalCell",
-                       tr("Fill all atoms based on the crystal space group."));
+  using QtGui::CommandArguments;
+  using QtGui::CommandArgumentSpec;
+  using QtGui::CommandSpec;
+
+  const auto makeFillSpec = [this](const QString& name,
+                                   const QString& description, bool allCopies) {
+    CommandSpec spec;
+    spec.name = name;
+    spec.description = description;
+    spec.arguments = {
+      CommandArgumentSpec::integer(
+        QStringLiteral("hallNumber"),
+        tr("Hall space-group setting number (1 to %1; this is the Hall "
+           "setting number, not the 1-230 International Tables number).")
+          .arg(Core::SpaceGroups::lastHallNumber))
+        .withRange(1, Core::SpaceGroups::lastHallNumber),
+      CommandArgumentSpec::string(
+        QStringLiteral("spaceGroup"),
+        tr("Space group symbol including setting (e.g., \"F d -3 m :2\")."))
+    };
+    spec.handler = [this, allCopies](const CommandArguments& args) {
+      const bool hasHall = args.has(QStringLiteral("hallNumber"));
+      const bool hasSymbol = args.has(QStringLiteral("spaceGroup"));
+      if (hasHall && hasSymbol) {
+        emit commandFailed(
+          tr("Give either hallNumber or spaceGroup, not both."));
+        return;
+      }
+
+      unsigned short hallNumber = 0;
+      if (hasHall) {
+        hallNumber = static_cast<unsigned short>(
+          args.integer(QStringLiteral("hallNumber")));
+      } else if (hasSymbol) {
+        const QString symbol = args.string(QStringLiteral("spaceGroup"));
+        hallNumber = Core::SpaceGroups::hallNumber(symbol.toStdString());
+        if (hallNumber == 0) {
+          emit commandFailed(
+            tr("spaceGroup \"%1\" does not name a single space group setting; "
+               "use hallNumber (1 to %2) or a symbol that includes the "
+               "setting, e.g. \"F d -3 m :2\".")
+              .arg(symbol)
+              .arg(Core::SpaceGroups::lastHallNumber));
+          return;
+        }
+      }
+
+      QString error;
+      QString warning;
+      if (!performFill(allCopies, FillSource::Command, hallNumber, &error,
+                       &warning)) {
+        emit commandFailed(error);
+        return;
+      }
+
+      QVariantMap result;
+      result[QStringLiteral("atomCount")] =
+        static_cast<int>(m_molecule->atomCount());
+      if (!warning.isEmpty())
+        result[QStringLiteral("warning")] = warning;
+      emit commandFinished(
+        tr("Filled crystal cell (%1 atoms).").arg(m_molecule->atomCount()),
+        result);
+    };
+    return spec;
+  };
+
+  CommandSpec fillUnitCellSpec = makeFillSpec(
+    QStringLiteral("fillUnitCell"),
+    tr("Fill symmetric atoms and boundary images based on the crystal space "
+       "group, giving the full displayed cell."),
+    true);
+  commandRegistry().add(std::move(fillUnitCellSpec));
+
+  CommandSpec fillTranslationalCellSpec = makeFillSpec(
+    QStringLiteral("fillTranslationalCell"),
+    tr("Fill symmetric atoms without boundary duplicates based on the crystal "
+       "space group, giving the minimal repeat unit."),
+    false);
+  commandRegistry().add(std::move(fillTranslationalCellSpec));
 }
 
 bool SpaceGroup::handleCommand(const QString& command,
                                const QVariantMap& options)
 {
-  if (command != "fillUnitCell" && command != "fillTranslationalCell")
-    return false;
-
-  if (m_molecule == nullptr) {
-    emit commandFailed(tr("No molecule"));
-    return true;
-  }
-
-  // An explicit hallNumber or spaceGroup wins over the one of the molecule.
-  // Without either, the molecule has to know its space group already: a
-  // command never asks the user.
-  unsigned short hallNumber = 0;
-  QString error;
-  if (!hallNumberFromOptions(options, hallNumber, error) ||
-      !performFill(command == "fillUnitCell", FillSource::Command, hallNumber,
-                   &error)) {
-    emit commandFailed(error);
-  }
-  return true;
+  return commandRegistry().handle(command, options, m_molecule);
 }
 
 const QString SpaceGroup::toleranceToString()
@@ -271,7 +331,7 @@ const QString SpaceGroup::toleranceToString()
   if (exponent < 0)
     expStr += superscriptMinus;
 
-  QString digits = QString::number(absExp);
+  const QString digits = QString::number(absExp);
   for (const QChar& c : digits) {
     expStr += superscriptDigits[c.digitValue()];
   }
@@ -328,7 +388,7 @@ const QString SpaceGroup::hallSymbolToString(unsigned short hallNumber)
   QString htmlOverline("<span style=\"text-decoration: overline;\">%1</span>");
 
   // Split by spaces and process each token
-  QStringList tokens = symbol.split(' ');
+  const QStringList tokens = symbol.split(' ');
   bool firstToken = true;
 
   for (const QString& token : tokens) {
@@ -625,7 +685,7 @@ void SpaceGroup::symmetrize()
 
 bool SpaceGroup::performFill(bool allCopies, FillSource source,
                              unsigned short requestedHall,
-                             QString* errorMessage)
+                             QString* errorMessage, QString* warningMessage)
 {
   if (m_molecule == nullptr)
     return false;
@@ -689,7 +749,7 @@ bool SpaceGroup::performFill(bool allCopies, FillSource source,
   if (hallNumber == 0)
     return false;
 
-  if (!checkPrimitiveCell(hallNumber, mayPrompt, source))
+  if (!checkPrimitiveCell(hallNumber, mayPrompt, source, warningMessage))
     return false;
 
   // allCopies fills all copies, including edges and corners
@@ -762,7 +822,7 @@ void SpaceGroup::reduceToAsymmetricUnit()
   if (reply == QMessageBox::No)
     hallNumber = selectSpaceGroup();
 
-  // If 0 was set, that means the user cancelled
+  // If 0 was set, that means the user canceled
   if (hallNumber == 0)
     return;
 
@@ -813,13 +873,13 @@ const QString SpaceGroup::crystalSystem(unsigned short hallNumber)
 }
 
 bool SpaceGroup::checkPrimitiveCell(unsigned short hallNumber, bool mayPrompt,
-                                    FillSource source)
+                                    FillSource source, QString* warningMessage)
 {
   // Check if the cell appears to be primitive but the space group expects
   // a centered cell. This can cause unexpected atom duplication.
   std::string hallSymbol = Core::SpaceGroups::hallSymbol(hallNumber);
   if (!hallSymbol.empty()) {
-    // Centred lattices (F, I, A, B, C) expect a conventional cell. Whether
+    // Centered lattices (F, I, A, B, C) expect a conventional cell. Whether
     // the angles look wrong depends on the crystal system.
     Core::UnitCell* uc = m_molecule->unitCell();
     if (uc) {
@@ -832,6 +892,13 @@ bool SpaceGroup::checkPrimitiveCell(unsigned short hallNumber, bool mayPrompt,
           // on the cell as it is (the answer "No" below). An automatic fill
           // does nothing rather than add atoms that may be wrong.
           const bool proceed = source == FillSource::Command;
+          if (proceed && warningMessage != nullptr) {
+            *warningMessage =
+              tr("The unit cell appears to be primitive, but space group %1 "
+                 "expects a centered conventional cell; filled without "
+                 "conventionalizing.")
+                .arg(hallSymbol.c_str());
+          }
           qWarning() << "SpaceGroup: the cell looks primitive but space "
                         "group"
                      << hallSymbol.c_str() << "is centered;"

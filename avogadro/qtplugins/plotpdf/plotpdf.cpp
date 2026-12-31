@@ -10,9 +10,10 @@
 
 #include <avogadro/core/crystaltools.h>
 #include <avogadro/core/unitcell.h>
-#include <avogadro/qtgui/molecule.h>
 #include <avogadro/qtgui/chartdialog.h>
 #include <avogadro/qtgui/chartwidget.h>
+#include <avogadro/qtgui/commandregistry.h>
+#include <avogadro/qtgui/molecule.h>
 
 #include "pdfoptionsdialog.h"
 #include "plotpdf.h"
@@ -39,6 +40,7 @@ PlotPdf::PlotPdf(QObject* parent_)
   m_displayDialogAction->setProperty("menu priority", 70);
 
   updateActions();
+  registerPlotPdfCommands();
 }
 
 PlotPdf::~PlotPdf() = default;
@@ -206,34 +208,27 @@ bool PlotPdf::generatePdfPattern(QtGui::Molecule& mol, PdfData& results,
   return true;
 }
 
-void PlotPdf::registerCommands()
+void PlotPdf::registerPlotPdfCommands()
 {
-  emit registerCommand("showPdfPlot", tr("Show PDF plot."));
+  QtGui::CommandSpec spec;
+  spec.name = QStringLiteral("showPdfPlot");
+  spec.description = tr("Open the Pair Distribution Function (PDF) options "
+                        "dialog and plot the resulting curve.");
+  spec.needsMolecule = true;
+  spec.handler = [this](const QtGui::CommandArguments&) {
+    if (m_molecule->unitCell() == nullptr) {
+      emit commandFailed(tr("The molecule has no unit cell."));
+      return;
+    }
+    displayDialog();
+    emit commandFinished();
+  };
+  commandRegistry().add(std::move(spec));
 }
 
-bool PlotPdf::handleCommand(const QString& command,
-                            [[maybe_unused]] const QVariantMap& options)
+bool PlotPdf::handleCommand(const QString& command, const QVariantMap& options)
 {
-  if (command != "showPdfPlot")
-    return false; // not one of our commands
-
-  if (m_molecule == nullptr) {
-    emit commandFailed(tr("No molecule"));
-    return true;
-  }
-
-  if (m_molecule->unitCell() == nullptr) {
-    emit commandFailed(tr("The molecule has no unit cell."));
-    return true;
-  }
-
-  // Wraps displayDialog
-  if (command == "showPdfPlot") {
-    displayDialog();
-    return true;
-  }
-
-  return false;
+  return commandRegistry().handle(command, options, m_molecule);
 }
 
 } // namespace Avogadro::QtPlugins

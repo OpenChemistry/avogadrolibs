@@ -373,6 +373,26 @@ or "Equilibrium Geometry". |
  * molecule to all of it. Appended molecules are unaffected, and the indices in
  * `selectedAtoms` are translated back to the full molecule.
  *
+ * Periodic Images
+ * ---------------
+ *
+ * A periodic structure may display translational duplicates, such as an atom
+ * at fractional coordinate 0.0 and its image at 1.0. Input generators are sent
+ * the translational cell instead: the duplicates are left out of everything
+ * the script gets (the molecule, `selectedAtoms`, and the coordinate and atom
+ * count keywords), and the kept atoms are not moved. A stored total charge
+ * applies to that cell unchanged. A generator that needs every displayed atom
+ * can declare
+ *
+@code
+{
+  "periodicImages": "include"
+}
+@endcode
+ *
+ * in its options (`periodic-images = "include"` in the package's
+ * `pyproject.toml` feature table). Commands are not affected.
+ *
  * Handling User Selections: `--generate-input`
  * ============================================
  *
@@ -645,6 +665,13 @@ public:
   QString displayName() const;
 
   /**
+   * Set the name returned by displayName(), for a caller which knows it
+   * already, so that the script need not be asked. It is cleared by
+   * setScriptFilePath().
+   */
+  void setDisplayName(const QString& name);
+
+  /**
    * Query the script for the menu path (<tt>--menu-path</tt>).
    * @note The results will be cached the first time this function is called
    * and reused in subsequent calls.
@@ -863,6 +890,13 @@ private:
    * @return true if the script declared <tt>"hiddenAtoms": "include"</tt>.
    */
   bool includesHiddenAtoms() const;
+
+  /**
+   * @return true if the script declared <tt>"periodicImages": "include"</tt>,
+   * asking for every displayed atom of a periodic structure rather than the
+   * translational cell without duplicate images.
+   */
+  bool includesPeriodicImages() const;
 
   /**
    * Decide what the script is shown of @p mol, and reset the bookkeeping for

@@ -7,6 +7,7 @@
 
 #include <avogadro/calc/energycalculator.h>
 #include <avogadro/calc/energyoptimizer.h>
+#include <avogadro/calc/internalpreconditioner.h>
 #include <avogadro/calc/lennardjones.h>
 #include <avogadro/calc/uff.h>
 
@@ -19,6 +20,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <limits>
+#include <memory>
 
 using namespace Avogadro;
 using namespace Avogadro::Core;
@@ -193,7 +195,11 @@ void exerciseCalculator(EnergyCalculator& calc, Molecule& mol,
 
   Eigen::VectorXd optX = x;
   OptimizerState state;
-  optimizeSteps(calc, optX, options, &state);
+  std::unique_ptr<InternalPreconditioner> preconditioner;
+  if (fdp.ConsumeBool())
+    preconditioner = std::make_unique<InternalPreconditioner>(
+      mol, calc.mask(), calc.constraints());
+  optimizeSteps(calc, optX, options, &state, preconditioner.get());
 
   if (requireFinite) {
     for (Eigen::Index i = 0; i < optX.size(); ++i) {

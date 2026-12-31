@@ -37,7 +37,7 @@ CartoonResidueCounts cartoons(size_t residues)
   return c;
 }
 
-// A tube of the helix, one colour so that no ring is repeated.
+// A tube of the helix, one color so that no ring is repeated.
 void addHelix(BSplineGeometry& g, int n)
 {
   const auto pts = helix(n);
@@ -45,7 +45,7 @@ void addHelix(BSplineGeometry& g, int n)
     g.addPoint(pts[i], Vector3ub(5, 6, 7), 0.2f, 0, static_cast<size_t>(i));
 }
 
-// An extended chain, coloured alike.
+// An extended chain, colored alike.
 void addStrand(CurveGeometry& g, int n, float radius)
 {
   for (int i = 0; i < n; ++i)

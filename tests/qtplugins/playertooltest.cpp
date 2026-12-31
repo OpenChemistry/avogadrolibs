@@ -549,3 +549,81 @@ TEST_F(PlayerToolSourceTest, NullMoleculeClearsTheSourceRow)
   EXPECT_EQ(combo->count(), 0);
   EXPECT_TRUE(combo->parentWidget()->isHidden());
 }
+
+TEST_F(PlayerToolSourceTest, RegistersDocumentedCommands)
+{
+  build(3);
+  const auto registered = m_harness.registerCommands();
+  EXPECT_TRUE(m_harness.registrationViolations().isEmpty())
+    << m_harness.registrationViolations().join("; ").toStdString();
+  EXPECT_EQ(
+    registered.keys(),
+    QStringList({ "coordinateSetCount", "listAnimationSources", "nextFrame",
+                  "previousFrame", "setAnimationSource", "setCoordinateSet" }));
+}
+
+TEST_F(PlayerToolSourceTest, UnknownCommandsAndBadOptionsRejected)
+{
+  build(3);
+  for (const char* name : { "notACommand", "NEXTFRAME" }) {
+    const CommandOutcome out = m_harness.run(name);
+    EXPECT_FALSE(out.claimed) << name;
+    EXPECT_TRUE(out.clean()) << name << ": " << describe(out);
+  }
+
+  // Unknown options rejected on commands with and without parameters.
+  EXPECT_FALSE(run("nextFrame", { { "extra", 1 } }));
+  EXPECT_FALSE(run("coordinateSetCount", { { "extra", 1 } }));
+  EXPECT_FALSE(run("listAnimationSources", { { "extra", 1 } }));
+  EXPECT_FALSE(run("setCoordinateSet", { { "index", 1 }, { "extra", 1 } }));
+  EXPECT_FALSE(
+    run("setAnimationSource", { { "source", "trajectory" }, { "extra", 1 } }));
+
+  // Invalid types, negative index, and 64-bit truncation rejected.
+  EXPECT_FALSE(run("setCoordinateSet"));
+  EXPECT_FALSE(run("setCoordinateSet", { { "index", -1 } }));
+  EXPECT_FALSE(run("setCoordinateSet", { { "index", "1" } }));
+  EXPECT_FALSE(run("setCoordinateSet", { { "index", true } }));
+  EXPECT_FALSE(
+    run("setCoordinateSet", { { "index", QVariant(4294967298LL) } }));
+  EXPECT_FALSE(run("setAnimationSource", { { "source", 42 } }));
+  EXPECT_FALSE(run("setAnimationSource", { { "source", "" } }));
+}
+
+TEST_F(PlayerToolSourceTest, NoMoleculeFailsAllCommands)
+{
+  build(3);
+  m_harness.setPluginMolecule(nullptr);
+  for (const char* name :
+       { "nextFrame", "previousFrame", "setCoordinateSet", "coordinateSetCount",
+         "listAnimationSources", "setAnimationSource" }) {
+    EXPECT_FALSE(run(name)) << name;
+  }
+}
+
+TEST_F(PlayerToolSourceTest, StepCommandsIgnorePanelStartEndRange)
+{
+  build(5, 0);
+  QWidget* widget = m_tool.toolWidget();
+  const auto spins = widget->findChildren<QSpinBox*>();
+  ASSERT_EQ(spins.size(), 4); // frame, start, end, frame rate
+  QSpinBox* first = spins[1];
+  QSpinBox* last = spins[2];
+  first->setValue(2);
+  last->setValue(3);
+
+  // Even with the panel narrowed to frames 2-3 (1-based), RPC nextFrame and
+  // previousFrame step and wrap across the full 0..4 range.
+  ASSERT_TRUE(run("setCoordinateSet", { { "index", 0 } }));
+  EXPECT_EQ(m_outcome.result.value("frame").toInt(), 0);
+
+  ASSERT_TRUE(run("previousFrame"));
+  EXPECT_EQ(m_outcome.result.value("frame").toInt(), 4);
+
+  ASSERT_TRUE(run("nextFrame"));
+  EXPECT_EQ(m_outcome.result.value("frame").toInt(), 0);
+
+  ASSERT_TRUE(run("setCoordinateSet", { { "index", 3 } }));
+  ASSERT_TRUE(run("nextFrame"));
+  EXPECT_EQ(m_outcome.result.value("frame").toInt(), 4);
+}

@@ -413,7 +413,7 @@ class connect:
         :returns: A dict with keys ``avogadroApp``, ``avogadroLibs``,
             ``qt``, ``platform`` (one of "macos", "windows", "linux",
             "bsd", "unknown"), and ``rpcProtocol`` (an int, 2 once a build
-            honours ``wait``).
+            honors ``wait``).
         """
         response = self.send("version")
         return response["result"]

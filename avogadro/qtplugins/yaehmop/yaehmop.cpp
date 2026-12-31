@@ -31,6 +31,8 @@
 #include <QTextEdit>
 #include <QVBoxLayout>
 
+#include <utility>
+
 using Avogadro::Vector3;
 using Avogadro::Vector3i;
 using Avogadro::Core::Array;
@@ -282,9 +284,9 @@ void Yaehmop::calculateBandStructure()
   input += (QString::number(m_yaehmopSettings.numBandKPoints) + "\n");
 
   // Num special k points
-  int numSK = m_yaehmopSettings.specialKPoints
-                .split(QRegularExpression("[\r\n]"), Qt::SkipEmptyParts)
-                .size();
+  static const QRegularExpression newline("[\r\n]");
+  int numSK =
+    m_yaehmopSettings.specialKPoints.split(newline, Qt::SkipEmptyParts).size();
   input += (QString::number(numSK) + "\n"); // num special k points
 
   // Add the whole string from user input
@@ -361,7 +363,7 @@ void Yaehmop::calculateBandStructure()
   std::vector<std::array<double, 4>> lineColors;
 
   size_t curBandNum = 1;
-  for (const auto& band : bands) {
+  for (const auto& band : std::as_const(bands)) {
     std::vector<float> tmp(band.begin(), band.end());
     data.push_back(tmp);
     lineLabels.push_back(tr("Band %1").arg(curBandNum));

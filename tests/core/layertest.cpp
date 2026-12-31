@@ -98,7 +98,7 @@ TEST_F(LayerTest, CopyAssignMultiLayerDoesNotCrash)
   expectSameLayers(target, original);
 }
 
-// The move constructor initialises m_layers from this molecule's own
+// The move constructor initializes m_layers from this molecule's own
 // MoleculeInfo and then reassigns m_molToInfo[this] to other's, freeing the
 // info it just took a reference to.
 TEST_F(LayerTest, MoveConstructMultiLayerDoesNotCrash)
@@ -499,7 +499,7 @@ TEST_F(LayerTest, addAtomToALayerThatDoesNotExistYetCreatesIt)
 }
 
 // ---------------------------------------------------------------------------
-// Direct Core::Layer tests. Copy/move/lifetime/active-molecule behaviour is
+// Direct Core::Layer tests. Copy/move/lifetime/active-molecule behavior is
 // covered above; these exercise the plain atom<->layer bookkeeping in
 // isolation.
 // ---------------------------------------------------------------------------

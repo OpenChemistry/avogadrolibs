@@ -837,9 +837,9 @@ Molecule saltMolecule()
   return mol;
 }
 
-Molecule isotopeLabelledMolecule()
+Molecule isotopeLabeledMolecule()
 {
-  // 13C-labelled methane, with one of its hydrogens replaced by deuterium.
+  // 13C-labeled methane, with one of its hydrogens replaced by deuterium.
   Molecule mol;
   const Index carbon = mol.addAtom(6).index();
   mol.setIsotope(carbon, 13);
@@ -876,8 +876,8 @@ TEST(SmilesParserTest, roundTripChargedSalt)
   expectRoundTrip(mol);
 }
 
-TEST(SmilesParserTest, roundTripIsotopeLabelled)
+TEST(SmilesParserTest, roundTripIsotopeLabeled)
 {
-  Molecule mol = isotopeLabelledMolecule();
+  Molecule mol = isotopeLabeledMolecule();
   expectRoundTrip(mol);
 }

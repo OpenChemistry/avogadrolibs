@@ -36,6 +36,8 @@
 
 #include <avogadro/qtgui/commandregistry.h>
 
+#include <utility>
+
 using Avogadro::Core::contrastColor;
 using Avogadro::Core::Elements;
 using Avogadro::Rendering::GeometryNode;
@@ -96,7 +98,7 @@ QWidget* AlignTool::toolWidget() const
     // Button to actually perform actions
     auto* buttonAlign = new QPushButton(m_toolWidget);
     buttonAlign->setText(tr("Align"));
-    connect(buttonAlign, SIGNAL(clicked()), this, SLOT(align()));
+    connect(buttonAlign, &QPushButton::clicked, this, &AlignTool::align);
 
     auto* gridLayout = new QGridLayout();
     gridLayout->addWidget(labelAxis, 0, 0, 1, 1, Qt::AlignRight);
@@ -115,11 +117,11 @@ QWidget* AlignTool::toolWidget() const
     layout->addStretch(1);
     m_toolWidget->setLayout(layout);
 
-    connect(comboAxis, SIGNAL(currentIndexChanged(int)), this,
-            SLOT(axisChanged(int)));
+    connect(comboAxis, &QComboBox::currentIndexChanged, this,
+            &AlignTool::axisChanged);
 
-    connect(m_toolWidget, SIGNAL(destroyed()), this,
-            SLOT(toolWidgetDestroyed()));
+    connect(m_toolWidget, &QObject::destroyed, this,
+            &AlignTool::toolWidgetDestroyed);
   }
 
   return m_toolWidget;
@@ -143,7 +145,7 @@ bool AlignTool::align()
     return false;
 
   QVector<Index> indices;
-  for (const auto id : m_atomIds) {
+  for (const auto id : std::as_const(m_atomIds)) {
     const auto atom = m_molecule->atomByUniqueId(id);
     if (!atom.isValid())
       return false;

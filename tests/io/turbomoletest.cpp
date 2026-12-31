@@ -131,7 +131,9 @@ TEST(TurbomoleTest, readCellParameters)
             const auto& c = uc->cVector();
 
             if (periodic == 1) {
-              EXPECT_EQ(a * factor, Vector3(6.0, 0.0, 0.0));
+              EXPECT_NEAR(a[0] * factor, 6.0, EPS);
+              EXPECT_NEAR(a[1], 0.0, EPS);
+              EXPECT_NEAR(a[2], 0.0, EPS);
               EXPECT_NEAR(b[0], 0.0, EPS);
               EXPECT_EQ(b[1], 100.0);
               EXPECT_NEAR(b[2], 0.0, EPS);
@@ -139,17 +141,21 @@ TEST(TurbomoleTest, readCellParameters)
               EXPECT_NEAR(c[1], 0.0, EPS);
               EXPECT_EQ(c[2], 100.0);
             } else if (periodic == 2) {
-              EXPECT_EQ(a * factor, Vector3(6.0, 0.0, 0.0));
+              EXPECT_NEAR(a[0] * factor, 6.0, EPS);
+              EXPECT_NEAR(a[1], 0.0, EPS);
+              EXPECT_NEAR(a[2], 0.0, EPS);
               EXPECT_NEAR(b[0], 0.0, EPS);
-              EXPECT_EQ(b[1] * factor, 8.0);
+              EXPECT_NEAR(b[1] * factor, 8.0, EPS);
               EXPECT_NEAR(b[2], 0.0, EPS);
               EXPECT_NEAR(c[0], 0.0, EPS);
               EXPECT_NEAR(c[1], 0.0, EPS);
               EXPECT_EQ(c[2], 100.0);
             } else {
-              EXPECT_EQ(a * factor, Vector3(6.0, 0.0, 0.0));
+              EXPECT_NEAR(a[0] * factor, 6.0, EPS);
+              EXPECT_NEAR(a[1], 0.0, EPS);
+              EXPECT_NEAR(a[2], 0.0, EPS);
               EXPECT_NEAR(b[0], 0.0, EPS);
-              EXPECT_EQ(b[1] * factor, 8.0);
+              EXPECT_NEAR(b[1] * factor, 8.0, EPS);
               EXPECT_NEAR(b[2], 0.0, EPS);
               EXPECT_NEAR(c[0], 0.0, EPS);
               EXPECT_NEAR(c[1], 0.0, EPS);

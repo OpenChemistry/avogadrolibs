@@ -4,11 +4,11 @@
 ******************************************************************************/
 
 // Benchmark for ChargeModel::potentials() (point-charge electrostatic
-// potential), as used to colour surfaces by ESP.
+// potential), as used to color surfaces by ESP.
 //
 // For each workload (molecule x number of points) this compares
 //   (a) legacy: a serial loop calling potential() once per point, which
-//       refetches the charges and positions on every call (old behaviour)
+//       refetches the charges and positions on every call (old behavior)
 //   (b) the potentials() kernel restricted to one thread
 //   (c) potentials() with the default thread count
 //   (d) a thread sweep (1, 2, 4, ... hardware_concurrency)

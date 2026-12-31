@@ -12,6 +12,7 @@
 #include <cmath>
 #include <iostream>
 #include <avogadro/core/angletools.h>
+#include <avogadro/core/hiddenatoms.h>
 
 using Eigen::Vector3d;
 
@@ -132,10 +133,7 @@ void EnergyCalculator::cleanGradients(Eigen::VectorXd& grad)
 
 void EnergyCalculator::setMaskFromMolecule(const Core::Molecule& molecule)
 {
-  const auto size = static_cast<Eigen::Index>(3 * molecule.atomCount());
-  m_mask = molecule.frozenAtomMask();
-  if (m_mask.rows() != size)
-    m_mask = Eigen::VectorXd::Ones(size);
+  m_mask = Core::frozenCoordinateMask(molecule);
 }
 
 void EnergyCalculator::appendError(const std::string& errorString,
