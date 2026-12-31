@@ -2621,6 +2621,8 @@ void Molecule::perceiveBondsSimple(const double tolerance, const double minimum)
   // atoms in different disorder groups are alternatives and are never bonded;
   // nothing is checked unless the molecule has some disorder
   const bool anyDisorder = hasDisorder();
+  // compare squared distances to avoid an expensive square root per pair
+  const double minsq = minimum * minimum;
   for (Index i = 0; i < atomCount(); i++) {
     // Don't automatically bond nobel gases to anything
     const unsigned char iNumber = atomicNumber(i);
@@ -2661,9 +2663,6 @@ void Molecule::perceiveBondsSimple(const double tolerance, const double minimum)
       // check radius and add bond if needed
       double cutoffSq = cutoff * cutoff;
       double diffsq = diff.squaredNorm();
-      // Compare to squared minimum distance to avoid expensive square root
-      // calculation
-      double minsq = minimum * minimum;
       if (diffsq < cutoffSq && diffsq > minsq) {
         if (anyDisorder && areDisorderAlternatives(i, j))
           continue;
