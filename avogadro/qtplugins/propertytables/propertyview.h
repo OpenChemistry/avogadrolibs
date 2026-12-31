@@ -30,6 +30,7 @@ public:
                         const QItemSelection& previous) override;
   void setMolecule(QtGui::Molecule* molecule);
   void setSourceModel(PropertyModel* model);
+  void setModel(QAbstractItemModel* model) override;
   void hideEvent(QHideEvent* event) override;
   void contextMenuEvent(QContextMenuEvent* event) override;
 

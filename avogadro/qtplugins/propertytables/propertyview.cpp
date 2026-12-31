@@ -211,6 +211,15 @@ void PropertyView::selectionChanged(const QItemSelection& selected,
   QTableView::selectionChanged(selected, deselected);
 }
 
+void PropertyView::setModel(QAbstractItemModel* model)
+{
+  // Qt reports an empty selection for a new model, which selectionChanged()
+  // would take for the user deselecting every atom.
+  m_updatingSelection = true;
+  QTableView::setModel(model);
+  m_updatingSelection = false;
+}
+
 void PropertyView::setSourceModel(PropertyModel* model)
 {
   if (m_model != nullptr)
