@@ -255,6 +255,32 @@ TEST(MklTest, ch2UhfMatchesMolden)
   compareWithMolden("ch2-uhf-ccpvtz", { 0, 3, 4, 30 });
 }
 
+TEST(MklTest, effectiveCorePotential)
+{
+  if (gzipMissing())
+    GTEST_SKIP() << "this build has no gzip support (USE_LIBARCHIVE=OFF)";
+
+  MklFile format;
+  Molecule molecule;
+  ASSERT_TRUE(
+    format.readFile(AVOGADRO_DATA "/data/mkl/hi-rhf-def2tzvp.mkl.gz", molecule))
+    << format.error();
+  ASSERT_EQ(molecule.atomCount(), 2);
+  EXPECT_EQ(molecule.atomicNumber(0), 53);
+
+  // The 28 core electrons of iodine are not in the file
+  auto* basis = dynamic_cast<GaussianSet*>(molecule.basisSet());
+  ASSERT_NE(basis, nullptr);
+  EXPECT_EQ(basis->electronCount(), 26u);
+  EXPECT_EQ(basis->homo(), 13u);
+  EXPECT_EQ(basis->lumo(), 14u);
+}
+
+TEST(MklTest, effectiveCorePotentialMatchesMolden)
+{
+  compareWithMolden("hi-rhf-def2tzvp", { 0, 12, 13, 30 });
+}
+
 TEST(MklTest, minimalFile)
 {
   MklFile format;
