@@ -17,6 +17,7 @@
 #include <gtest/gtest.h>
 
 #include <QtGui/QAction>
+#include <QtGui/QUndoStack>
 #include <QtWidgets/QCheckBox>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QLabel>
@@ -227,11 +228,20 @@ TEST(PlotConformerDialogTest, clickSelectsOnlyWithTheSettingOff)
   EXPECT_EQ(selection(*mol), (std::vector<Index>{ 6, 7 }));
   EXPECT_TRUE(pointText(dialog).startsWith("ALA 2, chain B: "));
 
-  // Clicking another point replaces the selection, and can be undone.
+  // Clicking it again changes nothing, so there is nothing more to undo.
+  QUndoStack& undoStack = mol->undoMolecule()->undoStack();
+  EXPECT_EQ(undoStack.count(), 1);
+  click(dialog, b.x[1], b.y[1]);
+  EXPECT_EQ(undoStack.count(), 1);
+
+  // Clicking another point replaces the selection, and is undone by itself.
   click(dialog, b.x[0], b.y[0]);
   EXPECT_EQ(selection(*mol), (std::vector<Index>{ 4, 5 }));
-  mol->undoMolecule()->undoStack().undo();
-  EXPECT_NE(selection(*mol), (std::vector<Index>{ 4, 5 }));
+  EXPECT_EQ(undoStack.count(), 2);
+  undoStack.undo();
+  EXPECT_EQ(selection(*mol), (std::vector<Index>{ 6, 7 }));
+  undoStack.undo();
+  EXPECT_TRUE(selection(*mol).empty());
 
   // With the setting on, the selection is what is measured.
   for (Index i = 0; i < mol->atomCount(); ++i)

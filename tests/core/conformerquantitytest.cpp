@@ -335,8 +335,33 @@ TEST(ConformerQuantityTest, crystalRotationIsNotFittedAway)
   EXPECT_NEAR(rmsd(molecule)[1], std::sqrt(2.0), 1e-10);
 
   // Each atom moved by sqrt(2), half of it to either side of its average.
-  for (double value : fluctuations(molecule))
+  const auto values = fluctuations(molecule);
+  ASSERT_EQ(values.size(), static_cast<size_t>(2));
+  for (double value : values)
     EXPECT_NEAR(value, std::sqrt(0.5), 1e-10);
+}
+
+TEST(ConformerQuantityTest, shortSetDoesNotDisturbACrystal)
+{
+  const std::vector<Vector3> start = { Vector3(1.0, 1.0, 1.0),
+                                       Vector3(3.0, 1.0, 1.0),
+                                       Vector3(1.0, 3.0, 1.0) };
+  Molecule molecule = structure({ 11, 17, 11 }, start);
+  addCell(molecule);
+
+  // Everything drifts together, by more than half the cell in all. Only the
+  // first atom is in the middle set, which must not be followed for it alone.
+  const Vector3 drift(3.0, 0.0, 0.0);
+  molecule.setCoordinate3d(array({ start[0] + drift }), 1);
+  molecule.setCoordinate3d(
+    array({ start[0] + 2.0 * drift, start[1] + 2.0 * drift,
+            start[2] + 2.0 * drift }),
+    2);
+
+  const auto values = fluctuations(molecule);
+  ASSERT_EQ(values.size(), static_cast<size_t>(3));
+  for (double value : values)
+    EXPECT_NEAR(value, 0.0, 1e-6);
 }
 
 TEST(ConformerQuantityTest, fluctuationSkipsShortSets)

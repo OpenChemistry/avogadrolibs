@@ -315,13 +315,24 @@ void FluctuationDialog::select(const std::vector<Index>& atoms)
       wanted[atom] = true;
   }
 
+  // Selection commands merge, so a macro keeps each click its own undo step. It
+  // is opened only for a real change, or it would leave an empty one.
   QtGui::RWMolecule* undoMolecule = m_molecule->undoMolecule();
+  bool changed = false;
   for (Index i = 0; i < m_molecule->atomCount(); ++i) {
     // As in the Select plugin, leave locked and hidden atoms alone.
-    if (m_layerManager.atomLocked(i) || Core::isAtomHidden(*m_molecule, i))
+    if (m_molecule->atomSelected(i) == wanted[i] ||
+        m_layerManager.atomLocked(i) || Core::isAtomHidden(*m_molecule, i))
       continue;
+    if (!changed)
+      undoMolecule->undoStack().beginMacro(tr("Select Atoms"));
+    changed = true;
     undoMolecule->setAtomSelected(i, wanted[i], tr("Select Atoms"));
   }
+  if (!changed)
+    return;
+
+  undoMolecule->undoStack().endMacro();
   m_molecule->emitChanged(Molecule::Selection);
 }
 

@@ -241,6 +241,13 @@ public:
   // The counted atoms, in ascending order.
   const std::vector<Index>& atoms() const { return m_atoms; }
 
+  // Whether coordinate set @p set holds every counted atom.
+  bool isComplete(size_t set) const
+  {
+    return m_atoms.empty() ||
+           m_atoms.back() < m_molecule.coordinate3dRef(set).size();
+  }
+
   // Fill @p positions with the counted atoms of coordinate set @p set. A short
   // set yields only as many as it holds: a prefix of atoms().
   void read(size_t set, std::vector<Vector3>& positions)
@@ -519,9 +526,10 @@ std::vector<double> atomFluctuations(const Molecule& molecule,
     usable = 0;
 
     for (size_t i = 0; i < count; ++i) {
-      frames.read(i, positions);
-      if (positions.size() != size)
+      // Checked before reading, as reading a set follows its atoms from there.
+      if (!frames.isComplete(i))
         continue;
+      frames.read(i, positions);
       if (reference.empty())
         reference = positions;
 

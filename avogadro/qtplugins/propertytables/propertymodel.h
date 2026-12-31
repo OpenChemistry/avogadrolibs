@@ -145,10 +145,20 @@ private:
   // The selection as it was when last made somewhere else, and the atoms the
   // RMSF counts as a result.
   std::vector<Index> m_selectedAtoms;
+  // Unique ids, which survive renumbering, of those atoms and of the ones that
+  // were selected last, which differ once the table makes a selection.
+  std::vector<Index> m_selectedIds;
+  std::vector<Index> m_lastSelectedIds;
   Core::ConformerAtoms m_countedAtoms;
   bool m_selectionOnly = false;
   bool m_ownSelectionChange = false;
 
+  // The unique ids of the selected atoms, and the atoms that still have one of
+  // the given ids, in ascending order.
+  std::vector<Index> selectedUniqueIds() const;
+  std::vector<Index> atomsWithUniqueIds(const std::vector<Index>& ids) const;
+  // Take the current selection as the one made somewhere else.
+  void rememberSelection();
   // Start over from the molecule's current selection and coordinate sets.
   void resetFluctuations();
   // Returns true if the RMSF column needs repainting after this change.

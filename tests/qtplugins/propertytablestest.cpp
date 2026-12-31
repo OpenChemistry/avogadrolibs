@@ -11,6 +11,7 @@
 #include <avogadro/core/elements.h>
 #include <avogadro/core/matrix.h>
 #include <avogadro/qtgui/molecule.h>
+#include <avogadro/qtgui/rwmolecule.h>
 
 #include "propertyview.h"
 
@@ -1187,6 +1188,57 @@ TEST(PropertyTablesFluctuationTest, OwnSelectionKeepsWhatWasMeasured)
   const std::vector<double> after = columnValues(model, column);
   EXPECT_EQ(after[2], -1.0);
   EXPECT_GE(after[3], 0.0);
+}
+
+TEST(PropertyTablesFluctuationTest, RenumberingKeepsWhatWasMeasured)
+{
+  Molecule mol;
+  buildTrajectory(mol);
+  Avogadro::Core::setConformerSelectionOnly(mol, true);
+  selectAtoms(mol, { 1, 2, 3 });
+
+  PropertyModel model(PropertyType::AtomType);
+  model.setMolecule(&mol);
+  Avogadro::PropertyView view(PropertyType::AtomType);
+  QSortFilterProxyModel proxy;
+  proxy.setSourceModel(&model);
+  view.setMolecule(&mol);
+  view.setModel(&proxy);
+  view.setSourceModel(&model);
+  const auto measured = [&model]() {
+    std::vector<int> rows;
+    const std::vector<double> values = columnValues(model, rmsfColumn(model));
+    for (size_t i = 0; i < values.size(); ++i) {
+      if (values[i] >= 0.0)
+        rows.push_back(static_cast<int>(i));
+    }
+    return rows;
+  };
+  ASSERT_EQ(measured(), (std::vector<int>{ 1, 2, 3 }));
+
+  // Clicking a row selects that atom only, which is not what is measured.
+  view.selectRow(2);
+  ASSERT_EQ(mol.selectedAtoms(), (std::vector<Avogadro::Index>{ 2 }));
+
+  // Swapping the first and last atoms takes the measured ones along.
+  Avogadro::Core::Array<Avogadro::Index> order;
+  for (Avogadro::Index atom : { 3, 1, 2, 0 })
+    order.push_back(atom);
+  ASSERT_TRUE(mol.undoMolecule()->reorderAtoms(order));
+  EXPECT_EQ(measured(), (std::vector<int>{ 0, 1, 2 }));
+
+  // Removing a measured atom, here the first, moves the last into its place.
+  mol.undoMolecule()->removeAtom(static_cast<Avogadro::Index>(0));
+  mol.emitChanged(Molecule::Atoms | Molecule::Removed);
+  EXPECT_EQ(measured(), (std::vector<int>{ 1, 2 }));
+
+  // Atoms put in elsewhere arrive selected, without saying so.
+  Molecule fragment;
+  fragment.addAtom(6).setPosition3d(Avogadro::Vector3(5.0, 0.0, 0.0));
+  fragment.addAtom(8).setPosition3d(Avogadro::Vector3(6.2, 0.0, 0.0));
+  mol.undoMolecule()->appendMolecule(fragment, "Paste");
+  const auto selected = mol.selectedAtoms();
+  EXPECT_EQ(measured(), std::vector<int>(selected.begin(), selected.end()));
 }
 
 TEST(PropertyTablesFluctuationTest, KeptDuringPlaybackOnly)

@@ -508,17 +508,51 @@ QString PropertyModel::partialCharge(int atom) const
   return QString("%L1").arg(static_cast<float>(charges(atom, 0)), 0, 'f', 3);
 }
 
+std::vector<Index> PropertyModel::selectedUniqueIds() const
+{
+  // One pass over the table, since atomUniqueId() searches it for each atom.
+  const Core::Array<Index>& atoms = m_molecule->atomUniqueIds();
+  std::vector<Index> ids;
+  for (Index id = 0; id < atoms.size(); ++id) {
+    if (atoms[id] != MaxIndex && m_molecule->atomSelected(atoms[id]))
+      ids.push_back(id);
+  }
+  return ids;
+}
+
+std::vector<Index> PropertyModel::atomsWithUniqueIds(
+  const std::vector<Index>& ids) const
+{
+  std::vector<Index> atoms;
+  for (Index id : ids) {
+    const auto atom = m_molecule->atomByUniqueId(id);
+    if (atom.isValid())
+      atoms.push_back(atom.index());
+  }
+  std::sort(atoms.begin(), atoms.end());
+  return atoms;
+}
+
+void PropertyModel::rememberSelection()
+{
+  m_selectedAtoms = m_molecule->selectedAtoms();
+  m_selectedIds = selectedUniqueIds();
+  m_lastSelectedIds = m_selectedIds;
+}
+
 void PropertyModel::resetFluctuations()
 {
   m_fluctuations.reset();
   m_selectedAtoms.clear();
+  m_selectedIds.clear();
+  m_lastSelectedIds.clear();
   m_countedAtoms = Core::ConformerAtoms();
   m_selectionOnly = false;
   m_hasFluctuations = false;
   if (m_type != AtomType || m_molecule == nullptr)
     return;
 
-  m_selectedAtoms = m_molecule->selectedAtoms();
+  rememberSelection();
   m_selectionOnly = Core::conformerSelectionOnly(*m_molecule);
   m_countedAtoms = Core::conformerAtoms(*m_molecule, m_selectedAtoms);
   m_hasFluctuations = m_molecule->coordinate3dCount() > 1;
@@ -531,14 +565,22 @@ bool PropertyModel::updateFluctuations(unsigned int flags, bool renumbered,
   const bool externalSelection =
     (flags & Molecule::Selection) && !m_ownSelectionChange;
   const bool newSelection =
-    renumbered || externalSelection || selectionOnly != m_selectionOnly;
+    externalSelection || selectionOnly != m_selectionOnly;
 
   // Showing another coordinate set, as playback does, changes no result.
-  if (!newSelection && !countsChanged && Molecule::isFrameChangeOnly(flags))
+  if (!newSelection && !renumbered && !countsChanged &&
+      Molecule::isFrameChangeOnly(flags))
     return false;
 
-  if (newSelection)
-    m_selectedAtoms = m_molecule->selectedAtoms();
+  // Inserted atoms arrive selected without a word about the selection, so when
+  // renumbering, keep the remembered atoms only if it is otherwise untouched.
+  if (newSelection || (renumbered && m_molecule->selectedAtoms() !=
+                                       atomsWithUniqueIds(m_lastSelectedIds)))
+    rememberSelection();
+  else if (renumbered)
+    m_selectedAtoms = atomsWithUniqueIds(m_selectedIds);
+  else if (flags & Molecule::Selection)
+    m_lastSelectedIds = selectedUniqueIds();
   m_selectionOnly = selectionOnly;
 
   Core::ConformerAtoms counted =
