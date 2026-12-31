@@ -7,6 +7,7 @@
 
 #include <gtest/gtest.h>
 
+#include <avogadro/core/conformerquantity.h>
 #include <avogadro/core/constraint.h>
 #include <avogadro/core/cube.h>
 #include <avogadro/core/gaussianset.h>
@@ -2050,6 +2051,29 @@ TEST(CjsonTest, layerNamesAreReadLeniently)
     EXPECT_EQ(molecule.layerInfo()->layerName(1), "");
     EXPECT_EQ(molecule.layerInfo()->names.size(), 2u);
   }
+}
+
+// A radius of gyration measured over an active site must come back measured
+// over the same atoms, which takes both the setting and the selection.
+TEST(CjsonTest, selectedAtomsOnlyRoundTrip)
+{
+  Molecule molecule;
+  for (int i = 0; i < 4; ++i)
+    molecule.addAtom(6).setPosition3d(Avogadro::Vector3(1.5 * i, 0.0, 0.0));
+  molecule.setAtomSelected(1, true);
+  molecule.setAtomSelected(3, true);
+  Avogadro::Core::setConformerSelectionOnly(molecule, true);
+
+  CjsonFormat cjson;
+  std::string output;
+  ASSERT_TRUE(cjson.writeString(output, molecule));
+
+  Molecule readMol;
+  ASSERT_TRUE(cjson.readString(output, readMol));
+
+  const auto counted = Avogadro::Core::conformerAtoms(readMol);
+  EXPECT_EQ(counted.scope, Avogadro::Core::ConformerAtomScope::Selection);
+  EXPECT_EQ(counted.indices, (std::vector<Index>{ 1, 3 }));
 }
 
 TEST(CjsonTest, integerPropertiesRoundTrip)

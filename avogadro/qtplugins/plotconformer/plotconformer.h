@@ -31,6 +31,8 @@ class ChartWidget;
 
 namespace QtPlugins {
 
+class FluctuationDialog;
+
 using DataSeries = std::vector<float>;
 
 /**
@@ -63,6 +65,7 @@ private slots:
   void updateActions();
 
   void displayDialog();
+  void displayFluctuationDialog();
   void updatePlot();
 
   void clicked(float x, float y, Qt::KeyboardModifiers modifiers);
@@ -91,6 +94,13 @@ private:
 
   // Enable the selection button only for a selection that names a coordinate.
   void updateSelectionButton();
+
+  // Whether an axis shows something measured over the counted atoms.
+  bool plotsConformerAtoms() const;
+
+  // Bring the "Selected atoms only" box, and the note saying which atoms are
+  // counted, in step with the molecule and the axes.
+  void updateSelectedOnly();
 
   // Index into m_quantities of the quantity selected on each axis, or -1 when
   // the dialog does not exist yet or the selection has gone stale.
@@ -138,6 +148,7 @@ private:
 
   QAction* m_displayDialogAction;
   std::unique_ptr<QDialog> m_dialog;
+  std::unique_ptr<FluctuationDialog> m_fluctuationDialog;
   QtGui::ChartWidget* m_chartWidget;
   QComboBox* m_yAxisCombo;
   QComboBox* m_xAxisCombo;
@@ -147,6 +158,8 @@ private:
   QCheckBox* m_unwrapDihedralsCheck;
   QLabel* m_timeStepLabel;
   QPushButton* m_addSelectionButton;
+  QCheckBox* m_selectedOnlyCheck;
+  QLabel* m_countedAtomsLabel;
   QLabel* m_frameLabel;
   // Everything measurable on the molecule, in the order the combos list it.
   std::vector<Core::ConformerQuantity> m_quantities;

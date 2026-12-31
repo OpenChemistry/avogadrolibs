@@ -95,6 +95,9 @@ bool ChartWidget::addPlot(const std::vector<float>& x,
 
   QColor c(color[0], color[1], color[2], color[3]);
   graph->setLineColor(c, color[3] / 255.0);
+  // Points would otherwise take the next color of the plotter's own cycle.
+  graph->setSymbolColor(c);
+  graph->setSymbolFillColor(c);
   graph->setTitle(yName);
 
   plot->addGraph(graph);
@@ -139,6 +142,8 @@ bool ChartWidget::addPlot(const std::vector<float>& x,
   // into a solid block of color.
   graph->setErrorColorFromGraphColor(c);
   graph->setErrorLineWidth(m_lineWidth);
+  graph->setSymbolColor(c);
+  graph->setSymbolFillColor(c);
   graph->setTitle(yName);
 
   plot->addGraph(graph);

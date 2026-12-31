@@ -113,6 +113,17 @@ public:
   Q_DECLARE_FLAGS(MoleculeChanges, MoleculeChange)
 
   /**
+   * @return whether @p changes only show another coordinate set, as playback
+   * does. Anything measured over all of the sets is then still good, provided
+   * that the number of atoms and sets has not changed either.
+   */
+  static bool isFrameChangeOnly(unsigned int changes)
+  {
+    return (changes & Conformer) &&
+           !(changes & (Modified | Properties | Constraints));
+  }
+
+  /**
    * @return True if @p changes leaves the cubes, meshes, basis set,
    * vibration data and partial charges derived from this molecule stale:
    * emitChanged() discards them, unless @p changes includes Replaced, in

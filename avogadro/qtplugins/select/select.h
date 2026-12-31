@@ -51,7 +51,6 @@ private slots:
   void selectSidechainAtoms();
 
   void selectWater();
-  bool isWaterOxygen(Index i);
 
   void enlargeSelection();
   void shrinkSelection();

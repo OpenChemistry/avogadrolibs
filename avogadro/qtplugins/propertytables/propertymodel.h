@@ -98,6 +98,10 @@ public:
   void setChargeType(const QString& type);
   QString chargeType() const { return m_chargeType; }
 
+  // Bracket a selection change made by this table's own view. Clicking a row
+  // selects that atom, which must not change what the RMSF was measured over.
+  void setOwnSelectionChange(bool own) { m_ownSelectionChange = own; }
+
   // Generate all data pertaining to angles and torsions
   void updateCache() const;
 
@@ -127,6 +131,41 @@ private:
     std::string name;
     Type type;
   };
+
+  // Rebuild the cache after a change that may add or remove columns, and tell
+  // the views.
+  void refreshCache();
+
+  // The RMSF column is there for an atom table with several coordinate sets.
+  // Only changed inside a model reset, so the column count is stable.
+  bool m_hasFluctuations = false;
+  // The RMSF of each atom, computed on first use since it walks the whole
+  // trajectory, and kept while only the displayed set changes.
+  mutable std::optional<std::vector<double>> m_fluctuations;
+  // The selection as it was when last made somewhere else, and the atoms the
+  // RMSF counts as a result.
+  std::vector<Index> m_selectedAtoms;
+  // Unique ids, which survive renumbering, of those atoms and of the ones that
+  // were selected last, which differ once the table makes a selection.
+  std::vector<Index> m_selectedIds;
+  std::vector<Index> m_lastSelectedIds;
+  Core::ConformerAtoms m_countedAtoms;
+  bool m_selectionOnly = false;
+  bool m_ownSelectionChange = false;
+
+  // The unique ids of the selected atoms, and the atoms that still have one of
+  // the given ids, in ascending order.
+  std::vector<Index> selectedUniqueIds() const;
+  std::vector<Index> atomsWithUniqueIds(const std::vector<Index>& ids) const;
+  // Take the current selection as the one made somewhere else.
+  void rememberSelection();
+  // Start over from the molecule's current selection and coordinate sets.
+  void resetFluctuations();
+  // Returns true if the RMSF column needs repainting after this change.
+  bool updateFluctuations(unsigned int flags, bool renumbered,
+                          bool countsChanged);
+  // NaN for an atom that was not measured.
+  double fluctuation(Index atom) const;
 
   mutable bool m_validCache;
   // The partial charge column, computed once for the whole molecule rather
@@ -190,6 +229,8 @@ private:
     AtomDataLabel,
     AtomDataIsotope,
     AtomDataColor,
+    // Only present with several coordinate sets; see m_hasFluctuations.
+    AtomDataRmsf,
   };
 
   // Bond Data

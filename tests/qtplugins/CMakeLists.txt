@@ -37,6 +37,7 @@ set(plugins
   NetworkDatabases
   OpenBabel
   PlayerTool
+  PlotConformer
   PlotPdf
   PlotXrd
   PropertyTables
@@ -172,6 +173,8 @@ foreach(plugin ${testNames})
     set(filter "ForcefieldCommandTest.*:EnergyWindowTest.*")
   elseif(plugin STREQUAL "PropertyTables")
     set(filter "PropertyTables*")
+  elseif(plugin STREQUAL "PlotConformer")
+    set(filter "PlotConformer*")
   elseif(plugin STREQUAL "PlayerTool")
     # playertooltest.cpp also defines PlayerToolSourceTest.
     set(filter "PlayerToolCommandTest.*:PlayerToolSourceTest.*")
@@ -205,11 +208,15 @@ foreach(plugin ${testNames})
     TIMEOUT 120)
 endforeach()
 
-# Reads the QTAIM reference wavefunction from the test data. The numerical
-# code runs at -O0 with gcov counters in the coverage build.
-if("QTAIMExtension" IN_LIST testNames)
+# Some tests read molecules and wavefunctions from the test data.
+if("QTAIMExtension" IN_LIST testNames OR "PlotConformer" IN_LIST testNames)
   target_compile_definitions(AvogadroQtPluginsTests PRIVATE
     AVOGADRO_DATA_ROOT="${AVOGADRO_DATA_ROOT}")
+endif()
+
+# The QTAIM numerical code runs at -O0 with gcov counters in the coverage
+# build.
+if("QTAIMExtension" IN_LIST testNames)
   set_tests_properties("QtPlugins-QTAIMExtension" PROPERTIES TIMEOUT 600)
 endif()
 

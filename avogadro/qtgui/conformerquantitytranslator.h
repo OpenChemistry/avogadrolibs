@@ -13,7 +13,8 @@
 namespace Avogadro {
 namespace Core {
 class ConformerQuantity;
-}
+struct ConformerAtoms;
+} // namespace Core
 
 namespace QtGui {
 
@@ -50,6 +51,18 @@ public:
    * match the constraints dialog and the property tables.
    */
   static QString name(const Core::ConformerQuantity& quantity);
+
+  /**
+   * @return a short description of the atoms counted by a whole-molecule
+   * quantity such as the radius of gyration.
+   */
+  static QString countedAtoms(const Core::ConformerAtoms& atoms);
+
+  /**
+   * @return how the coordinate sets are aligned before being compared: fully
+   * superposed when @p rotated, otherwise only shifted, as in a crystal.
+   */
+  static QString alignment(bool rotated);
 
   /**
    * @return what to call @p quantity when the unit has to come with it, as on

@@ -49,7 +49,7 @@ using std::vector;
 using SecondaryStructure = Avogadro::Core::Residue::SecondaryStructure;
 
 // element, valence, formal charge, partial charge, x, y, z, label, isotope,
-// color
+// color. An RMSF column follows when there are several coordinate sets.
 const int AtomColumns = 10;
 // type, atom 1, atom 2, bond order, length, label
 const int BondColumns = 6;
@@ -388,7 +388,7 @@ int PropertyModel::baseColumnCount() const
 {
   switch (m_type) {
     case AtomType:
-      return AtomColumns;
+      return AtomColumns + (m_hasFluctuations ? 1 : 0);
     case BondType:
       return BondColumns;
     case AngleType:
@@ -508,6 +508,107 @@ QString PropertyModel::partialCharge(int atom) const
   return QString("%L1").arg(static_cast<float>(charges(atom, 0)), 0, 'f', 3);
 }
 
+std::vector<Index> PropertyModel::selectedUniqueIds() const
+{
+  // One pass over the table, since atomUniqueId() searches it for each atom.
+  const Core::Array<Index>& atoms = m_molecule->atomUniqueIds();
+  std::vector<Index> ids;
+  for (Index id = 0; id < atoms.size(); ++id) {
+    if (atoms[id] != MaxIndex && m_molecule->atomSelected(atoms[id]))
+      ids.push_back(id);
+  }
+  return ids;
+}
+
+std::vector<Index> PropertyModel::atomsWithUniqueIds(
+  const std::vector<Index>& ids) const
+{
+  std::vector<Index> atoms;
+  for (Index id : ids) {
+    const auto atom = m_molecule->atomByUniqueId(id);
+    if (atom.isValid())
+      atoms.push_back(atom.index());
+  }
+  std::sort(atoms.begin(), atoms.end());
+  return atoms;
+}
+
+void PropertyModel::rememberSelection()
+{
+  m_selectedAtoms = m_molecule->selectedAtoms();
+  m_selectedIds = selectedUniqueIds();
+  m_lastSelectedIds = m_selectedIds;
+}
+
+void PropertyModel::resetFluctuations()
+{
+  m_fluctuations.reset();
+  m_selectedAtoms.clear();
+  m_selectedIds.clear();
+  m_lastSelectedIds.clear();
+  m_countedAtoms = Core::ConformerAtoms();
+  m_selectionOnly = false;
+  m_hasFluctuations = false;
+  if (m_type != AtomType || m_molecule == nullptr)
+    return;
+
+  rememberSelection();
+  m_selectionOnly = Core::conformerSelectionOnly(*m_molecule);
+  m_countedAtoms = Core::conformerAtoms(*m_molecule, m_selectedAtoms);
+  m_hasFluctuations = m_molecule->coordinate3dCount() > 1;
+}
+
+bool PropertyModel::updateFluctuations(unsigned int flags, bool renumbered,
+                                       bool countsChanged)
+{
+  const bool selectionOnly = Core::conformerSelectionOnly(*m_molecule);
+  const bool externalSelection =
+    (flags & Molecule::Selection) && !m_ownSelectionChange;
+  const bool newSelection =
+    externalSelection || selectionOnly != m_selectionOnly;
+
+  // Showing another coordinate set, as playback does, changes no result.
+  if (!newSelection && !renumbered && !countsChanged &&
+      Molecule::isFrameChangeOnly(flags))
+    return false;
+
+  // Inserted atoms arrive selected without a word about the selection, so when
+  // renumbering, keep the remembered atoms only if it is otherwise untouched.
+  if (newSelection || (renumbered && m_molecule->selectedAtoms() !=
+                                       atomsWithUniqueIds(m_lastSelectedIds)))
+    rememberSelection();
+  else if (renumbered)
+    m_selectedAtoms = atomsWithUniqueIds(m_selectedIds);
+  else if (flags & Molecule::Selection)
+    m_lastSelectedIds = selectedUniqueIds();
+  m_selectionOnly = selectionOnly;
+
+  Core::ConformerAtoms counted =
+    Core::conformerAtoms(*m_molecule, m_selectedAtoms);
+  const bool scopeChanged = counted != m_countedAtoms;
+  m_countedAtoms = std::move(counted);
+
+  constexpr unsigned int geometry = Molecule::Atoms | Molecule::Bonds |
+                                    Molecule::UnitCell | Molecule::Added |
+                                    Molecule::Removed | Molecule::Moved |
+                                    Molecule::Modified | Molecule::Reordered;
+  if (!scopeChanged && !countsChanged && !(flags & geometry))
+    return false;
+
+  const bool stale = scopeChanged || m_fluctuations.has_value();
+  m_fluctuations.reset();
+  return stale;
+}
+
+double PropertyModel::fluctuation(Index atom) const
+{
+  if (!m_fluctuations)
+    m_fluctuations = Core::atomFluctuations(*m_molecule, m_countedAtoms);
+  if (atom >= m_fluctuations->size())
+    return std::numeric_limits<double>::quiet_NaN();
+  return (*m_fluctuations)[atom];
+}
+
 // Qt calls this for multiple "roles" across row / columns in the index
 //   we also combine multiple types into this class, so lots of special cases
 QVariant PropertyModel::data(const QModelIndex& index, int role) const
@@ -528,7 +629,8 @@ QVariant PropertyModel::data(const QModelIndex& index, int role) const
     if (m_type == ConformerType) {
       return toVariant(Qt::AlignRight | Qt::AlignVCenter); // energies
     } else if (m_type == AtomType) {
-      if (index.column() == AtomDataColor)
+      if (index.column() == AtomDataColor ||
+          (m_hasFluctuations && index.column() == AtomDataRmsf))
         return toVariant(Qt::AlignRight | Qt::AlignVCenter);
       else
         return toVariant(Qt::AlignHCenter | Qt::AlignVCenter);
@@ -627,7 +729,7 @@ QVariant PropertyModel::data(const QModelIndex& index, int role) const
     // Check the column before converting it: an out-of-range value is
     // undefined behavior for an enum without a fixed underlying type.
     if (row < 0 || row >= static_cast<int>(m_molecule->atomCount()) ||
-        col < 0 || col >= AtomColumns) {
+        col < 0 || col >= baseColumnCount()) {
       return QVariant(); // invalid index
     }
     auto column = static_cast<AtomColumn>(col);
@@ -698,6 +800,14 @@ QVariant PropertyModel::data(const QModelIndex& index, int role) const
           return isotope;
         else
           return QVariant();
+      }
+      case AtomDataRmsf: {
+        const double value = fluctuation(row);
+        if (std::isnan(value))
+          return QVariant();
+        if (role == Qt::UserRole)
+          return value;
+        return QString("%L1").arg(value, 0, 'f', 3);
       }
       case AtomDataColor:
       default:
@@ -942,6 +1052,31 @@ QVariant PropertyModel::headerData(int section, Qt::Orientation orientation,
     }
   }
 
+  // Say which atoms a column was measured over.
+  if (role == Qt::ToolTipRole && orientation == Qt::Horizontal &&
+      m_type == ConformerType && m_molecule != nullptr) {
+    if (!m_validCache)
+      updateCache();
+    if (section >= 0 &&
+        section < static_cast<int>(m_conformerQuantities.size()) &&
+        m_conformerQuantities[section].usesConformerAtoms()) {
+      const Core::ConformerAtoms atoms = Core::conformerAtoms(*m_molecule);
+      QString tip = QtGui::ConformerQuantityTranslator::countedAtoms(atoms);
+      if (m_conformerQuantities[section].type() ==
+          Core::ConformerQuantity::Type::Rmsd) {
+        const bool rotated = !Core::fillsUnitCell(*m_molecule, atoms.scope);
+        tip += QLatin1Char('\n') +
+               QtGui::ConformerQuantityTranslator::alignment(rotated);
+      }
+      return tip;
+    }
+  }
+
+  if (role == Qt::ToolTipRole && orientation == Qt::Horizontal &&
+      m_hasFluctuations && section == AtomDataRmsf && m_molecule != nullptr) {
+    return QtGui::ConformerQuantityTranslator::countedAtoms(m_countedAtoms);
+  }
+
   if (role != Qt::DisplayRole)
     return QVariant();
 
@@ -986,6 +1121,8 @@ QVariant PropertyModel::headerData(int section, Qt::Orientation orientation,
           return tr("Isotope");
         case AtomDataColor:
           return tr("Color");
+        case AtomDataRmsf:
+          return tr("RMSF (Å)", "root mean square fluctuation");
       }
     } else
       return tr("Atom") + QString(" %1").arg(section + 1);
@@ -1527,6 +1664,7 @@ void PropertyModel::setMolecule(QtGui::Molecule* molecule)
     m_lastConformerCount = molecule->coordinate3dCount();
 
     updateCache();
+    resetFluctuations();
 
     connect(m_molecule, &QtGui::Molecule::changed, this,
             &PropertyModel::updateTable);
@@ -1544,6 +1682,7 @@ void PropertyModel::moleculeDestroyed()
   beginResetModel();
   m_molecule = nullptr;
   m_chargeCache.reset();
+  resetFluctuations();
   // Everything cached describes a molecule that no longer exists;
   // updateCache() empties all of it when there is none.
   updateCache();
@@ -1587,26 +1726,32 @@ void PropertyModel::updateTable(unsigned int flags)
   // coordinate changes. We detect actual structural changes by checking
   // if the counts changed.
   bool structureChanged = false;
+  bool atomCountChanged = false;
+  bool countsChanged = false;
 
   if (m_molecule != nullptr) {
     // Check if the actual structure changed (not just coordinates)
     Index currentAtomCount = m_molecule->atomCount();
     Index currentBondCount = m_molecule->bondCount();
 
-    if (currentAtomCount != m_lastAtomCount ||
-        currentBondCount != m_lastBondCount) {
+    atomCountChanged = currentAtomCount != m_lastAtomCount;
+    if (atomCountChanged || currentBondCount != m_lastBondCount) {
       structureChanged = true;
+      countsChanged = true;
       m_lastAtomCount = currentAtomCount;
       m_lastBondCount = currentBondCount;
     }
   }
 
   // A new coordinate set adds a row to the conformer table without touching
-  // atoms or bonds.
-  if (m_type == ConformerType && m_molecule != nullptr &&
+  // atoms or bonds, and a second one adds the atom table's RMSF column.
+  if (m_molecule != nullptr &&
       m_molecule->coordinate3dCount() != m_lastConformerCount) {
-    structureChanged = true;
     m_lastConformerCount = m_molecule->coordinate3dCount();
+    countsChanged = true;
+    if (m_type == ConformerType ||
+        (m_type == AtomType && (m_lastConformerCount > 1) != m_hasFluctuations))
+      structureChanged = true;
   }
 
   // A reorder changes no counts, so the check above cannot see it; the flag
@@ -1614,20 +1759,47 @@ void PropertyModel::updateTable(unsigned int flags)
   if (flags & Molecule::Reordered)
     structureChanged = true;
 
+  bool fluctuationsStale = false;
+  if (m_type == AtomType && m_molecule != nullptr) {
+    const bool renumbered =
+      atomCountChanged || (flags & Molecule::Reordered) != 0;
+    fluctuationsStale = updateFluctuations(flags, renumbered, countsChanged);
+  }
+
   if (!structureChanged) {
-    // For coordinate-only changes, just invalidate the cache
-    // This avoids race conditions during rapid animation updates
-    m_validCache = false;
+    const bool conformers = m_type == ConformerType && m_molecule != nullptr;
+    if (conformers) {
+      // Every conformer is already in the table, so showing another one, as
+      // playback does, leaves the cache good. Rebuilding it walks the whole
+      // trajectory.
+      if (Molecule::isFrameChangeOnly(flags))
+        return;
+      // Likewise a selection that no column is measured over.
+      if (flags == Molecule::Selection &&
+          !Core::conformerSelectionOnly(*m_molecule))
+        return;
+    }
 
     // A constraint or property change (e.g. an isotope, including its undo)
-    // adds no rows and moves no atoms, so a reset would be wasted -- but the
-    // lock a constrained value carries, or the property itself, is part of
-    // what the cell says, so the cells still have to be repainted.
-    if (flags & (Molecule::Constraints | Molecule::Properties)) {
-      const int rows = rowCount(QModelIndex());
-      const int columns = columnCount(QModelIndex());
-      if (rows > 0 && columns > 0)
-        emit dataChanged(index(0, 0), index(rows - 1, columns - 1));
+    // adds no rows and moves no atoms, but the lock a constrained value
+    // carries, or the property itself, is part of what the cell says.
+    unsigned int repaint = Molecule::Constraints | Molecule::Properties;
+    // The conformer columns also depend on the selection and the unit cell.
+    if (conformers)
+      repaint |= Molecule::Selection | Molecule::UnitCell;
+
+    if (flags & repaint) {
+      refreshCache();
+    } else {
+      // For coordinate-only changes, just invalidate the cache
+      // This avoids race conditions during rapid animation updates
+      m_validCache = false;
+    }
+
+    if (fluctuationsStale && m_hasFluctuations && rowCount() > 0) {
+      emit headerDataChanged(Qt::Horizontal, AtomDataRmsf, AtomDataRmsf);
+      emit dataChanged(index(0, AtomDataRmsf),
+                       index(rowCount() - 1, AtomDataRmsf));
     }
     return;
   }
@@ -1636,6 +1808,47 @@ void PropertyModel::updateTable(unsigned int flags)
   // Use beginResetModel/endResetModel to ensure thread-safe updates
   updateCache();
   beginResetModel();
+  if (m_type == AtomType && m_molecule != nullptr)
+    m_hasFluctuations = m_molecule->coordinate3dCount() > 1;
+  endResetModel();
+}
+
+void PropertyModel::refreshCache()
+{
+  const auto columnNames = [this]() {
+    std::vector<std::string> names;
+    for (const auto& quantity : m_conformerQuantities)
+      names.push_back(quantity.identifier());
+    for (const auto& column : m_customColumns)
+      names.push_back(column.name);
+    return names;
+  };
+
+  const std::vector<std::string> oldNames = columnNames();
+  auto quantities = m_conformerQuantities;
+  auto values = m_conformerValues;
+  auto customColumns = m_customColumns;
+
+  updateCache();
+
+  if (columnNames() == oldNames) {
+    const int rows = rowCount(QModelIndex());
+    const int columns = columnCount(QModelIndex());
+    if (rows > 0 && columns > 0)
+      emit dataChanged(index(0, 0), index(rows - 1, columns - 1));
+    return;
+  }
+
+  // Columns came or went, which views only follow through a reset. Put the old
+  // ones back until it has begun.
+  const auto swapColumns = [&]() {
+    m_conformerQuantities.swap(quantities);
+    m_conformerValues.swap(values);
+    m_customColumns.swap(customColumns);
+  };
+  swapColumns();
+  beginResetModel();
+  swapColumns();
   endResetModel();
 }
 
