@@ -35,7 +35,7 @@ namespace QtGui {
  * MeshGenerator class it expects a Cube as an input and an isosurface value.
  * The tables and the basic code is taken from the public domain code written
  * by Cory Bloyd (marchingsource.cpp) and available at,
- * http://local.wasp.uwa.edu.au/~pbourke/geometry/polygonise/
+ * http://local.wasp.uwa.edu.au/~pbourke/geometry/polygonize/
  *
  * You must first initialize the class and then call run() to actually
  * polygonize the isosurface. Connect to the classes finished() signal to

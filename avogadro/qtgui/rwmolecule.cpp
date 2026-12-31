@@ -12,6 +12,8 @@
 
 #include <algorithm>
 #include <cassert>
+#include <cmath>
+#include <set>
 
 #ifdef USE_SPGLIB
 #include <avogadro/core/avospglib.h>
@@ -93,8 +95,7 @@ bool RWMolecule::removeAtom(Index atomId)
     atomBonds.pop_back();
   }
 
-  auto* comm = new RemoveAtomCommand(
-    *this, atomId, uniqueId, atomicNumber(atomId), atomPosition3d(atomId));
+  auto* comm = new RemoveAtomCommand(*this, atomId, uniqueId);
   comm->setText(tr("Remove Atom"));
 
   m_undoStack.push(comm);
@@ -205,8 +206,12 @@ bool RWMolecule::setAtomicNumbers(const Core::Array<unsigned char>& nums)
   if (nums.size() != m_molecule.atomCount())
     return false;
 
-  auto* comm =
-    new SetAtomicNumbersCommand(*this, m_molecule.atomicNumbers(), nums);
+  auto* comm = new SetArrayCommand<unsigned char>(
+    *this,
+    [](Molecule& mol, const Array<unsigned char>& values) {
+      mol.setAtomicNumbers(values);
+    },
+    m_molecule.atomicNumbers(), nums);
   comm->setText(tr("Change Elements"));
   m_undoStack.push(comm);
   return true;
@@ -230,9 +235,16 @@ bool RWMolecule::setAtomPositions3d(const Core::Array<Vector3>& pos,
   if (pos.size() != m_molecule.atomCount())
     return false;
 
-  auto* comm = new SetPositions3dCommand(*this, m_molecule.m_positions3d, pos);
+  // This assigns the array rather than calling a Molecule setter, which
+  // would check the size and emit a change.
+  auto* comm = new SetArrayCommand<Vector3>(
+    *this,
+    [](Molecule& mol, const Array<Vector3>& values) {
+      mol.atomPositions3d() = values;
+    },
+    m_molecule.m_positions3d, pos);
   comm->setText(undoText);
-  comm->setCanMerge(m_interactive);
+  comm->setMergeId(m_interactive ? SetPositions3dMergeId : -1);
   m_undoStack.push(comm);
   return true;
 }
@@ -243,7 +255,12 @@ bool RWMolecule::setAtomLabel(Index atomId, const std::string& label,
   if (atomId >= atomCount())
     return false;
 
-  auto* comm = new ModifyAtomLabelCommand(*this, atomId, label);
+  auto* comm = new SetEntryCommand<std::string>(
+    *this,
+    [](Molecule& mol, Index index, const std::string& value) {
+      mol.setAtomLabel(index, value);
+    },
+    atomId, m_molecule.atomLabel(atomId), label);
   comm->setText(undoText);
   m_undoStack.push(comm);
   return true;
@@ -255,7 +272,12 @@ bool RWMolecule::setBondLabel(Index bondId, const std::string& label,
   if (bondId >= bondCount())
     return false;
 
-  auto* comm = new ModifyBondLabelCommand(*this, bondId, label);
+  auto* comm = new SetEntryCommand<std::string>(
+    *this,
+    [](Molecule& mol, Index index, const std::string& value) {
+      mol.setBondLabel(index, value);
+    },
+    bondId, m_molecule.bondLabel(bondId), label);
   comm->setText(undoText);
   m_undoStack.push(comm);
   return true;
@@ -264,16 +286,23 @@ bool RWMolecule::setBondLabel(Index bondId, const std::string& label,
 bool RWMolecule::setAtomPosition3d(Index atomId, const Vector3& pos,
                                    const QString& undoText)
 {
-  if (atomId >= atomCount())
+  if (atomId >= atomCount() || !SetEntriesCommand<Vector3>::canStore(atomId))
     return false;
 
-  if (m_molecule.m_positions3d.size() != m_molecule.atomCount())
-    m_molecule.m_positions3d.resize(m_molecule.atomCount(), Vector3::Zero());
-
-  auto* comm = new SetPosition3dCommand(*this, atomId,
-                                        m_molecule.m_positions3d[atomId], pos);
+  auto* comm = new SetEntriesCommand<Vector3>(
+    *this,
+    [](Molecule& mol, Index index, const Vector3& value) {
+      // The array may be shorter than the atom count (an atom added without
+      // a position, possibly by a redo); setting a position fills it out.
+      Array<Vector3>& positions = mol.atomPositions3d();
+      if (positions.size() < mol.atomCount())
+        positions.resize(mol.atomCount(), Vector3::Zero());
+      if (index < positions.size())
+        positions[index] = value;
+    },
+    atomId, m_molecule.atomPosition3d(atomId), pos);
   comm->setText(undoText);
-  comm->setCanMerge(m_interactive);
+  comm->setMergeId(m_interactive ? SetPosition3dMergeId : -1);
   m_undoStack.push(comm);
   return true;
 }
@@ -284,7 +313,7 @@ void RWMolecule::setAtomSelected(Index atomId, bool selected,
   // A caller holding an index from before an atom was removed would other-
   // wise write past the end of the selection bitfield, corrupting whatever
   // follows it rather than failing where the mistake was made.
-  if (atomId >= atomCount())
+  if (atomId >= atomCount() || !SetEntriesCommand<bool>::canStore(atomId))
     return;
 
   // Selecting an already-selected atom (or deselecting an unselected one)
@@ -293,11 +322,16 @@ void RWMolecule::setAtomSelected(Index atomId, bool selected,
   if (m_molecule.atomSelected(atomId) == selected)
     return;
 
-  auto* comm = new ModifySelectionCommand(*this, atomId, selected);
+  auto* comm = new SetEntriesCommand<bool>(
+    *this,
+    [](Molecule& mol, Index index, const bool& value) {
+      // Out-of-range indices are refused by the molecule.
+      mol.setAtomSelected(index, value);
+    },
+    atomId, m_molecule.atomSelected(atomId), selected);
   comm->setText(undoText);
-  comm->setCanMerge(true);
+  comm->setMergeId(ModifySelectionMergeId);
   m_undoStack.push(comm);
-  //  m_molecule.setAtomSelected(atomId, selected);
 }
 
 bool RWMolecule::atomSelected(Index atomId) const
@@ -310,8 +344,12 @@ bool RWMolecule::setHybridization(Index atomId, Core::AtomHybridization hyb)
   if (atomId >= atomCount())
     return false;
 
-  auto* comm = new SetAtomHybridizationCommand(
-    *this, atomId, m_molecule.hybridization(atomId), hyb);
+  auto* comm = new SetEntryCommand<Core::AtomHybridization>(
+    *this,
+    [](Molecule& mol, Index index, const Core::AtomHybridization& value) {
+      mol.setHybridization(index, value);
+    },
+    atomId, m_molecule.hybridization(atomId), hyb);
   comm->setText(tr("Change Atom Hybridization"));
   m_undoStack.push(comm);
   return true;
@@ -322,9 +360,165 @@ bool RWMolecule::setFormalCharge(Index atomId, signed char charge)
   if (atomId >= atomCount())
     return false;
 
-  auto* comm = new SetAtomFormalChargeCommand(
-    *this, atomId, m_molecule.formalCharge(atomId), charge);
+  auto* comm = new SetEntryCommand<signed char>(
+    *this,
+    [](Molecule& mol, Index index, const signed char& value) {
+      mol.setFormalCharge(index, value);
+    },
+    atomId, m_molecule.formalCharge(atomId), charge);
   comm->setText(tr("Change Atom Formal Charge"));
+  m_undoStack.push(comm);
+  return true;
+}
+
+namespace {
+// Replace the whole occupancy array, undoably.
+void pushOccupancyArray(RWMolecule& molecule, const Array<double>& before,
+                        const Array<double>& after)
+{
+  auto* comm = new SetArrayCommand<double>(
+    molecule,
+    [](Molecule& mol, const Array<double>& values) {
+      mol.occupancies() = values;
+      // as for the isotope: nothing else refreshes a view of the occupancy
+      mol.emitChanged(Molecule::Atoms | Molecule::Properties);
+    },
+    before, after);
+  comm->setText(RWMolecule::tr("Change Atom Occupancy"));
+  molecule.undoStack().push(comm);
+}
+} // namespace
+
+bool RWMolecule::setOccupancy(Index atomId, double occupancy)
+{
+  if (atomId >= atomCount() || !std::isfinite(occupancy) || occupancy < 0.0)
+    return false;
+
+  // As for the 2D positions: the first edit of a short or empty column grows
+  // it to the atom count, so keep the whole array to let undo restore its
+  // shape (a molecule without occupancies must not seem to have them). The
+  // values come only from here, already validated.
+  const Array<double>& current = m_molecule.occupancies();
+  if (current.size() != atomCount()) {
+    Array<double> grown(current);
+    grown.resize(atomCount(), 1.0);
+    grown[atomId] = occupancy;
+    pushOccupancyArray(*this, current, grown);
+    return true;
+  }
+
+  auto* comm = new SetEntryCommand<double>(
+    *this,
+    [](Molecule& mol, Index index, const double& value) {
+      mol.setOccupancy(index, value);
+      mol.emitChanged(Molecule::Atoms | Molecule::Properties);
+    },
+    atomId, m_molecule.occupancy(atomId), occupancy);
+  comm->setText(tr("Change Atom Occupancy"));
+  m_undoStack.push(comm);
+  return true;
+}
+
+namespace {
+// Sets both disorder arrays of a molecule, and puts back both old arrays
+// exactly (an empty or short column stays so).
+class SetDisorderArraysCommand : public RWMolecule::UndoCommand
+{
+public:
+  SetDisorderArraysCommand(RWMolecule& m,
+                           const Array<std::string>& oldAssemblies,
+                           const Array<std::string>& oldGroups,
+                           const Array<std::string>& newAssemblies,
+                           const Array<std::string>& newGroups)
+    : UndoCommand(m), m_oldAssemblies(oldAssemblies), m_oldGroups(oldGroups),
+      m_newAssemblies(newAssemblies), m_newGroups(newGroups)
+  {
+  }
+
+  void redo() override { apply(m_newAssemblies, m_newGroups); }
+  void undo() override { apply(m_oldAssemblies, m_oldGroups); }
+
+private:
+  void apply(const Array<std::string>& assemblies,
+             const Array<std::string>& groups)
+  {
+    m_molecule.disorderAssemblies() = assemblies;
+    m_molecule.disorderGroups() = groups;
+    // as for the occupancy: nothing else refreshes a view of the labels
+    m_molecule.emitChanged(Molecule::Atoms | Molecule::Properties);
+  }
+
+  Array<std::string> m_oldAssemblies;
+  Array<std::string> m_oldGroups;
+  Array<std::string> m_newAssemblies;
+  Array<std::string> m_newGroups;
+};
+
+// Replace both disorder arrays, undoably.
+void pushDisorderArrays(RWMolecule& molecule,
+                        const Array<std::string>& oldAssemblies,
+                        const Array<std::string>& oldGroups,
+                        const Array<std::string>& newAssemblies,
+                        const Array<std::string>& newGroups)
+{
+  auto* comm = new SetDisorderArraysCommand(molecule, oldAssemblies, oldGroups,
+                                            newAssemblies, newGroups);
+  comm->setText(RWMolecule::tr("Change Atom Disorder"));
+  molecule.undoStack().push(comm);
+}
+} // namespace
+
+bool RWMolecule::setDisorder(Index atomId, const std::string& assembly,
+                             const std::string& group)
+{
+  if (atomId >= atomCount())
+    return false;
+
+  // As for the occupancy, setting one atom grows a short or empty column to
+  // the atom count, so keep both whole arrays to let undo restore their
+  // shapes exactly.
+  const Index count = atomCount();
+  const Array<std::string>& assemblies = m_molecule.disorderAssemblies();
+  const Array<std::string>& groups = m_molecule.disorderGroups();
+  if (assemblies.size() == count && groups.size() == count) {
+    // whole columns: only the entries change (a large edit stores no arrays)
+    using Labels = std::pair<std::string, std::string>;
+    auto* entry = new SetEntryCommand<Labels>(
+      *this,
+      [](Molecule& mol, Index index, const Labels& value) {
+        mol.setDisorder(index, value.first, value.second);
+        mol.emitChanged(Molecule::Atoms | Molecule::Properties);
+      },
+      atomId, Labels(assemblies[atomId], groups[atomId]),
+      Labels(assembly, group));
+    entry->setText(tr("Change Atom Disorder"));
+    m_undoStack.push(entry);
+    return true;
+  }
+  Array<std::string> grownAssemblies(assemblies);
+  Array<std::string> grownGroups(groups);
+  if (grownAssemblies.size() < count)
+    grownAssemblies.resize(count);
+  if (grownGroups.size() < count)
+    grownGroups.resize(count);
+  grownAssemblies[atomId] = assembly;
+  grownGroups[atomId] = group;
+  pushDisorderArrays(*this, assemblies, groups, grownAssemblies, grownGroups);
+  return true;
+}
+
+bool RWMolecule::setForceVector(Index atomId, const Vector3& force)
+{
+  if (atomId >= atomCount())
+    return false;
+
+  auto* comm = new SetEntryCommand<Vector3>(
+    *this,
+    [](Molecule& mol, Index index, const Vector3& value) {
+      mol.setForceVector(index, value);
+    },
+    atomId, m_molecule.forceVector(atomId), force);
+  comm->setText(tr("Change Force Vector"));
   m_undoStack.push(comm);
   return true;
 }
@@ -334,8 +528,55 @@ bool RWMolecule::setIsotope(Index atomId, unsigned short isotope)
   if (atomId >= atomCount())
     return false;
 
-  // TODO: implement an undo command
-  m_molecule.setIsotope(atomId, isotope);
+  auto* comm = new SetEntryCommand<unsigned short>(
+    *this,
+    [](Molecule& mol, Index index, const unsigned short& value) {
+      mol.setIsotope(index, value);
+      // An undo or redo has no other notice that would refresh a view of
+      // the isotope, such as the atom property table.
+      mol.emitChanged(Molecule::Atoms | Molecule::Properties);
+    },
+    atomId, m_molecule.isotope(atomId), isotope);
+  comm->setText(tr("Change Atom Isotope"));
+  m_undoStack.push(comm);
+  return true;
+}
+
+bool RWMolecule::setAtomPosition2d(Index atomId, const Vector2& pos)
+{
+  if (atomId >= atomCount())
+    return false;
+
+  // The 2D positions may be shorter than the atom count (or empty); the
+  // molecule's setter and getter treat a missing entry as the origin. Setting
+  // one entry of such an array grows it to the atom count, and undoing only
+  // that entry would leave the grown array behind: a molecule without 2D
+  // coordinates would then seem to have them, all at the origin. So the
+  // first edit keeps the whole array, and undo puts back its shape as well.
+  const Array<Vector2>& current = m_molecule.atomPositions2d();
+  if (current.size() != atomCount()) {
+    Array<Vector2> grown(current);
+    grown.resize(atomCount(), Vector2::Zero());
+    grown[atomId] = pos;
+    auto* comm = new SetArrayCommand<Vector2>(
+      *this,
+      [](Molecule& mol, const Array<Vector2>& values) {
+        mol.atomPositions2d() = values;
+      },
+      current, grown);
+    comm->setText(tr("Change 2D Position"));
+    m_undoStack.push(comm);
+    return true;
+  }
+
+  auto* comm = new SetEntryCommand<Vector2>(
+    *this,
+    [](Molecule& mol, Index index, const Vector2& value) {
+      mol.setAtomPosition2d(index, value);
+    },
+    atomId, m_molecule.atomPosition2d(atomId), pos);
+  comm->setText(tr("Change 2D Position"));
+  m_undoStack.push(comm);
   return true;
 }
 
@@ -344,8 +585,12 @@ bool RWMolecule::setColor(Index atomId, Vector3ub color)
   if (atomId >= atomCount())
     return false;
 
-  auto* comm =
-    new SetAtomColorCommand(*this, atomId, m_molecule.color(atomId), color);
+  auto* comm = new SetEntryCommand<Vector3ub>(
+    *this,
+    [](Molecule& mol, Index index, const Vector3ub& value) {
+      mol.setColor(index, value);
+    },
+    atomId, m_molecule.color(atomId), color);
   comm->setText(tr("Change Atom Color"));
   m_undoStack.push(comm);
   return true;
@@ -356,8 +601,12 @@ bool RWMolecule::setResidueColor(Index residueId, Vector3ub color)
   if (residueId >= m_molecule.residueCount())
     return false;
 
-  auto* comm = new SetResidueColorCommand(
-    *this, residueId, m_molecule.residue(residueId).color(), color);
+  auto* comm = new SetEntryCommand<Vector3ub>(
+    *this,
+    [](Molecule& mol, Index index, const Vector3ub& value) {
+      mol.residue(index).setColor(value);
+    },
+    residueId, m_molecule.residue(residueId).color(), color);
   comm->setText(tr("Change Residue Color"));
   m_undoStack.push(comm);
   return true;
@@ -368,8 +617,12 @@ bool RWMolecule::setLayer(Index atomId, size_t layer)
   if (atomId >= atomCount())
     return false;
 
-  auto* comm =
-    new SetLayerCommand(*this, atomId, m_molecule.layer(atomId), layer);
+  auto* comm = new SetEntryCommand<size_t>(
+    *this,
+    [](Molecule& mol, Index index, const size_t& value) {
+      mol.setLayer(index, value);
+    },
+    atomId, m_molecule.layer(atomId), layer);
   comm->setText(tr("Change Atom Layer"));
   m_undoStack.push(comm);
   return true;
@@ -421,9 +674,7 @@ bool RWMolecule::removeBond(Index bondId)
   if (bondUid == MaxIndex)
     return false;
 
-  auto* comm =
-    new RemoveBondCommand(*this, bondId, bondUid, m_molecule.bondPair(bondId),
-                          m_molecule.bondOrder(bondId));
+  auto* comm = new RemoveBondCommand(*this, bondId, bondUid);
   comm->setText(tr("Removed Bond"));
   m_undoStack.push(comm);
   return true;
@@ -444,7 +695,12 @@ bool RWMolecule::setBondOrders(const Core::Array<unsigned char>& orders)
   if (orders.size() != m_molecule.bondCount())
     return false;
 
-  auto* comm = new SetBondOrdersCommand(*this, m_molecule.bondOrders(), orders);
+  auto* comm = new SetArrayCommand<unsigned char>(
+    *this,
+    [](Molecule& mol, const Array<unsigned char>& values) {
+      mol.setBondOrders(values);
+    },
+    m_molecule.bondOrders(), orders);
   comm->setText(tr("Set Bond Orders"));
   m_undoStack.push(comm);
   return true;
@@ -455,11 +711,15 @@ bool RWMolecule::setBondOrder(Index bondId, unsigned char order)
   if (bondId >= bondCount())
     return false;
 
-  auto* comm =
-    new SetBondOrderCommand(*this, bondId, m_molecule.bondOrder(bondId), order);
+  auto* comm = new SetEntryCommand<unsigned char>(
+    *this,
+    [](Molecule& mol, Index index, const unsigned char& value) {
+      mol.setBondOrder(index, value);
+    },
+    bondId, m_molecule.bondOrder(bondId), order);
   comm->setText(tr("Change Bond Order"));
   // Always allow merging, but only if bondId is the same.
-  comm->setCanMerge(true);
+  comm->setMergeId(SetBondOrderMergeId);
   m_undoStack.push(comm);
   return true;
 }
@@ -469,16 +729,27 @@ bool RWMolecule::setBondPairs(const Array<std::pair<Index, Index>>& pairs)
   if (pairs.size() != m_molecule.bondCount())
     return false;
 
-  // Correct any pairs that are ordered improperly:
+  // Correct any pairs that are ordered improperly, and refuse the whole set
+  // (without touching the undo stack) if the core would: out of range
+  // vertices, self-bonds or duplicate pairs.
   using BondPair = std::pair<Index, Index>;
   Array<BondPair> p(pairs);
-  // Use for reading to prevent copies unless needed (Array is copy-on-write):
-  const Array<BondPair>& p_const = p;
-  for (size_t i = 0; i < p.size(); ++i)
-    if (p_const[i].first > p_const[i].second)
-      swap(p[i].first, p[i].second);
+  std::set<BondPair> seen;
+  for (size_t i = 0; i < p.size(); ++i) {
+    BondPair& pair = p[i];
+    if (pair.first > pair.second)
+      swap(pair.first, pair.second);
+    if (pair.second >= m_molecule.atomCount() || pair.first == pair.second ||
+        !seen.insert(pair).second)
+      return false;
+  }
 
-  auto* comm = new SetBondPairsCommand(*this, m_molecule.bondPairs(), p);
+  auto* comm = new SetArrayCommand<BondPair>(
+    *this,
+    [](Molecule& mol, const Array<BondPair>& values) {
+      mol.setBondPairs(values);
+    },
+    m_molecule.bondPairs(), p);
   comm->setText(tr("Update Bonds"));
   m_undoStack.push(comm);
   return true;
@@ -486,18 +757,27 @@ bool RWMolecule::setBondPairs(const Array<std::pair<Index, Index>>& pairs)
 
 bool RWMolecule::setBondPair(Index bondId, const std::pair<Index, Index>& pair)
 {
-  if (bondId >= bondCount() || pair.first == pair.second)
+  if (bondId >= bondCount() || pair.first == pair.second ||
+      pair.first >= atomCount() || pair.second >= atomCount())
     return false;
 
-  SetBondPairCommand* comm = nullptr;
-  if (pair.first < pair.second) {
-    comm =
-      new SetBondPairCommand(*this, bondId, m_molecule.bondPair(bondId), pair);
-  } else {
-    comm =
-      new SetBondPairCommand(*this, bondId, m_molecule.bondPair(bondId),
-                             Molecule::makeBondPair(pair.first, pair.second));
-  }
+  const std::pair<Index, Index> newPair =
+    Molecule::makeBondPair(pair.first, pair.second);
+  const std::pair<Index, Index> oldPair = m_molecule.bondPair(bondId);
+  // The stored pair is not always ordered (removeAtom() renumbers atoms
+  // without re-sorting), so compare the endpoints as an unordered pair.
+  if (newPair == Molecule::makeBondPair(oldPair.first, oldPair.second))
+    return true; // nothing to change
+  // Another bond already joins these atoms: the core would refuse.
+  if (m_molecule.graph().containsEdge(newPair.first, newPair.second))
+    return false;
+
+  auto* comm = new SetEntryCommand<std::pair<Index, Index>>(
+    *this,
+    [](Molecule& mol, Index index, const std::pair<Index, Index>& value) {
+      mol.setBondPair(index, value);
+    },
+    bondId, oldPair, newPair);
   comm->setText(tr("Update Bond"));
   m_undoStack.push(comm);
   return true;
@@ -573,7 +853,8 @@ void RWMolecule::modifyMolecule(const Molecule& newMolecule,
   emitChanged(changes);
 }
 
-void RWMolecule::appendMolecule(const Molecule& mol, const QString& undoText)
+void RWMolecule::appendMolecule(const Molecule& mol, const QString& undoText,
+                                bool keepLayers)
 {
   // We add atoms and bonds, nothing else
   Molecule::MoleculeChanges changes =
@@ -582,12 +863,56 @@ void RWMolecule::appendMolecule(const Molecule& mol, const QString& undoText)
   beginMergeMode(undoText);
   // loop through and add the atoms
   Index offset = atomCount();
+  // Atoms keep their layer only when asked (the source is this molecule) and
+  // this molecule has that layer, layer 0 included; otherwise they go to the
+  // active layer.
+  const bool hasLayers = keepLayers;
   for (size_t i = 0; i < mol.atomCount(); ++i) {
     Core::Atom atom = mol.atom(i);
     AtomType new_atom = addAtom(atom.atomicNumber(), atom.position3d());
+    if (hasLayers) {
+      const size_t sourceLayer = mol.layer(i);
+      if (sourceLayer != MaxIndex &&
+          sourceLayer <= m_molecule.layer().maxLayer() &&
+          sourceLayer != m_molecule.layer(new_atom.index()))
+        setLayer(new_atom.index(), sourceLayer);
+    }
     new_atom.setFormalCharge(atom.formalCharge());
 
     setAtomSelected(atomCount() - 1, true);
+  }
+  // The occupancies and disorder labels are optional columns that the new
+  // atoms do not extend, so set them with one whole-array command each rather
+  // than one per atom.
+  if (!mol.occupancies().empty()) {
+    const Array<double>& current = m_molecule.occupancies();
+    Array<double> grown(current);
+    grown.resize(atomCount(), 1.0);
+    bool changed = false;
+    for (Index i = 0; i < mol.atomCount(); ++i) {
+      const double value = mol.occupancy(i);
+      if (!std::isfinite(value) || value < 0.0)
+        continue;
+      grown[offset + i] = value;
+      changed = true;
+    }
+    if (changed)
+      pushOccupancyArray(*this, current, grown);
+  }
+  if (mol.hasDisorder()) {
+    const Array<std::string>& currentAssemblies =
+      m_molecule.disorderAssemblies();
+    const Array<std::string>& currentGroups = m_molecule.disorderGroups();
+    Array<std::string> grownAssemblies(currentAssemblies);
+    Array<std::string> grownGroups(currentGroups);
+    grownAssemblies.resize(atomCount());
+    grownGroups.resize(atomCount());
+    for (Index i = 0; i < mol.atomCount(); ++i) {
+      grownAssemblies[offset + i] = mol.disorderAssembly(i);
+      grownGroups[offset + i] = mol.disorderGroup(i);
+    }
+    pushDisorderArrays(*this, currentAssemblies, currentGroups, grownAssemblies,
+                       grownGroups);
   }
   // now loop through and add the bonds
   for (size_t i = 0; i < mol.bondCount(); ++i) {
@@ -616,12 +941,12 @@ void RWMolecule::addResidue(const Core::Residue& residue, Index offset)
   newResidue.setSecondaryStructure(residue.secondaryStructure());
 
   // now go through all the atoms and add them using the offset
-  for (Core::Atom atom : residue.residueAtoms()) {
+  for (Index atomIndex : residue.atomIndices()) {
     // get the new index
-    Index newIndex = atom.index() + offset;
+    Index newIndex = atomIndex + offset;
     Core::Atom myAtom = m_molecule.atom(newIndex);
     // get the atom name
-    std::string atomName = residue.atomName(atom);
+    std::string atomName = residue.atomName(atomIndex);
     newResidue.addResidueAtom(atomName, myAtom);
   }
 }
@@ -903,8 +1228,9 @@ bool RWMolecule::symmetrizeCell(double cartTol, double copyTol)
   return true;
 }
 
-bool RWMolecule::fillUnitCell(unsigned short hallNumber, double cartTol,
-                              bool allCopies)
+bool RWMolecule::editUnitCell(const std::function<bool(Molecule&)>& edit,
+                              Molecule::MoleculeChanges changes,
+                              const QString& undoText, bool resizeLayers)
 {
   // If there is no unit cell, there is nothing to do
   if (!m_molecule.unitCell())
@@ -914,16 +1240,46 @@ bool RWMolecule::fillUnitCell(unsigned short hallNumber, double cartTol,
   // The atom positions and numbers of atoms may change
   cancelBackgroundCalculations();
   Molecule newMolecule = m_molecule;
-  newMolecule.setHallNumber(hallNumber);
 
-  Core::SpaceGroups::fillUnitCell(newMolecule, hallNumber, cartTol, true,
-                                  allCopies);
-
-  Molecule::MoleculeChanges changes = Molecule::Added | Molecule::Atoms;
-  QString undoText = tr("Fill Unit Cell");
+  if (!edit(newMolecule))
+    return false;
 
   modifyMolecule(newMolecule, changes, undoText);
+
+  if (resizeLayers) {
+    // Resize layer info to match the new atom count
+    Core::LayerManager::getMoleculeInfo(&m_molecule)
+      ->layer.resize(m_molecule.atomCount());
+  }
   return true;
+}
+
+bool RWMolecule::fillUnitCell(unsigned short hallNumber, double cartTol,
+                              bool allCopies)
+{
+  return editUnitCell(
+    [=](Molecule& mol) {
+      mol.setHallNumber(hallNumber);
+      Core::SpaceGroups::fillUnitCell(mol, hallNumber, cartTol, true,
+                                      allCopies);
+      return true;
+    },
+    Molecule::Added | Molecule::Atoms, tr("Fill Unit Cell"), false);
+}
+
+bool RWMolecule::fillUnitCellFromOperations(
+  const std::vector<std::string>& operations, double cartTol, bool allCopies)
+{
+  // An empty list is not a symmetry; the core call would accept it
+  if (operations.empty())
+    return false;
+
+  return editUnitCell(
+    [&](Molecule& mol) {
+      return Core::SpaceGroups::fillUnitCellFromOperations(
+        mol, operations, cartTol, true, allCopies);
+    },
+    Molecule::Added | Molecule::Atoms, tr("Fill Unit Cell"), false);
 }
 
 bool RWMolecule::fillTranslationalCopies(double cartTol)
@@ -946,27 +1302,29 @@ bool RWMolecule::fillTranslationalCopies(double cartTol)
 bool RWMolecule::reduceCellToAsymmetricUnit(unsigned short hallNumber,
                                             double cartTol)
 {
-  // If there is no unit cell, there is nothing to do
-  if (!m_molecule.unitCell())
+  return editUnitCell(
+    [=](Molecule& mol) {
+      Core::SpaceGroups::reduceToAsymmetricUnit(mol, hallNumber, cartTol);
+      return true;
+    },
+    Molecule::Removed | Molecule::Atoms, tr("Reduce Cell to Asymmetric Unit"),
+    true);
+}
+
+bool RWMolecule::reduceCellToAsymmetricUnitFromOperations(
+  const std::vector<std::string>& operations, double cartTol)
+{
+  // An empty list is not a symmetry; the core call would accept it
+  if (operations.empty())
     return false;
 
-  // Make a copy of the molecule to edit so we can store the old one
-  // The atom positions and numbers of atoms may change
-  cancelBackgroundCalculations();
-  Molecule newMolecule = m_molecule;
-
-  Core::SpaceGroups::reduceToAsymmetricUnit(newMolecule, hallNumber, cartTol);
-
-  Molecule::MoleculeChanges changes = Molecule::Removed | Molecule::Atoms;
-  QString undoText = tr("Reduce Cell to Asymmetric Unit");
-
-  modifyMolecule(newMolecule, changes, undoText);
-
-  // Resize layer info to match the new atom count
-  Core::LayerManager::getMoleculeInfo(&m_molecule)
-    ->layer.resize(m_molecule.atomCount());
-
-  return true;
+  return editUnitCell(
+    [&](Molecule& mol) {
+      return Core::SpaceGroups::reduceToAsymmetricUnitFromOperations(
+        mol, operations, cartTol);
+    },
+    Molecule::Removed | Molecule::Atoms, tr("Reduce Cell to Asymmetric Unit"),
+    true);
 }
 
 void RWMolecule::emitChanged(unsigned int change)
@@ -982,20 +1340,6 @@ Index RWMolecule::findAtomUniqueId(Index atomId) const
 Index RWMolecule::findBondUniqueId(Index bondId) const
 {
   return m_molecule.findBondUniqueId(bondId);
-}
-
-bool RWMolecule::setForceVector(Index atomId, const Vector3& forces,
-                                const QString& undoText)
-{
-  if (atomId >= atomCount())
-    return false;
-
-  auto* comm = new SetForceVectorCommand(
-    *this, atomId, m_molecule.forceVector(atomId), forces);
-  comm->setText(undoText);
-  comm->setCanMerge(m_interactive);
-  m_undoStack.push(comm);
-  return true;
 }
 
 } // namespace Avogadro::QtGui

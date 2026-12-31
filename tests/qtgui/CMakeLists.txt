@@ -1,3 +1,6 @@
+# Fail any registered test that runs no gtest cases (see tests/CMakeLists.txt).
+cmake_language(DEFER CALL avogadro_fail_on_empty_gtest)
+
 include_directories("${CMAKE_CURRENT_BINARY_DIR}"
   "${AvogadroLibs_BINARY_DIR}/avogadro/qtgui"
   "${AvogadroLibs_BINARY_DIR}/avogadro/molequeue"
@@ -37,6 +40,7 @@ set(tests
   PluginLayerManager
   RWLayerManager
   RWMolecule
+  ScientificSpinBox
   TimedProgressDialog
   TomlParse
   UndoMergeTracker
@@ -45,7 +49,11 @@ set(tests
 
 # GLWidget lives in QtOpenGL, which is only built with USE_OPENGL.
 if(TARGET Avogadro::QtOpenGL)
-  list(APPEND tests GLWidgetMolecule GLWidgetRenderImage ImageSizeDialog)
+  list(APPEND tests GLWidgetMolecule ImageSizeDialog)
+  # On WASM, GLWidget's makeCurrent(), doneCurrent() and context() are private.
+  if(NOT EMSCRIPTEN)
+    list(APPEND tests GLWidgetRenderImage)
+  endif()
   set(QtOpenGLLink Avogadro::QtOpenGL)
 endif()
 
@@ -54,6 +62,11 @@ if(USE_SUBPROCESS)
   if(Python3_EXECUTABLE)
     list(APPEND tests InterfaceScript PythonScript)
   endif()
+endif()
+
+if(USE_SUBPROCESS AND Python3_EXECUTABLE AND TARGET Avogadro::MoleQueue)
+  list(APPEND tests InputGeneratorError)
+  set(InputGeneratorLink Avogadro::MoleQueue)
 endif()
 
 if (BUILD_MOLEQUEUE AND USE_SUBPROCESS)
@@ -86,11 +99,19 @@ foreach(TestName ${tests})
 endforeach()
 
 # Add a single executable for all of our tests.
-add_executable(AvogadroQtGuiTests ${testSrcs})
+# main.cpp creates the one QApplication, so link gtest without gtest_main.
+add_executable(AvogadroQtGuiTests main.cpp ${testSrcs})
 target_link_libraries(AvogadroQtGuiTests Avogadro::QtGui ${QtOpenGLLink}
- ${MoleQueueLink}
- ${GTEST_BOTH_LIBRARIES} ${EXTRA_LINK_LIB}
+ ${MoleQueueLink} ${InputGeneratorLink}
+ ${GTEST_LIBRARIES} ${EXTRA_LINK_LIB}
  Qt${QT_VERSION}::Widgets Qt${QT_VERSION}::Test)
+
+# Regression: colorTheme() must work under a plain QCoreApplication, which the
+# QApplication in main.cpp rules out, so this one test has a binary of its own.
+add_executable(AvogadroQtGuiCoreAppTests colorthemecoreapptest.cpp)
+target_link_libraries(AvogadroQtGuiCoreAppTests Avogadro::QtGui
+ ${GTEST_LIBRARIES} ${EXTRA_LINK_LIB} Qt${QT_VERSION}::Core)
+add_test(NAME "QtGui-ColorThemeCoreApp" COMMAND AvogadroQtGuiCoreAppTests)
 
 # Now add all of the tests, using the gtest_filter argument so that only those
 # cases are run in each test invocation.

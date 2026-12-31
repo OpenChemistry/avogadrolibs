@@ -1,3 +1,6 @@
+# Fail any registered test that runs no gtest cases (see tests/CMakeLists.txt).
+cmake_language(DEFER CALL avogadro_fail_on_empty_gtest)
+
 # Command-boundary tests for qtplugins: each plugin's handleCommand() driven
 # in-process through CommandTestHarness, with no MainWindow. See the 2.1
 # release plan, section 4.2.
@@ -6,7 +9,7 @@
 # this needs BUILD_STATIC_PLUGINS; tests/CMakeLists.txt skips the directory
 # otherwise.
 
-find_package(Qt${QT_VERSION} COMPONENTS Widgets Test REQUIRED)
+find_package(Qt${QT_VERSION} COMPONENTS Widgets Network Test REQUIRED)
 
 # Plugin targets under test, and the test file for each (lowercased name).
 # Only plugins that need nothing but a molecule (and, for Focus, a plain
@@ -17,20 +20,36 @@ set(plugins
   AutoOpt
   ApplyColors
   Bonding
+  Centroid
+  commands
   ConstraintsExtension
   CopyPaste
   Crystal
   Editor
+  FetchPDB
   Focus
   Forcefield
   GLTF
+  Hydrogens
   MeasureTool
+  MolecularProperties
+  Navigator
+  NetworkDatabases
+  OpenBabel
   PlayerTool
+  PlotPdf
+  PropertyTables
+  QTAIMExtension
+  ResetView
+  ScriptCharges
   ScriptFileFormats
   Select
   SpaceGroup
+  Spectra
+  Symmetry
   Surfaces
   TemplateTool
+  Vibrations
 )
 
 set(testSrcs "")
@@ -100,9 +119,9 @@ target_include_directories(AvogadroQtPluginsTests PRIVATE ${pluginIncludes})
 # Our own main() creates the QApplication, so link gtest without gtest_main.
 target_link_libraries(AvogadroQtPluginsTests
   ${pluginTargets}
-  Avogadro::QtGui
+  Avogadro::QtGui Avogadro::Calc
   ${GTEST_LIBRARIES} ${EXTRA_LINK_LIB}
-  Qt${QT_VERSION}::Widgets Qt${QT_VERSION}::Test)
+  Qt${QT_VERSION}::Widgets Qt${QT_VERSION}::Network Qt${QT_VERSION}::Test)
 
 if(haveGLWidgetTest)
   target_link_libraries(AvogadroQtPluginsTests Avogadro::QtOpenGL)
@@ -134,17 +153,47 @@ foreach(plugin ${testNames})
     set(filter "CommandTestHarnessTest.*")
   elseif(plugin STREQUAL "ScenePluginSerialize")
     set(filter "*ScenePluginSerializeTest.*")
+  elseif(plugin STREQUAL "commands")
+    set(filter "CommandSceneTest.*")
   elseif(plugin STREQUAL "ConstraintsExtension")
     # The suite is named ConstraintsCommandTest, not ConstraintsExtension*.
     set(filter "ConstraintsCommandTest.*")
   elseif(plugin STREQUAL "MeasureTool")
     # measuretooltest.cpp also defines MeasureWidgetTest.
     set(filter "MeasureToolCommandTest.*:MeasureWidgetTest.*")
+  elseif(plugin STREQUAL "OpenBabel")
+    set(filter "OpenBabelCommandTest.*")
+  elseif(plugin STREQUAL "GLTF")
+    # The fixture is GltfCommandTest, not GLTFCommandTest.
+    set(filter "GltfCommandTest.*")
+  elseif(plugin STREQUAL "Forcefield")
+    # forcefieldtest.cpp also defines EnergyWindowTest.
+    set(filter "ForcefieldCommandTest.*:EnergyWindowTest.*")
+  elseif(plugin STREQUAL "PropertyTables")
+    set(filter "PropertyTables*")
+  elseif(plugin STREQUAL "PlayerTool")
+    # playertooltest.cpp also defines PlayerToolSourceTest.
+    set(filter "PlayerToolCommandTest.*:PlayerToolSourceTest.*")
+  elseif(plugin STREQUAL "QTAIMExtension")
+    # qtaimextensiontest.cpp defines QTAIMWavefunctionTest and
+    # QTAIMCriticalPointTest.
+    set(filter "QTAIMWavefunctionTest.*:QTAIMCriticalPointTest.*")
+  elseif(plugin STREQUAL "Vibrations")
+    # vibrationstest.cpp also defines VibrationsPluginTest.
+    set(filter "VibrationsCommandTest.*:VibrationsPluginTest.*")
+  elseif(plugin STREQUAL "AutoOpt")
+    # autoopttest.cpp also defines AutoOptVelocityTest and AutoOptLockedTest.
+    set(filter
+      "AutoOptCommandTest.*:AutoOptVelocityTest.*:AutoOptLockedTest.*")
+  elseif(plugin STREQUAL "Spectra")
+    # spectratest.cpp also defines SpectraDialogTest.
+    set(filter "SpectraCommandTest.*:SpectraDialogTest.*")
   elseif(plugin STREQUAL "Surfaces")
     # surfacestest.cpp also defines SurfacesResolutionTest and
-    # SurfacesDistanceFieldTest and SurfacesSolventExcludedTest.
+    # SurfacesDistanceFieldTest. SurfacesSolventExcludedTest runs separately
+    # as QtPlugins-SurfacesSES below.
     set(filter
-      "SurfacesCommandTest.*:SurfacesResolutionTest.*:SurfacesDistanceFieldTest.*:SurfacesSolventExcludedTest.*")
+      "SurfacesCommandTest.*:SurfacesResolutionTest.*:SurfacesDistanceFieldTest.*")
   else()
     set(filter "${plugin}CommandTest.*")
   endif()
@@ -154,6 +203,26 @@ foreach(plugin ${testNames})
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
     TIMEOUT 120)
 endforeach()
+
+# Reads the QTAIM reference wavefunction from the test data. The numerical
+# code runs at -O0 with gcov counters in the coverage build.
+if("QTAIMExtension" IN_LIST testNames)
+  target_compile_definitions(AvogadroQtPluginsTests PRIVATE
+    AVOGADRO_DATA_ROOT="${AVOGADRO_DATA_ROOT}")
+  set_tests_properties("QtPlugins-QTAIMExtension" PROPERTIES TIMEOUT 600)
+endif()
+
+# Under the coverage build (-O0, atomic gcov counters) the Surfaces tests run
+# several hundred times slower than optimized, so they are split to run in
+# parallel and given the same 600 s limit as the QtPlugins-Smoke tests.
+if("Surfaces" IN_LIST testNames)
+  set_tests_properties("QtPlugins-Surfaces" PROPERTIES TIMEOUT 600)
+  add_test(NAME "QtPlugins-SurfacesSES"
+    COMMAND AvogadroQtPluginsTests "--gtest_filter=SurfacesSolventExcludedTest.*")
+  set_tests_properties("QtPlugins-SurfacesSES" PROPERTIES
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+    TIMEOUT 600)
+endif()
 
 if(haveGLWidgetTest)
   add_test(NAME "QtPlugins-GLWidgetReentry"
@@ -304,4 +373,18 @@ if(TARGET Editor)
   add_test(NAME QtPlugins-EditorDrawOptions COMMAND AvogadroEditorTests)
   set_tests_properties(QtPlugins-EditorDrawOptions PROPERTIES
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endif()
+
+# The package installer's archive extraction (Zip Slip regression tests). The
+# tests build their archives with libarchive, as the plugin extracts them.
+if(TARGET PackageInstaller)
+  find_package(LibArchive REQUIRED)
+  get_target_property(packageinstaller_source_dir PackageInstaller SOURCE_DIR)
+  add_executable(AvogadroPackageInstallerTests zipextractortest.cpp)
+  target_include_directories(AvogadroPackageInstallerTests PRIVATE
+    "${packageinstaller_source_dir}")
+  target_link_libraries(AvogadroPackageInstallerTests PRIVATE PackageInstaller
+    LibArchive::LibArchive Qt${QT_VERSION}::Core
+    ${GTEST_BOTH_LIBRARIES} ${EXTRA_LINK_LIB})
+  add_test(NAME QtPlugins-ZipExtractor COMMAND AvogadroPackageInstallerTests)
 endif()

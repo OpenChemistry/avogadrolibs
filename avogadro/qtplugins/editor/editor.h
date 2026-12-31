@@ -98,7 +98,7 @@ private:
    */
   void reset();
 
-  /** Which neighbours of an edited atom count as touched by the edit. */
+  /** Which neighbors of an edited atom count as touched by the edit. */
   enum class Neighbors
   {
     None,      ///< only the atoms themselves
@@ -107,7 +107,7 @@ private:
   };
 
   /**
-   * @return true if @p atom, or a neighbour selected by @p scope, is in a
+   * @return true if @p atom, or a neighbor selected by @p scope, is in a
    * locked layer; an edit that touches it must be refused.
    */
   bool touchesLockedAtom(Index atom, Neighbors scope) const;
@@ -144,7 +144,7 @@ private:
   bool m_fixValenceLater;
   // The drag is over a locked atom and has changed nothing: the release
   // drops its undo entry.
-  bool m_dragCancelled;
+  bool m_dragCanceled;
   QString m_keyPressBuffer;
   QTimer* m_keyPressTimer;
   QtGui::PluginLayerManager m_layerManager;

@@ -89,7 +89,7 @@ bool Cube::setLimits(const Vector3& min_, const Vector3& max_,
   if (!validPointCount(points, 2) || !min_.allFinite() || !max_.allFinite())
     return false;
 
-  // We can calculate all necessary properties and initialise our data
+  // We can calculate all necessary properties and initialize our data
   Vector3 delta = max_ - min_;
   const Vector3 spacing_(delta.x() / (points.x() - 1),
                          delta.y() / (points.y() - 1),
@@ -108,7 +108,7 @@ bool Cube::setLimits(const Vector3& min_, const Vector3& max_, float spacing_)
     return false;
   Vector3 delta = max_ - min_;
   delta = delta / spacing_;
-  // Converting a double outside int's range is undefined behaviour, so
+  // Converting a double outside int's range is undefined behavior, so
   // anything that large is rejected here; the overload below rejects
   // anything under two points per axis.
   constexpr double maxPoints = std::numeric_limits<int>::max();
@@ -285,7 +285,7 @@ bool Cube::setData(const std::vector<float>& values)
 
 bool Cube::addData(const std::vector<float>& values)
 {
-  // Initialise the cube to zero if necessary
+  // Initialize the cube to zero if necessary
   if (m_data.empty())
     m_data.resize(m_points.x() * m_points.y() * m_points.z());
   if (values.size() != m_data.size() || values.empty())

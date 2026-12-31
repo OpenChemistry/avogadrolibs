@@ -6,25 +6,23 @@
 #include "spheregeometry.h"
 
 #include "camera.h"
-#include "geometrytiming.h"
 #include "scene.h"
 
 #include "bufferobject.h"
 #include "vertexarrayobject.h"
 
-#include "shader.h"
+#include "geometrybounds_p.h"
+#include "rendercontext_p.h"
 #include "shaderprogram.h"
 
 #include "visitor.h"
 
-namespace {
-#include "spheres_fs.h"
-#include "spheres_vs.h"
-} // namespace
-
 #include "avogadrogl.h"
 
+#include <algorithm>
+#include <cstddef>
 #include <iostream>
+#include <type_traits>
 
 using std::cout;
 using std::endl;
@@ -33,21 +31,34 @@ namespace Avogadro::Rendering {
 
 using Core::Array;
 
+// m_spheres is uploaded as the per-instance buffer, so the layout of
+// SphereColor is a contract with spheres_vs.glsl.
+static_assert(std::is_standard_layout_v<SphereColor>,
+              "SphereColor is uploaded to the GPU as is");
+static_assert(sizeof(SphereColor) == 20, "SphereColor must be 20 bytes");
+static_assert(offsetof(SphereColor, center) == 0, "center offset");
+static_assert(offsetof(SphereColor, radius) == 12, "radius offset");
+static_assert(offsetof(SphereColor, color) == 16, "color offset");
+
+namespace {
+constexpr int centerOffset = static_cast<int>(offsetof(SphereColor, center));
+constexpr int radiusOffset = static_cast<int>(offsetof(SphereColor, radius));
+constexpr int colorOffset = static_cast<int>(offsetof(SphereColor, color));
+} // namespace
+
 class SphereGeometry::Private
 {
 public:
   Private() {}
 
   BufferObject vbo;
-  BufferObject ibo;
   VertexArrayObject vao;
+  ContextStamp contextStamp;
 
-  inline static Shader* vertexShader = nullptr;
-  inline static Shader* fragmentShader = nullptr;
-  inline static ShaderProgram* program = nullptr;
+  size_t numberOfInstances = 0;
 
-  size_t numberOfVertices;
-  size_t numberOfIndices;
+  // Used only to reject pick rays; see CachedBounds for the contract.
+  CachedBounds bounds;
 };
 
 SphereGeometry::SphereGeometry() : m_dirty(false), d(new Private)
@@ -77,73 +88,21 @@ void SphereGeometry::update()
   if (m_indices.empty() || m_spheres.empty())
     return;
 
-  // Build and link the shader if it has not been used yet.
-  // Must be done before VAO setup since we need the program for attribute
+  // The program must exist before VAO setup since we need it for attribute
   // setup.
-  if (d->vertexShader == nullptr) {
-    d->vertexShader = new Shader;
-    d->vertexShader->setType(Shader::Vertex);
-    d->vertexShader->setSource(spheres_vs);
-    d->fragmentShader = new Shader;
-    d->fragmentShader->setType(Shader::Fragment);
-    d->fragmentShader->setSource(spheres_fs);
-    if (!d->vertexShader->compile())
-      cout << d->vertexShader->error() << '\n';
-    if (!d->fragmentShader->compile())
-      cout << d->fragmentShader->error() << '\n';
+  FallbackRenderContext fallbackContext;
+  ShaderProgram* program = RenderContext::currentProgram(ShaderId::Spheres);
+  if (program == nullptr)
+    return;
 
-    if (d->program == nullptr)
-      d->program = new ShaderProgram;
-
-    d->program->attachShader(*d->vertexShader);
-    d->program->attachShader(*d->fragmentShader);
-    if (!d->program->link())
-      cout << d->program->error() << '\n';
-  }
+  if (d->contextStamp.forgetIfReplaced(d->vbo, d->vao))
+    m_dirty = true;
 
   // Check if the VBOs are ready, if not get them ready.
   if (!d->vbo.ready() || m_dirty) {
-    std::vector<unsigned int> sphereIndices;
-    std::vector<ColorTextureVertex> sphereVertices;
-    {
-      GeometryTiming::Scope timer;
-      sphereIndices.reserve(m_indices.size() * 4);
-      sphereVertices.reserve(m_spheres.size() * 4);
-
-      auto itIndex = m_indices.begin();
-      auto itSphere = m_spheres.begin();
-
-      for (size_t i = 0;
-           itIndex != m_indices.end() && itSphere != m_spheres.end();
-           ++i, ++itIndex, ++itSphere) {
-        // Use our packed data structure...
-        float r = itSphere->radius;
-        unsigned int index = 4 * static_cast<unsigned int>(i);
-        ColorTextureVertex vert(itSphere->center, itSphere->color,
-                                Vector2f(-r, -r));
-        sphereVertices.push_back(vert);
-        vert.textureCoord = Vector2f(-r, r);
-        sphereVertices.push_back(vert);
-        vert.textureCoord = Vector2f(r, -r);
-        sphereVertices.push_back(vert);
-        vert.textureCoord = Vector2f(r, r);
-        sphereVertices.push_back(vert);
-
-        // 6 indexed vertices to draw a quad...
-        sphereIndices.push_back(index + 0);
-        sphereIndices.push_back(index + 1);
-        sphereIndices.push_back(index + 2);
-        sphereIndices.push_back(index + 3);
-        sphereIndices.push_back(index + 2);
-        sphereIndices.push_back(index + 1);
-      }
-    }
-
-    if (!d->vbo.upload(sphereVertices, BufferObject::ArrayBuffer))
+    // The per-instance data is m_spheres itself: no CPU vertex build.
+    if (!d->vbo.upload(m_spheres, BufferObject::ArrayBuffer))
       cout << d->vbo.error() << '\n';
-
-    if (!d->ibo.upload(sphereIndices, BufferObject::ElementArrayBuffer))
-      cout << d->ibo.error() << '\n';
 
     // Set up VAO with vertex attribute bindings (OpenGL 4.0 core profile)
     // Check bind() return values - if binding fails (e.g., no GL context),
@@ -157,43 +116,40 @@ void SphereGeometry::update()
       d->vao.release();
       return;
     }
-    if (!d->ibo.bind()) {
-      cout << "SphereGeometry: IBO bind failed" << '\n';
-      d->vao.release();
-      return;
-    }
 
-    ShaderProgram* program = d->program;
-    if (!program->enableAttributeArray("vertex"))
+    // The three attributes advance once per sphere (instance).
+    const auto stride = sizeof(SphereColor);
+    if (!program->enableAttributeArray("center"))
       cout << program->error() << '\n';
-    if (!program->useAttributeArray("vertex",
-                                    ColorTextureVertex::vertexOffset(),
-                                    sizeof(ColorTextureVertex), FloatType, 3,
-                                    ShaderProgram::NoNormalize)) {
+    if (!program->useAttributeArray("center", centerOffset, stride, FloatType,
+                                    3, ShaderProgram::NoNormalize)) {
       cout << program->error() << '\n';
     }
+    if (!program->setAttributeDivisor("center", 1))
+      cout << program->error() << '\n';
+    if (!program->enableAttributeArray("sphereRadius"))
+      cout << program->error() << '\n';
+    if (!program->useAttributeArray("sphereRadius", radiusOffset, stride,
+                                    FloatType, 1, ShaderProgram::NoNormalize)) {
+      cout << program->error() << '\n';
+    }
+    if (!program->setAttributeDivisor("sphereRadius", 1))
+      cout << program->error() << '\n';
     if (!program->enableAttributeArray("color"))
       cout << program->error() << '\n';
-    if (!program->useAttributeArray("color", ColorTextureVertex::colorOffset(),
-                                    sizeof(ColorTextureVertex), UCharType, 3,
+    if (!program->useAttributeArray("color", colorOffset, stride, UCharType, 3,
                                     ShaderProgram::Normalize)) {
       cout << program->error() << '\n';
     }
-    if (!program->enableAttributeArray("texCoordinate"))
+    if (!program->setAttributeDivisor("color", 1))
       cout << program->error() << '\n';
-    if (!program->useAttributeArray("texCoordinate",
-                                    ColorTextureVertex::textureCoordOffset(),
-                                    sizeof(ColorTextureVertex), FloatType, 2,
-                                    ShaderProgram::NoNormalize)) {
-      cout << program->error() << '\n';
-    }
 
     d->vao.release();
 
-    d->numberOfVertices = sphereVertices.size();
-    d->numberOfIndices = sphereIndices.size();
+    d->numberOfInstances = std::min(m_indices.size(), m_spheres.size());
 
     m_dirty = false;
+    d->bounds.invalidate();
   }
 }
 
@@ -202,38 +158,40 @@ void SphereGeometry::render(const Camera& camera)
   if (m_indices.empty() || m_spheres.empty())
     return;
 
+  FallbackRenderContext fallbackContext;
+
   // Prepare the VBOs, IBOs, VAO, and shader program if necessary.
   update();
 
-  if (!d->program->bind())
-    cout << d->program->error() << '\n';
+  ShaderProgram* program = RenderContext::currentProgram(ShaderId::Spheres);
+  if (program == nullptr)
+    return;
+
+  if (!program->bind())
+    cout << program->error() << '\n';
 
   // Bind the VAO (captures all vertex attribute state)
   // If bind fails (e.g., no GL context), skip rendering to avoid GL errors.
   if (!d->vao.bind()) {
-    d->program->release();
+    program->release();
     return;
   }
 
-  // Set up our uniforms (model-view and projection matrices right now).
-  if (!d->program->setUniformValue("modelView", camera.modelView().matrix())) {
-    cout << d->program->error() << '\n';
-  }
-  if (!d->program->setUniformValue("projection",
-                                   camera.projection().matrix())) {
-    cout << d->program->error() << '\n';
-  }
-  if (!d->program->setUniformValue("opacity", m_opacity)) {
-    cout << d->program->error() << '\n';
+  RenderContext::useCamera(camera);
+  if (!program->setUniformValue("opacity", m_opacity)) {
+    cout << program->error() << '\n';
   }
 
   // Render the loaded spheres using the shader and VAO.
-  glDrawRangeElements(GL_TRIANGLES, 0, static_cast<GLuint>(d->numberOfVertices),
-                      static_cast<GLsizei>(d->numberOfIndices), GL_UNSIGNED_INT,
-                      (const GLvoid*)nullptr);
+  if (d->numberOfInstances > 0) {
+    // Every sphere is one quad, a strip of four corners taken from
+    // gl_VertexID in the vertex shader: no index buffer.
+    glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4,
+                          static_cast<GLsizei>(d->numberOfInstances));
+  }
 
   d->vao.release();
-  d->program->release();
+  program->release();
 }
 
 std::multimap<float, Identifier> SphereGeometry::hits(
@@ -241,6 +199,18 @@ std::multimap<float, Identifier> SphereGeometry::hits(
   const Vector3f& rayDirection) const
 {
   std::multimap<float, Identifier> result;
+
+  // Whole-geometry rejection. The box is only trusted for clean geometry:
+  // code that edits spheres() in place must call markDirty().
+  const GeometryBounds* box = d->bounds.acquire(m_dirty, [this] {
+    GeometryBounds b;
+    for (const SphereColor& sphere : m_spheres)
+      b.include(sphere.center, sphere.radius);
+    b.finish();
+    return b;
+  });
+  if (box != nullptr && !rayMayHitBounds(*box, rayOrigin, rayDirection))
+    return result;
 
   // Check for intersection.
   for (size_t i = 0; i < m_spheres.size(); ++i) {
@@ -309,6 +279,7 @@ void SphereGeometry::addSphere(const Vector3f& position, const Vector3ub& color,
                                float radius, size_t index)
 {
   m_dirty = true;
+  d->bounds.invalidate();
   m_spheres.push_back(SphereColor(position, radius, color));
   m_indices.push_back(index == MaxIndex ? m_indices.size() : index);
 }
@@ -317,6 +288,7 @@ void SphereGeometry::clear()
 {
   m_spheres.clear();
   m_indices.clear();
+  d->bounds.invalidate();
 }
 
 } // namespace Avogadro::Rendering

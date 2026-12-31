@@ -22,6 +22,10 @@
 #include <avogadro/core/unitcell.h>
 #include <avogadro/core/vector.h>
 
+#include <functional>
+#include <string>
+#include <vector>
+
 #include <QUndoStack>
 
 namespace Avogadro::QtGui {
@@ -77,7 +81,7 @@ public:
 
   /**
    * Forwarders so the Core::AtomTemplate/BondTemplate proxies can reach the
-   * underlying property maps when parameterised on RWMolecule. MSVC checks
+   * underlying property maps when parameterized on RWMolecule. MSVC checks
    * template-member-function bodies eagerly, so these must exist even if no
    * caller currently sets matrix/dense properties via an RWAtom/RWBond.
    * @{
@@ -169,8 +173,8 @@ public:
    * Everything holding an atom index follows its atom: positions, labels,
    * charges, colors, selection, layers, bonds, residue membership,
    * constraints, normal mode displacements, the atom each basis function is
-   * centred on, coordinate sets and unique ids. No atom or bond is added or
-   * removed, so this is a relabelling of the same structure, and results
+   * centered on, coordinate sets and unique ids. No atom or bond is added or
+   * removed, so this is a relabeling of the same structure, and results
    * computed for it -- a wavefunction, a set of vibrations -- stay valid.
    *
    * @param newOrder A permutation of [0, atomCount()): newOrder[i] is the
@@ -313,11 +317,23 @@ public:
    */
   bool atomSelected(Index atomId) const;
 
-  bool setAtomPosition2d(Index, const Vector2&) { return false; }
-  Vector2 atomPosition2d(Index) { return Vector2(0, 0); }
+  /**
+   * Set the 2D position of a single atom, as an undoable step.
+   * @param atomId The index of the atom to modify.
+   * @param pos The new 2D position of the atom.
+   * @return True on success, false if @p atomId is out of range.
+   */
+  bool setAtomPosition2d(Index atomId, const Vector2& pos);
+
+  /**
+   * @return The 2D position of the atom at @p atomId, or (0, 0) if it has
+   * none.
+   */
+  Vector2 atomPosition2d(Index atomId) const;
+
   const Core::Array<Vector2>& atomPositions2d() const
   {
-    return m_molecule.m_positions2d;
+    return m_molecule.m_atomState.positions2d.array();
   }
 
   /**
@@ -367,6 +383,44 @@ public:
    * @return True on success, false otherwise.
    */
   bool setIsotope(Index atomId, unsigned short isotope);
+
+  /**
+   * Get the crystallographic site occupancy for the requested atom.
+   * @param atomId The index of the atom.
+   * @return The occupancy of the atom indexed at @a atomId, or 1.0 if none has
+   * been set or @a atomId is invalid.
+   */
+  double occupancy(Index atomId) const;
+
+  /**
+   * Set the crystallographic site occupancy of a single atom (undoable).
+   * @param atomId The index of the atom to modify.
+   * @param occupancy The new occupancy, finite and not negative.
+   * @return True on success, false (changing nothing) otherwise.
+   */
+  bool setOccupancy(Index atomId, double occupancy);
+
+  /**
+   * Get the crystallographic disorder assembly label of the requested atom
+   * (see Core::Molecule::disorderAssembly()).
+   * @return The label, or an empty string if none has been set or @a atomId
+   * is invalid.
+   */
+  std::string disorderAssembly(Index atomId) const;
+
+  /**
+   * Get the crystallographic disorder group label of the requested atom, empty
+   * if the atom is not disordered.
+   */
+  std::string disorderGroup(Index atomId) const;
+
+  /**
+   * Set the crystallographic disorder assembly and group of a single atom
+   * (undoable). Empty labels mean the implicit assembly and not disordered.
+   * @return True on success, false (changing nothing) if @a atomId is invalid.
+   */
+  bool setDisorder(Index atomId, const std::string& assembly,
+                   const std::string& group);
 
   /**
    * Get the color for the requested atom.
@@ -601,10 +655,15 @@ public:
    * emitted.
    * @param addMolecule The new molecule to be set.
    * @param undoText The text description for the undo command.
+   * @param keepLayers If true, atoms keep their layer id (layer 0
+   * included) when this molecule has that layer. Layer ids are only
+   * meaningful within one molecule, so pass true only when @p addMolecule came
+   * from this molecule. By default every new atom goes to the active layer.
    */
   void appendMolecule(
     const Molecule& addMolecule,
-    const QString& undoText = QStringLiteral("Append Molecule"));
+    const QString& undoText = QStringLiteral("Append Molecule"),
+    bool keepLayers = false);
 
   /**
    * Edit the unit cell by replacing the current cell matrix with a new cell
@@ -700,6 +759,22 @@ public:
                     bool allCopies = false);
 
   /**
+   * Fill unit cell using a list of symmetry operations (as stored by a file
+   * reader, see Core::SpaceGroups::storedOperations()) instead of a Hall
+   * number. The Hall number and the stored operations are kept, so the cell
+   * can be reduced again. Changes are emitted.
+   * @param operations Operations like "x,y,z" or "-x+1/2,y,-z".
+   * @param cartTol Cartesian tolerance for comparing atom positions.
+   * @param allCopies If true, all copies will be filled (i.e. edges and
+   * corners)
+   * @return True if the algorithm succeeded, and false if it failed (no unit
+   * cell, or an operation that cannot be parsed).
+   */
+  bool fillUnitCellFromOperations(const std::vector<std::string>& operations,
+                                  double cartTol = 1e-5,
+                                  bool allCopies = false);
+
+  /**
    * Add translational copies of atoms on the unit cell boundary without
    * applying symmetry operations. Changes are emitted.
    * @param cartTol Cartesian tolerance for comparing atom positions.
@@ -716,6 +791,16 @@ public:
    */
   bool reduceCellToAsymmetricUnit(unsigned short hallNumber,
                                   double cartTol = 1e-5);
+
+  /**
+   * Reduce a cell to its asymmetric unit with a list of symmetry operations
+   * instead of a Hall number. Changes are emitted.
+   * @param operations Operations like "x,y,z" or "-x+1/2,y,-z".
+   * @param cartTol Cartesian tolerance for comparing atom positions.
+   * @return True if the algorithm succeeded, and false if it failed.
+   */
+  bool reduceCellToAsymmetricUnitFromOperations(
+    const std::vector<std::string>& operations, double cartTol = 1e-5);
 
   /**
    * Call this function when you wish to merge all undo commands.
@@ -770,14 +855,13 @@ public:
 
   /**
    * Set the force vector on a single atom.
+   * Needed by Core::AtomTemplate<RWMolecule>: MSVC instantiates every member
+   * of the exported RWAtom base, so removing this breaks the Windows build.
    * @param atomId The index of the atom.
    * @param force The new force vector for the atom.
-   * @param undoText The undo text to be displayed for undo commands.
    * @return True on success, false otherwise.
    */
-  bool setForceVector(
-    Index atomId, const Vector3& force,
-    const QString& undoText = QStringLiteral("Change Force Vectors"));
+  bool setForceVector(Index atomId, const Vector3& force);
 
 public slots:
   /**
@@ -811,6 +895,20 @@ protected:
   QUndoStack m_undoStack;
 
   friend class Molecule;
+
+private:
+  /**
+   * Edit a copy of the molecule with @p edit and make it the current molecule
+   * as one undo step. Does nothing and returns false if there is no unit
+   * cell or @p edit returns false.
+   * @param edit Changes the copy it is given; returns false if it failed.
+   * @param changes The changes to be emitted.
+   * @param undoText The text description for the undo command.
+   * @param resizeLayers If true, resize the layer info to the new atom count.
+   */
+  bool editUnitCell(const std::function<bool(Molecule&)>& edit,
+                    Molecule::MoleculeChanges changes, const QString& undoText,
+                    bool resizeLayers);
 };
 
 class AVOGADROQTGUI_EXPORT RWAtom : public Core::AtomTemplate<RWMolecule>
@@ -900,9 +998,29 @@ inline signed char RWMolecule::formalCharge(Index atomId) const
   return m_molecule.formalCharge(atomId);
 }
 
+inline double RWMolecule::occupancy(Index atomId) const
+{
+  return m_molecule.occupancy(atomId);
+}
+
+inline std::string RWMolecule::disorderAssembly(Index atomId) const
+{
+  return m_molecule.disorderAssembly(atomId);
+}
+
+inline std::string RWMolecule::disorderGroup(Index atomId) const
+{
+  return m_molecule.disorderGroup(atomId);
+}
+
 inline unsigned short RWMolecule::isotope(Index atomId) const
 {
   return m_molecule.isotope(atomId);
+}
+
+inline Vector2 RWMolecule::atomPosition2d(Index atomId) const
+{
+  return m_molecule.atomPosition2d(atomId);
 }
 
 inline Vector3ub RWMolecule::color(Index atomId) const

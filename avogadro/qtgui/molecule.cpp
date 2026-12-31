@@ -10,6 +10,7 @@
 #include "slatersetconcurrent.h"
 #include "rwmolecule.h"
 
+#include <algorithm>
 #include <iostream>
 
 #include <avogadro/core/basisset.h>
@@ -21,6 +22,18 @@
 namespace Avogadro::QtGui {
 
 using std::swap;
+
+namespace {
+
+// Can @p uniqueId go to a new entry? As addAtom() and addBond() take it: a
+// slot that is free, or the fresh id one past the end.
+bool uniqueIdIsFree(const Core::Array<Index>& ids, Index uniqueId)
+{
+  const auto count = static_cast<Index>(ids.size());
+  return uniqueId == count || (uniqueId < count && ids[uniqueId] == MaxIndex);
+}
+
+} // namespace
 
 Molecule::Molecule(QObject* p)
   : QObject(p), m_undoMolecule(new RWMolecule(*this, this))
@@ -60,6 +73,8 @@ Molecule& Molecule::operator=(const Molecule& other)
 {
   // Call the base classes assignment operator
   Core::Molecule::operator=(other);
+  dropAnimationDisplay();
+  clearAnimationFrames();
 
   // Copy over the unique ids
   m_atomUniqueIds = other.m_atomUniqueIds;
@@ -72,6 +87,8 @@ Molecule& Molecule::operator=(const Core::Molecule& other)
 {
   // Call the base classes assignment operator
   Core::Molecule::operator=(other);
+  dropAnimationDisplay();
+  clearAnimationFrames();
 
   // Reset the unique ids.
   m_atomUniqueIds.clear();
@@ -166,6 +183,39 @@ bool Molecule::removeAtom(Index index)
 bool Molecule::removeAtom(const AtomType& atom_)
 {
   return removeAtom(atom_.index());
+}
+
+bool Molecule::restoreAtomSnapshot(Index atomId,
+                                   const Core::AtomSnapshot& snapshot,
+                                   Index uniqueId)
+{
+  // The unique ids of an atom's bonds are not in the snapshot. RWMolecule
+  // removes the bonds with commands of their own first, so there are none.
+  if (snapshot.hasBonds())
+    return false;
+
+  // As addAtom(): a free slot, or the fresh id one past the end.
+  const auto uniqueCount = static_cast<Index>(m_atomUniqueIds.size());
+  if (!uniqueIdIsFree(m_atomUniqueIds, uniqueId))
+    return false;
+
+  // The atom the removal moved into atomId is at atomId now and goes back to
+  // the end. Find its unique id before the restoration puts another atom there.
+  const Index lastAtom = atomCount(); // the last index after the restoration
+  Index movedUniqueId = MaxIndex;
+  if (atomId < lastAtom)
+    movedUniqueId = findAtomUniqueId(atomId);
+
+  if (!Core::Molecule::restoreAtomSnapshot(atomId, snapshot))
+    return false;
+
+  if (uniqueId == uniqueCount)
+    m_atomUniqueIds.push_back(atomId);
+  else
+    m_atomUniqueIds[uniqueId] = atomId;
+  if (movedUniqueId != MaxIndex)
+    m_atomUniqueIds[movedUniqueId] = lastAtom;
+  return true;
 }
 
 Molecule::AtomType Molecule::atomByUniqueId(Index uniqueId)
@@ -309,6 +359,33 @@ bool Molecule::removeBond(const BondType& bond_)
   return removeBond(bond_.index());
 }
 
+bool Molecule::restoreBondSnapshot(Index bondId,
+                                   const Core::BondSnapshot& snapshot,
+                                   Index uniqueId)
+{
+  const auto uniqueCount = static_cast<Index>(m_bondUniqueIds.size());
+  if (!uniqueIdIsFree(m_bondUniqueIds, uniqueId))
+    return false;
+
+  // As for atoms: the bond that the removal moved into bondId goes back to
+  // the end.
+  const Index lastBond = bondCount();
+  Index movedUniqueId = MaxIndex;
+  if (bondId < lastBond)
+    movedUniqueId = findBondUniqueId(bondId);
+
+  if (!Core::Molecule::restoreBondSnapshot(bondId, snapshot))
+    return false;
+
+  if (uniqueId == uniqueCount)
+    m_bondUniqueIds.push_back(bondId);
+  else
+    m_bondUniqueIds[uniqueId] = bondId;
+  if (movedUniqueId != MaxIndex)
+    m_bondUniqueIds[movedUniqueId] = lastBond;
+  return true;
+}
+
 bool Molecule::removeBond(const AtomType& a, const AtomType& b)
 {
   return removeBond(bond(a, b).index());
@@ -355,6 +432,29 @@ bool Molecule::invalidatesDerivedData(unsigned int changes)
 void Molecule::emitChanged(unsigned int change)
 {
   if (change != NoChange) {
+    if (isShowingAnimationFrame()) {
+      if (change & Conformer) {
+        // Whoever moved to another set meant to see it, not a frame built
+        // from the old one. The caller's emit below covers the move.
+        // With no stored set to move to, put the rest geometry back.
+        const int active = coordinate3d();
+        const Core::Array<Vector3> target =
+          active >= 0 && active < static_cast<int>(coordinate3dCount())
+            ? coordinate3d(static_cast<size_t>(active))
+            : m_animationRestPositions;
+        if (target.empty() || target.size() == atomCount())
+          setAtomPositions3d(target);
+        dropAnimationDisplay();
+      } else if (invalidatesDerivedData(change)) {
+        dropAnimationDisplay();
+      } else if ((change & Atoms) &&
+                 atomPositions3d() !=
+                   animationFrame(m_shownAnimationId,
+                                  static_cast<size_t>(m_shownAnimationIndex))) {
+        // Someone else moved the atoms: the edit owns the positions now.
+        dropAnimationDisplay();
+      }
+    }
     // A replacement carries its own derived data, so only an in-place edit
     // discards it. RWMolecule::modifyMolecule has already stopped the workers
     // that were using what the replacement swapped out.
@@ -373,8 +473,182 @@ void Molecule::emitChanged(unsigned int change)
       for (const std::string& type : partialChargeTypes())
         removePartialCharges(type);
     }
+    // Animation frames are per-atom positions of the old structure, so even a
+    // replacement leaves them stale.
+    if (invalidatesDerivedData(change))
+      clearAnimationFrames();
     emit changed(change);
   }
+}
+
+void Molecule::dropAnimationDisplay()
+{
+  if (!isShowingAnimationFrame())
+    return;
+  m_shownAnimationId.clear();
+  m_shownAnimationIndex = -1;
+  m_animationRestPositions.clear();
+  emit animationDisplayChanged();
+}
+
+bool Molecule::showAnimationFrame(const QString& id, size_t index)
+{
+  const AnimationFrameSet* set = findFrameSet(id);
+  if (set == nullptr || index >= set->frames.size() ||
+      set->frames[index].size() != atomCount())
+    return false;
+
+  const bool wasShowing = isShowingAnimationFrame();
+  const bool sameFrame = wasShowing && m_shownAnimationId == id &&
+                         m_shownAnimationIndex == static_cast<int>(index);
+  if (!wasShowing)
+    m_animationRestPositions = atomPositions3d();
+
+  setAtomPositions3d(set->frames[index]);
+  m_shownAnimationId = id;
+  m_shownAnimationIndex = static_cast<int>(index);
+  emitChanged(Atoms | Moved);
+  if (!sameFrame)
+    emit animationDisplayChanged();
+  return true;
+}
+
+void Molecule::clearAnimationDisplay()
+{
+  if (!isShowingAnimationFrame())
+    return;
+  const Core::Array<Vector3> rest = m_animationRestPositions;
+  m_shownAnimationId.clear();
+  m_shownAnimationIndex = -1;
+  m_animationRestPositions.clear();
+  if (rest.empty() || rest.size() == atomCount())
+    setAtomPositions3d(rest);
+  emitChanged(Atoms | Moved);
+  emit animationDisplayChanged();
+}
+
+Core::Array<Vector3> Molecule::restPositions3d() const
+{
+  return isShowingAnimationFrame() ? m_animationRestPositions
+                                   : atomPositions3d();
+}
+
+void Molecule::refreshShownFrame(const AnimationFrameSet& set)
+{
+  const size_t index =
+    std::min(static_cast<size_t>(m_shownAnimationIndex), set.frames.size() - 1);
+  const Core::Array<Vector3>& frame = set.frames[index];
+  if (frame.size() != atomCount()) {
+    clearAnimationDisplay();
+    return;
+  }
+
+  const bool indexChanged = static_cast<int>(index) != m_shownAnimationIndex;
+  const bool moved = frame != atomPositions3d();
+  m_shownAnimationIndex = static_cast<int>(index);
+  if (moved) {
+    setAtomPositions3d(frame);
+    emitChanged(Atoms | Moved);
+  }
+  if (indexChanged)
+    emit animationDisplayChanged();
+}
+
+void Molecule::clearAnimationFrames()
+{
+  if (m_animationFrameSets.empty())
+    return;
+  m_animationFrameSets.clear();
+  emit animationFramesChanged();
+}
+
+Molecule::AnimationFrameSet* Molecule::findFrameSet(const QString& id)
+{
+  auto it =
+    std::find_if(m_animationFrameSets.begin(), m_animationFrameSets.end(),
+                 [&id](const AnimationFrameSet& set) { return set.id == id; });
+  return it == m_animationFrameSets.end() ? nullptr : &*it;
+}
+
+const Molecule::AnimationFrameSet* Molecule::findFrameSet(
+  const QString& id) const
+{
+  return const_cast<Molecule*>(this)->findFrameSet(id);
+}
+
+void Molecule::setAnimationFrames(
+  const QString& id, const QString& label,
+  const Core::Array<Core::Array<Vector3>>& frames)
+{
+  if (frames.empty()) {
+    removeAnimationFrames(id);
+    return;
+  }
+  if (AnimationFrameSet* set = findFrameSet(id)) {
+    set->label = label;
+    set->frames = frames;
+    if (isShowingAnimationFrame() && m_shownAnimationId == id)
+      refreshShownFrame(*set);
+  } else {
+    m_animationFrameSets.push_back({ id, label, frames });
+  }
+  emit animationFramesChanged();
+}
+
+void Molecule::removeAnimationFrames(const QString& id)
+{
+  const AnimationFrameSet* set = findFrameSet(id);
+  if (set == nullptr)
+    return;
+  if (isShowingAnimationFrame() && m_shownAnimationId == id)
+    clearAnimationDisplay();
+  // The display emits to listeners that may publish; look the set up again.
+  set = findFrameSet(id);
+  if (set == nullptr)
+    return;
+  m_animationFrameSets.erase(m_animationFrameSets.begin() +
+                             (set - m_animationFrameSets.data()));
+  emit animationFramesChanged();
+}
+
+QStringList Molecule::animationFrameIds() const
+{
+  QStringList ids;
+  for (const AnimationFrameSet& set : m_animationFrameSets)
+    ids << set.id;
+  return ids;
+}
+
+QString Molecule::animationFrameLabel(const QString& id) const
+{
+  const AnimationFrameSet* set = findFrameSet(id);
+  return set ? set->label : QString();
+}
+
+Core::Array<Core::Array<Vector3>> Molecule::animationFrames(
+  const QString& id) const
+{
+  const AnimationFrameSet* set = findFrameSet(id);
+  return set ? set->frames : Core::Array<Core::Array<Vector3>>();
+}
+
+size_t Molecule::animationFrameCount(const QString& id) const
+{
+  const AnimationFrameSet* set = findFrameSet(id);
+  return set ? set->frames.size() : 0;
+}
+
+Core::Array<Vector3> Molecule::animationFrame(const QString& id,
+                                              size_t index) const
+{
+  const AnimationFrameSet* set = findFrameSet(id);
+  return set != nullptr && index < set->frames.size() ? set->frames[index]
+                                                      : Core::Array<Vector3>();
+}
+
+void Molecule::claimAnimationPlayback(QObject* owner)
+{
+  emit animationPlaybackClaimed(owner);
 }
 
 void Molecule::emitUpdate() const

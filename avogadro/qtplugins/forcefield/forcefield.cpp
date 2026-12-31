@@ -36,9 +36,11 @@
 #include <avogadro/calc/lennardjones.h>
 
 #include <avogadro/core/conformerquantity.h>
+#include <avogadro/core/hiddenatoms.h>
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace Avogadro::QtPlugins {
 
@@ -78,7 +80,7 @@ Forcefield::Forcefield(QObject* parent_)
   action->setShortcut(QKeySequence("Ctrl+Alt+O"));
   action->setData(optimizeAction);
   action->setProperty("menu priority", 920);
-  connect(action, SIGNAL(triggered()), SLOT(optimize()));
+  connect(action, &QAction::triggered, this, &Forcefield::optimize);
   m_actions.push_back(action);
 
   action = new QAction(this);
@@ -86,7 +88,7 @@ Forcefield::Forcefield(QObject* parent_)
   action->setText(tr("Energy")); // calculate energy
   action->setData(energyAction);
   action->setProperty("menu priority", 910);
-  connect(action, SIGNAL(triggered()), SLOT(energy()));
+  connect(action, &QAction::triggered, this, &Forcefield::energy);
   m_actions.push_back(action);
 
   action = new QAction(this);
@@ -94,7 +96,7 @@ Forcefield::Forcefield(QObject* parent_)
   action->setText(tr("Forces")); // calculate gradients
   action->setData(forcesAction);
   action->setProperty("menu priority", 910);
-  connect(action, SIGNAL(triggered()), SLOT(forces()));
+  connect(action, &QAction::triggered, this, &Forcefield::forces);
   m_actions.push_back(action);
 
   // Batch actions over every coordinate set (conformers / trajectory frames).
@@ -104,7 +106,7 @@ Forcefield::Forcefield(QObject* parent_)
   action->setText(tr("Energies (All Conformers)"));
   action->setData(batchEnergyAction);
   action->setProperty("menu priority", 906);
-  connect(action, SIGNAL(triggered()), SLOT(batchEnergy()));
+  connect(action, &QAction::triggered, this, &Forcefield::batchEnergy);
   m_actions.push_back(action);
 
   action = new QAction(this);
@@ -112,7 +114,7 @@ Forcefield::Forcefield(QObject* parent_)
   action->setText(tr("Forces (All Conformers)"));
   action->setData(batchForcesAction);
   action->setProperty("menu priority", 905);
-  connect(action, SIGNAL(triggered()), SLOT(batchForces()));
+  connect(action, &QAction::triggered, this, &Forcefield::batchForces);
   m_actions.push_back(action);
 
   action = new QAction(this);
@@ -120,7 +122,7 @@ Forcefield::Forcefield(QObject* parent_)
   action->setText(tr("Configure…"));
   action->setData(configureAction);
   action->setProperty("menu priority", 900);
-  connect(action, SIGNAL(triggered()), SLOT(showDialog()));
+  connect(action, &QAction::triggered, this, &Forcefield::showDialog);
   m_actions.push_back(action);
 
   action = new QAction(this);
@@ -132,7 +134,7 @@ Forcefield::Forcefield(QObject* parent_)
   action->setText(tr("Freeze Selected Atoms"));
   action->setData(freezeAction);
   action->setProperty("menu priority", 790);
-  connect(action, SIGNAL(triggered()), SLOT(freezeSelected()));
+  connect(action, &QAction::triggered, this, &Forcefield::freezeSelected);
   m_actions.push_back(action);
 
   action = new QAction(this);
@@ -140,7 +142,7 @@ Forcefield::Forcefield(QObject* parent_)
   action->setText(tr("Freeze X", "freeze x-axis of selected atoms"));
   action->setData(unfreezeAction);
   action->setProperty("menu priority", 788);
-  connect(action, SIGNAL(triggered()), SLOT(freezeX()));
+  connect(action, &QAction::triggered, this, &Forcefield::freezeX);
   m_actions.push_back(action);
 
   action = new QAction(this);
@@ -148,7 +150,7 @@ Forcefield::Forcefield(QObject* parent_)
   action->setText(tr("Freeze Y", "freeze y-axis of selected atoms"));
   action->setData(unfreezeAction);
   action->setProperty("menu priority", 787);
-  connect(action, SIGNAL(triggered()), SLOT(freezeY()));
+  connect(action, &QAction::triggered, this, &Forcefield::freezeY);
   m_actions.push_back(action);
 
   action = new QAction(this);
@@ -156,7 +158,7 @@ Forcefield::Forcefield(QObject* parent_)
   action->setText(tr("Freeze Z", "freeze z-axis of selected atoms"));
   action->setData(unfreezeAction);
   action->setProperty("menu priority", 786);
-  connect(action, SIGNAL(triggered()), SLOT(freezeZ()));
+  connect(action, &QAction::triggered, this, &Forcefield::freezeZ);
   m_actions.push_back(action);
 
   action = new QAction(this);
@@ -164,7 +166,7 @@ Forcefield::Forcefield(QObject* parent_)
   action->setText(tr("Unfreeze Selected Atoms"));
   action->setData(unfreezeAction);
   action->setProperty("menu priority", 780);
-  connect(action, SIGNAL(triggered()), SLOT(unfreezeSelected()));
+  connect(action, &QAction::triggered, this, &Forcefield::unfreezeSelected);
   m_actions.push_back(action);
 
   action = new QAction(this);
@@ -173,7 +175,7 @@ Forcefield::Forcefield(QObject* parent_)
     tr("Fuse Selected Atoms", "freeze atomic distances / glue atoms together"));
   action->setData(fuseAction);
   action->setProperty("menu priority", 770);
-  connect(action, SIGNAL(triggered()), SLOT(fuseSelected()));
+  connect(action, &QAction::triggered, this, &Forcefield::fuseSelected);
   m_actions.push_back(action);
 
   action = new QAction(this);
@@ -182,7 +184,7 @@ Forcefield::Forcefield(QObject* parent_)
                      "freeze atomic distances / glue atoms together"));
   action->setData(unfuseAction);
   action->setProperty("menu priority", 760);
-  connect(action, SIGNAL(triggered()), SLOT(unfuseSelected()));
+  connect(action, &QAction::triggered, this, &Forcefield::unfuseSelected);
   m_actions.push_back(action);
 
   // initialize the calculators
@@ -689,15 +691,16 @@ void Forcefield::setMolecule(QtGui::Molecule* mol)
 
   // Disconnect from the old molecule so it no longer drives our actions.
   if (m_molecule != nullptr)
-    disconnect(m_molecule, SIGNAL(changed(unsigned int)), this,
-               SLOT(updateActions()));
+    disconnect(m_molecule, &QtGui::Molecule::changed, this,
+               &Forcefield::updateActions);
 
   m_molecule = mol;
 
   // Refresh action enable-state (e.g. batch actions) when the molecule
   // changes - conformers may be added or removed.
   if (m_molecule)
-    connect(m_molecule, SIGNAL(changed(unsigned int)), SLOT(updateActions()));
+    connect(m_molecule, &QtGui::Molecule::changed, this,
+            &Forcefield::updateActions);
   updateActions();
 }
 
@@ -753,9 +756,8 @@ void Forcefield::setupMethod()
       Calc::EnergyManager::instance().recommendedModel(*m_molecule);
   }
 
-  if (m_method != nullptr) {
-    delete m_method; // delete the previous one
-  }
+  delete m_method; // delete the previous one
+
   m_method = Calc::EnergyManager::instance().model(m_methodName);
 
   if (m_method != nullptr) {
@@ -774,14 +776,8 @@ void Forcefield::setupConstraints()
   if (m_molecule == nullptr || m_method == nullptr)
     return; // nothing to do
 
-  auto n = m_molecule->atomCount();
-
   // first set the frozen coordinate mask
-  auto mask = m_molecule->frozenAtomMask();
-  if (mask.rows() != static_cast<Eigen::Index>(3 * n)) {
-    // set the mask to all ones
-    mask = Eigen::VectorXd::Ones(static_cast<Eigen::Index>(3 * n));
-  }
+  auto mask = Core::frozenCoordinateMask(*m_molecule);
   m_method->setMolecule(m_molecule);
   m_method->setMask(mask);
 
@@ -843,12 +839,8 @@ void Forcefield::startWorker(const std::string& methodId)
 {
   cleanupWorker();
 
-  auto n = m_molecule->atomCount();
-
   // Build the frozen atom mask
-  auto mask = m_molecule->frozenAtomMask();
-  if (mask.rows() != static_cast<Eigen::Index>(3 * n))
-    mask = Eigen::VectorXd::Ones(static_cast<Eigen::Index>(3 * n));
+  auto mask = Core::frozenCoordinateMask(*m_molecule);
 
   auto constraints = m_molecule->constraints();
 
@@ -1082,7 +1074,7 @@ void Forcefield::onOptimizeChunkDone(Eigen::VectorXd positions,
 
   // CalcWorker sets its "converged" flag with an empty gradient (and a
   // placeholder energy of 0.0) when it could not run this chunk at all --
-  // no calculator, or the run was cancelled (see
+  // no calculator, or the run was canceled (see
   // CalcWorker::runOptimizeChunk). That is not a discovered minimum:
   // Calc::optimizeSteps only returns false for a malformed chunk size or an
   // unrecognized algorithm, and the two real optimizers (L-BFGS, FIRE)
@@ -1570,7 +1562,7 @@ void Forcefield::onBatchDone(std::vector<double> energies,
   const auto n = m_molecule->atomCount();
   const auto coordCount = m_molecule->coordinate3dCount();
 
-  // A cancelled batch finishes with only the chunks completed so far. Storing
+  // A canceled batch finishes with only the chunks completed so far. Storing
   // those would leave "energies"/"forces" out of step with the coordinate
   // sets, so only persist a result that covers every conformer.
   const bool energiesComplete = (energies.size() == coordCount);
@@ -1757,13 +1749,13 @@ void Forcefield::refreshScripts()
 
 void Forcefield::unregisterScripts()
 {
-  for (auto* script : m_scripts)
+  for (auto* script : std::as_const(m_scripts))
     Calc::EnergyManager::unregisterModel(script->identifier());
 }
 
 void Forcefield::registerScripts()
 {
-  for (auto* script : m_scripts) {
+  for (auto* script : std::as_const(m_scripts)) {
     qDebug() << " register " << script->identifier().c_str();
 
     if (!Calc::EnergyManager::registerModel(script->newInstance())) {

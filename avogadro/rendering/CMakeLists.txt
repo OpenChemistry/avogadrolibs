@@ -80,6 +80,7 @@ target_sources(Rendering PRIVATE
   arrowgeometry.cpp
   beziergeometry.cpp
   bufferobject.cpp
+  camerabuffer.cpp
   bsplinegeometry.cpp
   cartoongeometry.cpp
   camera.cpp
@@ -101,9 +102,12 @@ target_sources(Rendering PRIVATE
   povrayvisitor.cpp
   quad.cpp
   quadoutline.cpp
+  rendercontext.cpp
   scene.cpp
   shader.cpp
+  shaderlibrary.cpp
   shaderprogram.cpp
+  solideffects.cpp
   solidpipeline.cpp
   spheregeometry.cpp
   tessellatingvisitor.cpp
@@ -122,7 +126,7 @@ target_sources(Rendering PRIVATE
 )
 
 set(shader_files
-  "arrow_vs.glsl"
+  "curves_vs.glsl"
   "cylinders_fs.glsl"
   "cylinders_vs.glsl"
   "dashedline_fs.glsl"
@@ -134,8 +138,8 @@ set(shader_files
   "solid_vs.glsl"
   "solid_first_fs.glsl"
   "solid_ao_fs.glsl"
-  "volume_box_fs.glsl"
-  "volume_box_vs.glsl"
+  "solid_aoblur_fs.glsl"
+  "solid_fxaa_fs.glsl"
   "volume_fs.glsl"
   "volume_vs.glsl"
   "wideline_fs.glsl"

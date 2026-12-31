@@ -16,6 +16,7 @@
 #include <avogadro/core/vector.h>
 
 #include <cctype>
+#include <cmath>
 #include <iostream>
 #include <istream>
 #include <map>
@@ -49,6 +50,11 @@ bool PdbFormat::read(std::istream& in, Core::Molecule& mol)
   bool ok(false);
   int coordSet = 0;
   Array<Vector3> positions;
+  // The site occupancy of every atom added in coordinate set 0, in step with
+  // the atoms. Alternate-location records become coordinate sets, not atoms,
+  // so their occupancies are not stored.
+  Array<double> occupancies;
+  bool anyPartialOccupancy = false;
   Array<size_t> rawToAtomId;
   Array<size_t> altAtomIds;
   Array<int> altAtomCoordSets;
@@ -266,6 +272,18 @@ bool PdbFormat::read(std::istream& in, Core::Molecule& mol)
 
       auto altLoc = lexicalCast<string>(buffer.substr(16, 1), ok);
 
+      // Columns 55-60 are the occupancy. The field is optional (old and
+      // PDB-like files end the record at the coordinates), so anything that
+      // is missing, blank or unreadable is a full site rather than an error.
+      double occupancy = 1.0;
+      if (buffer.size() > 54) {
+        bool occupancyOk = false;
+        const double value =
+          lexicalCast<double>(buffer.substr(54, 6), occupancyOk);
+        if (occupancyOk && std::isfinite(value) && value >= 0.0)
+          occupancy = value;
+      }
+
       // Columns 77-78 are the element symbol, right justified, and are
       // authoritative whenever they hold one: the atom name only has to be
       // guessed at when they do not.
@@ -275,7 +293,7 @@ bool PdbFormat::read(std::istream& in, Core::Molecule& mol)
         element = trimmed(buffer.substr(76, 2));
         if (!element.empty()) {
           // The field is written upper case ("FE"), while the symbols are
-          // capitalised ("Fe"), so normalise rather than trusting the file.
+          // capitalized ("Fe"), so normalize rather than trusting the file.
           element[0] = static_cast<char>(
             std::toupper(static_cast<unsigned char>(element[0])));
           if (element.length() == 2)
@@ -327,7 +345,7 @@ bool PdbFormat::read(std::istream& in, Core::Molecule& mol)
         while (!element.empty() && std::isdigit(element.back()))
           element.pop_back();
 
-        if (element == "SE") // For Sulphur
+        if (element == "SE") // For Sulfur
           element = 'S';
 
         atomicNum = Elements::atomicNumberFromSymbol(element);
@@ -421,6 +439,9 @@ bool PdbFormat::read(std::istream& in, Core::Molecule& mol)
           r->addResidueAtom(atomName, newAtom);
         }
         rawToAtomId.push_back(mol.atomCount() - 1);
+        occupancies.push_back(occupancy);
+        if (occupancy != 1.0)
+          anyPartialOccupancy = true;
       } else {
         positions.push_back(pos);
       }
@@ -557,6 +578,11 @@ bool PdbFormat::read(std::istream& in, Core::Molecule& mol)
     }
   }
 
+  // Only store occupancies when some atom is not a full site, so an ordinary
+  // file does not grow the column.
+  if (anyPartialOccupancy && occupancies.size() == mol.atomCount())
+    mol.setOccupancies(occupancies);
+
   mol.perceiveBondsSimple();
   mol.perceiveBondsFromResidueData();
   perceiveSubstitutedCations(mol);
@@ -625,13 +651,13 @@ bool PdbFormat::read(std::istream& in, Core::Molecule& mol)
         info.chainId = origRes.chainId();
         info.heterogen = origRes.isHeterogen();
         info.ss = origRes.secondaryStructure();
-        for (const auto& atom : origRes.residueAtoms()) {
-          if (assemblySet.insert(atom.index()).second)
-            assemblyAtoms.push_back(atom.index());
+        for (const auto& atomIndex : origRes.atomIndices()) {
+          if (assemblySet.insert(atomIndex).second)
+            assemblyAtoms.push_back(atomIndex);
 
-          std::string aName = origRes.atomName(atom);
+          std::string aName = origRes.atomName(atomIndex);
           if (!aName.empty())
-            info.atomNames.emplace_back(aName, atom.index());
+            info.atomNames.emplace_back(aName, atomIndex);
         }
         residuesToCopy.push_back(std::move(info));
       }
@@ -662,6 +688,7 @@ bool PdbFormat::read(std::istream& in, Core::Molecule& mol)
             mol.setFormalCharge(newAtom.index(), mol.formalCharge(origIdx));
           if (mol.isotope(origIdx) != 0)
             mol.setIsotope(newAtom.index(), mol.isotope(origIdx));
+          mol.copySiteProperties(newAtom.index(), mol, origIdx);
           oldToNew[origIdx] = newAtom.index();
 
           for (auto& coordSet : coordinateSets) {

@@ -102,6 +102,18 @@ ShaderProgram::~ShaderProgram()
   }
 }
 
+void ShaderProgram::abandon()
+{
+  m_handle = 0;
+  m_vertexShader = 0;
+  m_fragmentShader = 0;
+  m_linked = false;
+  m_attributes.clear();
+  m_uniforms.clear();
+  m_textureUnitBindings.clear();
+  m_boundTextureUnits.clear();
+}
+
 bool ShaderProgram::attachShader(const Shader& shader)
 {
   if (shader.handle() == 0) {
@@ -218,6 +230,19 @@ bool ShaderProgram::link()
   return true;
 }
 
+bool ShaderProgram::bindUniformBlock(const std::string& blockName,
+                                     unsigned int bindingPoint)
+{
+  if (!m_linked)
+    return false;
+  const GLuint program = static_cast<GLuint>(m_handle);
+  const GLuint index = glGetUniformBlockIndex(program, blockName.c_str());
+  if (index == GL_INVALID_INDEX)
+    return false;
+  glUniformBlockBinding(program, index, bindingPoint);
+  return true;
+}
+
 bool ShaderProgram::bind()
 {
   if (!m_linked && !link())
@@ -252,6 +277,19 @@ bool ShaderProgram::disableAttributeArray(const std::string& name)
     return false;
   }
   glDisableVertexAttribArray(location);
+  return true;
+}
+
+bool ShaderProgram::setAttributeDivisor(const std::string& name,
+                                        unsigned int divisor)
+{
+  auto location = static_cast<GLint>(findAttributeArray(name));
+  if (location == -1) {
+    m_error =
+      "Could not set the divisor of attribute " + name + ". No such attribute.";
+    return false;
+  }
+  glVertexAttribDivisor(static_cast<GLuint>(location), divisor);
   return true;
 }
 
@@ -298,6 +336,11 @@ bool ShaderProgram::setTextureSampler(const std::string& name,
     // textures.
     if (m_boundTextureUnits.empty())
       initializeTextureUnits();
+    if (m_boundTextureUnits.size() <= 1) {
+      m_error = "Could not set sampler " + name +
+                ". No remaining texture units available.";
+      return false;
+    }
     auto begin = m_boundTextureUnits.begin() + 1;
     auto end = m_boundTextureUnits.end();
     auto available = std::find(begin, end, false);
@@ -308,7 +351,7 @@ bool ShaderProgram::setTextureSampler(const std::string& name,
       return false;
     }
 
-    textureUnitId = static_cast<GLint>(available - begin);
+    textureUnitId = static_cast<GLint>(available - m_boundTextureUnits.begin());
 
     GLenum textureUnit = lookupTextureUnit(textureUnitId);
     if (textureUnit == 0) {

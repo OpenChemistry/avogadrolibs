@@ -5,7 +5,9 @@
 
 #include <gtest/gtest.h>
 
+#ifdef AVOGADRO_TEST_HAS_SPGLIB
 #include <avogadro/core/avospglib.h>
+#endif
 #include <avogadro/core/matrix.h>
 #include <avogadro/core/molecule.h>
 #include <avogadro/core/spacegroups.h>
@@ -29,13 +31,18 @@ namespace SpaceGroupTable {
 
 using Avogadro::Matrix3;
 using Avogadro::Vector3;
+#ifdef AVOGADRO_TEST_HAS_SPGLIB
 using Avogadro::Core::AvoSpglib;
+#endif
 using Avogadro::Core::Molecule;
 using Avogadro::Core::SpaceGroups;
 using Avogadro::Core::split;
 using Avogadro::Core::UnitCell;
 using namespace std::string_literals;
 
+// The first few cases drive spglib, which is optional (USE_SPGLIB). The
+// rest of this file tests the built-in space group table and does not need it.
+#ifdef AVOGADRO_TEST_HAS_SPGLIB
 TEST(SpaceGroupTest, getSpaceGroup)
 {
   Molecule mol;
@@ -434,6 +441,35 @@ TEST(SpaceGroupTest, fillUnitCell)
   ASSERT_EQ(mol3.atomCount(), 30);
 }
 
+TEST(SpaceGroupTest, fillUnitCellKeepsCoincidentDisorderSites)
+{
+  // Two substitutional alternatives on the same general position each get
+  // their own symmetry image under P -1 (Hall number 2).
+  Molecule mol;
+  UnitCell* uc = new UnitCell(Vector3(10.0, 0.0, 0.0), Vector3(0.0, 10.0, 0.0),
+                              Vector3(0.0, 0.0, 10.0));
+  mol.setUnitCell(uc);
+  const Vector3 site = uc->toCartesian(Vector3(0.1, 0.2, 0.3));
+  mol.addAtom(26).setPosition3d(site);
+  mol.addAtom(27).setPosition3d(site);
+  ASSERT_TRUE(mol.setDisorder(0, "A", "1"));
+  ASSERT_TRUE(mol.setDisorder(1, "A", "2"));
+
+  SpaceGroups::fillUnitCell(mol, 2, 1e-5);
+
+  ASSERT_EQ(mol.atomCount(), 4);
+  int group1 = 0, group2 = 0;
+  for (size_t i = 0; i < mol.atomCount(); ++i) {
+    if (mol.disorderGroup(i) == "1" && mol.atomicNumber(i) == 26)
+      ++group1;
+    if (mol.disorderGroup(i) == "2" && mol.atomicNumber(i) == 27)
+      ++group2;
+    EXPECT_EQ(mol.disorderAssembly(i), "A");
+  }
+  EXPECT_EQ(group1, 2);
+  EXPECT_EQ(group2, 2);
+}
+
 TEST(SpaceGroupTest, reduceToAsymmetricUnit)
 {
   double cartTol = 1e-5;
@@ -511,6 +547,8 @@ TEST(SpaceGroupTest, reduceToAsymmetricUnit)
   ASSERT_EQ(mol2.atomCount(), 4);
   ASSERT_EQ(mol2.atomicNumbers().size(), 4);
 }
+
+#endif // AVOGADRO_TEST_HAS_SPGLIB
 
 namespace {
 
@@ -1398,7 +1436,7 @@ UnitCell makeCell(double a, double b, double c, double alphaDeg, double betaDeg,
 TEST(SpaceGroupTest, cellLooksPrimitive)
 {
   // Centrosymmetric Hall symbols begin with '-': C 1 2/c 1 is "-C 2yc" and
-  // must still be recognised as a C lattice. A normal conventional cell with
+  // must still be recognized as a C lattice. A normal conventional cell with
   // a single non-90 angle is not primitive.
   const unsigned short c2c = SpaceGroups::hallNumberFromHallSymbol("-C 2yc");
   ASSERT_NE(c2c, 0);
@@ -1482,18 +1520,18 @@ Molecule triclinicWithAtom(double x, double y, double z,
   return mol;
 }
 
-const std::vector<std::string> bodyCentredInversion = {
+const std::vector<std::string> bodyCenteredInversion = {
   "x,y,z", "-x,-y,-z", "x+1/2,y+1/2,z+1/2", "-x+1/2,-y+1/2,-z+1/2"
 };
 
 TEST(SpaceGroupTest, fillUnitCellFromOperationsGeneralPosition)
 {
   // I -1 is in no table entry, so this is the only way to expand it
-  EXPECT_EQ(SpaceGroups::hallNumberFromTransforms(bodyCentredInversion), 0);
+  EXPECT_EQ(SpaceGroups::hallNumberFromTransforms(bodyCenteredInversion), 0);
 
   Molecule mol = triclinicWithAtom(0.1, 0.2, 0.3);
-  ASSERT_TRUE(SpaceGroups::fillUnitCellFromOperations(mol, bodyCentredInversion,
-                                                      0.25, true, false));
+  ASSERT_TRUE(SpaceGroups::fillUnitCellFromOperations(
+    mol, bodyCenteredInversion, 0.25, true, false));
   EXPECT_EQ(mol.atomCount(), 4);
   for (Avogadro::Index i = 0; i < mol.atomCount(); ++i)
     EXPECT_EQ(mol.atomicNumber(i), 6);
@@ -1519,25 +1557,25 @@ TEST(SpaceGroupTest, fillUnitCellFromOperationsSpecialPosition)
   // At (1/4,1/4,1/4), -x+1/2,-y+1/2,-z+1/2 is the atom itself and
   // -x,-y,-z is the same as x+1/2,y+1/2,z+1/2, at (3/4,3/4,3/4): two atoms.
   Molecule mol = triclinicWithAtom(0.25, 0.25, 0.25);
-  ASSERT_TRUE(SpaceGroups::fillUnitCellFromOperations(mol, bodyCentredInversion,
-                                                      0.25, true, false));
+  ASSERT_TRUE(SpaceGroups::fillUnitCellFromOperations(
+    mol, bodyCenteredInversion, 0.25, true, false));
   EXPECT_EQ(mol.atomCount(), 2);
 
-  // On the origin: 2 atoms (origin and cell centre)
+  // On the origin: 2 atoms (origin and cell center)
   Molecule origin = triclinicWithAtom(0.0, 0.0, 0.0);
   ASSERT_TRUE(SpaceGroups::fillUnitCellFromOperations(
-    origin, bodyCentredInversion, 0.25, true, false));
+    origin, bodyCenteredInversion, 0.25, true, false));
   EXPECT_EQ(origin.atomCount(), 2);
 }
 
 TEST(SpaceGroupTest, fillUnitCellFromOperationsIsIdempotent)
 {
   Molecule mol = triclinicWithAtom(0.1, 0.2, 0.3);
-  ASSERT_TRUE(SpaceGroups::fillUnitCellFromOperations(mol, bodyCentredInversion,
-                                                      0.25, true, false));
+  ASSERT_TRUE(SpaceGroups::fillUnitCellFromOperations(
+    mol, bodyCenteredInversion, 0.25, true, false));
   ASSERT_EQ(mol.atomCount(), 4);
-  ASSERT_TRUE(SpaceGroups::fillUnitCellFromOperations(mol, bodyCentredInversion,
-                                                      0.25, true, false));
+  ASSERT_TRUE(SpaceGroups::fillUnitCellFromOperations(
+    mol, bodyCenteredInversion, 0.25, true, false));
   EXPECT_EQ(mol.atomCount(), 4);
 
   // the identity is not needed in the list, and its absence changes nothing
@@ -1567,12 +1605,100 @@ TEST(SpaceGroupTest, fillUnitCellFromOperationsBadInput)
   Molecule noCell;
   noCell.addAtom(6);
   EXPECT_FALSE(
-    SpaceGroups::fillUnitCellFromOperations(noCell, bodyCentredInversion));
+    SpaceGroups::fillUnitCellFromOperations(noCell, bodyCenteredInversion));
   EXPECT_EQ(noCell.atomCount(), 1);
 
   // an empty list is valid and adds nothing
   EXPECT_TRUE(SpaceGroups::fillUnitCellFromOperations(mol, {}));
   EXPECT_EQ(mol.atomCount(), 1);
+}
+
+TEST(SpaceGroupTest, storedOperations)
+{
+  Molecule mol;
+  EXPECT_TRUE(SpaceGroups::storedOperations(mol).empty());
+
+  ASSERT_TRUE(
+    SpaceGroups::setStoredOperations(mol, bodyCenteredInversion, "I -1"));
+  EXPECT_EQ(SpaceGroups::storedOperations(mol), bodyCenteredInversion);
+  EXPECT_EQ(mol.data(SpaceGroups::fileNameKey()).toString(), "I -1");
+  EXPECT_EQ(mol.hallNumber(), 0);
+
+  // a real Hall number supersedes the operations, setting 0 does not
+  mol.setHallNumber(0);
+  EXPECT_EQ(SpaceGroups::storedOperations(mol), bodyCenteredInversion);
+  mol.setHallNumber(2);
+  EXPECT_TRUE(SpaceGroups::storedOperations(mol).empty());
+  EXPECT_FALSE(mol.hasData(SpaceGroups::operationsKey()));
+  EXPECT_FALSE(mol.hasData(SpaceGroups::fileNameKey()));
+}
+
+TEST(SpaceGroupTest, storedOperationsInvalidStoreNothing)
+{
+  Molecule mol;
+  EXPECT_FALSE(SpaceGroups::setStoredOperations(
+    mol, { "x,y,z", "-x,-y,-z", "x+1/7,y,z" }, "bad"));
+  EXPECT_FALSE(SpaceGroups::setStoredOperations(mol, {}, "empty"));
+  EXPECT_FALSE(SpaceGroups::setStoredOperations(mol, { "x,y\n,z" }, "newline"));
+  EXPECT_FALSE(mol.hasData(SpaceGroups::operationsKey()));
+  EXPECT_FALSE(mol.hasData(SpaceGroups::fileNameKey()));
+  EXPECT_TRUE(SpaceGroups::storedOperations(mol).empty());
+  EXPECT_TRUE(SpaceGroups::operationsAreValid(bodyCenteredInversion));
+  EXPECT_FALSE(SpaceGroups::operationsAreValid({ "x,y" }));
+}
+
+TEST(SpaceGroupTest, reduceFromOperationsUndoesFill)
+{
+  // B -1 (centered triclinic) with a general position and a special one
+  const std::vector<std::string> ops = { "x,y,z", "-x,-y,-z", "x,y+1/2,z+1/2",
+                                         "-x,-y+1/2,-z+1/2" };
+  EXPECT_EQ(SpaceGroups::hallNumberFromTransforms(ops), 0);
+
+  Molecule mol = triclinicWithAtom(0.1, 0.2, 0.3);
+  mol.addAtom(8).setPosition3d(mol.unitCell()->toCartesian(Vector3(0, 0, 0)));
+  const Avogadro::Core::Array<Vector3> original = mol.atomPositions3d();
+
+  ASSERT_TRUE(SpaceGroups::fillUnitCellFromOperations(mol, ops, 0.25));
+  ASSERT_EQ(mol.atomCount(), 6);
+
+  ASSERT_TRUE(
+    SpaceGroups::reduceToAsymmetricUnitFromOperations(mol, ops, 0.25));
+  ASSERT_EQ(mol.atomCount(), 2);
+  for (Avogadro::Index i = 0; i < mol.atomCount(); ++i) {
+    EXPECT_LT(mol.unitCell()->distance(mol.atomPosition3d(i), original[i]),
+              1e-4);
+  }
+
+  // an origin-shifted P -1 (inversion at 1/4,1/4,1/4)
+  const std::vector<std::string> shifted = { "x,y,z", "-x+1/2,-y+1/2,-z+1/2" };
+  Molecule p1 = triclinicWithAtom(0.1, 0.2, 0.3);
+  const Vector3 start = p1.atomPosition3d(0);
+  ASSERT_TRUE(SpaceGroups::fillUnitCellFromOperations(p1, shifted, 0.25));
+  ASSERT_EQ(p1.atomCount(), 2);
+  ASSERT_TRUE(SpaceGroups::reduceToAsymmetricUnitFromOperations(p1, shifted));
+  ASSERT_EQ(p1.atomCount(), 1);
+  EXPECT_LT(p1.unitCell()->distance(p1.atomPosition3d(0), start), 1e-4);
+}
+
+TEST(SpaceGroupTest, reduceFromOperationsBadInput)
+{
+  Molecule mol = triclinicWithAtom(0.1, 0.2, 0.3);
+  mol.addAtom(6).setPosition3d(
+    mol.unitCell()->toCartesian(Vector3(0.9, 0.8, 0.7)));
+  EXPECT_FALSE(SpaceGroups::reduceToAsymmetricUnitFromOperations(
+    mol, { "-x,-y,-z", "x+1/7,y,z" }, 0.25));
+  EXPECT_EQ(mol.atomCount(), 2);
+
+  Molecule noCell;
+  noCell.addAtom(6);
+  EXPECT_FALSE(SpaceGroups::reduceToAsymmetricUnitFromOperations(
+    noCell, bodyCenteredInversion));
+  EXPECT_EQ(noCell.atomCount(), 1);
+
+  // the identity alone removes nothing
+  EXPECT_TRUE(
+    SpaceGroups::reduceToAsymmetricUnitFromOperations(mol, { "x,y,z" }, 0.25));
+  EXPECT_EQ(mol.atomCount(), 2);
 }
 
 TEST(SpaceGroupTest, fillUnitCellFromOperationsMatchesTable)
@@ -1601,4 +1727,118 @@ TEST(SpaceGroupTest, fillUnitCellFromOperationsMatchesTable)
     }
     EXPECT_TRUE(found);
   }
+}
+
+TEST(SpaceGroupTest, fillKeepsIsotopes)
+{
+  // Every image of a deuterium atom is a deuterium atom, in the fill of a
+  // table entry and in the boundary copies
+  Molecule mol = triclinicWithAtom(0.1, 0.2, 0.3, 1);
+  mol.setIsotope(0, 2);
+  ASSERT_TRUE(SpaceGroups::fillUnitCellFromOperations(
+    mol, bodyCenteredInversion, 0.25, true, false));
+  ASSERT_EQ(mol.atomCount(), 4);
+  for (Avogadro::Index i = 0; i < mol.atomCount(); ++i) {
+    EXPECT_EQ(mol.atomicNumber(i), 1);
+    EXPECT_EQ(mol.isotope(i), 2);
+  }
+
+  // An atom on the cell origin gets boundary copies
+  Molecule edge = triclinicWithAtom(0.0, 0.0, 0.0, 1);
+  edge.setIsotope(0, 2);
+  SpaceGroups::fillTranslationalCopies(edge, 0.25);
+  ASSERT_GT(edge.atomCount(), 1);
+  for (Avogadro::Index i = 0; i < edge.atomCount(); ++i) {
+    EXPECT_EQ(edge.atomicNumber(i), 1);
+    EXPECT_EQ(edge.isotope(i), 2);
+  }
+
+  // No isotope array at all stays that way
+  Molecule plain = triclinicWithAtom(0.1, 0.2, 0.3, 1);
+  ASSERT_TRUE(SpaceGroups::fillUnitCellFromOperations(
+    plain, bodyCenteredInversion, 0.25, true, false));
+  for (Avogadro::Index i = 0; i < plain.atomCount(); ++i)
+    EXPECT_EQ(plain.isotope(i), 0);
+}
+
+TEST(SpaceGroupTest, fillKeepsDisorder)
+{
+  Molecule mol = triclinicWithAtom(0.1, 0.2, 0.3, 1);
+  mol.setDisorder(0, "A", "2");
+  ASSERT_TRUE(SpaceGroups::fillUnitCellFromOperations(
+    mol, bodyCenteredInversion, 0.25, true, false));
+  ASSERT_EQ(mol.atomCount(), 4);
+  for (Avogadro::Index i = 0; i < mol.atomCount(); ++i) {
+    EXPECT_EQ(mol.disorderAssembly(i), "A") << i;
+    EXPECT_EQ(mol.disorderGroup(i), "2") << i;
+  }
+
+  Molecule edge = triclinicWithAtom(0.0, 0.0, 0.0, 1);
+  edge.setDisorder(0, "", "-1");
+  SpaceGroups::fillTranslationalCopies(edge, 0.25);
+  ASSERT_GT(edge.atomCount(), 1);
+  for (Avogadro::Index i = 0; i < edge.atomCount(); ++i)
+    EXPECT_EQ(edge.disorderGroup(i), "-1") << i;
+
+  // No disorder column at all stays that way
+  Molecule plain = triclinicWithAtom(0.1, 0.2, 0.3, 1);
+  ASSERT_TRUE(SpaceGroups::fillUnitCellFromOperations(
+    plain, bodyCenteredInversion, 0.25, true, false));
+  EXPECT_TRUE(plain.disorderGroups().empty());
+}
+
+TEST(SpaceGroupTest, fillKeepsOccupancy)
+{
+  // Every image of a half-occupied atom is half occupied, in the fill of a
+  // table entry and in the boundary copies
+  Molecule mol = triclinicWithAtom(0.1, 0.2, 0.3, 1);
+  mol.setOccupancy(0, 0.5);
+  ASSERT_TRUE(SpaceGroups::fillUnitCellFromOperations(
+    mol, bodyCenteredInversion, 0.25, true, false));
+  ASSERT_EQ(mol.atomCount(), 4);
+  for (Avogadro::Index i = 0; i < mol.atomCount(); ++i)
+    EXPECT_EQ(mol.occupancy(i), 0.5) << i;
+
+  Molecule edge = triclinicWithAtom(0.0, 0.0, 0.0, 1);
+  edge.setOccupancy(0, 0.5);
+  SpaceGroups::fillTranslationalCopies(edge, 0.25);
+  ASSERT_GT(edge.atomCount(), 1);
+  for (Avogadro::Index i = 0; i < edge.atomCount(); ++i)
+    EXPECT_EQ(edge.occupancy(i), 0.5) << i;
+
+  // No occupancy column at all stays that way
+  Molecule plain = triclinicWithAtom(0.1, 0.2, 0.3, 1);
+  ASSERT_TRUE(SpaceGroups::fillUnitCellFromOperations(
+    plain, bodyCenteredInversion, 0.25, true, false));
+  EXPECT_TRUE(plain.occupancies().empty());
+}
+
+// An image of an atom (by symmetry or as a boundary copy) joins the layer of
+// the atom it is an image of.
+TEST(SpaceGroupTest, imagesStayOnTheLayerOfTheirSource)
+{
+  Molecule mol;
+  mol.setUnitCell(new UnitCell(Vector3(10.0, 0.0, 0.0), Vector3(0.0, 10.0, 0.0),
+                               Vector3(0.0, 0.0, 10.0)));
+  mol.addAtom(6).setPosition3d(Vector3(1.0, 2.0, 3.0));
+  // on a cell face; its inversion image (0, 8, 7) is a different site
+  mol.addAtom(8).setPosition3d(Vector3(0.0, 2.0, 3.0));
+  mol.layer().addAtom(2, 1);
+
+  // P -1, Hall number 2
+  SpaceGroups::fillUnitCell(mol, 2, 1e-5, true, true);
+  ASSERT_GT(mol.atomCount(), 2u);
+  std::size_t oxygens = 0;
+  bool foundInversionImage = false;
+  for (std::size_t i = 0; i < mol.atomCount(); ++i) {
+    const bool oxygen = mol.atomicNumber(i) == 8;
+    EXPECT_EQ(mol.layer(i), oxygen ? 2u : 0u) << i;
+    if (oxygen) {
+      ++oxygens;
+      if ((mol.atomPosition3d(i) - Vector3(0.0, 8.0, 7.0)).norm() < 1e-6)
+        foundInversionImage = (mol.layer(i) == 2u);
+    }
+  }
+  EXPECT_GT(oxygens, 1u);
+  EXPECT_TRUE(foundInversionImage);
 }

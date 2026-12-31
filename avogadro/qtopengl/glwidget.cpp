@@ -19,6 +19,7 @@
 
 #include <avogadro/rendering/camera.h>
 #include <avogadro/rendering/rendertimings.h>
+#include <avogadro/rendering/solidpipeline.h>
 
 #include <QAction>
 #include <QOpenGLContext>
@@ -243,6 +244,15 @@ GLWidget::GLWidget(QWidget* p)
       .value("glwidget/navigationModifier", static_cast<int>(Qt::AltModifier))
       .toInt());
 
+  // Effect settings with no UI yet; the pipeline's own values are the defaults.
+  Rendering::SolidPipeline& pipeline = m_renderer.solidPipeline();
+  pipeline.setAntiAliasingEnabled(
+    settings.value(antiAliasingSettingsKey, pipeline.antiAliasingEnabled())
+      .toBool());
+  pipeline.setEdgeSupersampling(
+    settings.value(edgeSupersamplingSettingsKey, pipeline.edgeSupersampling())
+      .toBool());
+
   const QByteArray stats = qgetenv("AVOGADRO_FRAME_STATS");
   if (!stats.isEmpty() && stats != "0") {
     d->statsLog = (stats == "log");
@@ -253,16 +263,32 @@ GLWidget::GLWidget(QWidget* p)
 GLWidget::~GLWidget()
 {
 #ifdef Q_OS_WASM
+  // Release GL resources while the window's context is alive; deleting the
+  // container destroys it.
+  releaseRendererResources();
   delete m_glContainer;
   m_glContainer = nullptr;
 #else
-  // Release the timing queries while this widget's context is current.
-  if (m_renderer.timingEnabled()) {
-    makeCurrent();
-    m_renderer.setTimingEnabled(false);
-    doneCurrent();
-  }
+  // The base class destroys the context after this body, when the renderer
+  // is gone: stop reacting to it.
+  QObject::disconnect(m_contextConnection);
+  releaseRendererResources();
 #endif
+}
+
+void GLWidget::releaseRendererResources()
+{
+  // Releases timing queries and SolidPipeline GL resources; idempotent.
+#ifdef Q_OS_WASM
+  const bool haveContext = m_glWindow && m_glWindow->context() != nullptr;
+#else
+  const bool haveContext = context() != nullptr;
+#endif
+  if (!haveContext || !m_renderer.isValid())
+    return;
+  makeCurrent();
+  m_renderer.cleanup();
+  doneCurrent();
 }
 
 #ifdef Q_OS_WASM
@@ -674,6 +700,17 @@ void GLWidget::requestUpdate()
 
 void GLWidget::initializeGL()
 {
+#ifndef Q_OS_WASM
+  // Qt replaces the context (and calls this again) when the widget moves to a
+  // different top-level window. Release the GL objects while the old context
+  // still exists so the stale names are not deleted in the new one.
+  QObject::disconnect(m_contextConnection);
+  if (context() != nullptr) {
+    m_contextConnection =
+      connect(context(), &QOpenGLContext::aboutToBeDestroyed, this,
+              [this]() { releaseRendererResources(); });
+  }
+#endif
   m_renderer.initialize();
   if (!m_renderer.isValid())
     emit rendererInvalid();
@@ -836,7 +873,7 @@ void GLWidget::drawFrameStats(bool windowRolled)
     const QFontMetrics metrics(font);
     const int pad = 6;
     int textWidth = 0;
-    for (const QString& line : lines)
+    for (const QString& line : std::as_const(lines))
       textWidth = std::max(textWidth, metrics.horizontalAdvance(line));
     const int lineHeight = metrics.lineSpacing();
     const QRect box(8, 8, textWidth + 2 * pad,
@@ -847,7 +884,7 @@ void GLWidget::drawFrameStats(bool windowRolled)
     painter.drawRect(box);
     painter.setPen(QColor(255, 255, 255));
     int y = box.top() + pad + metrics.ascent();
-    for (const QString& line : lines) {
+    for (const QString& line : std::as_const(lines)) {
       painter.drawText(box.left() + pad, y, line);
       y += lineHeight;
     }
@@ -1038,7 +1075,7 @@ QImage GLWidget::renderImage(const RenderOptions& options, QString* error)
                    "image may be too large for the available memory."));
   }
 
-  // An opaque image is drawn straight over the real background colour, exactly
+  // An opaque image is drawn straight over the real background color, exactly
   // as the window is. A transparent one is drawn over (0, 0, 0, 0), which
   // leaves a premultiplied image in the framebuffer.
   const Vector4ub background = restore.background;
@@ -1073,7 +1110,7 @@ QImage GLWidget::renderImage(const RenderOptions& options, QString* error)
   if (!options.transparentBackground)
     return image.convertToFormat(QImage::Format_RGB32);
 
-  // The framebuffer holds premultiplied colour. Qt labels the image that way,
+  // The framebuffer holds premultiplied color. Qt labels the image that way,
   // so converting un-premultiplies it.
   return image.convertToFormat(QImage::Format_ARGB32);
 }

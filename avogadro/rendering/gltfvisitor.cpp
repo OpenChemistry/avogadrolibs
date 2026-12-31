@@ -154,8 +154,8 @@ bool cameraJson(const Camera& camera, const Vector3f& offset, float scale,
       znear = 0.0;
       zfar = (f - n) * k;
     }
-    // glTF's orthographic volume is centred on the view axis: move the camera
-    // sideways to the centre of an off-axis (asymmetric) volume.
+    // glTF's orthographic volume is centered on the view axis: move the camera
+    // sideways to the center of an off-axis (asymmetric) volume.
     const Vector2f center = camera.orthographicCenter();
     if (!center.allFinite())
       return false;
@@ -169,7 +169,7 @@ bool cameraJson(const Camera& camera, const Vector3f& offset, float scale,
                       { "znear", znear },
                       { "zfar", zfar } } } };
   } else {
-    // glTF cannot express an off-axis perspective frustum: it is centred.
+    // glTF cannot express an off-axis perspective frustum: it is centered.
     const double fov = camera.verticalFieldOfView();
     const double aspect = camera.aspectRatio();
     double nearDistance = n;
@@ -224,9 +224,9 @@ bool GltfVisitor::write(std::ostream& out) const
   Json accessors = Json::array();
   Json bufferViews = Json::array();
   Json materials = Json::array();
-  // Materials are created on first use. Flat-colour materials are keyed by
-  // (rgba, doubleSided); vertex-colour materials (white base colour, COLOR_0
-  // supplies the colour) by (blend, doubleSided).
+  // Materials are created on first use. Flat-color materials are keyed by
+  // (rgba, doubleSided); vertex-color materials (white base color, COLOR_0
+  // supplies the color) by (blend, doubleSided).
   std::map<std::pair<std::uint32_t, bool>, int> flatMaterials;
   int vertexMaterials[2][2] = { { -1, -1 }, { -1, -1 } };
   auto flatMaterial = [&](const Vector4ub& rgba, bool doubleSided) {
@@ -301,7 +301,7 @@ bool GltfVisitor::write(std::ostream& out) const
   };
 
   // The triangles of one mesh that share a primitive: those of one flat
-  // colour, or (mixed) those whose vertices differ in colour.
+  // color, or (mixed) those whose vertices differ in color.
   struct Group
   {
     bool mixed = false;

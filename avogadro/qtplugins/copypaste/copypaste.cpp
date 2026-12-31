@@ -39,6 +39,9 @@ std::unique_ptr<QtGui::Molecule> selectionCopy(const QtGui::Molecule& mol)
 {
   auto copy = std::make_unique<QtGui::Molecule>();
 
+  // keep each atom's layer (e.g. a disorder group) when there are several
+  const bool hasLayers = mol.layer().maxLayer() > 0;
+
   // MaxIndex marks an atom that was not copied
   std::vector<Index> atomIndex(mol.atomCount(), MaxIndex);
   for (Index i = 0; i < mol.atomCount(); ++i) {
@@ -48,6 +51,9 @@ std::unique_ptr<QtGui::Molecule> selectionCopy(const QtGui::Molecule& mol)
     a.setPosition3d(mol.atomPosition3d(i));
     a.setFormalCharge(mol.formalCharge(i));
     a.setIsotope(mol.isotope(i));
+    copy->copySiteProperties(a.index(), mol, i);
+    if (hasLayers && mol.layer(i) != MaxIndex)
+      copy->layer().addAtom(mol.layer(i), a.index());
     const std::string label = mol.atomLabel(i);
     if (!label.empty())
       copy->setAtomLabel(a.index(), label);
@@ -74,11 +80,10 @@ std::unique_ptr<QtGui::Molecule> selectionCopy(const QtGui::Molecule& mol)
   // Residues keep only the selected atoms; PDB-style writers need them.
   for (Index r = 0; r < mol.residueCount(); ++r) {
     const Core::Residue& residue = mol.residue(r);
-    std::vector<Core::Atom> kept;
-    for (const Core::Atom& atom : residue.residueAtoms())
-      if (atom.index() < atomIndex.size() &&
-          atomIndex[atom.index()] != MaxIndex)
-        kept.push_back(atom);
+    std::vector<Index> kept;
+    for (Index index : residue.atomIndices())
+      if (index < atomIndex.size() && atomIndex[index] != MaxIndex)
+        kept.push_back(index);
     if (kept.empty())
       continue;
 
@@ -88,9 +93,9 @@ std::unique_ptr<QtGui::Molecule> selectionCopy(const QtGui::Molecule& mol)
     Core::Residue& newResidue = copy->addResidue(name, number, chain);
     newResidue.setHeterogen(residue.isHeterogen());
     newResidue.setSecondaryStructure(residue.secondaryStructure());
-    for (const Core::Atom& atom : kept)
-      newResidue.addResidueAtom(residue.atomName(atom),
-                                copy->atom(atomIndex[atom.index()]));
+    for (Index index : kept)
+      newResidue.addResidueAtom(residue.atomName(index),
+                                copy->atom(atomIndex[index]));
   }
 
   return copy;
@@ -114,45 +119,46 @@ CopyPaste::CopyPaste(QObject* parent_)
   m_cutAction->setShortcut(QKeySequence::Cut);
   m_cutAction->setIcon(QIcon::fromTheme("edit-cut"));
   m_cutAction->setProperty("menu priority", 560);
-  connect(m_cutAction, SIGNAL(triggered()), SLOT(cut()));
+  connect(m_cutAction, &QAction::triggered, this, &CopyPaste::cut);
 
   m_copyAction->setShortcut(QKeySequence::Copy);
   m_copyAction->setIcon(QIcon::fromTheme("edit-copy"));
   m_copyAction->setProperty("menu priority", 550);
-  connect(m_copyAction, SIGNAL(triggered()), SLOT(copyCJSON()));
+  connect(m_copyAction, &QAction::triggered, this, &CopyPaste::copyCJSON);
 
   const QString copyAs = tr("Copy As");
 
   m_copySMILES->setProperty("menu priority", 540);
   m_copySMILES->setProperty("menu submenu", copyAs);
-  connect(m_copySMILES, SIGNAL(triggered()), SLOT(copySMILES()));
+  connect(m_copySMILES, &QAction::triggered, this, &CopyPaste::copySMILES);
 
   m_copyMappedSMILES->setProperty("menu priority", 535);
   m_copyMappedSMILES->setProperty("menu submenu", copyAs);
-  connect(m_copyMappedSMILES, SIGNAL(triggered()), SLOT(copyMappedSMILES()));
+  connect(m_copyMappedSMILES, &QAction::triggered, this,
+          &CopyPaste::copyMappedSMILES);
 
   m_copyInChI->setProperty("menu priority", 530);
   m_copyInChI->setProperty("menu submenu", copyAs);
-  connect(m_copyInChI, SIGNAL(triggered()), SLOT(copyInChI()));
+  connect(m_copyInChI, &QAction::triggered, this, &CopyPaste::copyInChI);
 
   m_copyXYZ->setProperty("menu priority", 520);
   m_copyXYZ->setProperty("menu submenu", copyAs);
-  connect(m_copyXYZ, SIGNAL(triggered()), SLOT(copyXYZ()));
+  connect(m_copyXYZ, &QAction::triggered, this, &CopyPaste::copyXYZ);
 
   // last in the submenu, but above Paste (which is in the Edit menu itself)
   m_copyOther->setProperty("menu priority", 515);
   m_copyOther->setProperty("menu submenu", copyAs);
-  connect(m_copyOther, SIGNAL(triggered()), SLOT(copyOther()));
+  connect(m_copyOther, &QAction::triggered, this, &CopyPaste::copyOther);
 
   m_pasteAction->setShortcut(QKeySequence::Paste);
   m_pasteAction->setIcon(QIcon::fromTheme("edit-paste"));
   m_pasteAction->setProperty("menu priority", 510);
-  connect(m_pasteAction, SIGNAL(triggered()), SLOT(paste()));
+  connect(m_pasteAction, &QAction::triggered, this, &CopyPaste::paste);
 
   m_clearAction->setShortcut(QKeySequence::Delete);
   m_clearAction->setIcon(QIcon::fromTheme("edit-delete"));
   m_clearAction->setProperty("menu priority", 500);
-  connect(m_clearAction, SIGNAL(triggered()), SLOT(clear()));
+  connect(m_clearAction, &QAction::triggered, this, &CopyPaste::clear);
 }
 
 CopyPaste::~CopyPaste()
@@ -182,6 +188,8 @@ QStringList CopyPaste::menuPath(QAction* action) const
 
 void CopyPaste::setMolecule(QtGui::Molecule* mol)
 {
+  if (mol != m_molecule)
+    m_copySource.clear();
   m_molecule = mol;
 }
 
@@ -278,8 +286,8 @@ bool CopyPaste::copy(Io::FileFormat* format)
       qobject_cast<QWidget*>(this->parent()), tr("Error Clipping Molecule"),
       tr("Error generating clipboard data.") + "\n" +
         tr("Output format: %1\n%2", "file format")
-          .arg(QString::fromStdString(format->name()))
-          .arg(QString::fromStdString(format->description())) +
+          .arg(QString::fromStdString(format->name()),
+               QString::fromStdString(format->description())) +
         "\n\n" +
         tr("Writer error:\n%1").arg(QString::fromStdString(format->error())));
     return false;
@@ -295,6 +303,10 @@ bool CopyPaste::copy(Io::FileFormat* format)
 
   mimeData->setData("text/plain", outputBA);
   QApplication::clipboard()->setMimeData(mimeData);
+
+  m_copySource = m_molecule;
+  m_copiedSize = outputBA.size();
+  m_copiedHash = qHash(outputBA);
 
   return true;
 }
@@ -351,10 +363,6 @@ void CopyPaste::paste()
   if (!m_molecule)
     return; // nothing to do
 
-  // make sure we clear the current selection
-  for (Index i = 0; i < m_molecule->atomCount(); ++i)
-    m_molecule->setAtomSelected(i, false);
-
   const QMimeData* mimeData(QApplication::clipboard()->mimeData());
 
   if (!mimeData) {
@@ -395,15 +403,31 @@ void CopyPaste::paste()
       qobject_cast<QWidget*>(this->parent()), tr("Error Pasting Molecule"),
       tr("Error reading clipboard data.") + "\n" +
         tr("Detected format: %1\n%2", "file format description")
-          .arg(QString::fromStdString(m_pastedFormat->name()))
-          .arg(QString::fromStdString(m_pastedFormat->description())) +
+          .arg(QString::fromStdString(m_pastedFormat->name()),
+               QString::fromStdString(m_pastedFormat->description())) +
         "\n\n" +
         tr("Reader error:\n%1")
           .arg(QString::fromStdString(m_pastedFormat->error())));
+
+    // leave the molecule and its selection alone
+    delete m_pastedFormat;
+    m_pastedFormat = nullptr;
+    m_pastedData.clear();
+    return;
   }
 
+  // make sure we clear the current selection
+  for (Index i = 0; i < m_molecule->atomCount(); ++i)
+    m_molecule->setAtomSelected(i, false);
+
   // insert mol into m_molecule
-  m_molecule->undoMolecule()->appendMolecule(mol, "Paste Molecule");
+  // Layer ids only mean something in the molecule they came from: keep them
+  // when pasting our own copy back into the same molecule.
+  const bool sameMolecule =
+    !m_copySource.isNull() && m_copySource.data() == m_molecule &&
+    m_pastedData.size() == m_copiedSize && qHash(m_pastedData) == m_copiedHash;
+  m_molecule->undoMolecule()->appendMolecule(mol, "Paste Molecule",
+                                             sameMolecule);
   emit requestActiveTool("Manipulator");
 
   delete m_pastedFormat;

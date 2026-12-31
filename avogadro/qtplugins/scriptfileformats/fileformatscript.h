@@ -65,7 +65,7 @@ more detail.
  * - `operations` specifies the scripts capabilities. The array should contain
  *   `"read"` if the script implements the `--read` option, and/or `"write"` if
  *   `--write` is available.
- * - `identifier` is a unique identifier. The value must only be unique amongst
+ * - `identifier` is a unique identifier. The value must only be unique among
  *   script formats, as it will be prefixed with "User Script: " internally by
  *   Avogadro.
  * - `name` is a user-friendly name for the format.

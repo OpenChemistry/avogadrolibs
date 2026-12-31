@@ -169,27 +169,27 @@ void CloseContacts::process(const Molecule& molecule,
   for (const auto& r : molecule.residues()) {
     if (!r.residueName().compare("LYS")) {
       addChargedAtom(positions, charges, residues, molecule, r.residueId(),
-                     r.atomByName("NZ"), 1.0);
+                     molecule.atom(r.atomIndexByName("NZ")), 1.0);
     } else if (!r.residueName().compare("ARG")) {
       addChargedAtom(positions, charges, residues, molecule, r.residueId(),
-                     r.atomByName("NE"), 1.0);
+                     molecule.atom(r.atomIndexByName("NE")), 1.0);
       addChargedAtom(positions, charges, residues, molecule, r.residueId(),
-                     r.atomByName("NH1"), 1.0);
+                     molecule.atom(r.atomIndexByName("NH1")), 1.0);
       addChargedAtom(positions, charges, residues, molecule, r.residueId(),
-                     r.atomByName("NH2"), 1.0);
+                     molecule.atom(r.atomIndexByName("NH2")), 1.0);
     } else if (!r.residueName().compare("HIS")) {
       addChargedAtom(positions, charges, residues, molecule, r.residueId(),
-                     r.atomByName("ND1"), 1.0);
+                     molecule.atom(r.atomIndexByName("ND1")), 1.0);
     } else if (!r.residueName().compare("ASP")) {
       addChargedAtom(positions, charges, residues, molecule, r.residueId(),
-                     r.atomByName("OD1"), -1.0);
+                     molecule.atom(r.atomIndexByName("OD1")), -1.0);
       addChargedAtom(positions, charges, residues, molecule, r.residueId(),
-                     r.atomByName("OD2"), -1.0);
+                     molecule.atom(r.atomIndexByName("OD2")), -1.0);
     } else if (!r.residueName().compare("GLU")) {
       addChargedAtom(positions, charges, residues, molecule, r.residueId(),
-                     r.atomByName("OE1"), -1.0);
+                     molecule.atom(r.atomIndexByName("OE1")), -1.0);
       addChargedAtom(positions, charges, residues, molecule, r.residueId(),
-                     r.atomByName("OE2"), -1.0);
+                     molecule.atom(r.atomIndexByName("OE2")), -1.0);
     }
   }
 
@@ -236,7 +236,7 @@ QWidget* CloseContacts::setupWidget()
     distance_spin->setValue(m_maximumDistances[i]);
     QObject::connect(
       distance_spin, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this,
-      [this, i](float distance) { return setMaximumDistance(distance, i); });
+      [this, i](float distance) { setMaximumDistance(distance, i); });
 
     // line width
     auto* lineWidth_spin = new QDoubleSpinBox;
@@ -246,7 +246,7 @@ QWidget* CloseContacts::setupWidget()
     lineWidth_spin->setValue(m_lineWidths[i]);
     QObject::connect(lineWidth_spin,
                      QOverload<double>::of(&QDoubleSpinBox::valueChanged), this,
-                     [this, i](float width) { return setLineWidth(width, i); });
+                     [this, i](float width) { setLineWidth(width, i); });
 
     auto* form = new QFormLayout;
     form->addRow(QObject::tr("Maximum distance:"), distance_spin);

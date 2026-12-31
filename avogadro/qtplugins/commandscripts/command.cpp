@@ -14,9 +14,12 @@
 #include <avogadro/qtgui/packagemanager.h>
 #include <avogadro/qtgui/pythonscript.h>
 #include <avogadro/qtgui/timedprogressdialog.h>
+#include <avogadro/qtgui/iodevicestreambuf.h>
 #include <avogadro/qtgui/utilities.h>
 
 #include <avogadro/rendering/camera.h>
+#include <avogadro/rendering/gltfvisitor.h>
+#include <avogadro/rendering/scene.h>
 
 #include <QAction>
 #include <QtWidgets/QDialog>
@@ -28,10 +31,14 @@
 #include <QtCore/QCoreApplication>
 #include <QtCore/QDebug>
 #include <QtCore/QDir>
+#include <QtCore/QFile>
 #include <QtCore/QSettings>
 #include <QtCore/QStandardPaths>
 #include <QtCore/QStringList>
+#include <QtCore/QTemporaryDir>
 #include <QtCore/QtPlugin>
+
+#include <ostream>
 
 namespace Avogadro::QtPlugins {
 
@@ -84,6 +91,7 @@ Command::Command(QObject* parent_)
 
 Command::~Command()
 {
+  releaseSceneFile();
   qDeleteAll(m_dialogs.values());
   m_dialogs.clear();
 }
@@ -201,7 +209,7 @@ void Command::setMolecule(QtGui::Molecule* mol)
     connect(m_molecule, &QtGui::Molecule::changed, this,
             &Command::moleculeChanged);
 
-  foreach (InterfaceWidget* dlg, m_dialogs.values())
+  foreach (InterfaceWidget* dlg, m_dialogs)
     dlg->setMolecule(mol);
 }
 
@@ -225,10 +233,10 @@ bool Command::readMolecule(QtGui::Molecule& mol)
   Io::FileFormat* reader = m_outputFormat->newInstance();
   bool success = reader->readFile(m_outputFileName.toStdString(), mol);
   if (!success) {
-    QMessageBox::information(qobject_cast<QWidget*>(parent()), tr("Error"),
-                             tr("Error reading output file '%1':\n%2")
-                               .arg(m_outputFileName)
-                               .arg(QString::fromStdString(reader->error())));
+    QMessageBox::information(
+      qobject_cast<QWidget*>(parent()), tr("Error"),
+      tr("Error reading output file '%1':\n%2")
+        .arg(m_outputFileName, QString::fromStdString(reader->error())));
   }
 
   m_outputFormat = nullptr;
@@ -257,8 +265,19 @@ QJsonObject packageOptions(const QAction* action, const QString& packageDir,
   if (!inputFormat.isEmpty())
     options.insert(QStringLiteral("inputMoleculeFormat"), inputFormat);
 
+  // "include" asks for the atoms on hidden layers too (see InterfaceScript).
+  const QString hiddenAtoms = action->property("packageHiddenAtoms").toString();
+  if (!hiddenAtoms.isEmpty())
+    options.insert(QStringLiteral("hiddenAtoms"), hiddenAtoms);
+
+  // Not read by InterfaceScript; it only rides along with the cached options
+  // so run() can find out what the feature asked for.
+  const QString inputScene = action->property("packageInputScene").toString();
+  if (!inputScene.isEmpty())
+    options.insert(QStringLiteral("inputScene"), inputScene);
+
   // The definitions must be wrapped under "userOptions" so that
-  // JsonWidget::buildOptionGui() recognises them and builds the dialog.
+  // JsonWidget::buildOptionGui() recognizes them and builds the dialog.
   if (!userOptionsValue.isEmpty()) {
     const QJsonObject userOptions = QtGui::PackageManager::resolveUserOptions(
       userOptionsValue, packageDir, command, identifier);
@@ -372,8 +391,9 @@ void Command::menuActivated()
   auto* buttonBox =
     new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
 
-  connect(buttonBox, SIGNAL(accepted()), this, SLOT(run()));
-  connect(buttonBox, SIGNAL(rejected()), m_currentDialog, SLOT(reject()));
+  connect(buttonBox, &QDialogButtonBox::accepted, this, &Command::run);
+  connect(buttonBox, &QDialogButtonBox::rejected, m_currentDialog,
+          &QDialog::reject);
   vbox->addWidget(buttonBox);
   m_currentDialog->setLayout(vbox);
   m_currentDialog->exec();
@@ -386,6 +406,57 @@ void Command::setCamera(Rendering::Camera* camera)
   m_camera = camera;
 }
 
+void Command::setScene(Rendering::Scene* scene)
+{
+  // The renderer's own scene, so it reflects what is on screen when run()
+  // is called. Owned by the GLWidget, which outlives every command it starts.
+  m_scene = scene;
+}
+
+bool Command::writeSceneGlb(Rendering::Scene* scene, Rendering::Camera* camera,
+                            const QString& fileName)
+{
+  if (scene == nullptr || camera == nullptr) {
+    qWarning() << "Command: cannot write the scene; there is no active view.";
+    return false;
+  }
+
+  // Deliberately no centerOn() or setScale(): unlike File > Export > glTF,
+  // the script gets Avogadro's own frame (angstroms), matching the CJSON
+  // coordinates and properties.modelView it already receives.
+  Rendering::GltfVisitor visitor;
+  visitor.setCamera(*camera);
+  visitor.begin();
+  scene->rootNode().accept(visitor);
+
+  QFile file(fileName);
+  if (!file.open(QIODevice::WriteOnly)) {
+    qWarning() << "Command: cannot open" << fileName
+               << "for writing:" << file.errorString();
+    return false;
+  }
+  bool ok = false;
+  {
+    QtGui::IODeviceStreamBuf buffer(file);
+    std::ostream stream(&buffer);
+    ok = visitor.write(stream) && stream;
+  }
+  file.close();
+  if (!ok || file.error() != QFileDevice::NoError) {
+    qWarning() << "Command: writing the scene failed:"
+               << QString::fromStdString(visitor.error()) << file.errorString();
+    return false;
+  }
+  return true;
+}
+
+void Command::releaseSceneFile()
+{
+  // A canceled script may still be shutting down; on POSIX that is harmless
+  // for a file it already opened.
+  m_sceneDir.reset();
+}
+
 void Command::run()
 {
   if (m_currentDialog)
@@ -394,18 +465,19 @@ void Command::run()
   closeProgressDialog();
 
   if (m_currentScript) {
-    disconnect(m_currentScript, SIGNAL(finished()), this,
-               SLOT(processFinished()));
+    disconnect(m_currentScript, &QtGui::InterfaceScript::finished, this,
+               &Command::processFinished);
     // Kill the child process so an abandoned xtb run does not keep going.
     m_currentScript->interpreter().asyncTerminate();
     m_currentScript->deleteLater();
     m_currentScript = nullptr;
     m_runningMolecule.clear();
   }
+  releaseSceneFile();
 
   if (m_currentInterface) {
     QJsonObject collected = m_currentInterface->collectOptions();
-    // Only on OK: a cancelled dialog must not change what comes back next
+    // Only on OK: a canceled dialog must not change what comes back next
     // time, and run() is reached only once the user has accepted.
     m_currentInterface->saveOptionValues();
     const auto& iface = m_currentInterface->interfaceScript();
@@ -427,14 +499,26 @@ void Command::run()
       m_currentScript->setScriptFilePath(iface.scriptFilePath());
       options = collected;
     }
-    connect(m_currentScript, SIGNAL(finished()), this, SLOT(processFinished()));
+    // processCommand() names its messages and undo entry with this, and does
+    // not ask the script for it. Package names are menu labels, so drop the
+    // ellipsis.
+    QString name = iface.displayName().trimmed();
+    if (name.endsWith(QChar(0x2026)))
+      name.chop(1);
+    else if (name.endsWith(QLatin1String("...")))
+      name.chop(3);
+    name = name.trimmed();
+    m_currentScript->setDisplayName(name);
+
+    connect(m_currentScript, &QtGui::InterfaceScript::finished, this,
+            &Command::processFinished);
     connect(m_currentScript, &QtGui::InterfaceScript::progress, this,
             &Command::updateProgress);
 
     // Starts indeterminate; a script that reports progress switches it to a
     // determinate bar, and the dialog then estimates the time remaining from
     // the steps it has seen. See InterfaceScript for the script-side protocol.
-    QString title = tr("Processing %1").arg(iface.displayName());
+    QString title = tr("Processing %1").arg(name);
     m_progress = new TimedProgressDialog(title, tr("Cancel"), 0, 0,
                                          qobject_cast<QWidget*>(parent()));
     m_progress->setMinimumDuration(1000); // 1 second
@@ -451,6 +535,37 @@ void Command::run()
     if (m_camera != nullptr) {
       m_currentScript->setCamera(m_camera->modelView().matrix(),
                                  m_camera->projection().matrix());
+    }
+
+    // Hand the script the scene as a glb if the feature asked for one. Any
+    // failure leaves "scene" out; scripts must cope with it being absent.
+    if (interp.isPackageMode()) {
+      const QJsonValue inputScene =
+        iface.options().value(QStringLiteral("inputScene"));
+      if (inputScene.isString() && !inputScene.toString().isEmpty()) {
+        if (inputScene.toString() != QLatin1String("glb")) {
+          qWarning() << "Command: unknown input-scene value"
+                     << inputScene.toString();
+        } else {
+          m_sceneDir = std::make_unique<QTemporaryDir>();
+          if (!m_sceneDir->isValid()) {
+            qWarning() << "Command: cannot create a temporary directory for "
+                          "the scene.";
+            m_sceneDir.reset();
+          } else {
+            const QString path =
+              m_sceneDir->filePath(QStringLiteral("scene.glb"));
+            if (writeSceneGlb(m_scene, m_camera, path)) {
+              QJsonObject scene;
+              scene.insert(QStringLiteral("format"), QStringLiteral("glb"));
+              scene.insert(QStringLiteral("fileName"), path);
+              options.insert(QStringLiteral("scene"), scene);
+            } else {
+              releaseSceneFile();
+            }
+          }
+        }
+      }
     }
 
     // Snapshot so processFinished() can detect if the molecule was closed
@@ -514,12 +629,13 @@ void Command::cancelCommand()
     return;
 
   // Kill the child process and drop whatever partial output it produced.
-  disconnect(m_currentScript, SIGNAL(finished()), this,
-             SLOT(processFinished()));
+  disconnect(m_currentScript, &QtGui::InterfaceScript::finished, this,
+             &Command::processFinished);
   m_currentScript->interpreter().asyncTerminate();
   m_currentScript->deleteLater();
   m_currentScript = nullptr;
   m_runningMolecule.clear();
+  releaseSceneFile();
 }
 
 void Command::commandFailed(const QStringList& errors)
@@ -536,6 +652,7 @@ void Command::commandFailed(const QStringList& errors)
     m_currentScript = nullptr;
   }
   m_runningMolecule.clear();
+  releaseSceneFile();
 
   QMessageBox::warning(qobject_cast<QWidget*>(parent()),
                        tr("Error Running Script"), details);
@@ -580,6 +697,7 @@ void Command::processFinished()
     // read the interpreter directly.
     errors = script->interpreter().errorList();
   }
+  releaseSceneFile();
 
   if (!errors.isEmpty())
     qWarning() << errors;
@@ -635,8 +753,8 @@ void Command::configurePython()
   dlg.setLayout(layout);
 
   // Connect
-  connect(buttonBox, SIGNAL(accepted()), &dlg, SLOT(accept()));
-  connect(buttonBox, SIGNAL(rejected()), &dlg, SLOT(reject()));
+  connect(buttonBox, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
+  connect(buttonBox, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
 
   // Show dialog
   auto response = static_cast<QDialog::DialogCode>(dlg.exec());
@@ -742,13 +860,17 @@ void Command::registerFeature(const QString& type, const QString& packageDir,
                       metadata.value("user-options").toString());
   action->setProperty("packageInputFormat",
                       metadata.value("input-format").toString());
+  action->setProperty("packageInputScene",
+                      metadata.value("input-scene").toString());
+  action->setProperty("packageHiddenAtoms",
+                      metadata.value("hidden-atoms").toString());
   action->setEnabled(true);
 
   // TODO priorities in higher level menus? Probably needs change in MenuBuilder
   if (!priorities.empty())
     action->setProperty("menu priority", priorities.last());
 
-  connect(action, SIGNAL(triggered()), SLOT(menuActivated()));
+  connect(action, &QAction::triggered, this, &Command::menuActivated);
   m_actions << action;
   m_packageActions.insert(
     QtGui::PackageManager::packageFeatureKey(packageDir, command, identifier),

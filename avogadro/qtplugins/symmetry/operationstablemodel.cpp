@@ -49,8 +49,6 @@ QVariant OperationsTableModel::headerData(int section,
   if (role != Qt::DisplayRole)
     return QVariant();
 
-  QString name;
-
   if (orientation == Qt::Horizontal) {
     switch (Column(section)) {
       case ColumnType:

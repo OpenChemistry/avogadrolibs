@@ -101,7 +101,7 @@ public:
   /** Fit the camera to the scene, as the application does on load. */
   void resetCamera();
 
-  /** @return The window position of @p atom's centre. */
+  /** @return The window position of @p atom's center. */
   QPoint pointOnAtom(Index atom) const;
 
   /** @return The window position of the midpoint of @p bond. */

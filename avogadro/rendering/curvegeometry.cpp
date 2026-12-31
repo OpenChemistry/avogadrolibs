@@ -7,13 +7,10 @@
 
 #include "camera.h"
 #include "geometrytiming.h"
+#include "rendercontext_p.h"
 #include "scene.h"
 #include "visitor.h"
 
-namespace {
-#include "cylinders_fs.h"
-#include "cylinders_vs.h"
-} // namespace
 #include "avogadrogl.h"
 
 #include <algorithm>
@@ -26,36 +23,6 @@ using std::cout;
 namespace Avogadro::Rendering {
 
 using Core::Array;
-
-namespace {
-// One program shared by every curve geometry (like SphereGeometry and
-// CylinderGeometry), compiled the first time any of them needs it.
-Shader* curveVertexShader = nullptr;
-Shader* curveFragmentShader = nullptr;
-ShaderProgram* curveProgram = nullptr;
-
-ShaderProgram& sharedProgram()
-{
-  if (curveProgram == nullptr) {
-    curveVertexShader = new Shader;
-    curveVertexShader->setType(Shader::Vertex);
-    curveVertexShader->setSource(cylinders_vs);
-    curveFragmentShader = new Shader;
-    curveFragmentShader->setType(Shader::Fragment);
-    curveFragmentShader->setSource(cylinders_fs);
-    if (!curveVertexShader->compile())
-      cout << curveVertexShader->error() << '\n';
-    if (!curveFragmentShader->compile())
-      cout << curveFragmentShader->error() << '\n';
-    curveProgram = new ShaderProgram;
-    curveProgram->attachShader(*curveVertexShader);
-    curveProgram->attachShader(*curveFragmentShader);
-    if (!curveProgram->link())
-      cout << curveProgram->error() << '\n';
-  }
-  return *curveProgram;
-}
-} // namespace
 
 CurveGeometry::CurveGeometry() : m_canBeFlat(true)
 {
@@ -113,7 +80,7 @@ struct SamplePosition
   float f;           // within it, [0, 1)
   size_t owner;      // control point passed to computeScale()
   float ownerT;      // position within that control point's stretch, [0, 1]
-  size_t colorOwner; // control point whose colour the strip ending here uses
+  size_t colorOwner; // control point whose color the strip ending here uses
 };
 
 SamplePosition samplePosition(size_t q, size_t perSegment, size_t n)
@@ -134,7 +101,7 @@ SamplePosition samplePosition(size_t q, size_t perSegment, size_t n)
   return s;
 }
 
-// A frame along the curve and the control point whose colour it carries.
+// A frame along the curve and the control point whose color it carries.
 struct CurveFrame
 {
   Eigen::Affine3f transform;
@@ -211,7 +178,7 @@ void CurveGeometry::tessellate(size_t lineIndex,
   const size_t qttyPoints = line->points.size();
 
   // Sample q of the curve gets a frame; the strip between frames i - 1 and i
-  // takes the colour of frame i. The first frame looks towards the second
+  // takes the color of frame i. The first frame looks towards the second
   // sample.
   const size_t totalSamples =
     qttyPoints >= 2 ? qttyPoints * lineResolution + 1 : 0;
@@ -271,7 +238,7 @@ void CurveGeometry::tessellate(size_t lineIndex,
     const size_t resolution = circleResolution(line->flat);
     const size_t segmentCount = frames.size() > 1 ? frames.size() - 1 : 0;
     // Each ring is shared by the two segments that meet there; it is only
-    // duplicated where the colour changes between consecutive segments.
+    // duplicated where the color changes between consecutive segments.
     vertices.reserve(ringVertices(qttyPoints, lineResolution, resolution) +
                      resolution);
     indices.reserve(segmentCount * resolution * 6);
@@ -320,7 +287,15 @@ void CurveGeometry::tessellate(size_t lineIndex,
 
 void CurveGeometry::update(int index)
 {
+  FallbackRenderContext fallbackContext;
+  ShaderProgram* programPtr = RenderContext::currentProgram(ShaderId::Curves);
+  if (programPtr == nullptr)
+    return;
+
   Line* line = m_lines[index];
+  if (ContextStamp::forgetIfReplaced(line->contextId, line->vbo, line->ibo,
+                                     line->vao))
+    line->dirty = true;
   line->numberOfVertices = 0;
   line->numberOfIndices = 0;
 
@@ -343,7 +318,7 @@ void CurveGeometry::update(int index)
   }
 
   // Set up VAO with vertex attribute bindings (OpenGL 4.0 core profile)
-  ShaderProgram& program = sharedProgram();
+  ShaderProgram& program = *programPtr;
   line->vao.bind();
   line->vbo.bind();
   if (!indices.empty()) {
@@ -383,25 +358,29 @@ void CurveGeometry::accept(Visitor& visitor)
 void CurveGeometry::processShaderError(bool error)
 {
   if (error) {
-    cout << sharedProgram().error() << '\n';
+    ShaderProgram* program = RenderContext::currentProgram(ShaderId::Curves);
+    if (program != nullptr)
+      cout << program->error() << '\n';
   }
 }
 
 void CurveGeometry::render(const Camera& camera)
 {
-  ShaderProgram& program = sharedProgram();
+  FallbackRenderContext fallbackContext;
+  ShaderProgram* programPtr = RenderContext::currentProgram(ShaderId::Curves);
+  if (programPtr == nullptr)
+    return;
+  ShaderProgram& program = *programPtr;
 
   processShaderError(!program.bind());
-  processShaderError(
-    !program.setUniformValue("modelView", camera.modelView().matrix()));
-  processShaderError(
-    !program.setUniformValue("projection", camera.projection().matrix()));
-  Eigen::Matrix3f normalMatrix =
-    camera.modelView().linear().inverse().transpose();
-  processShaderError(!program.setUniformValue("normalMatrix", normalMatrix));
+  RenderContext::useCamera(camera);
+  processShaderError(!program.setUniformValue("opacity", 1.0f));
 
   for (size_t i = 0; i < m_lines.size(); ++i) {
     Line* line = m_lines[i];
+    if (ContextStamp::forgetIfReplaced(line->contextId, line->vbo, line->ibo,
+                                       line->vao))
+      line->dirty = true;
     if (line->dirty) {
       update(i);
     }

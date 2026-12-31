@@ -12,6 +12,7 @@
 #include <avogadro/core/spacegroups.h>
 #include <avogadro/core/unitcell.h>
 
+#include <avogadro/qtgui/commandregistry.h>
 #include <avogadro/qtgui/molecule.h>
 #include <avogadro/qtgui/rwmolecule.h>
 #include <avogadro/qtgui/richtextdelegate.h>
@@ -38,8 +39,9 @@
 #include <QtGui/QFont>
 #include <QtGui/QStandardItemModel>
 
-#include <cmath>
 #include <sstream>
+#include <string>
+#include <vector>
 
 using Avogadro::Core::AvoSpglib;
 using Avogadro::QtGui::Molecule;
@@ -48,6 +50,15 @@ using Avogadro::QtGui::RichTextDelegate;
 namespace Avogadro::QtPlugins {
 
 namespace {
+
+// Computed data that an automatic fill would discard (it is cleared whenever
+// atoms are added). Partial charges are deliberately not counted.
+bool hasDerivedData(const QtGui::Molecule& molecule)
+{
+  return molecule.cubeCount() > 0 || molecule.meshCount() > 0 ||
+         molecule.basisSet() != nullptr ||
+         !molecule.vibrationFrequencies().empty();
+}
 
 // The international table number that a file reader kept because the file
 // did not say which setting of the space group it uses (0 if none).
@@ -136,53 +147,58 @@ SpaceGroup::SpaceGroup(QObject* parent_)
     m_setToleranceAction(new QAction(this))
 {
   m_perceiveSpaceGroupAction->setText(tr("Perceive Space Group…"));
-  connect(m_perceiveSpaceGroupAction, SIGNAL(triggered()),
-          SLOT(perceiveSpaceGroup()));
+  connect(m_perceiveSpaceGroupAction, &QAction::triggered, this,
+          &SpaceGroup::perceiveSpaceGroup);
   m_actions.push_back(m_perceiveSpaceGroupAction);
   m_perceiveSpaceGroupAction->setProperty("menu priority", 90);
 
   m_reduceToPrimitiveAction->setText(tr("Reduce to Primitive"));
-  connect(m_reduceToPrimitiveAction, SIGNAL(triggered()),
-          SLOT(reduceToPrimitive()));
+  connect(m_reduceToPrimitiveAction, &QAction::triggered, this,
+          &SpaceGroup::reduceToPrimitive);
   m_actions.push_back(m_reduceToPrimitiveAction);
   m_reduceToPrimitiveAction->setProperty("menu priority", 80);
 
   m_conventionalizeCellAction->setText(tr("Conventionalize Cell"));
-  connect(m_conventionalizeCellAction, SIGNAL(triggered()),
-          SLOT(conventionalizeCell()));
+  connect(m_conventionalizeCellAction, &QAction::triggered, this,
+          &SpaceGroup::conventionalizeCell);
   m_actions.push_back(m_conventionalizeCellAction);
   m_conventionalizeCellAction->setProperty("menu priority", 70);
 
   m_symmetrizeAction->setText(tr("Symmetrize"));
-  connect(m_symmetrizeAction, SIGNAL(triggered()), SLOT(symmetrize()));
+  connect(m_symmetrizeAction, &QAction::triggered, this,
+          &SpaceGroup::symmetrize);
   m_actions.push_back(m_symmetrizeAction);
   m_symmetrizeAction->setProperty("menu priority", 60);
 
   m_reduceToAsymmetricUnitAction->setText(tr("Reduce to Asymmetric Unit"));
-  connect(m_reduceToAsymmetricUnitAction, SIGNAL(triggered()),
-          SLOT(reduceToAsymmetricUnit()));
+  connect(m_reduceToAsymmetricUnitAction, &QAction::triggered, this,
+          &SpaceGroup::reduceToAsymmetricUnit);
   m_actions.push_back(m_reduceToAsymmetricUnitAction);
   m_reduceToAsymmetricUnitAction->setProperty("menu priority", 40);
 
   m_setToleranceAction->setText(tr("Set Tolerance…"));
-  connect(m_setToleranceAction, SIGNAL(triggered()), SLOT(setTolerance()));
+  connect(m_setToleranceAction, &QAction::triggered, this,
+          &SpaceGroup::setTolerance);
   m_actions.push_back(m_setToleranceAction);
   m_setToleranceAction->setProperty("menu priority", 0);
 
   // should fall next to the "Wrap Atoms to Unit Cell" action on Crystal menu
   m_fillUnitCellAction->setText(tr("Fill Unit Cell…"));
-  connect(m_fillUnitCellAction, SIGNAL(triggered()), SLOT(fillUnitCell()));
+  connect(m_fillUnitCellAction, &QAction::triggered, this,
+          &SpaceGroup::fillUnitCell);
   m_actions.push_back(m_fillUnitCellAction);
   m_fillUnitCellAction->setProperty("menu priority", 185);
 
   m_fillTranslationalCellAction->setText(tr(
     "Fill Translation Cell…", "fill the translationally unique repeat unit"));
-  connect(m_fillTranslationalCellAction, SIGNAL(triggered()),
-          SLOT(fillTranslationalCell()));
+  connect(m_fillTranslationalCellAction, &QAction::triggered, this,
+          &SpaceGroup::fillTranslationalCell);
   m_actions.push_back(m_fillTranslationalCellAction);
   m_fillTranslationalCellAction->setProperty("menu priority", 184);
 
   updateActions();
+
+  registerSpaceGroupCommands();
 }
 
 SpaceGroup::~SpaceGroup()
@@ -204,37 +220,94 @@ QStringList SpaceGroup::menuPath(QAction* action) const
   return QStringList() << tr("&Crystal") << tr("Space Group");
 }
 
-void SpaceGroup::registerCommands()
+void SpaceGroup::registerSpaceGroupCommands()
 {
-  emit registerCommand(
-    "fillUnitCell",
-    tr("Fill symmetric atoms based on the crystal space group."));
-  emit registerCommand("fillTranslationalCell",
-                       tr("Fill all atoms based on the crystal space group."));
+  using QtGui::CommandArguments;
+  using QtGui::CommandArgumentSpec;
+  using QtGui::CommandSpec;
+
+  const auto makeFillSpec = [this](const QString& name,
+                                   const QString& description, bool allCopies) {
+    CommandSpec spec;
+    spec.name = name;
+    spec.description = description;
+    spec.arguments = {
+      CommandArgumentSpec::integer(
+        QStringLiteral("hallNumber"),
+        tr("Hall space-group setting number (1 to %1; this is the Hall "
+           "setting number, not the 1-230 International Tables number).")
+          .arg(Core::SpaceGroups::lastHallNumber))
+        .withRange(1, Core::SpaceGroups::lastHallNumber),
+      CommandArgumentSpec::string(
+        QStringLiteral("spaceGroup"),
+        tr("Space group symbol including setting (e.g., \"F d -3 m :2\")."))
+    };
+    spec.handler = [this, allCopies](const CommandArguments& args) {
+      const bool hasHall = args.has(QStringLiteral("hallNumber"));
+      const bool hasSymbol = args.has(QStringLiteral("spaceGroup"));
+      if (hasHall && hasSymbol) {
+        emit commandFailed(
+          tr("Give either hallNumber or spaceGroup, not both."));
+        return;
+      }
+
+      unsigned short hallNumber = 0;
+      if (hasHall) {
+        hallNumber = static_cast<unsigned short>(
+          args.integer(QStringLiteral("hallNumber")));
+      } else if (hasSymbol) {
+        const QString symbol = args.string(QStringLiteral("spaceGroup"));
+        hallNumber = Core::SpaceGroups::hallNumber(symbol.toStdString());
+        if (hallNumber == 0) {
+          emit commandFailed(
+            tr("spaceGroup \"%1\" does not name a single space group setting; "
+               "use hallNumber (1 to %2) or a symbol that includes the "
+               "setting, e.g. \"F d -3 m :2\".")
+              .arg(symbol)
+              .arg(Core::SpaceGroups::lastHallNumber));
+          return;
+        }
+      }
+
+      QString error;
+      QString warning;
+      if (!performFill(allCopies, FillSource::Command, hallNumber, &error,
+                       &warning)) {
+        emit commandFailed(error);
+        return;
+      }
+
+      QVariantMap result;
+      result[QStringLiteral("atomCount")] =
+        static_cast<int>(m_molecule->atomCount());
+      if (!warning.isEmpty())
+        result[QStringLiteral("warning")] = warning;
+      emit commandFinished(
+        tr("Filled crystal cell (%1 atoms).").arg(m_molecule->atomCount()),
+        result);
+    };
+    return spec;
+  };
+
+  CommandSpec fillUnitCellSpec = makeFillSpec(
+    QStringLiteral("fillUnitCell"),
+    tr("Fill symmetric atoms and boundary images based on the crystal space "
+       "group, giving the full displayed cell."),
+    true);
+  commandRegistry().add(std::move(fillUnitCellSpec));
+
+  CommandSpec fillTranslationalCellSpec = makeFillSpec(
+    QStringLiteral("fillTranslationalCell"),
+    tr("Fill symmetric atoms without boundary duplicates based on the crystal "
+       "space group, giving the minimal repeat unit."),
+    false);
+  commandRegistry().add(std::move(fillTranslationalCellSpec));
 }
 
 bool SpaceGroup::handleCommand(const QString& command,
                                const QVariantMap& options)
 {
-  if (command != "fillUnitCell" && command != "fillTranslationalCell")
-    return false;
-
-  if (m_molecule == nullptr) {
-    emit commandFailed(tr("No molecule"));
-    return true;
-  }
-
-  // An explicit hallNumber or spaceGroup wins over the one of the molecule.
-  // Without either, the molecule has to know its space group already: a
-  // command never asks the user.
-  unsigned short hallNumber = 0;
-  QString error;
-  if (!hallNumberFromOptions(options, hallNumber, error) ||
-      !performFill(command == "fillUnitCell", FillSource::Command, hallNumber,
-                   &error)) {
-    emit commandFailed(error);
-  }
-  return true;
+  return commandRegistry().handle(command, options, m_molecule);
 }
 
 const QString SpaceGroup::toleranceToString()
@@ -258,7 +331,7 @@ const QString SpaceGroup::toleranceToString()
   if (exponent < 0)
     expStr += superscriptMinus;
 
-  QString digits = QString::number(absExp);
+  const QString digits = QString::number(absExp);
   for (const QChar& c : digits) {
     expStr += superscriptDigits[c.digitValue()];
   }
@@ -315,7 +388,7 @@ const QString SpaceGroup::hallSymbolToString(unsigned short hallNumber)
   QString htmlOverline("<span style=\"text-decoration: overline;\">%1</span>");
 
   // Split by spaces and process each token
-  QStringList tokens = symbol.split(' ');
+  const QStringList tokens = symbol.split(' ');
   bool firstToken = true;
 
   for (const QString& token : tokens) {
@@ -389,7 +462,11 @@ void SpaceGroup::fillHeuristic()
 
   // add a heuristic to completely fill the cell if it's a solid
   // (vs. a molecule) — skip if the cell was already filled
-  if (m_molecule != nullptr && m_molecule->unitCell()) {
+  // A file that arrives with computed data (grids, surfaces, orbitals,
+  // vibrations) describes the cell as it was calculated, and filling the cell
+  // would discard that data, so leave it alone.
+  if (m_molecule != nullptr && m_molecule->unitCell() &&
+      !hasDerivedData(*m_molecule)) {
     // check if there's carbon and hydrogen atoms and at least 5 total atoms
     bool hasCarbon = false;
     bool hasHydrogen = false;
@@ -422,7 +499,8 @@ void SpaceGroup::setMolecule(QtGui::Molecule* mol)
   m_molecule = mol;
 
   if (m_molecule)
-    connect(m_molecule, SIGNAL(changed(uint)), SLOT(moleculeChanged(uint)));
+    connect(m_molecule, &QtGui::Molecule::changed, this,
+            &SpaceGroup::moleculeChanged);
 
   updateActions();
 
@@ -607,7 +685,7 @@ void SpaceGroup::symmetrize()
 
 bool SpaceGroup::performFill(bool allCopies, FillSource source,
                              unsigned short requestedHall,
-                             QString* errorMessage)
+                             QString* errorMessage, QString* warningMessage)
 {
   if (m_molecule == nullptr)
     return false;
@@ -623,6 +701,24 @@ bool SpaceGroup::performFill(bool allCopies, FillSource source,
   const bool mayPrompt =
     source == FillSource::Menu ||
     (source == FillSource::Heuristic && !QtGui::Utilities::dialogsSkipped());
+
+  // A file whose symmetry operations match no table entry keeps them instead
+  // of a Hall number: use them, without asking, for every source. Their
+  // setting is exactly the file's, so there is nothing to conventionalize.
+  if (requestedHall == 0 && m_molecule->hallNumber() == 0) {
+    const std::vector<std::string> operations =
+      Core::SpaceGroups::storedOperations(*m_molecule);
+    if (!operations.empty()) {
+      // 0.25 indicates the distance in A that two atoms must be apart
+      if (m_molecule->undoMolecule()->fillUnitCellFromOperations(
+            operations, 0.25, allCopies))
+        return true;
+      if (errorMessage)
+        *errorMessage = tr("The symmetry operations of the file could not be "
+                           "applied.");
+      return false;
+    }
+  }
 
   // an explicit request wins over what the molecule knows
   unsigned short hallNumber =
@@ -653,7 +749,7 @@ bool SpaceGroup::performFill(bool allCopies, FillSource source,
   if (hallNumber == 0)
     return false;
 
-  if (!checkPrimitiveCell(hallNumber, mayPrompt, source))
+  if (!checkPrimitiveCell(hallNumber, mayPrompt, source, warningMessage))
     return false;
 
   // allCopies fills all copies, including edges and corners
@@ -675,6 +771,30 @@ void SpaceGroup::fillTranslationalCell()
 
 void SpaceGroup::reduceToAsymmetricUnit()
 {
+  // A file whose symmetry operations match no table entry keeps them: offer
+  // to reduce with them, as the perceived space group may be another setting.
+  const std::vector<std::string> operations =
+    Core::SpaceGroups::storedOperations(*m_molecule);
+  if (!operations.empty()) {
+    QString name = QString::fromStdString(
+      m_molecule->data(Core::SpaceGroups::fileNameKey()).toString());
+    QString question =
+      name.isEmpty()
+        ? tr("Reduce to the asymmetric unit with the symmetry operations "
+             "of the file?")
+        : tr("Reduce to the asymmetric unit with the symmetry operations "
+             "of the file (%1)?")
+            .arg(name);
+    QMessageBox::StandardButton answer =
+      QMessageBox::question(nullptr, tr("Reduce to Asymmetric Unit"), question,
+                            QMessageBox::Yes | QMessageBox::No);
+    if (answer == QMessageBox::Yes) {
+      m_molecule->undoMolecule()->reduceCellToAsymmetricUnitFromOperations(
+        operations, m_spgTol);
+      return;
+    }
+  }
+
   // Let's gather some information about the space group first
   unsigned short hallNumber = AvoSpglib::getHallNumber(*m_molecule, m_spgTol);
   unsigned short intNum = Core::SpaceGroups::internationalNumber(hallNumber);
@@ -702,7 +822,7 @@ void SpaceGroup::reduceToAsymmetricUnit()
   if (reply == QMessageBox::No)
     hallNumber = selectSpaceGroup();
 
-  // If 0 was set, that means the user cancelled
+  // If 0 was set, that means the user canceled
   if (hallNumber == 0)
     return;
 
@@ -753,13 +873,13 @@ const QString SpaceGroup::crystalSystem(unsigned short hallNumber)
 }
 
 bool SpaceGroup::checkPrimitiveCell(unsigned short hallNumber, bool mayPrompt,
-                                    FillSource source)
+                                    FillSource source, QString* warningMessage)
 {
   // Check if the cell appears to be primitive but the space group expects
   // a centered cell. This can cause unexpected atom duplication.
   std::string hallSymbol = Core::SpaceGroups::hallSymbol(hallNumber);
   if (!hallSymbol.empty()) {
-    // Centred lattices (F, I, A, B, C) expect a conventional cell. Whether
+    // Centered lattices (F, I, A, B, C) expect a conventional cell. Whether
     // the angles look wrong depends on the crystal system.
     Core::UnitCell* uc = m_molecule->unitCell();
     if (uc) {
@@ -772,6 +892,13 @@ bool SpaceGroup::checkPrimitiveCell(unsigned short hallNumber, bool mayPrompt,
           // on the cell as it is (the answer "No" below). An automatic fill
           // does nothing rather than add atoms that may be wrong.
           const bool proceed = source == FillSource::Command;
+          if (proceed && warningMessage != nullptr) {
+            *warningMessage =
+              tr("The unit cell appears to be primitive, but space group %1 "
+                 "expects a centered conventional cell; filled without "
+                 "conventionalizing.")
+                .arg(hallSymbol.c_str());
+          }
           qWarning() << "SpaceGroup: the cell looks primitive but space "
                         "group"
                      << hallSymbol.c_str() << "is centered;"
@@ -938,11 +1065,11 @@ unsigned short SpaceGroup::selectSpaceGroup(unsigned short internationalNumber)
   if (proxyModel.rowCount() > 0)
     view->selectRow(0);
 
-  connect(view, SIGNAL(activated(QModelIndex)), &dialog, SLOT(accept()));
+  connect(view, &QAbstractItemView::activated, &dialog, &QDialog::accept);
   auto* buttons =
     new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
-  connect(buttons, SIGNAL(accepted()), &dialog, SLOT(accept()));
-  connect(buttons, SIGNAL(rejected()), &dialog, SLOT(reject()));
+  connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+  connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
   dialog.layout()->addWidget(buttons);
   if (dialog.exec() != QDialog::Accepted)
     return 0;

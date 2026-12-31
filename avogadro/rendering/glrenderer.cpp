@@ -9,12 +9,12 @@
 
 #include "bufferobject.h"
 
+#include "drawablecollector_p.h"
 #include "geometrynode.h"
 #include "geometrytiming.h"
 #include "glrendervisitor.h"
+#include "rendercontext_p.h"
 #include "rendertimings.h"
-#include "shader.h"
-#include "shaderprogram.h"
 #include "textlabel2d.h"
 #include "textlabel3d.h"
 #include "textrenderstrategy.h"
@@ -226,6 +226,12 @@ public:
   RenderTimings timings;
   bool timingEnabled = false;
   bool timingSync = false;
+  // Shader programs shared by the drawables, tied to the GL context that
+  // initialize() was called in.
+  RenderContext context;
+  // The drawables of the frame being rendered, by pass. Kept so that the
+  // buckets' capacity persists from frame to frame.
+  DrawableCollector collector;
 };
 
 GLRenderer::GLRenderer()
@@ -294,6 +300,9 @@ void GLRenderer::initialize()
   d->timing = TimingState();
   d->timings = RenderTimings();
 
+  // A new context life: drawables see a new id and rebuild their GL buffers.
+  d->context.initialize();
+
 #ifdef __EMSCRIPTEN__
   m_valid = true;
 #else
@@ -304,14 +313,32 @@ void GLRenderer::initialize()
     return;
   }
 
-  if (!GLEW_VERSION_2_0) {
-    m_error += "GL version 2.0 is not supported by your graphics driver.\n";
+  // Ask the context for its version: GLEW_VERSION_4_0 is cleared if any
+  // entry point fails to resolve (glewExperimental is unset), which would
+  // reject working contexts.
+  GLint major = 0;
+  glGetIntegerv(GL_MAJOR_VERSION, &major);
+  // Drain errors left by glewInit() and the query above; bounded because some
+  // drivers report an error forever when there is no context.
+  for (int i = 0; i < 32 && glGetError() != GL_NO_ERROR; ++i) {}
+  if (major < 4) {
+    m_error += "GL version 4.0 is not supported by your graphics driver.\n";
     m_valid = false;
     return;
   }
 #endif
 
   m_solidPipeline.initialize();
+}
+
+void GLRenderer::cleanup()
+{
+  d->timing.releaseQueries();
+  d->timing = TimingState();
+  d->timings = RenderTimings();
+  d->timingEnabled = false;
+  d->context.releaseResources();
+  m_solidPipeline.releaseResources();
 }
 
 void GLRenderer::resize(int width, int height)
@@ -326,7 +353,6 @@ void GLRenderer::resize(int width, int height, int deviceWidth,
   if (!m_valid)
     return;
 
-  // m_volume.resize(width, height);
   // The viewport is in device pixels, while the cameras work in logical pixels
   // as they are used to project and unproject Qt mouse coordinates.
   glViewport(0, 0, static_cast<GLsizei>(deviceWidth),
@@ -347,6 +373,9 @@ void GLRenderer::render()
   if (!m_valid)
     return;
 
+  // Drawables find their shader programs through the current context.
+  ScopedRenderContext renderContext(&d->context);
+
   TimingState* timing = d->timingEnabled ? &d->timing : nullptr;
   if (timing) {
     timing->beginFrame(d->timings, d->timingSync);
@@ -358,33 +387,46 @@ void GLRenderer::render()
   glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
   applyProjection();
 
+  // Put this frame's camera and scene bounds in the shared camera buffer.
+  // Drawables rendered with another camera (the 2D overlay) switch it
+  // themselves and keep these frame parameters.
+  CameraBuffer& cameraBuffer = d->context.cameraBuffer();
+  cameraBuffer.setFrameParameters(m_pixelRatio, m_center, m_radius);
+  cameraBuffer.use(m_camera);
+
   GLRenderVisitor visitor(m_camera, m_textRenderStrategy);
   visitor.setPixelRatio(m_pixelRatio);
+  // One walk of the scene sorts the drawables by pass. Each pass then hands
+  // its drawables back to the GLRenderVisitor through accept(), so the
+  // per-type work in GLRenderVisitor (text labels build their textures, for
+  // example) is the same as when the visitor walked the scene itself. The
+  // scene must not change until render() returns.
+  d->collector.clear();
+  m_scene.rootNode().accept(d->collector);
+  auto renderPass = [&](RenderPass pass) {
+    visitor.setRenderPass(pass);
+    for (Drawable* drawable : d->collector.bucket(pass))
+      drawable->accept(visitor);
+  };
   // Setup for solid geometry
-  // m_volume.begin()
-  visitor.setRenderPass(SolidPass);
   glEnable(GL_DEPTH_TEST);
   glDisable(GL_BLEND);
   const bool useSolidPipeline = m_solidPipeline.begin();
-  m_scene.rootNode().accept(visitor);
+  renderPass(SolidPass);
   if (timing)
     timing->beginSection(PostSection);
   if (useSolidPipeline) {
-    // Use this frame's camera for the fog and depth-of-field offsets.
-    m_solidPipeline.adjustOffset(m_camera);
     m_solidPipeline.end(m_camera);
   }
   if (timing)
     timing->beginSection(OpaqueSection);
 
   // Setup for opaque geometry
-  visitor.setRenderPass(OpaquePass);
-  m_scene.rootNode().accept(visitor);
+  renderPass(OpaquePass);
   if (timing)
     timing->beginSection(TranslucentSection);
 
   // Setup for transparent geometry
-  visitor.setRenderPass(TranslucentPass);
   glEnable(GL_BLEND);
   // Thanks to Giuseppe D'Angelo for a related comment:
   // https://bugreports.qt.io/browse/QTBUG-36739
@@ -395,22 +437,20 @@ void GLRenderer::render()
   // holds a valid premultiplied image.
   glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE,
                       GL_ONE_MINUS_SRC_ALPHA);
-  m_scene.rootNode().accept(visitor);
+  renderPass(TranslucentPass);
   if (timing)
     timing->beginSection(Overlay3DSection);
 
   // Setup for 3d overlay rendering
-  visitor.setRenderPass(Overlay3DPass);
   glClear(GL_DEPTH_BUFFER_BIT);
-  m_scene.rootNode().accept(visitor);
+  renderPass(Overlay3DPass);
   if (timing)
     timing->beginSection(Overlay2DSection);
 
   // Setup for 2d overlay rendering
-  visitor.setRenderPass(Overlay2DPass);
   visitor.setCamera(m_overlayCamera);
   glDisable(GL_DEPTH_TEST);
-  m_scene.rootNode().accept(visitor);
+  renderPass(Overlay2DPass);
   if (timing)
     timing->endFrame(d->timings, d->timingSync);
 
@@ -460,28 +500,49 @@ void GLRenderer::resetGeometry()
   m_radius = m_scene.radius();
 }
 
+namespace {
+
+class ResetTextLabelVisitor : public Visitor
+{
+public:
+  void visit(Node&) override {}
+  void visit(GroupNode&) override {}
+  void visit(GeometryNode&) override {}
+  void visit(Drawable&) override {}
+  void visit(SphereGeometry&) override {}
+  void visit(CurveGeometry&) override {}
+  void visit(CylinderGeometry&) override {}
+  void visit(MeshGeometry&) override {}
+  void visit(TextLabel2D& l) override { l.resetTexture(); }
+  void visit(TextLabel3D& l) override { l.resetTexture(); }
+  void visit(LineStripGeometry&) override {}
+};
+
+// Reach every drawable below the node whether or not any node or drawable is
+// hidden, which GroupNode::accept() and GeometryNode::accept() do not.
+void resetTextLabels(GroupNode& group)
+{
+  ResetTextLabelVisitor resetter;
+  for (auto& info : group.children()) {
+    if (auto* childGroup = info.node->cast<GroupNode>()) {
+      resetTextLabels(*childGroup);
+    } else if (auto* geometry = info.node->cast<GeometryNode>()) {
+      for (Drawable* drawable : geometry->drawables())
+        drawable->accept(resetter);
+    }
+  }
+}
+
+} // namespace
+
 void GLRenderer::setTextRenderStrategy(TextRenderStrategy* tren)
 {
   if (tren != m_textRenderStrategy) {
-    // Force all labels to be regenerated on the next render:
-    class ResetTextLabelVisitor : public Visitor
-    {
-    public:
-      void visit(Node&) override {}
-      void visit(GroupNode&) override {}
-      void visit(GeometryNode&) override {}
-      void visit(Drawable&) override {}
-      void visit(SphereGeometry&) override {}
-      void visit(CurveGeometry&) override {}
-      void visit(CylinderGeometry&) override {}
-      void visit(MeshGeometry&) override {}
-      // void visit(Texture2D&) { return; }
-      void visit(TextLabel2D& l) override { l.resetTexture(); }
-      void visit(TextLabel3D& l) override { l.resetTexture(); }
-      void visit(LineStripGeometry&) override {}
-    } labelResetter;
-
-    m_scene.rootNode().accept(labelResetter);
+    // Force all labels to be regenerated on the next render, including those
+    // under hidden nodes: they must not keep a texture from the old strategy
+    // when they are shown again. Node::accept() skips hidden nodes, so walk
+    // the tree directly.
+    resetTextLabels(m_scene.rootNode());
 
     delete m_textRenderStrategy;
     m_textRenderStrategy = tren;
@@ -522,30 +583,43 @@ void GLRenderer::applyProjection()
     static_cast<float>(m_overlayCamera.height()), -1.f, 1.f);
 }
 
+namespace {
+
+// Walk the visible part of the scene and add every hit to one map: a nested
+// group no longer builds, returns and re-inserts a map of its own. Hits come
+// out in the same order as before (children in order, equal keys in the order
+// they were found).
+void collectHits(const GroupNode* group, const Vector3f& rayOrigin,
+                 const Vector3f& rayEnd, const Vector3f& rayDirection,
+                 std::multimap<float, Identifier>& result)
+{
+  if (!group || !group->isVisible())
+    return;
+
+  for (const auto& it : group->children()) {
+    const Node* itNode = it.node;
+    const auto* childGroup = dynamic_cast<const GroupNode*>(itNode);
+    if (childGroup) {
+      collectHits(childGroup, rayOrigin, rayEnd, rayDirection, result);
+      continue;
+    }
+    const auto* childGeometry = itNode->cast<GeometryNode>();
+    if (childGeometry && childGeometry->isVisible()) {
+      const std::multimap<float, Identifier> found =
+        childGeometry->hits(rayOrigin, rayEnd, rayDirection);
+      result.insert(found.begin(), found.end());
+    }
+  }
+}
+
+} // namespace
+
 std::multimap<float, Identifier> GLRenderer::hits(
   const GroupNode* group, const Vector3f& rayOrigin, const Vector3f& rayEnd,
   const Vector3f& rayDirection) const
 {
   std::multimap<float, Identifier> result;
-  if (!group)
-    return result;
-
-  for (auto it : group->children()) {
-    std::multimap<float, Identifier> loopHits;
-    const Node* itNode = it.node;
-    const auto* childGroup = dynamic_cast<const GroupNode*>(itNode);
-    if (childGroup) {
-      loopHits = hits(childGroup, rayOrigin, rayEnd, rayDirection);
-      result.insert(loopHits.begin(), loopHits.end());
-      continue;
-    }
-    const auto* childGeometry = itNode->cast<GeometryNode>();
-    if (childGeometry) {
-      loopHits = hits(childGeometry, rayOrigin, rayEnd, rayDirection);
-      result.insert(loopHits.begin(), loopHits.end());
-      continue;
-    }
-  }
+  collectHits(group, rayOrigin, rayEnd, rayDirection, result);
   return result;
 }
 
@@ -553,7 +627,7 @@ std::multimap<float, Identifier> GLRenderer::hits(
   const GeometryNode* geometry, const Vector3f& rayOrigin,
   const Vector3f& rayEnd, const Vector3f& rayDirection) const
 {
-  if (!geometry)
+  if (!geometry || !geometry->isVisible())
     return std::multimap<float, Identifier>();
   return geometry->hits(rayOrigin, rayEnd, rayDirection);
 }
@@ -574,6 +648,8 @@ Array<Identifier> GLRenderer::hits(const GroupNode* group,
                                    const Frustrum& f) const
 {
   Array<Identifier> result;
+  if (!group || !group->isVisible())
+    return result;
 
   for (auto it : group->children()) {
     Array<Identifier> loopHits;

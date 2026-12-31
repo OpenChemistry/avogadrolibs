@@ -12,89 +12,15 @@
 #include <avogadro/core/utilities.h>
 #include <avogadro/io/cifsymmetry.h>
 
-#include <QtCore/QCoreApplication>
 #include <QtCore/QDebug>
 #include <QtCore/QFileInfo>
 #include <QtCore/QTemporaryFile>
-#include <QtCore/QTimer>
 
 using namespace std::string_literals;
 
 namespace Avogadro::QtPlugins {
 
 namespace {
-
-// Open Babel reduces the space group of a CIF file to a symbol, which often
-// leaves out the origin choice or the axes (the IZA zeolites write 'F d 3 m'
-// for origin choice 2) and sometimes disagrees with the file's own symmetry
-// operations. Resolve the setting from the operations, which are not
-// ambiguous, and then from an exact Hall symbol. Whatever the reader found is
-// kept if neither of them identifies an entry of the table.
-//
-// This re-scan of the file is needed because Open Babel's CJSON writer emits
-// only the space group symbol; it can go once Open Babel writes the hall
-// number.
-void resolveCifSpaceGroup(std::string_view cifText, Core::Molecule& molecule)
-{
-  if (molecule.unitCell() == nullptr)
-    return;
-
-  const Io::CifSymmetry symmetry = Io::readCifSymmetry(cifText);
-
-  // The operations of the file are in no table entry (a non-standard setting
-  // such as I-1, or an origin that Open Babel's symbol does not carry), so no
-  // Hall number can describe the structure. The file's own operations beat
-  // Open Babel's guess of the group: expand the atoms with them, like reading
-  // a calculation where all the atoms are there, and call the result P1.
-  if (symmetry.hasUntabulatedOperations()) {
-    const unsigned short previous = molecule.hallNumber();
-    const std::size_t before = molecule.atomCount();
-    if (Io::expandCifAtoms(symmetry, molecule)) {
-      qDebug() << "CIF space group: the" << symmetry.operations.size()
-               << "symmetry operations match no table entry; expanded" << before
-               << "atoms to" << molecule.atomCount()
-               << "with them and set P1 (was Hall number" << previous << ")";
-      return;
-    }
-    qDebug() << "CIF space group: the symmetry operations match no table"
-             << "entry and could not be applied; keeping the reader's result";
-  }
-
-  const unsigned short found = symmetry.hallNumber();
-  if (found == 0)
-    return;
-
-  if (symmetry.hallFromOperations != 0 && symmetry.hallFromSymbol != 0 &&
-      symmetry.hallFromOperations != symmetry.hallFromSymbol) {
-    qDebug() << "CIF space group: the symmetry operations give Hall number"
-             << symmetry.hallFromOperations << "but the Hall symbol"
-             << symmetry.hallSymbol.c_str() << "gives"
-             << symmetry.hallFromSymbol << "- using the operations";
-  }
-
-  const char* key = Core::SpaceGroups::internationalNumberKey();
-  const unsigned short previous = molecule.hallNumber();
-  // read before setHallNumber() below, which removes the key
-  const bool hadNumber = molecule.hasData(key);
-
-  // Only the identity is listed (or the Hall symbol is "P 1"), yet the reader
-  // found a larger group. Either every atom is already in the file, so
-  // expanding with that group adds nothing, or the operations were stripped
-  // from the file, and P1 would drop the symmetry-related atoms. The group
-  // that the file names is right, or harmless, in both cases.
-  if (found == 1 && ((previous != 0 && previous != 1) || hadNumber)) {
-    qDebug() << "CIF space group: only the identity is listed but the file"
-             << "names Hall number" << previous << "- keeping the latter";
-    return;
-  }
-
-  if (previous != found) {
-    qDebug() << "CIF space group: Hall number" << found
-             << "from the symmetry in the file, replacing" << previous;
-  }
-
-  molecule.setHallNumber(found);
-}
 
 bool isCifFormat(const std::vector<std::string>& extensions)
 {
@@ -106,49 +32,6 @@ bool isCifFormat(const std::vector<std::string>& extensions)
 }
 
 } // namespace
-
-/**
- * @brief The ProcessListener class allows synchronous use of OBProcess.
- */
-class OBFileFormat::ProcessListener : public QObject
-{
-  Q_OBJECT
-public:
-  ProcessListener() : m_finished(false) {}
-
-  bool waitForOutput(QByteArray& output, int msTimeout = 120000)
-  {
-    if (!wait(msTimeout))
-      return false;
-
-    // success!
-    output = m_output;
-    return true;
-  }
-
-public slots:
-  void responseReceived(const QByteArray& output)
-  {
-    m_finished = true;
-    m_output = output;
-  }
-
-private:
-  bool wait(int msTimeout)
-  {
-    QTimer timer;
-    timer.start(msTimeout);
-
-    while (timer.isActive() && !m_finished)
-      qApp->processEvents(QEventLoop::ExcludeUserInputEvents, 500);
-
-    return m_finished;
-  }
-
-  OBProcess* m_process;
-  bool m_finished;
-  QByteArray m_output;
-};
 
 OBFileFormat::OBFileFormat(const std::string& name_,
                            const std::string& identifier_,
@@ -170,9 +53,13 @@ bool OBFileFormat::read(std::istream& in, Core::Molecule& molecule)
 {
   // Allow blocking until the read is completed.
   OBProcess proc;
-  ProcessListener listener;
-  QObject::connect(&proc, SIGNAL(convertFinished(QByteArray)), &listener,
-                   SLOT(responseReceived(QByteArray)));
+  bool finished = false;
+  QByteArray output;
+  QObject::connect(&proc, &OBProcess::convertFinished, &proc,
+                   [&finished, &output](const QByteArray& result) {
+                     output = result;
+                     finished = true;
+                   });
 
   // Just grab the first file extension from the list -- all extensions for a
   // given format map to the same parsers in OB.
@@ -274,8 +161,11 @@ bool OBFileFormat::read(std::istream& in, Core::Molecule& molecule)
     }
   }
 
-  QByteArray output;
-  if (!listener.waitForOutput(output)) {
+  // Block without running the event loop: this runs on BackgroundFileFormat's
+  // worker thread and from event handlers, and processEvents() would re-enter
+  // both. The result arrives through the connection above before this returns.
+  proc.waitForFinished(120000);
+  if (!finished) {
     appendError("Conversion timed out."s);
     return false;
   }
@@ -308,9 +198,19 @@ bool OBFileFormat::read(std::istream& in, Core::Molecule& molecule)
   }
 
   if (!cifText.isEmpty()) {
-    resolveCifSpaceGroup(
-      std::string_view(cifText.constData(),
-                       static_cast<std::size_t>(cifText.size())),
+    // Open Babel reduces the space group of a CIF file to a symbol, which
+    // often leaves out the origin choice or the axes (the IZA zeolites write
+    // 'F d 3 m' for origin choice 2) and sometimes disagrees with the file's
+    // own symmetry operations. Resolve the setting from the operations, which
+    // are not ambiguous, and then from an exact Hall symbol. Whatever the
+    // reader found is kept if neither identifies an entry of the table.
+    //
+    // This re-scan of the file is needed because Open Babel's CJSON writer
+    // emits only the space group symbol; it can go once Open Babel writes the
+    // hall number.
+    Io::applyCifSymmetry(
+      Io::readCifSymmetry(std::string_view(
+        cifText.constData(), static_cast<std::size_t>(cifText.size()))),
       molecule);
   }
 
@@ -348,9 +248,13 @@ bool OBFileFormat::write(std::ostream& out, const Core::Molecule& molecule)
 
   // Block until the OpenBabel conversion finishes:
   OBProcess proc;
-  ProcessListener listener;
-  QObject::connect(&proc, SIGNAL(convertFinished(QByteArray)), &listener,
-                   SLOT(responseReceived(QByteArray)));
+  bool finished = false;
+  QByteArray output;
+  QObject::connect(&proc, &OBProcess::convertFinished, &proc,
+                   [&finished, &output](const QByteArray& result) {
+                     output = result;
+                     finished = true;
+                   });
 
   // Just grab the first file extension from the list -- all extensions for a
   // given format map to the same parsers in OB.
@@ -362,8 +266,11 @@ bool OBFileFormat::write(std::ostream& out, const Core::Molecule& molecule)
   proc.convert(QByteArray(outputString.c_str()), m_defaultFormat.c_str(),
                QString::fromStdString(m_fileExtensions.front()), options);
 
-  QByteArray output;
-  if (!listener.waitForOutput(output)) {
+  // Block without running the event loop: this runs on BackgroundFileFormat's
+  // worker thread and from event handlers, and processEvents() would re-enter
+  // both. The result arrives through the connection above before this returns.
+  proc.waitForFinished(120000);
+  if (!finished) {
     appendError("Conversion timed out."s);
     return false;
   }
@@ -391,5 +298,3 @@ Io::FileFormat* OBFileFormat::newInstance() const
 }
 
 } // namespace Avogadro::QtPlugins
-
-#include "obfileformat.moc"

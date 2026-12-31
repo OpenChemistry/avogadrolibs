@@ -1,20 +1,30 @@
+# Fail any registered test that runs no gtest cases (see tests/CMakeLists.txt).
+cmake_language(DEFER CALL avogadro_fail_on_empty_gtest)
+
 # Specify the name of each test (the Test will be appended where needed).
 set(tests
   BezierGeometry
   BSplineGeometry
   Camera
+  CameraBuffer
   CartoonDetail
   CartoonProteins
   CurveGeometry
   CurveTessellation
   CylinderGeometry
+  DrawableCollector
   GLRenderer
   GeometryVisitor
+  Picking
   GltfVisitor
   Node
   PLYVisitor
+  RenderContext
+  SolidEffects
   SphereGeometry
   TessellatingVisitor
+  Texture2D
+  VolumeGeometry
   )
 
 find_package(OpenGL REQUIRED)
@@ -36,7 +46,9 @@ message(STATUS "Test source files: ${testSrcs}")
 add_executable(AvogadroRenderingTests ${testSrcs})
 # cartoondetail.h is a Qt-free header of the Cartoons plugin.
 target_include_directories(AvogadroRenderingTests PRIVATE
-  "${AvogadroLibs_SOURCE_DIR}/avogadro/qtplugins/cartoons")
+  "${AvogadroLibs_SOURCE_DIR}/avogadro/qtplugins/cartoons"
+  # rendercontext_p.h is private to the library and not installed.
+  "${AvogadroLibs_SOURCE_DIR}/avogadro/rendering")
 target_compile_definitions(AvogadroRenderingTests PRIVATE
   AVOGADRO_DATA="${AVOGADRO_DATA_ROOT}")
 target_link_libraries(AvogadroRenderingTests Avogadro::Rendering Avogadro::IO

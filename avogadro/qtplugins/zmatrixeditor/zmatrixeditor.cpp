@@ -180,7 +180,7 @@ void ZMatrixEditor::updateButtons()
     const bool wanted = haveRows && m_model->needsReorder();
     m_reorderButton->setEnabled(wanted);
 
-    // A greyed button with no explanation is a dead end. Most files are
+    // A grayed button with no explanation is a dead end. Most files are
     // already in a workable order, so say that rather than leaving the
     // person hunting for the control that would renumber them.
     if (!haveRows) {

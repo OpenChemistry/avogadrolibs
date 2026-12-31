@@ -138,6 +138,11 @@ private slots:
   void updatePreviewTextImmediately();
 
   /**
+   * Run the update requested by updatePreviewText(), unless it already ran.
+   */
+  void updatePreviewTextIfPending();
+
+  /**
    * Triggered when the user resets the default values.
    */
   void defaultsClicked();
@@ -180,6 +185,11 @@ private slots:
   void resetWarningDisplay();
 
   /**
+   * Show or hide the input file preview, and remember the choice.
+   */
+  void setPreviewVisible(bool visible);
+
+  /**
    * Show the user an error message. These are errors that have occurred
    * in this extension, not necessarily in the input generator script.
    */
@@ -214,6 +224,14 @@ private:
   void saveDirectory();
   /**@}*/
 
+  /**
+   * Run any pending update, and check that the previewed files can be saved or
+   * submitted. Tells the user if they cannot.
+   * @return True if the files match the current molecule and options, or the
+   * user chose to keep their own edits.
+   */
+  bool ensurePreviewCurrent();
+
   /** Get batch job options from MoleQueueDialog. */
   QJsonObject promptForBatchJobOptions() const;
 
@@ -224,8 +242,18 @@ private:
 
   Ui::InputGeneratorWidget* m_ui;
   bool m_updatePending;
+  bool m_resizeOnShow;
+  /** Window widths with the preview shown or hidden (0 = not yet known). */
+  int m_shownWidth;
+  int m_hiddenWidth;
+  /** Splitter sizes when the preview was last hidden. */
+  QList<int> m_splitterSizes;
   /** True while the overwrite prompt is open (blocks nested prompts). */
   bool m_promptingOverwrite = false;
+  /** False if the last update failed, so the text edits are out of date. */
+  bool m_previewCurrent = false;
+  /** The main file among m_textEdits. The generator forgets it on failure. */
+  QString m_mainFileName;
   QList<QTextEdit*> m_dirtyTextEdits;
   QtGui::InterfaceScript m_inputGenerator;
 };

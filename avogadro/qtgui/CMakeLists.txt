@@ -59,6 +59,7 @@ avogadro_headers(QtGui
   jsonwidget.h
   layermodel.h
   rwlayermanager.h
+  scientificspinbox.h
   meshgenerator.h
   molecule.h
   moleculemodel.h
@@ -106,6 +107,7 @@ target_sources(QtGui PRIVATE
   jsonwidget.cpp
   layermodel.cpp
   richtextdelegate.cpp
+  scientificspinbox.cpp
   rwlayermanager.cpp
   meshgenerator.cpp
   molecule.cpp

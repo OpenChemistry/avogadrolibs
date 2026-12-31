@@ -17,10 +17,12 @@ target_sources(Headers PUBLIC
   FILES
     angletools.h
     angleiterator.h
+    atomtuple.h
   aromaticity.h
     array.h
     avogadrocore.h
     color3f.h
+  column.h
     constraint.h
     contrastcolor.h
     coordinateset.h
@@ -43,13 +45,16 @@ add_library(Core)
 
 avogadro_headers(Core
   atom.h
+  atomstate.h
   atomtyper.h
   atomtyper-inline.h
   atomutilities.h
   bondorderperception.h
   basisset.h
   bond.h
+  bondstate.h
   conformerquantity.h
+  frozenmaskcolumn.h
   coordinateblockgenerator.h
   crystaltools.h
   cube.h
@@ -58,6 +63,7 @@ avogadro_headers(Core
   gaussianset.h
   gaussiansettools.h
   graph.h
+  hiddenatoms.h
   internalcoordinates.h
   kekulize.h
   layer.h
@@ -65,6 +71,7 @@ avogadro_headers(Core
   moleculeinfo.h
   mesh.h
   molecule.h
+  moleculesnapshot.h
   mutex.h
   nameatomtyper.h
   neighborperceiver.h
@@ -99,6 +106,7 @@ target_sources(Core PRIVATE
   gaussianset.cpp
   gaussiansettools.cpp
   graph.cpp
+  hiddenatoms.cpp
   internalcoordinates.cpp
   kekulize.cpp
   layer.cpp

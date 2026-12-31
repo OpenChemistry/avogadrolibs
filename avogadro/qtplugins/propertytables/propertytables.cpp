@@ -18,6 +18,8 @@
 
 #include <avogadro/qtgui/molecule.h>
 
+#include <utility>
+
 namespace Avogadro::QtPlugins {
 
 PropertyTables::PropertyTables(QObject* parent_)
@@ -27,28 +29,28 @@ PropertyTables::PropertyTables(QObject* parent_)
   action->setText(tr("Atom Properties…"));
   action->setData(PropertyType::AtomType);
   action->setProperty("menu priority", 880);
-  connect(action, SIGNAL(triggered()), SLOT(showDialog()));
+  connect(action, &QAction::triggered, this, &PropertyTables::showDialog);
   m_actions.append(action);
 
   action = new QAction(this);
   action->setText(tr("Bond Properties…"));
   action->setData(PropertyType::BondType);
   action->setProperty("menu priority", 870);
-  connect(action, SIGNAL(triggered()), SLOT(showDialog()));
+  connect(action, &QAction::triggered, this, &PropertyTables::showDialog);
   m_actions.append(action);
 
   action = new QAction(this);
   action->setText(tr("Angle Properties…"));
   action->setData(PropertyType::AngleType);
   action->setProperty("menu priority", 860);
-  connect(action, SIGNAL(triggered()), SLOT(showDialog()));
+  connect(action, &QAction::triggered, this, &PropertyTables::showDialog);
   m_actions.append(action);
 
   action = new QAction(this);
   action->setText(tr("Torsion Properties…"));
   action->setData(PropertyType::TorsionType);
   action->setProperty("menu priority", 850);
-  connect(action, SIGNAL(triggered()), SLOT(showDialog()));
+  connect(action, &QAction::triggered, this, &PropertyTables::showDialog);
   m_actions.append(action);
 
   action = new QAction(this);
@@ -56,7 +58,7 @@ PropertyTables::PropertyTables(QObject* parent_)
   action->setData(PropertyType::ResidueType);
   action->setProperty("menu priority", 840);
   action->setEnabled(false); // changed by molecule
-  connect(action, SIGNAL(triggered()), SLOT(showDialog()));
+  connect(action, &QAction::triggered, this, &PropertyTables::showDialog);
   m_actions.append(action);
 
   action = new QAction(this);
@@ -64,7 +66,7 @@ PropertyTables::PropertyTables(QObject* parent_)
   action->setData(PropertyType::ConformerType);
   action->setProperty("menu priority", 830);
   action->setEnabled(false); // changed by molecule
-  connect(action, SIGNAL(triggered()), SLOT(showDialog()));
+  connect(action, &QAction::triggered, this, &PropertyTables::showDialog);
   m_actions.append(action);
 }
 
@@ -100,7 +102,8 @@ void PropertyTables::setMolecule(QtGui::Molecule* mol)
 
   // update if the molecule changes
   if (m_molecule)
-    connect(m_molecule, SIGNAL(changed(unsigned int)), SLOT(updateActions()));
+    connect(m_molecule, &QtGui::Molecule::changed, this,
+            &PropertyTables::updateActions);
 }
 
 void PropertyTables::updateActions()
@@ -111,7 +114,7 @@ void PropertyTables::updateActions()
   // technically coordinate sets
   bool haveConformers =
     (m_molecule != nullptr && m_molecule->coordinate3dCount() > 1);
-  for (const auto& action : m_actions) {
+  for (const auto& action : std::as_const(m_actions)) {
     if (action->data().toInt() == PropertyType::ResidueType)
       action->setEnabled(haveResidues);
     else if (action->data().toInt() == PropertyType::ConformerType)

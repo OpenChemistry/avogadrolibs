@@ -134,8 +134,7 @@ OBMMEnergy::OBMMEnergy(const std::string& method)
 OBMMEnergy::~OBMMEnergy()
 {
   delete m_inputFormat;
-  if (m_process != nullptr)
-    delete m_process;
+  delete m_process;
 }
 
 bool OBMMEnergy::acceptsRadicals() const
@@ -254,7 +253,7 @@ void OBMMEnergy::setMolecule(Core::Molecule* mol)
     return;
   }
 
-  QByteArray input, line, result;
+  QByteArray input, result;
   m_process->waitForReadyRead();
   result.clear();
   while (!result.contains("command >")) {
@@ -299,7 +298,7 @@ Real OBMMEnergy::value(const Eigen::VectorXd& x)
   result = writeAndRead(input);
 
   // go through lines in result until we see "total energy"
-  QStringList lines = QString(result).remove('\r').split('\n');
+  const QStringList lines = QString(result).remove('\r').split('\n');
   double energy = 0.0;
   for (const auto& line : lines) {
     if (line.contains("total energy =")) {
@@ -344,7 +343,7 @@ void OBMMEnergy::gradient(const Eigen::VectorXd& x, Eigen::VectorXd& grad)
   result = writeAndRead(input);
 
   // go through lines in result until we see "gradient "
-  QStringList lines = QString(result).remove('\r').split('\n');
+  const QStringList lines = QString(result).remove('\r').split('\n');
   bool readingGradient = false;
   bool validGradient = true;
   const Eigen::Index atomCount = m_molecule->atomCount();

@@ -7,6 +7,7 @@
 
 #include <avogadro/core/avogadrocore.h>
 #include <avogadro/core/layermanager.h>
+#include <avogadro/core/moleculeinfo.h>
 #include <avogadro/qtgui/layermodel.h>
 #include <avogadro/qtgui/molecule.h>
 #include <avogadro/qtgui/rwmolecule.h>
@@ -26,34 +27,10 @@ using Avogadro::QtGui::RWMolecule;
 
 namespace {
 
-// LayerModel loads icons in its constructor, and QIcon needs a
-// QGuiApplication. Same pattern as timedprogressdialogtest.cpp: create one on
-// the offscreen platform so this runs headless, and skip only if another test
-// in this process already made a plain QCoreApplication that can't be
-// upgraded.
-QGuiApplication* ensureApp()
-{
-  if (QCoreApplication::instance() != nullptr)
-    return qobject_cast<QGuiApplication*>(QCoreApplication::instance());
-
-  static int argc = 1;
-  static char arg0[] = "layermodeltest";
-  static char* argv[] = { arg0, nullptr };
-  if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM"))
-    qputenv("QT_QPA_PLATFORM", "offscreen");
-  static QGuiApplication app(argc, argv);
-  return &app;
-}
-
 class LayerModelTest : public ::testing::Test, protected LayerManager
 {
 protected:
-  void SetUp() override
-  {
-    m_activeInfo.reset();
-    if (ensureApp() == nullptr)
-      GTEST_SKIP() << "a non-GUI QCoreApplication already exists";
-  }
+  void SetUp() override { m_activeInfo.reset(); }
 };
 
 // 3 layers (ids 0,1,2); "Plugin" is enabled only on layer 0. So
@@ -565,4 +542,66 @@ TEST_F(LayerModelTest, OutOfRangeLayerIdPushesNoUndo)
   EXPECT_EQ(model.layerCount(), 2u);
   EXPECT_EQ(LayerManager::getMoleculeLayer(&molecule).activeLayer(),
             activeBefore);
+}
+
+// A layer with a name shows it; one without keeps the numbered default.
+TEST_F(LayerModelTest, DataDisplayRoleShowsTheLayerNameWhenThereIsOne)
+{
+  Molecule molecule;
+  molecule.addAtom(1);
+  LayerModel model;
+  model.addMolecule(&molecule);
+  model.addLayer(molecule.undoMolecule());
+  auto info = LayerManager::getMoleculeInfo(&molecule);
+  info->names.assign({ "", "Disorder group 2" });
+
+  const auto first = model.index(0, LayerModel::Name);
+  const auto second = model.index(1, LayerModel::Name);
+  EXPECT_EQ(model.data(first, Qt::DisplayRole).toString(), QString("Layer 1"));
+  EXPECT_EQ(model.data(second, Qt::DisplayRole).toString(),
+            QString("Disorder group 2"));
+}
+
+// The English names a CIF reader gives disorder layers are recognized and
+// shown through tr(); other names are shown as they are. The test builds the
+// names with the function the reader uses.
+TEST_F(LayerModelTest, DisorderGroupNamesAreRecognized)
+{
+  using Avogadro::Core::disorderLayerName;
+  Molecule molecule;
+  molecule.addAtom(1);
+  LayerModel model;
+  model.addMolecule(&molecule);
+  auto* rwmol = molecule.undoMolecule();
+  model.addLayer(rwmol);
+  model.addLayer(rwmol);
+  model.addLayer(rwmol);
+  auto info = LayerManager::getMoleculeInfo(&molecule);
+  info->names.assign({ "", disorderLayerName("2", false),
+                       disorderLayerName("-1", true), "Disorder group " });
+
+  auto text = [&](int row) {
+    return model.data(model.index(row, LayerModel::Name), Qt::DisplayRole)
+      .toString();
+  };
+  // no translation is loaded, so tr() returns the English source text
+  EXPECT_EQ(text(1), QString("Disorder group 2"));
+  EXPECT_EQ(text(2), QString("Disorder group -1, minor sites"));
+  // not a valid form: shown as is
+  EXPECT_EQ(text(3), QString("Disorder group "));
+
+  std::string label;
+  bool minor = false;
+  EXPECT_TRUE(Avogadro::Core::parseDisorderLayerName(
+    disorderLayerName("A b", true), label, minor));
+  EXPECT_EQ(label, "A b");
+  EXPECT_TRUE(minor);
+  EXPECT_TRUE(Avogadro::Core::parseDisorderLayerName(
+    disorderLayerName("1", false), label, minor));
+  EXPECT_EQ(label, "1");
+  EXPECT_FALSE(minor);
+  EXPECT_FALSE(
+    Avogadro::Core::parseDisorderLayerName("Disorder group", label, minor));
+  EXPECT_FALSE(Avogadro::Core::parseDisorderLayerName(
+    "Disorder group , minor sites", label, minor));
 }

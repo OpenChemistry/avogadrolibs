@@ -5,6 +5,7 @@
 
 #include "select.h"
 
+#include <avogadro/core/hiddenatoms.h>
 #include <avogadro/core/residue.h>
 #include <avogadro/core/elements.h>
 #include <avogadro/qtgui/commandregistry.h>
@@ -40,13 +41,13 @@ Select::Select(QObject* parent_)
   auto* action = new QAction(tr("Select All"), this);
   action->setShortcut(QKeySequence("Ctrl+A"));
   action->setProperty("menu priority", 990);
-  connect(action, SIGNAL(triggered()), SLOT(selectAll()));
+  connect(action, &QAction::triggered, this, &Select::selectAll);
   m_actions.append(action);
 
   action = new QAction(tr("Select None"), this);
   action->setShortcut(QKeySequence("Ctrl+Shift+A"));
   action->setProperty("menu priority", 980);
-  connect(action, SIGNAL(triggered()), SLOT(selectNone()));
+  connect(action, &QAction::triggered, this, &Select::selectNone);
   m_actions.append(action);
 
   action = new QAction(this);
@@ -56,37 +57,38 @@ Select::Select(QObject* parent_)
 
   action = new QAction(tr("Invert Selection"), this);
   action->setProperty("menu priority", 890);
-  connect(action, SIGNAL(triggered()), SLOT(invertSelection()));
+  connect(action, &QAction::triggered, this, &Select::invertSelection);
   m_actions.append(action);
 
   action = new QAction(tr("Select by Element…"), this);
   action->setProperty("menu priority", 880);
-  connect(action, SIGNAL(triggered()), SLOT(selectElement()));
+  connect(action, &QAction::triggered, this,
+          qOverload<>(&Select::selectElement));
   m_actions.append(action);
 
   action = new QAction(tr("Select by Atom Index…"), this);
   action->setProperty("menu priority", 870);
-  connect(action, SIGNAL(triggered()), SLOT(selectAtomIndex()));
+  connect(action, &QAction::triggered, this, &Select::selectAtomIndex);
   m_actions.append(action);
 
   action = new QAction(tr("Select by Residue…"), this);
   action->setProperty("menu priority", 860);
-  connect(action, SIGNAL(triggered()), SLOT(selectResidue()));
+  connect(action, &QAction::triggered, this, &Select::selectResidue);
   m_actions.append(action);
 
   action = new QAction(tr("Select Backbone Atoms…"), this);
   action->setProperty("menu priority", 858);
-  connect(action, SIGNAL(triggered()), SLOT(selectBackboneAtoms()));
+  connect(action, &QAction::triggered, this, &Select::selectBackboneAtoms);
   m_actions.append(action);
 
   action = new QAction(tr("Select Sidechain Atoms…"), this);
   action->setProperty("menu priority", 855);
-  connect(action, SIGNAL(triggered()), SLOT(selectSidechainAtoms()));
+  connect(action, &QAction::triggered, this, &Select::selectSidechainAtoms);
   m_actions.append(action);
 
   action = new QAction(tr("Select Water"), this);
   action->setProperty("menu priority", 850);
-  connect(action, SIGNAL(triggered()), SLOT(selectWater()));
+  connect(action, &QAction::triggered, this, &Select::selectWater);
   m_actions.append(action);
 
   action = new QAction(this);
@@ -96,12 +98,12 @@ Select::Select(QObject* parent_)
 
   action = new QAction(tr("Enlarge Selection"), this);
   action->setProperty("menu priority", 790);
-  connect(action, SIGNAL(triggered()), SLOT(enlargeSelection()));
+  connect(action, &QAction::triggered, this, &Select::enlargeSelection);
   m_actions.append(action);
 
   action = new QAction(tr("Shrink Selection"), this);
   action->setProperty("menu priority", 780);
-  connect(action, SIGNAL(triggered()), SLOT(shrinkSelection()));
+  connect(action, &QAction::triggered, this, &Select::shrinkSelection);
   m_actions.append(action);
 
   action = new QAction(this);
@@ -111,7 +113,7 @@ Select::Select(QObject* parent_)
 
   action = new QAction(tr("Create New Layer from Selection"), this);
   action->setProperty("menu priority", 300);
-  connect(action, SIGNAL(triggered()), SLOT(createLayerFromSelection()));
+  connect(action, &QAction::triggered, this, &Select::createLayerFromSelection);
   m_actions.append(action);
 }
 
@@ -143,7 +145,15 @@ void Select::setMolecule(QtGui::Molecule* mol)
 
 bool Select::evalSelect(bool input, Index index) const
 {
-  return !m_layerManager.atomLocked(index) && input;
+  if (m_layerManager.atomLocked(index))
+    return false;
+
+  // Atoms on a hidden layer cannot be picked up by a selection command. One
+  // that was already selected when its layer was hidden stays as it is.
+  if (m_molecule != nullptr && Core::isAtomHidden(*m_molecule, index))
+    return m_molecule->atomSelected(index);
+
+  return input;
 }
 
 void Select::selectAll()
@@ -174,8 +184,8 @@ void Select::selectElement()
 
   if (m_elements == nullptr) {
     m_elements = new QtGui::PeriodicTableView(qobject_cast<QWidget*>(parent()));
-    connect(m_elements, SIGNAL(elementChanged(int)), this,
-            SLOT(selectElement(int)));
+    connect(m_elements, &QtGui::PeriodicTableView::elementChanged, this,
+            qOverload<int>(&Select::selectElement));
   }
 
   m_elements->show();
@@ -256,8 +266,7 @@ void Select::selectWater()
   // also select water residues (which may be isolated "O" atoms)
   for (const auto& residue : m_molecule->residues()) {
     if (residue.residueName() == "HOH") {
-      for (auto atom : residue.residueAtoms()) {
-        Index i = atom.index();
+      for (Index i : residue.atomIndices()) {
         m_molecule->undoMolecule()->setAtomSelected(i, evalSelect(true, i),
                                                     undoText);
       }
@@ -278,8 +287,9 @@ void Select::selectBackboneAtoms()
   QString undoText = tr("Select Backbone");
 
   for (const auto& residue : m_molecule->residues()) {
-    for (auto atom : residue.residueAtoms()) {
-      auto name = residue.atomName(atom);
+    for (Index atomIndex : residue.atomIndices()) {
+      auto atom = m_molecule->atom(atomIndex);
+      auto name = residue.atomName(atomIndex);
       if (name == "CA" || name == "C" || name == "N" || name == "O") {
         Index i = atom.index();
         m_molecule->undoMolecule()->setAtomSelected(i, evalSelect(true, i),
@@ -291,7 +301,7 @@ void Select::selectBackboneAtoms()
         auto bonds = m_molecule->bonds(atom.index());
         if (bonds.size() == 1) {
           auto otherAtom = bonds[0].getOtherAtom(atom.index());
-          auto otherName = residue.atomName(otherAtom);
+          auto otherName = residue.atomName(otherAtom.index());
           if (otherName == "CA" || otherName == "C" || otherName == "N" ||
               otherName == "O") {
             Index i = atom.index();
@@ -317,8 +327,9 @@ void Select::selectSidechainAtoms()
   QString undoText = tr("Select Sidechain");
 
   for (const auto& residue : m_molecule->residues()) {
-    for (auto atom : residue.residueAtoms()) {
-      auto name = residue.atomName(atom);
+    for (Index atomIndex : residue.atomIndices()) {
+      auto atom = m_molecule->atom(atomIndex);
+      auto name = residue.atomName(atomIndex);
       if (name != "CA" && name != "C" && name != "N" && name != "O") {
         Index i = atom.index();
         m_molecule->undoMolecule()->setAtomSelected(i, evalSelect(true, i),
@@ -331,7 +342,7 @@ void Select::selectSidechainAtoms()
         auto bonds = m_molecule->bonds(atom.index());
         if (bonds.size() == 1) {
           auto otherAtom = bonds[0].getOtherAtom(atom.index());
-          auto otherName = residue.atomName(otherAtom);
+          auto otherName = residue.atomName(otherAtom.index());
           if (otherName == "CA" || otherName == "C" || otherName == "N" ||
               otherName == "O") {
             Index i = atom.index();
@@ -505,43 +516,45 @@ void Select::selectResidue()
     // check if it's a number - select that residue index
     int index = label.toInt(&ok);
     if (ok) {
-      auto residueList = m_molecule->residues();
-      if (index >= 1 && index < static_cast<int>(residueList.size())) {
-        auto residue = residueList[index];
-        for (auto& atom : residue.residueAtoms()) {
-          Index i = atom.index();
-          m_molecule->undoMolecule()->setAtomSelected(i, evalSelect(true, i),
-                                                      undoText);
+      // select the residue(s) with this (PDB) residue number
+      if (index >= 0) {
+        for (const auto& residue : m_molecule->residues()) {
+          if (residue.residueId() != static_cast<Index>(index))
+            continue;
+          for (Index i : residue.atomIndices()) {
+            m_molecule->undoMolecule()->setAtomSelected(i, evalSelect(true, i),
+                                                        undoText);
+          }
         }
-      } // index makes sense
+      }
       continue;
     }
 
     // okay it's not just a number, so see if it's HIS57, etc.
-    QRegularExpression re("([a-zA-Z]+)([0-9]+)");
+    static const QRegularExpression re("([a-zA-Z]+)([0-9]+)");
     QRegularExpressionMatch match = re.match(label);
     if (match.hasMatch()) {
       QString name = match.captured(1);
       index = match.captured(2).toInt();
 
-      auto residueList = m_molecule->residues();
-      if (index >= 1 && index < static_cast<int>(residueList.size())) {
-        auto residue = residueList[index];
-        if (name == residue.residueName().c_str()) {
-          for (auto atom : residue.residueAtoms()) {
-            Index i = atom.index();
+      // select residues with this number whose name matches (e.g. HIS57)
+      if (index >= 0) {
+        for (const auto& residue : m_molecule->residues()) {
+          if (residue.residueId() != static_cast<Index>(index) ||
+              name != residue.residueName().c_str())
+            continue;
+          for (Index i : residue.atomIndices()) {
             m_molecule->undoMolecule()->setAtomSelected(i, evalSelect(true, i),
                                                         undoText);
           }
-        } // check if name matches specified (e.g. HIS57 is really a HIS)
-      } // index makes sense
+        }
+      }
     } else {
       // standard residue name
       for (const auto& residue : m_molecule->residues()) {
         if (label == residue.residueName().c_str()) {
           // select the atoms of the residue
-          for (auto atom : residue.residueAtoms()) {
-            Index i = atom.index();
+          for (Index i : residue.atomIndices()) {
             m_molecule->undoMolecule()->setAtomSelected(i, evalSelect(true, i),
                                                         undoText);
           }

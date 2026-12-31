@@ -29,8 +29,8 @@ bool YaehmopOut::readBandData(const QString& data,
   kpoints.clear();
   specialKPoints.clear();
 
-  QStringList lines =
-    data.split(QRegularExpression("[\r\n]"), Qt::SkipEmptyParts);
+  static const QRegularExpression newline("[\r\n]");
+  QStringList lines = data.split(newline, Qt::SkipEmptyParts);
 
   while (!lines.isEmpty() && !lines[0].contains("#BAND_DATA"))
     lines.removeFirst();

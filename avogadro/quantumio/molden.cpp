@@ -10,10 +10,12 @@
 #include <avogadro/core/molecule.h>
 #include <avogadro/core/utilities.h>
 
+#include <algorithm>
 #include <cmath>
 #include <iomanip>
 #include <iostream>
 #include <sstream>
+#include <string_view>
 
 using std::cout;
 using std::endl;
@@ -75,6 +77,16 @@ double orcaShellAdjustment(GaussianSet::orbital type, vector<size_t>& flips,
     default:
       return 1.0;
   }
+}
+
+// Electrons in one orbital, rounded to a whole number. An orbital holds zero
+// to two electrons, so clamp anything else: a damaged file could otherwise
+// overflow the electron counts, which are sums over all the orbitals.
+int orbitalElectrons(double occupation)
+{
+  if (std::isnan(occupation))
+    return 0;
+  return static_cast<int>(std::lround(std::clamp(occupation, 0.0, 2.0)));
 }
 
 } // namespace
@@ -173,14 +185,17 @@ void MoldenFile::processLine(std::istream& in)
     return;
   }
 
-  vector<string> list = Core::split(line, ' ');
+  // The tokens are views into line: use them before line is read or
+  // assigned again, and tokenize again afterwards.
+  auto& list = m_tokens;
+  Core::tokenize(line, list);
 
   // Big switch statement checking for various things we are interested in. The
   // Molden file format uses sections, each starts with a header line of the
   // form [Atoms], and the beginning of a new section denotes the end of the
   // last.
   if (Core::contains(line, "[Atoms]") || Core::contains(line, "[ATOMS]")) {
-    if (list.size() > 1 && Core::contains(list[1], "AU"))
+    if (list.size() > 1 && list[1].find("AU") != std::string_view::npos)
       m_coordFactor = BOHR_TO_ANGSTROM_D;
     m_mode = Atoms;
   } else if (Core::contains(line, "[Title]") ||
@@ -233,11 +248,11 @@ void MoldenFile::processLine(std::istream& in)
         Core::getLine(in, line);
         line = Core::trimmed(line);
         while (!line.empty()) { // Read the shell types in this GTO.
-          list = Core::split(line, ' ');
+          Core::tokenize(line, list);
           // a shell line is "<type> <numGTOs> ...", so both are required
           if (list.size() < 2)
             break;
-          shell = list[0];
+          shell = string(list[0]);
           shell = Core::toLower(shell);
           shellType = GaussianSet::UU;
           if (shell == "sp")
@@ -280,7 +295,7 @@ void MoldenFile::processLine(std::istream& in)
             if (!Core::getLine(in, line))
               break;
             line = Core::trimmed(line);
-            list = Core::split(line, ' ');
+            Core::tokenize(line, list);
             if (list.size() > 1) {
               m_a.push_back(Core::lexicalCast<double>(list[0]).value_or(0.0));
               m_c.push_back(Core::lexicalCast<double>(list[1]).value_or(0.0));
@@ -303,13 +318,16 @@ void MoldenFile::processLine(std::istream& in)
         string pendingSymmetry;
         bool havePendingSymmetry = false;
         bool pendingSpinBeta = m_currentSpinBeta; // default to current state
+        int pendingOccupation = 0;
 
         // Parse the occupation, spin, energy, etc (Occup, Spin, Ene).
         while (!line.empty() && Core::contains(line, "=")) {
-          if (Core::contains(line, "Occup"))
-            m_electrons +=
-              std::lround(Core::lexicalCast<double>(list.back()).value_or(0.0));
-          else if (Core::contains(line, "Ene")) {
+          if (Core::contains(line, "Occup")) {
+            // counted below, once the spin is known and (with a basis count)
+            // once the orbital is known not to be all-zero padding
+            pendingOccupation = orbitalElectrons(
+              Core::lexicalCast<double>(list.back()).value_or(0.0));
+          } else if (Core::contains(line, "Ene")) {
             pendingEnergy =
               Core::lexicalCast<double>(list.back()).value_or(0.0) *
               HARTREE_TO_EV_D;
@@ -323,12 +341,12 @@ void MoldenFile::processLine(std::istream& in)
               pendingSpinBeta = false;
             }
           } else if (Core::contains(line, "Sym")) {
-            pendingSymmetry = list.back();
+            pendingSymmetry = string(list.back());
             havePendingSymmetry = true;
           }
           Core::getLine(in, line);
           line = Core::trimmed(line);
-          list = Core::split(line, ' ');
+          Core::tokenize(line, list);
         }
 
         // Set the correct spin before reading coefficients; the legacy
@@ -341,6 +359,9 @@ void MoldenFile::processLine(std::istream& in)
         // coefficients are read, so all-zero "padding" orbitals can be
         // dropped as a unit (see below).
         if (numBasisFunctions == 0) {
+          m_electrons += pendingOccupation;
+          if (m_currentSpinBeta)
+            m_electronsBeta += pendingOccupation;
           if (havePendingEnergy) {
             if (m_currentSpinBeta)
               m_betaOrbitalEnergy.push_back(pendingEnergy);
@@ -362,7 +383,7 @@ void MoldenFile::processLine(std::istream& in)
         unsigned int sequentialIndex = 0;
         while (!line.empty() && !Core::contains(line, "=") &&
                !Core::contains(line, "[")) {
-          list = Core::split(line, ' ');
+          Core::tokenize(line, list);
           if (list.size() < 2)
             break;
 
@@ -387,7 +408,7 @@ void MoldenFile::processLine(std::istream& in)
           currentPos = in.tellg();
           Core::getLine(in, line);
           line = Core::trimmed(line);
-          list = Core::split(line, ' ');
+          Core::tokenize(line, list);
         }
         if (numBasisFunctions > 0) {
           // Some codes pad the [MO] section out to the full basis dimension
@@ -406,6 +427,9 @@ void MoldenFile::processLine(std::istream& in)
           }
 
           if (!allZero) {
+            m_electrons += pendingOccupation;
+            if (m_currentSpinBeta)
+              m_electronsBeta += pendingOccupation;
             if (havePendingEnergy) {
               if (m_currentSpinBeta)
                 m_betaOrbitalEnergy.push_back(pendingEnergy);
@@ -458,7 +482,7 @@ void MoldenFile::processLine(std::istream& in)
             line = Core::trimmed(line);
             while (!line.empty() && !Core::contains(line, "[") &&
                    !Core::contains(line, "vibration")) {
-              list = Core::split(line, ' ');
+              Core::tokenize(line, list);
               if (list.size() < 3)
                 break;
 
@@ -493,7 +517,7 @@ void MoldenFile::processLine(std::istream& in)
       case Intensities:
         // could be just IR or two pieces including Raman
         while (!line.empty() && !Core::contains(line, "[")) {
-          list = Core::split(line, ' ');
+          Core::tokenize(line, list);
           if (list.empty())
             break;
           m_IRintensities.push_back(
@@ -518,7 +542,7 @@ void MoldenFile::processLine(std::istream& in)
   }
 }
 
-void MoldenFile::readAtom(const vector<string>& list)
+void MoldenFile::readAtom(const vector<std::string_view>& list)
 {
   // element_name number atomic_number x y z
   if (list.size() < 6)
@@ -638,8 +662,17 @@ bool MoldenFile::coefficientsIncludeRadialNormalization() const
 
 bool MoldenFile::load(GaussianSet* basis, size_t atomCount)
 {
-  // Now load up our basis set
-  basis->setElectronCount(m_electrons);
+  // Now load up our basis set. An open-shell file has separate alpha and beta
+  // orbitals, with different numbers of electrons.
+  if (m_openShell) {
+    basis->setElectronCount(
+      static_cast<unsigned int>(std::max(m_electrons - m_electronsBeta, 0)),
+      BasisSet::Alpha);
+    basis->setElectronCount(
+      static_cast<unsigned int>(std::max(m_electronsBeta, 0)), BasisSet::Beta);
+  } else {
+    basis->setElectronCount(m_electrons);
+  }
 
   if (m_shellTypes.size() != m_shellNums.size() ||
       m_shellTypes.size() != m_shelltoAtom.size()) {
@@ -993,10 +1026,10 @@ void MoldenFile::writeMO(std::ostream& out, const Core::GaussianSet* basis)
         occup = occupancies[mo];
       } else if (!isOpenShell) {
         // For closed shell, assume doubly occupied up to HOMO
-        occup = (mo < basis->lumo(type)) ? 2 : 0;
+        occup = (mo < basis->homo(type)) ? 2 : 0;
       } else {
         // For open shell, assume singly occupied up to HOMO
-        occup = (mo < basis->lumo(type)) ? 1 : 0;
+        occup = (mo < basis->homo(type)) ? 1 : 0;
       }
       out << " Occup= " << occup << "\n";
 

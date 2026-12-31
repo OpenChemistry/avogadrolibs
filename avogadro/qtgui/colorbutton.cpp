@@ -20,7 +20,7 @@ ColorButton::ColorButton(QWidget* parent)
 {
   setMinimumSize(35, 20);
 
-  connect(this, SIGNAL(clicked()), this, SLOT(changeColor()));
+  connect(this, &QAbstractButton::clicked, this, &ColorButton::changeColor);
 }
 
 ColorButton::ColorButton(const QColor& initial, QWidget* parent)
@@ -28,7 +28,7 @@ ColorButton::ColorButton(const QColor& initial, QWidget* parent)
 {
   setMinimumSize(35, 20);
 
-  connect(this, SIGNAL(clicked()), this, SLOT(changeColor()));
+  connect(this, &QAbstractButton::clicked, this, &ColorButton::changeColor);
 }
 
 void ColorButton::changeColor()
@@ -91,7 +91,7 @@ void ColorButton::paintEvent(QPaintEvent*)
 
   // Keyboard focus indicator. Drawn by hand because some styles (e.g., macOS)
   // draw nothing for PE_FrameFocusRect. The ring sits between the black outer
-  // border and the colour swatch, so neither is obscured.
+  // border and the color swatch, so neither is obscured.
   if (hasFocus()) {
     QPen focusPen(palette().color(QPalette::Highlight));
     focusPen.setWidth(2);

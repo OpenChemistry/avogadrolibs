@@ -68,6 +68,21 @@ if(NOT AVOGADRO_DATA_ROOT OR NOT EXISTS "${AVOGADRO_DATA_ROOT}/.avogadro.data")
     "registered.")
 endif()
 
+# GoogleTest exits 0 when a --gtest_filter matches nothing, so a typo in a
+# filter (or a renamed suite) would leave a ctest entry that passes without
+# running anything. Every gtest directory defers this function to the end of
+# its own CMakeLists.txt; it makes any registered test that prints
+# "Running 0 tests" fail. This does not rely on --gtest_fail_if_no_test_selected,
+# which older distro and vcpkg GoogleTest releases do not have. A test whose
+# cases all GTEST_SKIP still prints "Running N tests", so it is unaffected.
+function(avogadro_fail_on_empty_gtest)
+  get_directory_property(dirTests TESTS)
+  foreach(testName IN LISTS dirTests)
+    set_tests_properties("${testName}" PROPERTIES
+      FAIL_REGULAR_EXPRESSION "Running 0 tests from")
+  endforeach()
+endfunction()
+
 # Add the tests for each module.
 
 add_subdirectory(calc)
@@ -77,6 +92,12 @@ add_subdirectory(io)
 add_subdirectory(quantumio)
 if(USE_QT)
   add_subdirectory(qtgui)
+  # GLWidget lives in QtOpenGL, which is only built with USE_OPENGL. In a
+  # standalone build the target comes from the installed AvogadroLibs package.
+  # On WASM, GLWidget's makeCurrent(), doneCurrent() and context() are private.
+  if(TARGET Avogadro::QtOpenGL AND NOT EMSCRIPTEN)
+    add_subdirectory(qtopengl)
+  endif()
   # The command-boundary tests link plugin targets directly, which only works
   # when they are static libraries built in this tree.
   if(BUILD_STATIC_PLUGINS AND USE_OPENGL AND NOT PROJECT_IS_TOP_LEVEL AND NOT EMSCRIPTEN)

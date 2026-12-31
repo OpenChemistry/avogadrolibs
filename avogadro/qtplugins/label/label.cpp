@@ -165,8 +165,9 @@ struct LayerLabel : Core::LayerData
     std::stringstream output;
     output.imbue(std::locale::classic());
     output << atomOptions << " " << residueOptions << " " << radiusScalar << " "
-           << (int)color[0] << " " << (int)color[1] << " " << (int)color[2]
-           << " " << bondOptions << " " << labelScale;
+           << static_cast<int>(color[0]) << " " << static_cast<int>(color[1])
+           << " " << static_cast<int>(color[2]) << " " << bondOptions << " "
+           << labelScale;
     return output.str();
   }
 
@@ -431,16 +432,22 @@ void Label::processResidue(const Core::Molecule& molecule,
 {
   auto* geometry = new GeometryNode;
   node.addChild(geometry);
+  auto* interface = m_layerManager.getSetting<LayerLabel>(layer);
 
-  for (const auto& residue : molecule.residues()) {
-    Atom caAtom = residue.atomByName("CA");
+  for (Index r = 0; r < molecule.residueCount(); ++r) {
+    const auto& residue = molecule.residue(r);
+    Atom caAtom = molecule.atom(residue.atomIndexByName("CA"));
     if (!caAtom.isValid() ||
         !m_layerManager.atomEnabled(layer, caAtom.index())) {
       continue;
     }
     auto name = residue.residueName();
-    const auto atoms = residue.residueAtoms();
-    const std::string customLabel = molecule.residueLabel(residue.residueId());
+    std::vector<Atom> atoms;
+    for (Index atomIndex : residue.atomIndices())
+      atoms.push_back(molecule.atom(atomIndex));
+    if (atoms.empty())
+      continue;
+    const std::string customLabel = molecule.residueLabel(r);
     Vector3f pos = Vector3f::Zero();
     for (const auto& atom : atoms) {
       pos += atom.position3d().cast<float>();
@@ -453,13 +460,13 @@ void Label::processResidue(const Core::Molecule& molecule,
       auto auxR = static_cast<float>(Elements::radiusVDW(atomicNumber));
       auxR += (atom.position3d().cast<float>() - pos).norm();
       if (auxR > radius) {
-        auxR = radius;
+        radius = auxR;
       }
     }
+    radius *= interface->radiusScalar;
 
-    auto* interface = m_layerManager.getSetting<LayerLabel>(layer);
     Vector3ub color = interface->color;
-    std::string text = "";
+    std::string text;
     if (interface->residueOptions & LayerLabel::LabelOptions::Name) {
       text = (text.empty() ? "" : " / ") + name;
     }
@@ -474,21 +481,6 @@ void Label::processResidue(const Core::Molecule& molecule,
     geometry->addDrawable(residueLabel);
   }
 }
-
-namespace {
-// Choose a charge type: GFN2 or AM1BCC, then MMFF94, then Gasteiger, else
-// whatever comes first. Returns an empty string for an empty set.
-std::string preferredChargeType(const std::set<std::string>& types)
-{
-  if (types.empty())
-    return std::string();
-  for (const char* preferred : { "GFN2", "am1bcc", "mmff94", "gasteiger" }) {
-    if (types.find(preferred) != types.end())
-      return preferred;
-  }
-  return *types.begin();
-}
-} // namespace
 
 void Label::requestPartialCharges(const QtGui::Molecule& molecule)
 {
@@ -531,14 +523,13 @@ void Label::calculatePartialCharges()
   const std::string type =
     !m_recomputeType.empty()
       ? m_recomputeType
-      : preferredChargeType(
-          Calc::ChargeManager::instance().identifiersForMolecule(*molecule));
+      : Calc::ChargeManager::instance().recommendedModel(*molecule);
   if (type.empty()) {
     recordFailure();
     return;
   }
 
-  // This can run a nested event loop (Open Babel), so check afterwards that
+  // This can block on an external program (Open Babel); check afterwards that
   // the molecule is still there and still the same size.
   MatrixX charges =
     Calc::ChargeManager::instance().partialCharges(type, *molecule);
@@ -561,12 +552,17 @@ void Label::processAtom(const QtGui::Molecule& molecule,
   node.addChild(geometry);
 
   // Use only the charges the molecule already has. Calculating them here can
-  // run an external program and a nested event loop in the middle of a scene
-  // rebuild, so that is deferred instead (see requestPartialCharges()).
+  // block on an external program in the middle of a scene rebuild, so that is
+  // deferred instead (see requestPartialCharges()).
   MatrixX charges;
   if (m_layerManager.getSetting<LayerLabel>(layer)->atomOptions &
       LayerLabel::LabelOptions::PartialCharge) {
-    const std::string type = preferredChargeType(molecule.partialChargeTypes());
+    // The same choice as when computing, but only from charges the molecule
+    // already stores: anything else is requested, never computed here.
+    std::string type =
+      Calc::ChargeManager::instance().recommendedModel(molecule);
+    if (molecule.partialChargeTypes().count(type) == 0)
+      type.clear();
     if (type.empty()) {
       requestPartialCharges(molecule);
       // Keep showing the last values while the new ones are calculated, so

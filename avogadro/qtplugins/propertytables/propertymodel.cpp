@@ -24,11 +24,16 @@
 #include <avogadro/core/dihedraliterator.h>
 
 #include <QtCore/QDebug>
+#include <QtCore/QLocale>
+#include <QtCore/QRegularExpression>
 #include <QtGui/QColor>
 #include <QtWidgets/QColorDialog>
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <limits>
+#include <optional>
 
 namespace Avogadro {
 
@@ -61,6 +66,174 @@ inline double distance(Vector3 v1, Vector3 v2)
 {
   Vector3 v3 = v1 - v2;
   return v3.norm();
+}
+
+// Decimals the numeric columns show, and the editor keeps.
+const int CoordinateDecimals = 4;
+const int LengthDecimals = 3;
+const int AngleDecimals = 3;
+
+// The text an editor opens with: the displayed value in the user's locale,
+// but without group separators or the lock, which would not parse back.
+inline QString editText(double value, int decimals)
+{
+  QLocale locale;
+  locale.setNumberOptions(QLocale::OmitGroupSeparator);
+  return locale.toString(value, 'f', decimals);
+}
+
+// A number as the C locale spells it at the given decimals, for comparing
+// what the table shows. Negative zero and a tiny negative both read "-0.000"
+// otherwise, which would turn an unchanged cell into an edit.
+inline QString comparableText(double value, int decimals)
+{
+  QString text = QString::number(value, 'f', decimals);
+  const bool allZero = std::none_of(text.cbegin(), text.cend(), [](QChar c) {
+    return c >= QLatin1Char('1') && c <= QLatin1Char('9');
+  });
+  if (text.startsWith('-') && allZero)
+    text.remove(0, 1);
+  return text;
+}
+
+// A whole number in [low, high], from a number or from text read in the user's
+// locale and then with the C locale. A fraction is refused rather than rounded.
+std::optional<long long> parseInteger(const QVariant& value, long long low,
+                                      long long high)
+{
+  auto inRange = [&](long long number) -> std::optional<long long> {
+    if (number < low || number > high)
+      return std::nullopt;
+    return number;
+  };
+
+  switch (value.typeId()) {
+    case QMetaType::Int:
+    case QMetaType::Long:
+    case QMetaType::LongLong:
+    case QMetaType::Short:
+    case QMetaType::SChar:
+      return inRange(value.toLongLong());
+    case QMetaType::UInt:
+    case QMetaType::ULong:
+    case QMetaType::ULongLong:
+    case QMetaType::UShort:
+    case QMetaType::UChar: {
+      const qulonglong number = value.toULongLong();
+      if (number > static_cast<qulonglong>(high))
+        return std::nullopt;
+      return inRange(static_cast<long long>(number));
+    }
+    case QMetaType::Double:
+    case QMetaType::Float: {
+      const double number = value.toDouble();
+      if (!std::isfinite(number) || number != std::floor(number) ||
+          number < static_cast<double>(low) ||
+          number > static_cast<double>(high))
+        return std::nullopt;
+      return static_cast<long long>(number);
+    }
+    case QMetaType::QString:
+      break;
+    default:
+      return std::nullopt;
+  }
+
+  const QString text = value.toString().trimmed();
+  if (text.isEmpty())
+    return std::nullopt;
+  for (QLocale locale : { QLocale(), QLocale::c() }) {
+    locale.setNumberOptions(QLocale::RejectGroupSeparator);
+    bool ok = false;
+    const long long number = locale.toLongLong(text, &ok);
+    if (ok)
+      return inRange(number);
+  }
+  return std::nullopt;
+}
+
+// A number typed into a cell, or handed over directly. Text is read in the
+// user's locale first and then with a period, so either spelling works; group
+// separators are refused, since "1,5" would otherwise be 15 in en_US.
+std::optional<double> parseNumber(const QVariant& value)
+{
+  switch (value.typeId()) {
+    case QMetaType::Double:
+    case QMetaType::Float:
+    case QMetaType::Int:
+    case QMetaType::UInt:
+    case QMetaType::Long:
+    case QMetaType::ULong:
+    case QMetaType::LongLong:
+    case QMetaType::ULongLong:
+    case QMetaType::Short:
+    case QMetaType::UShort: {
+      const double number = value.toDouble();
+      if (!std::isfinite(number))
+        return std::nullopt;
+      return number;
+    }
+    case QMetaType::QString:
+      break;
+    default:
+      return std::nullopt;
+  }
+
+  QString text = value.toString();
+  text.remove(QStringLiteral("🔒"));
+  text = text.trimmed();
+  if (text.isEmpty())
+    return std::nullopt;
+
+  for (QLocale locale : { QLocale(), QLocale::c() }) {
+    locale.setNumberOptions(QLocale::RejectGroupSeparator);
+    bool ok = false;
+    const double number = locale.toDouble(text, &ok);
+    if (ok && std::isfinite(number))
+      return number;
+  }
+  return std::nullopt;
+}
+
+// The atomic number for what was typed into the element column: a number, a
+// symbol in any case, a name, or one of the dummy atom's spellings (0 is
+// deliberate). Custom elements are not offered here.
+std::optional<int> parseElement(const QVariant& value)
+{
+  const int elementCount = Core::Elements::elementCount();
+  auto fromInteger = [&](const QVariant& number) -> std::optional<int> {
+    const auto parsed = parseInteger(number, 0, elementCount - 1);
+    if (!parsed)
+      return std::nullopt;
+    return static_cast<int>(*parsed);
+  };
+
+  if (value.typeId() != QMetaType::QString)
+    return fromInteger(value);
+
+  const QString text = value.toString().trimmed();
+  if (text.isEmpty())
+    return std::nullopt;
+
+  // Only plain digits are a number here; "+6" or "1.5" are not elements.
+  static const QRegularExpression digits("^[0-9]+$");
+  if (digits.match(text).hasMatch())
+    return fromInteger(text);
+
+  // The same dummy spellings as the CIF reader, plus the table's own.
+  const QString upper = text.toUpper();
+  if (upper == "X" || upper == "XX" || upper == "DU" || upper == "Q" ||
+      upper == "*")
+    return 0;
+
+  const QString normalized = text.left(1).toUpper() + text.mid(1).toLower();
+  const std::string key = normalized.toStdString();
+  int number = Core::Elements::atomicNumberFromSymbol(key);
+  if (number < 0 || number >= elementCount)
+    number = Core::Elements::atomicNumberFromName(key);
+  if (number < 0 || number >= elementCount)
+    return std::nullopt;
+  return number;
 }
 
 inline QString angleTypeString(unsigned char a, unsigned char b,
@@ -203,6 +376,7 @@ bool PropertyModel::addCustomProperty(const QString& name,
   // The new column changes the column set; invalidate so the view rebuilds it
   // lazily on the next query.
   m_validCache = false;
+  m_chargeCache.reset();
   beginResetModel();
   endResetModel();
 
@@ -252,32 +426,12 @@ int PropertyModel::columnCount(const QModelIndex& parent) const
 
 QString partialChargeType(Molecule* molecule)
 {
-  QString type;
+  // The dialog can outlive the molecule, and its header still asks.
+  if (molecule == nullptr)
+    return QString();
 
-  std::set<std::string> types = molecule->partialChargeTypes();
-
-  if (!types.empty()) {
-    type = QString(types.cbegin()->c_str());
-  } else {
-    // find something
-    const auto options =
-      Calc::ChargeManager::instance().identifiersForMolecule(*molecule);
-    if (!options.empty()) {
-      // look for GFN2 or AM1BCC, then MMFF94 then Gasteiger
-      if (options.find("GFN2") != options.end())
-        type = "GFN2";
-      else if (options.find("am1bcc") != options.end())
-        type = "am1bcc";
-      else if (options.find("mmff94") != options.end())
-        type = "mmff94";
-      else if (options.find("gasteiger") != options.end())
-        type = "gasteiger";
-      else
-        type = *options.begin()->c_str();
-    }
-  }
-
-  return type;
+  return QString::fromStdString(
+    Calc::ChargeManager::instance().recommendedModel(*molecule));
 }
 
 QString formatChargeType(QString type)
@@ -316,27 +470,42 @@ QString formatChargeType(QString type)
     return type;
 }
 
-QString partialCharge(Molecule* molecule, int atom, const QString& overrideType)
+// All partial charges for the molecule, from the molecule itself if it already
+// has this type (e.g., read from a file like Mulliken charges), otherwise from
+// the charge manager. A failed calculation returns fewer rows than atoms.
+MatrixX partialCharges(Molecule* molecule, const QString& overrideType)
 {
-  float charge = 0.0;
+  if (molecule == nullptr)
+    return MatrixX();
+
   std::string type = overrideType.isEmpty()
                        ? partialChargeType(molecule).toStdString()
                        : overrideType.toStdString();
 
-  // first check if the molecule already has this charge type
-  // (e.g., read from a file like Mulliken charges)
   // we need to use the original case from the molecule
   std::set<std::string> types = molecule->partialChargeTypes();
-  if (types.find(type) != types.end()) {
-    MatrixX charges = molecule->partialCharges(type);
-    charge = charges(atom, 0);
-  } else {
-    MatrixX charges =
-      Calc::ChargeManager::instance().partialCharges(type, *molecule);
-    charge = charges(atom, 0);
-  }
+  return types.find(type) != types.end()
+           ? molecule->partialCharges(type)
+           : Calc::ChargeManager::instance().partialCharges(type, *molecule);
+}
 
-  return QString("%L1").arg(charge, 0, 'f', 3);
+// Charge models can be slow (some run an external process), and data() is
+// called once per cell, so compute the whole column once and reuse it until
+// the molecule or the charge type changes.
+QString PropertyModel::partialCharge(int atom) const
+{
+  if (m_molecule == nullptr)
+    return QString();
+
+  if (!m_chargeCache)
+    m_chargeCache = partialCharges(m_molecule, m_chargeType);
+  const MatrixX& charges = *m_chargeCache;
+
+  // a failed calculation returns fewer rows than atoms
+  if (atom < 0 || atom >= charges.rows() || charges.cols() < 1)
+    return QString();
+
+  return QString("%L1").arg(static_cast<float>(charges(atom, 0)), 0, 'f', 3);
 }
 
 // Qt calls this for multiple "roles" across row / columns in the index
@@ -456,7 +625,7 @@ QVariant PropertyModel::data(const QModelIndex& index, int role) const
 
   if (m_type == AtomType) {
     // Check the column before converting it: an out-of-range value is
-    // undefined behaviour for an enum without a fixed underlying type.
+    // undefined behavior for an enum without a fixed underlying type.
     if (row < 0 || row >= static_cast<int>(m_molecule->atomCount()) ||
         col < 0 || col >= AtomColumns) {
       return QVariant(); // invalid index
@@ -474,11 +643,14 @@ QVariant PropertyModel::data(const QModelIndex& index, int role) const
       case AtomDataFormalCharge:
         return m_molecule->formalCharge(row);
       case AtomDataPartialCharge:
-        return partialCharge(m_molecule, row, m_chargeType);
+        return partialCharge(row);
       case AtomDataX:
         if (role == Qt::UserRole)
           // Return the x coordinate as a double for sorting
           return m_molecule->atomPosition3d(row).x();
+        else if (role == Qt::EditRole)
+          return editText(m_molecule->atomPosition3d(row).x(),
+                          CoordinateDecimals);
         else // format fixed to 4 decimals
         {
           auto formatted =
@@ -492,6 +664,9 @@ QVariant PropertyModel::data(const QModelIndex& index, int role) const
         if (role == Qt::UserRole)
           // Return the y coordinate as a double for sorting
           return m_molecule->atomPosition3d(row).y();
+        else if (role == Qt::EditRole)
+          return editText(m_molecule->atomPosition3d(row).y(),
+                          CoordinateDecimals);
         else // format fixed to 4 decimals
         {
           auto formatted =
@@ -504,6 +679,9 @@ QVariant PropertyModel::data(const QModelIndex& index, int role) const
         if (role == Qt::UserRole)
           // Return the z coordinate as a double for sorting
           return m_molecule->atomPosition3d(row).z();
+        else if (role == Qt::EditRole)
+          return editText(m_molecule->atomPosition3d(row).z(),
+                          CoordinateDecimals);
         else // format fixed to 4 decimals
         {
           auto formatted =
@@ -565,6 +743,9 @@ QVariant PropertyModel::data(const QModelIndex& index, int role) const
         if (role == Qt::UserRole)
           // Return the bond length as a double for sorting
           return distance(atom1.position3d(), atom2.position3d());
+        else if (role == Qt::EditRole)
+          return editText(distance(atom1.position3d(), atom2.position3d()),
+                          LengthDecimals);
         else {
           QString formatted = QString("%L1").arg(
             distance(atom1.position3d(), atom2.position3d()), 0, 'f', 3);
@@ -641,6 +822,8 @@ QVariant PropertyModel::data(const QModelIndex& index, int role) const
         if (role == Qt::UserRole)
           // Return the angle as a double for sorting
           return calculateAngle(a1, a2, a3);
+        else if (role == Qt::EditRole)
+          return editText(calculateAngle(a1, a2, a3), AngleDecimals);
         else { // format fixed to 3 decimals
           QString formatted =
             QString("%L1").arg(calculateAngle(a1, a2, a3), 0, 'f', 3);
@@ -699,6 +882,8 @@ QVariant PropertyModel::data(const QModelIndex& index, int role) const
         if (role == Qt::UserRole)
           // Return the dihedral angle as a double for sorting
           return calculateDihedral(a1, a2, a3, a4);
+        else if (role == Qt::EditRole)
+          return editText(calculateDihedral(a1, a2, a3, a4), AngleDecimals);
         else { // format fixed to 3 decimals
           QString format =
             QString("%L1").arg(calculateDihedral(a1, a2, a3, a4), 0, 'f', 3);
@@ -995,6 +1180,7 @@ bool PropertyModel::setData(const QModelIndex& index, const QVariant& value,
   // We can still use the cached data -- we just invalidate now
   // So that we can call "return" and have the cache invalid when we leave
   m_validCache = false;
+  m_chargeCache.reset();
   auto* undoMolecule = m_molecule->undoMolecule();
 
   // Custom property columns
@@ -1038,57 +1224,47 @@ bool PropertyModel::setData(const QModelIndex& index, const QVariant& value,
   }
 
   if (m_type == AtomType) {
-    Vector3 v = m_molecule->atomPosition3d(index.row());
-
     switch (static_cast<AtomColumn>(index.column())) {
       case AtomDataFormalCharge: {
-        bool ok;
-        int charge = value.toInt(&ok);
-        if (ok) {
-          undoMolecule->setFormalCharge(index.row(), charge);
-        }
+        // Stored as a signed char, so anything wider would wrap.
+        const auto charge =
+          parseInteger(value, std::numeric_limits<signed char>::min(),
+                       std::numeric_limits<signed char>::max());
+        if (!charge)
+          return false;
+        if (*charge == m_molecule->formalCharge(index.row()))
+          return true;
+        undoMolecule->setFormalCharge(index.row(),
+                                      static_cast<signed char>(*charge));
         break;
       }
       case AtomDataElement: { // atomic number
-        // Try first as a number
-        bool ok;
-        int atomicNumber = value.toInt(&ok);
-        if (ok)
-          undoMolecule->setAtomicNumber(index.row(), atomicNumber);
-        else {
-          // try a symbol
-          atomicNumber = Core::Elements::atomicNumberFromSymbol(
-            value.toString().toStdString());
-
-          if (atomicNumber != Avogadro::InvalidElement) {
-            undoMolecule->setAtomicNumber(index.row(), atomicNumber);
-          } else
-            return false;
-        } // not a number
+        const auto atomicNumber = parseElement(value);
+        if (!atomicNumber)
+          return false;
+        // The same element is not an edit.
+        if (*atomicNumber == m_molecule->atomicNumber(index.row()))
+          return true;
+        undoMolecule->setAtomicNumber(
+          index.row(), static_cast<unsigned char>(*atomicNumber));
         break;
       }
-      case AtomDataX: {
-        bool ok;
-        double x = value.toDouble(&ok);
-        if (ok) {
-          v[0] = x;
-        }
-        break;
-      }
-      case AtomDataY: {
-        bool ok;
-        double y = value.toDouble(&ok);
-        if (ok) {
-          v[1] = y;
-        }
-        break;
-      }
+      case AtomDataX:
+      case AtomDataY:
       case AtomDataZ: {
-        bool ok;
-        double z = value.toDouble(&ok);
-        if (ok) {
-          v[2] = z;
-        }
+        // Only a coordinate edit moves the atom; other columns must not
+        // leave a position step on the undo stack.
+        const auto coordinate = parseNumber(value);
+        if (!coordinate)
+          return false;
+        Vector3 v = m_molecule->atomPosition3d(index.row());
+        const int axis = index.column() - AtomDataX;
+        // An unchanged cell must not move the atom to its rounded display.
+        if (comparableText(*coordinate, CoordinateDecimals) ==
+            comparableText(v[axis], CoordinateDecimals))
+          return true;
+        v[axis] = *coordinate;
+        undoMolecule->setAtomPosition3d(index.row(), v);
         break;
       }
       case AtomDataLabel:
@@ -1097,8 +1273,14 @@ bool PropertyModel::setData(const QModelIndex& index, const QVariant& value,
       case AtomDataIsotope: {
         bool ok;
         int isotope = value.toInt(&ok);
-        if (ok) {
-          m_molecule->setIsotope(index.row(), isotope);
+        // Isotopes are stored as unsigned short; a value outside that range
+        // would wrap around instead of being refused.
+        if (ok && isotope >= 0 &&
+            isotope <= std::numeric_limits<unsigned short>::max()) {
+          undoMolecule->setIsotope(index.row(),
+                                   static_cast<unsigned short>(isotope));
+        } else {
+          return false;
         }
         break;
       }
@@ -1120,7 +1302,6 @@ bool PropertyModel::setData(const QModelIndex& index, const QVariant& value,
       default:
         return false;
     }
-    undoMolecule->setAtomPosition3d(index.row(), v);
 
     // cleanup atom changes
     emit dataChanged(index, index);
@@ -1129,20 +1310,27 @@ bool PropertyModel::setData(const QModelIndex& index, const QVariant& value,
   } else if (m_type == BondType) {
     switch (static_cast<BondColumn>(index.column())) {
       case BondDataOrder: {
-        bool ok;
-        int order = value.toInt(&ok);
-        if (ok && order > 0 && order <= 6) {
-          undoMolecule->setBondOrder(index.row(), value.toInt());
-        }
+        const auto order = parseInteger(value, 1, 6);
+        if (!order)
+          return false;
+        if (*order == m_molecule->bondOrder(index.row()))
+          return true;
+        undoMolecule->setBondOrder(index.row(),
+                                   static_cast<unsigned char>(*order));
         break;
       }
       case BondDataLength: {
-        bool ok;
-        double length = value.toDouble(&ok);
-        if (ok) {
-          if (!setBondLength(index.row(), length))
-            return false;
-        }
+        const auto length = parseNumber(value);
+        if (!length)
+          return false;
+        auto bond = m_molecule->bond(index.row());
+        const double current =
+          distance(bond.atom1().position3d(), bond.atom2().position3d());
+        if (comparableText(*length, LengthDecimals) ==
+            comparableText(current, LengthDecimals))
+          return true;
+        if (!setBondLength(index.row(), *length))
+          return false;
         break;
       }
       case BondDataLabel:
@@ -1180,11 +1368,13 @@ bool PropertyModel::setData(const QModelIndex& index, const QVariant& value,
     } // end editing residues
   } else if (m_type == AngleType) {
     if (index.column() == AngleDataValue) {
-      bool ok;
-      double angle = value.toDouble(&ok);
-      if (!ok)
+      const auto angle = parseNumber(value);
+      if (!angle)
         return false;
-      if (!setAngle(index.row(), angle))
+      if (comparableText(*angle, AngleDecimals) ==
+          comparableText(getAngleValue(index.row()), AngleDecimals))
+        return true;
+      if (!setAngle(index.row(), *angle))
         return false;
       emit dataChanged(index, index);
       m_molecule->emitChanged(Molecule::Atoms);
@@ -1192,11 +1382,13 @@ bool PropertyModel::setData(const QModelIndex& index, const QVariant& value,
     }
   } else if (m_type == TorsionType) {
     if (index.column() == TorsionDataValue) {
-      bool ok;
-      double angle = value.toDouble(&ok);
-      if (!ok)
+      const auto angle = parseNumber(value);
+      if (!angle)
         return false;
-      if (!setTorsion(index.row(), angle))
+      if (comparableText(*angle, AngleDecimals) ==
+          comparableText(getTorsionValue(index.row()), AngleDecimals))
+        return true;
+      if (!setTorsion(index.row(), *angle))
         return false;
       emit dataChanged(index, index);
       m_molecule->emitChanged(Molecule::Atoms);
@@ -1312,6 +1504,7 @@ QStringList PropertyModel::availableChargeTypes() const
 void PropertyModel::setChargeType(const QString& type)
 {
   m_chargeType = type;
+  m_chargeCache.reset();
   // refresh the partial charge column and header
   beginResetModel();
   endResetModel();
@@ -1326,15 +1519,17 @@ void PropertyModel::setMolecule(QtGui::Molecule* molecule)
       m_molecule->disconnect(this);
 
     m_molecule = molecule;
+    m_chargeCache.reset();
 
     // Initialize structure tracking for change detection
     m_lastAtomCount = molecule->atomCount();
     m_lastBondCount = molecule->bondCount();
+    m_lastConformerCount = molecule->coordinate3dCount();
 
     updateCache();
 
-    connect(m_molecule, SIGNAL(changed(unsigned int)), this,
-            SLOT(updateTable(unsigned int)));
+    connect(m_molecule, &QtGui::Molecule::changed, this,
+            &PropertyModel::updateTable);
     // The molecule's own signals stop arriving when it is destroyed, but this
     // model is also woken by the application-wide energy unit, which knows
     // nothing about either. Without this the next such change would walk a
@@ -1348,6 +1543,7 @@ void PropertyModel::moleculeDestroyed()
 {
   beginResetModel();
   m_molecule = nullptr;
+  m_chargeCache.reset();
   // Everything cached describes a molecule that no longer exists;
   // updateCache() empties all of it when there is none.
   updateCache();
@@ -1380,6 +1576,9 @@ QString PropertyModel::secStructure(unsigned int type) const
 
 void PropertyModel::updateTable(unsigned int flags)
 {
+  // Any change (even coordinates alone) can change the partial charges.
+  m_chargeCache.reset();
+
   // During animation/vibration, coordinates change rapidly but the table
   // structure (number of atoms, bonds, etc.) remains the same. We can skip
   // updates when only coordinates changed (Atoms flag without Added/Removed).
@@ -1402,6 +1601,14 @@ void PropertyModel::updateTable(unsigned int flags)
     }
   }
 
+  // A new coordinate set adds a row to the conformer table without touching
+  // atoms or bonds.
+  if (m_type == ConformerType && m_molecule != nullptr &&
+      m_molecule->coordinate3dCount() != m_lastConformerCount) {
+    structureChanged = true;
+    m_lastConformerCount = m_molecule->coordinate3dCount();
+  }
+
   // A reorder changes no counts, so the check above cannot see it; the flag
   // is the only signal that the rows now mean different atoms.
   if (flags & Molecule::Reordered)
@@ -1412,10 +1619,11 @@ void PropertyModel::updateTable(unsigned int flags)
     // This avoids race conditions during rapid animation updates
     m_validCache = false;
 
-    // A constraint change adds no rows and moves no atoms, so a reset would
-    // be wasted -- but the lock a constrained value carries is part of what
-    // the cell says, so the cells still have to be repainted.
-    if (flags & Molecule::Constraints) {
+    // A constraint or property change (e.g. an isotope, including its undo)
+    // adds no rows and moves no atoms, so a reset would be wasted -- but the
+    // lock a constrained value carries, or the property itself, is part of
+    // what the cell says, so the cells still have to be repainted.
+    if (flags & (Molecule::Constraints | Molecule::Properties)) {
       const int rows = rowCount(QModelIndex());
       const int columns = columnCount(QModelIndex());
       if (rows > 0 && columns > 0)
@@ -1505,7 +1713,7 @@ Core::Angle PropertyModel::getAngle(unsigned int angle) const
 
 Real PropertyModel::getAngleValue(unsigned int angle) const
 {
-  if (angle >= m_angles.size())
+  if (m_molecule == nullptr || angle >= m_angles.size())
     return 0.0;
 
   auto a = m_angles[angle];
@@ -1528,7 +1736,7 @@ Core::Dihedral PropertyModel::getTorsion(unsigned int torsion) const
 
 Real PropertyModel::getTorsionValue(unsigned int torsion) const
 {
-  if (torsion >= m_torsions.size())
+  if (m_molecule == nullptr || torsion >= m_torsions.size())
     return 0.0;
 
   auto t = m_torsions[torsion];

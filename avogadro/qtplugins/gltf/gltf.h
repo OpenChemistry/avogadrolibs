@@ -35,11 +35,11 @@ public:
   bool handleCommand(const QString& command,
                      const QVariantMap& options) override;
 
-  /** How the bonds between different elements are coloured. */
+  /** How the bonds between different elements are colored. */
   enum class CylinderColoring
   {
-    Split,   ///< two single-colour halves meeting at the midpoint
-    Gradient ///< one tube with the colour blended along it
+    Split,   ///< two single-color halves meeting at the midpoint
+    Gradient ///< one tube with the color blended along it
   };
 
   /**

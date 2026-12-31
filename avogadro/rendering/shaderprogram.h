@@ -51,6 +51,16 @@ public:
   ShaderProgram();
   ~ShaderProgram();
 
+  /**
+   * Forget the GL program without deleting it, so the object is inert and its
+   * destructor makes no GL call. Cached uniform and attribute locations and
+   * the attached shader handles are forgotten too. Only for a program whose
+   * GL context has been destroyed: its name means nothing in any other
+   * context, where deleting it could delete an unrelated program. In a
+   * context that is still alive this leaks the program.
+   */
+  void abandon();
+
   /** Attach the supplied shader to this program.
    * @note A maximum of one Vertex shader and one Fragment shader can be
    * attached to a shader prorgram.
@@ -76,6 +86,15 @@ public:
    */
   bool bind();
 
+  /**
+   * Bind the uniform block called @p blockName to the uniform buffer binding
+   * point @p bindingPoint. The program must be linked.
+   * @return false if the program has no active block of that name (which is
+   * not an error: a block the shaders do not use is optimized away).
+   */
+  bool bindUniformBlock(const std::string& blockName,
+                        unsigned int bindingPoint);
+
   /** Releases the shader program from the current context. */
   void release();
 
@@ -91,6 +110,19 @@ public:
    * not contained in the linked shader program.
    */
   bool disableAttributeArray(const std::string& name);
+
+  /**
+   * Set how often the named attribute array advances for instanced drawing.
+   * A divisor of 0 (the default) advances the attribute once per vertex; a
+   * divisor of 1 advances it once per instance. This is VAO state, so call it
+   * while the vertex array object that uses the attribute is bound. Needs
+   * OpenGL 3.3 or OpenGL ES 3.0.
+   * @param name of the attribute (as seen in the shader program).
+   * @param divisor The number of instances between attribute updates.
+   * @return false if the attribute array is not contained in the linked
+   * shader program.
+   */
+  bool setAttributeDivisor(const std::string& name, unsigned int divisor);
 
   /** Use the named attribute array with the bound BufferObject.
    * @param name of the attribute (as seen in the shader program).

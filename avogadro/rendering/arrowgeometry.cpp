@@ -10,7 +10,7 @@
 #include "camera.h"
 #include "packedvertex.h"
 #include "scene.h"
-#include "shader.h"
+#include "rendercontext_p.h"
 #include "shaderprogram.h"
 #include "vertexarrayobject.h"
 #include "visitor.h"
@@ -25,10 +25,7 @@
 #include <limits>
 
 namespace {
-// Use the mesh shaders for proper lighting
-#include "mesh_fs.h"
-#include "mesh_vs.h"
-
+// ArrowGeometry shades with the mesh shaders for proper lighting.
 const float M_PI_F = 3.14159265358979323846f;
 } // namespace
 
@@ -53,10 +50,7 @@ public:
   BufferObject vbo;
   BufferObject ibo;
   VertexArrayObject vao;
-
-  inline static Shader* vertexShader = nullptr;
-  inline static Shader* fragmentShader = nullptr;
-  inline static ShaderProgram* program = nullptr;
+  ContextStamp contextStamp;
 
   Core::Array<PackedVertex> meshVertices;
   Core::Array<unsigned int> meshIndices;
@@ -154,11 +148,11 @@ void generateArrowGeometry(const Vector3f& origin, const Vector3f& target,
   for (unsigned int i = 0; i < res; ++i) {
     Vector3f coneRadial = cylEnd + (radial * coneRadius);
 
-    // Cone side normal calculation
+    // Cone side normal calculation (outward from the cone surface)
     Vector3f coneVec = axis * coneLength;
-    Vector3f coneSideNormal = -(coneVec.cross(radial * coneRadius))
-                                 .cross(coneVec - radial * coneRadius)
-                                 .normalized();
+    Vector3f coneSideNormal = (coneVec.cross(radial * coneRadius))
+                                .cross(coneVec - radial * coneRadius)
+                                .normalized();
 
     // Cone base radials (facing back)
     verts[coneBaseRadialsOffset + i] = coneRadial;
@@ -188,7 +182,6 @@ void generateArrowGeometry(const Vector3f& origin, const Vector3f& target,
   }
 
   // Add vertices to output array
-  size_t vertexStart = vertices.size();
   for (unsigned int i = 0; i < numVertices; ++i) {
     vertices.push_back(PackedVertex(color, norms[i], verts[i]));
   }
@@ -225,30 +218,15 @@ void ArrowGeometry::update()
   if (m_arrows.empty())
     return;
 
-  // Build and link the shader if it has not been used yet.
-  // Must be done before VAO setup since we need the program for attribute
+  // The program must exist before VAO setup since we need it for attribute
   // setup.
-  if (d->vertexShader == nullptr) {
-    d->vertexShader = new Shader;
-    d->vertexShader->setType(Shader::Vertex);
-    d->vertexShader->setSource(mesh_vs);
+  FallbackRenderContext fallbackContext;
+  ShaderProgram* program = RenderContext::currentProgram(ShaderId::Mesh);
+  if (program == nullptr)
+    return;
 
-    d->fragmentShader = new Shader;
-    d->fragmentShader->setType(Shader::Fragment);
-    d->fragmentShader->setSource(mesh_fs);
-
-    if (!d->vertexShader->compile())
-      cout << d->vertexShader->error() << '\n';
-    if (!d->fragmentShader->compile())
-      cout << d->fragmentShader->error() << '\n';
-
-    if (d->program == nullptr)
-      d->program = new ShaderProgram;
-    d->program->attachShader(*d->vertexShader);
-    d->program->attachShader(*d->fragmentShader);
-    if (!d->program->link())
-      cout << d->program->error() << '\n';
-  }
+  if (d->contextStamp.forgetIfReplaced(d->vbo, d->ibo, d->vao))
+    m_dirty = true;
 
   // Rebuild mesh geometry if dirty
   if (!d->vbo.ready() || m_dirty) {
@@ -281,7 +259,6 @@ void ArrowGeometry::update()
       d->vbo.bind();
       d->ibo.bind();
 
-      ShaderProgram* program = d->program;
       if (!program->enableAttributeArray("vertex"))
         cout << program->error() << '\n';
       if (!program->useAttributeArray("vertex", PackedVertex::vertexOffset(),
@@ -319,13 +296,17 @@ void ArrowGeometry::render(const Camera& camera)
   if (m_arrows.empty())
     return;
 
+  FallbackRenderContext fallbackContext;
+
   // Prepare the VBOs, IBOs, VAO, and shader program if necessary.
   update();
 
   if (d->numberOfVertices == 0 || d->numberOfIndices == 0)
     return;
 
-  ShaderProgram* program = d->program;
+  ShaderProgram* program = RenderContext::currentProgram(ShaderId::Mesh);
+  if (program == nullptr)
+    return;
 
   if (!program->bind())
     cout << program->error() << '\n';
@@ -333,15 +314,8 @@ void ArrowGeometry::render(const Camera& camera)
   // Bind the VAO (captures all vertex attribute state)
   d->vao.bind();
 
-  // Set up our uniforms (model-view and projection matrices right now).
-  if (!program->setUniformValue("modelView", camera.modelView().matrix())) {
-    cout << program->error() << '\n';
-  }
-  if (!program->setUniformValue("projection", camera.projection().matrix())) {
-    cout << program->error() << '\n';
-  }
-  Matrix3f normalMatrix = camera.modelView().linear().inverse().transpose();
-  if (!program->setUniformValue("normalMatrix", normalMatrix))
+  RenderContext::useCamera(camera);
+  if (!program->setUniformValue("normalSign", 1.0f))
     cout << program->error() << '\n';
 
   // Render using the shader and VAO.

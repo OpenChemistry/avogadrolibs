@@ -7,6 +7,7 @@
 
 #include "spacegroup.h"
 
+#include <avogadro/core/cube.h>
 #include <avogadro/core/spacegroups.h>
 #include <avogadro/core/unitcell.h>
 #include <avogadro/qtgui/utilities.h>
@@ -25,6 +26,8 @@
 #include <set>
 
 using Avogadro::Vector3;
+using Avogadro::Vector3i;
+using Avogadro::Core::Cube;
 using Avogadro::Core::SpaceGroups;
 using Avogadro::Core::UnitCell;
 using Avogadro::QtPlugins::SpaceGroup;
@@ -234,8 +237,8 @@ TEST_F(SpaceGroupCommandTest, fillWithHallNumber)
   expectFilled("fillTranslationalCell", options, 8u, NaClHall);
 
   // fillUnitCell also copies the atoms on the cell boundary: Na (0,0,0) gets
-  // 7 copies, the three Na at a face centre 1 each, the three Cl on an edge
-  // centre 3 each, and Cl (1/2,1/2,1/2) none: 8 + 7 + 3 + 9 = 27.
+  // 7 copies, the three Na at a face center 1 each, the three Cl on an edge
+  // center 3 each, and Cl (1/2,1/2,1/2) none: 8 + 7 + 3 + 9 = 27.
   buildNaCl();
   expectFilled("fillUnitCell", options, 27u, NaClHall);
 
@@ -294,6 +297,31 @@ TEST_F(SpaceGroupCommandTest, missingSpaceGroupFailsWithoutDialog)
   buildNaCl();
   m_harness.molecule()->setData(SpaceGroups::internationalNumberKey(), 225);
   expectFailure("fillUnitCell", QVariantMap(), "hallNumber");
+}
+
+TEST_F(SpaceGroupCommandTest, storedOperationsFillWithoutParameters)
+{
+  // B -1 is in no table entry: the molecule keeps the operations of the file
+  const std::vector<std::string> operations = { "x,y,z", "-x,-y,-z",
+                                                "x,y+1/2,z+1/2",
+                                                "-x,-y+1/2,-z+1/2" };
+  for (bool skip : { false, true }) {
+    SkipDialogs skipDialogs(skip);
+    for (const char* command : { "fillUnitCell", "fillTranslationalCell" }) {
+      m_harness.buildEmpty();
+      auto* mol = m_harness.molecule();
+      mol->setUnitCell(new UnitCell(Vector3(10.0, 0.0, 0.0),
+                                    Vector3(0.0, 11.0, 0.0),
+                                    Vector3(0.0, 0.0, 12.0)));
+      mol->addAtom(6, Vector3(1.0, 2.0, 3.0));
+      ASSERT_TRUE(SpaceGroups::setStoredOperations(*mol, operations, "B -1"));
+      mol->setHallNumber(0);
+
+      expectFilled(command, QVariantMap(), 4u, 0, command);
+      // still Hall 0, still the operations, so the cell can be reduced
+      EXPECT_EQ(SpaceGroups::storedOperations(*mol), operations);
+    }
+  }
 }
 
 TEST_F(SpaceGroupCommandTest, invalidHallNumberFails)
@@ -413,6 +441,25 @@ TEST_F(SpaceGroupCommandTest, noPromptWhenDialogsAreSkipped)
   EXPECT_EQ(atomCount(), 1u);
 }
 
+TEST_F(SpaceGroupCommandTest, noAutomaticFillWhenCubePresent)
+{
+  SkipDialogs skipDialogs(true);
+
+  // A known space group would fill without asking, but the fill discards
+  // computed data, so a molecule carrying a cube is left as it was read.
+  buildNaCl(NaClHall);
+  auto* mol = m_harness.molecule();
+  Cube* cube = mol->addCube();
+  ASSERT_NE(cube, nullptr);
+  ASSERT_TRUE(cube->setLimits(Vector3(0.0, 0.0, 0.0), Vector3i(2, 2, 2), 1.0f));
+  ASSERT_TRUE(cube->setData(std::vector<float>(8, 1.0f)));
+
+  m_harness.setPluginMolecule(nullptr);
+  m_harness.setPluginMolecule(mol);
+  EXPECT_EQ(atomCount(), 2u);
+  EXPECT_EQ(mol->cubeCount(), 1u);
+}
+
 namespace {
 
 // While the "Select Space Group" dialog is open, record the first column of
@@ -475,7 +522,7 @@ TEST_F(SpaceGroupCommandTest, selectDialogListsOnlyTheKnownNumber)
     EXPECT_GT(watcher.typedRows.size(), 6u);
     EXPECT_NE(watcher.typedRows, watcher.initialRows);
   }
-  // cancelled: nothing was filled
+  // canceled: nothing was filled
   EXPECT_EQ(atomCount(), 2u);
   EXPECT_EQ(m_harness.molecule()->hallNumber(), 0);
 
@@ -490,4 +537,54 @@ TEST_F(SpaceGroupCommandTest, selectDialogListsOnlyTheKnownNumber)
     EXPECT_GT(watcher.initialRows.size(), 6u);
   }
   EXPECT_EQ(atomCount(), 2u);
+}
+
+TEST_F(SpaceGroupCommandTest, registersDocumentedCommandsAndDescriptions)
+{
+  const auto registered = m_harness.registerCommands();
+  EXPECT_TRUE(m_harness.registrationViolations().isEmpty())
+    << m_harness.registrationViolations().join("; ").toStdString();
+  EXPECT_EQ(registered.keys(),
+            QStringList({ "fillTranslationalCell", "fillUnitCell" }));
+  EXPECT_TRUE(registered.value("fillUnitCell").contains("boundary images"));
+  EXPECT_TRUE(
+    registered.value("fillTranslationalCell").contains("minimal repeat unit"));
+}
+
+TEST_F(SpaceGroupCommandTest, rejectsUnknownOptionsAndReturnsAtomCount)
+{
+  buildNaCl();
+  const CommandOutcome badExtra = m_harness.run(
+    "fillUnitCell", { { "hallNumber", NaClHall }, { "extra", 1 } });
+  EXPECT_TRUE(badExtra.claimed);
+  EXPECT_EQ(badExtra.status, CommandStatus::Failed) << describe(badExtra);
+  EXPECT_TRUE(badExtra.message.contains("unknown option"))
+    << describe(badExtra);
+  EXPECT_TRUE(badExtra.clean()) << describe(badExtra);
+
+  const CommandOutcome ok =
+    m_harness.run("fillTranslationalCell", { { "hallNumber", NaClHall } });
+  EXPECT_TRUE(ok.claimed);
+  EXPECT_EQ(ok.status, CommandStatus::Finished) << describe(ok);
+  EXPECT_TRUE(ok.clean()) << describe(ok);
+  EXPECT_EQ(ok.result.value("atomCount").toInt(), 8);
+  EXPECT_FALSE(ok.result.contains("warning"));
+}
+
+TEST_F(SpaceGroupCommandTest, reportsWarningForCenteredGroupOnPrimitiveCell)
+{
+  m_harness.buildEmpty();
+  constexpr double sixtyDeg = 60.0 * 3.14159265358979323846 / 180.0;
+  m_harness.molecule()->setUnitCell(
+    new UnitCell(5.0, 5.0, 5.0, sixtyDeg, sixtyDeg, sixtyDeg));
+  m_harness.molecule()->addAtom(30);
+  m_harness.molecule()->setAtomPosition3d(0, Vector3(0.0, 0.0, 0.0));
+
+  const CommandOutcome out =
+    m_harness.run("fillUnitCell", { { "hallNumber", ZincBlendeHall } });
+  EXPECT_TRUE(out.claimed);
+  EXPECT_EQ(out.status, CommandStatus::Finished) << describe(out);
+  EXPECT_TRUE(out.clean()) << describe(out);
+  EXPECT_TRUE(out.result.value("warning").toString().contains("primitive"));
+  EXPECT_GT(out.result.value("atomCount").toInt(), 0);
 }

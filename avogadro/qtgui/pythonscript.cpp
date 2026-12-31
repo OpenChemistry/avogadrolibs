@@ -11,6 +11,7 @@
 
 #include <QtCore/QDebug>
 #include <QtCore/QDir>
+#include <QtCore/QElapsedTimer>
 #include <QtCore/QFileInfo>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QLocale>
@@ -18,6 +19,9 @@
 #include <QtCore/QProcessEnvironment>
 #include <QtCore/QSettings>
 #include <QtCore/QStandardPaths>
+
+#include <algorithm>
+#include <utility>
 
 namespace Avogadro::QtGui {
 
@@ -45,14 +49,16 @@ static bool hasDefaultPixiManifest(const QString& pluginDir)
 }
 
 PythonScript::PythonScript(const QString& scriptFilePath_, QObject* parent_)
-  : QObject(parent_), m_debug(!qgetenv("AVO_PYTHON_SCRIPT_DEBUG").isEmpty()),
+  : QObject(parent_),
+    m_debug(!qEnvironmentVariableIsEmpty("AVO_PYTHON_SCRIPT_DEBUG")),
     m_scriptFilePath(scriptFilePath_), m_process(nullptr)
 {
   setDefaultPythonInterpreter();
 }
 
 PythonScript::PythonScript(QObject* parent_)
-  : QObject(parent_), m_debug(!qgetenv("AVO_PYTHON_SCRIPT_DEBUG").isEmpty()),
+  : QObject(parent_),
+    m_debug(!qEnvironmentVariableIsEmpty("AVO_PYTHON_SCRIPT_DEBUG")),
     m_process(nullptr)
 {
   setDefaultPythonInterpreter();
@@ -66,6 +72,7 @@ PythonScript::~PythonScript()
     // deleteLater(), which never runs if no event loop outlives us.
     disconnect(m_process, nullptr, this, nullptr);
     m_process->kill();
+    m_process->waitForFinished(1000);
     delete m_process;
     m_process = nullptr;
   }
@@ -161,6 +168,12 @@ QString PythonScript::resolveCommand(QStringList& realArgs, QProcess& proc)
     // printing envelopes at a version of Avogadro that would choke on them.
     environment.insert(QLatin1String(progressEnvironmentVariable),
                        QLatin1String(progressProtocolVersion));
+    customEnvironment = true;
+  }
+
+  for (auto it = m_extraEnvironment.constBegin();
+       it != m_extraEnvironment.constEnd(); ++it) {
+    environment.insert(it.key(), it.value());
     customEnvironment = true;
   }
 
@@ -284,8 +297,7 @@ QByteArray PythonScript::execute(const QStringList& args,
     if (len != static_cast<qint64>(scriptStdin.size()) && m_debug) {
       m_errors << tr("Error running script '%1 %2': failed to write to stdin "
                      "(len=%3, wrote %4 bytes, QProcess error: %5).")
-                    .arg(program)
-                    .arg(realArgs.join(QStringLiteral(" ")))
+                    .arg(program, realArgs.join(QStringLiteral(" ")))
                     .arg(scriptStdin.size())
                     .arg(len)
                     .arg(processErrorString(proc));
@@ -308,13 +320,11 @@ QByteArray PythonScript::execute(const QStringList& args,
     if (m_debug)
       m_errors << tr("Error running script '%1 %2': Abnormal exit status %3 "
                      "(%4: %5)\n\nOutput:\n%6")
-                    .arg(program)
-                    .arg(realArgs.join(QStringLiteral(" ")))
+                    .arg(program, realArgs.join(QStringLiteral(" ")))
                     .arg(proc.exitCode())
-                    .arg(processErrorString(proc))
-                    .arg(proc.errorString())
-                    .arg(QString(proc.readAllStandardOutput()) +
-                         QString(proc.readAllStandardError()));
+                    .arg(processErrorString(proc), proc.errorString(),
+                         QString(proc.readAllStandardOutput()) +
+                           QString(proc.readAllStandardError()));
     else
       m_errors << tr("Warning '%1'").arg(proc.errorString());
     return QByteArray();
@@ -407,8 +417,7 @@ bool PythonScript::asyncExecute(const QStringList& args,
     if (len != static_cast<qint64>(scriptStdin.size())) {
       m_errors << tr("Error running script '%1 %2': failed to write to stdin "
                      "(len=%3, wrote %4 bytes, QProcess error: %5).")
-                    .arg(program)
-                    .arg(realArgs.join(QStringLiteral(" ")))
+                    .arg(program, realArgs.join(QStringLiteral(" ")))
                     .arg(scriptStdin.size())
                     .arg(len)
                     .arg(processErrorString(*m_process));
@@ -420,8 +429,7 @@ bool PythonScript::asyncExecute(const QStringList& args,
   }
 
   // let the script run
-  connect(m_process, SIGNAL(finished(int, QProcess::ExitStatus)), this,
-          SLOT(processFinished(int, QProcess::ExitStatus)));
+  connect(m_process, &QProcess::finished, this, &PythonScript::processFinished);
   return true;
 }
 
@@ -526,7 +534,7 @@ void PythonScript::readAsyncStandardOutput()
   m_lineBuffer += m_process->readAllStandardOutput();
   QList<QJsonObject> payloads;
   filterProgressLines(m_lineBuffer, m_stdoutBuffer, payloads);
-  for (const QJsonObject& payload : payloads)
+  for (const QJsonObject& payload : std::as_const(payloads))
     emit asyncProgress(payload);
 }
 
@@ -543,6 +551,9 @@ void PythonScript::asyncTerminate()
   if (m_process != nullptr) {
     disconnect(m_process, nullptr, nullptr, nullptr);
     m_process->kill();
+    // SIGKILL cannot be ignored; waiting keeps QProcess from complaining that
+    // it is destroyed while running, and guarantees the child is gone.
+    m_process->waitForFinished(1000);
     m_process->deleteLater();
     m_process = nullptr;
   }
@@ -562,6 +573,51 @@ QByteArray PythonScript::asyncWriteAndResponse(QByteArray input)
   return buffer;
 }
 
+bool PythonScript::asyncWriteRaw(const QByteArray& input)
+{
+  if (m_process == nullptr)
+    return false;
+  if (input.isEmpty())
+    return true;
+
+  const qint64 len = m_process->write(input);
+  if (len != static_cast<qint64>(input.size())) {
+    m_errors << tr("Error writing raw request to script stdin (len=%1, wrote "
+                   "%2 bytes, QProcess error: %3).")
+                  .arg(input.size())
+                  .arg(len)
+                  .arg(processErrorString(*m_process));
+    return false;
+  }
+  return true;
+}
+
+QByteArray PythonScript::asyncReadRaw(int timeoutMs)
+{
+  QByteArray buffer;
+  if (m_process == nullptr)
+    return buffer;
+
+  QElapsedTimer timer;
+  timer.start();
+  for (;;) {
+    const qint64 remaining = std::max<qint64>(timeoutMs - timer.elapsed(), 0);
+    if (!m_process->waitForReadyRead(static_cast<int>(remaining)))
+      break;
+    buffer += m_process->readAll();
+    if (!buffer.isEmpty() || remaining == 0)
+      break;
+  }
+  if (buffer.isEmpty())
+    return buffer;
+
+  // Keep draining while data arrives immediately (no artificial delay).
+  while (m_process->waitForReadyRead(0)) {
+    buffer += m_process->readAll();
+  }
+  return buffer;
+}
+
 QByteArray PythonScript::asyncWriteAndResponseRaw(const QByteArray& input,
                                                   int timeoutMs)
 {
@@ -569,29 +625,10 @@ QByteArray PythonScript::asyncWriteAndResponseRaw(const QByteArray& input,
     return QByteArray(); // wait
   }
 
-  if (!input.isEmpty()) {
-    const qint64 len = m_process->write(input);
-    if (len != static_cast<qint64>(input.size())) {
-      m_errors << tr("Error writing raw request to script stdin (len=%1, wrote "
-                     "%2 bytes, QProcess error: %3).")
-                    .arg(input.size())
-                    .arg(len)
-                    .arg(processErrorString(*m_process));
-      return QByteArray();
-    }
-  }
+  if (!asyncWriteRaw(input))
+    return QByteArray();
 
-  QByteArray buffer;
-  if (!m_process->waitForReadyRead(timeoutMs)) {
-    return buffer;
-  }
-
-  buffer += m_process->readAll();
-  // Keep draining while data arrives immediately (no artificial delay).
-  while (m_process->waitForReadyRead(0)) {
-    buffer += m_process->readAll();
-  }
-  return buffer;
+  return asyncReadRaw(timeoutMs);
 }
 
 QByteArray PythonScript::asyncResponse()

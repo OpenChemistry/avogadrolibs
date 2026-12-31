@@ -9,6 +9,7 @@
 #include "rwmolecule.h"
 
 #include <avogadro/core/avogadrocore.h>
+#include <avogadro/core/moleculeinfo.h>
 
 #include <QtCore/QDebug>
 #include <QtCore/QFileInfo>
@@ -119,6 +120,10 @@ QVariant LayerModel::data(const QModelIndex& idx, int role) const
     if (idx.column() == ColumnType::Name) {
       switch (role) {
         case Qt::DisplayRole: {
+          // A layer a file named (e.g. a CIF disorder group) shows its name
+          const std::string layerName = RWLayerManager::layerName(layer);
+          if (!layerName.empty())
+            return displayLayerName(layerName);
           return QString(tr("Layer %1"))
             .arg(layer + 1); // count starts at 0 internally
         }
@@ -165,6 +170,23 @@ QVariant LayerModel::data(const QModelIndex& idx, int role) const
   }
 
   return QVariant();
+}
+
+QString LayerModel::displayLayerName(const std::string& name) const
+{
+  std::string label;
+  bool minorSites = false;
+  if (Core::parseDisorderLayerName(name, label, minorSites)) {
+    const QString text = QString::fromStdString(label);
+    if (minorSites)
+      return tr("Disorder group %1, minor sites",
+                "a crystallographic disorder group label from a CIF file")
+        .arg(text);
+    return tr("Disorder group %1",
+              "a crystallographic disorder group label from a CIF file")
+      .arg(text);
+  }
+  return QString::fromStdString(name);
 }
 
 QString LayerModel::getTranslatedName(const std::string& name) const
