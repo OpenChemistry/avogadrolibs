@@ -17,6 +17,7 @@
 #include "cartoons.h"
 #include "label.h"
 #include "licorice.h"
+#include "polyhedra.h"
 #include "vanderwaals.h"
 #include "wireframe.h"
 
@@ -48,6 +49,7 @@ using Avogadro::QtPlugins::BallAndStick;
 using Avogadro::QtPlugins::Cartoons;
 using Avogadro::QtPlugins::Label;
 using Avogadro::QtPlugins::Licorice;
+using Avogadro::QtPlugins::Polyhedra;
 using Avogadro::QtPlugins::VanDerWaals;
 using Avogadro::QtPlugins::Wireframe;
 
@@ -208,6 +210,20 @@ std::vector<Spec> buildSpecs()
                     [](const Tokens& t) {
                       return t.size() == 1 && isFloatIn(t[0], 0.0, 1.0);
                     } });
+
+  // opacity nonMetalCenters; element overrides, which only follow these when
+  // there are any, are covered in polyhedratest.cpp.
+  specs.push_back(
+    { "Polyhedra", "Polyhedra", [] { return std::make_unique<Polyhedra>(); },
+      [](QtGui::ScenePlugin& plugin) {
+        auto& p = dynamic_cast<Polyhedra&>(plugin);
+        p.opacityChanged(40);
+        p.nonMetalCentersChanged(true);
+      },
+      "0.5 false", "0.4 true",
+      [](const Tokens& t) {
+        return t.size() == 2 && isFloatIn(t[0], 0.0, 1.0) && isBool(t[1]);
+      } });
 
   specs.push_back({ "VanDerWaals", "Van der Waals",
                     [] { return std::make_unique<VanDerWaals>(); },
@@ -537,7 +553,7 @@ TEST_P(ScenePluginSerializeTest, layerDeletesAnUnclaimedSetupWidget)
 }
 
 INSTANTIATE_TEST_SUITE_P(ScenePlugins, ScenePluginSerializeTest,
-                         ::testing::Range<size_t>(0, 6),
+                         ::testing::Range<size_t>(0, 7),
                          [](const ::testing::TestParamInfo<size_t>& info) {
                            return std::string(specs()[info.param].label);
                          });
