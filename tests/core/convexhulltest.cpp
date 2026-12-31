@@ -33,10 +33,7 @@ const Real tolerance = 1e-6;
 
 Array<Vector3> makeArray(std::initializer_list<Vector3> points)
 {
-  Array<Vector3> result;
-  for (const Vector3& point : points)
-    result.push_back(point);
-  return result;
+  return Array<Vector3>(points.begin(), points.end());
 }
 
 Array<Vector3> tetrahedron()
@@ -108,6 +105,20 @@ Vector3 randomInBall(std::mt19937& generator)
   }
 }
 
+// The same points, randomly rotated, moved 1000 Angstrom and reordered.
+Array<Vector3> scrambled(const Array<Vector3>& points, std::mt19937& generator)
+{
+  const Vector3 axis = randomInBall(generator).normalized();
+  const Eigen::AngleAxis<Real> rotation(PI * uniform(generator), axis);
+  const Vector3 shift = 1000.0 * randomInBall(generator).normalized();
+  Array<Vector3> result;
+  for (const Vector3& point : points)
+    result.push_back(rotation * point + shift);
+  for (size_t i = result.size() - 1; i > 0; --i)
+    std::swap(result[i], result[generator() % (i + 1)]);
+  return result;
+}
+
 Vector3 windingNormal(const Array<Vector3>& p, const std::array<Index, 3>& t)
 {
   return (p[t[1]] - p[t[0]]).cross(p[t[2]] - p[t[0]]);
@@ -135,7 +146,7 @@ std::set<Index> usedVertices(const ConvexHull& hull)
 
 void checkSolid(const Array<Vector3>& p, const ConvexHull& hull)
 {
-  EXPECT_FALSE(hull.degenerate);
+  EXPECT_FALSE(hull.degenerate());
   EXPECT_FALSE(hull.planar);
   ASSERT_FALSE(hull.triangles.empty());
   ASSERT_EQ(hull.triangles.size(), hull.normals.size());
@@ -179,7 +190,7 @@ ConvexHull checkedSolid(const Array<Vector3>& p, size_t triangles)
 Real checkPlanar(const Array<Vector3>& p, const ConvexHull& hull)
 {
   EXPECT_TRUE(hull.planar);
-  EXPECT_FALSE(hull.degenerate);
+  EXPECT_FALSE(hull.degenerate());
   EXPECT_EQ(hull.triangles.size(), hull.normals.size());
   Real area = 0.0;
   for (size_t f = 0; f < hull.triangles.size(); ++f) {
@@ -196,7 +207,7 @@ Real checkPlanar(const Array<Vector3>& p, const ConvexHull& hull)
 void checkDegenerate(const Array<Vector3>& p)
 {
   const ConvexHull hull = convexHull(p);
-  EXPECT_TRUE(hull.degenerate);
+  EXPECT_TRUE(hull.degenerate());
   EXPECT_FALSE(hull.planar);
   EXPECT_TRUE(hull.triangles.empty());
   EXPECT_TRUE(hull.normals.empty());
@@ -316,7 +327,7 @@ TEST(ConvexHullTest, nearlyCollinear)
         line.push_back(i * Vector3(0.1, -0.7, 0.3) +
                        noise * randomInBall(generator));
       const ConvexHull hull = convexHull(line);
-      EXPECT_EQ(hull.degenerate, hull.triangles.empty());
+      EXPECT_EQ(hull.triangles.size(), hull.normals.size());
       for (const Vector3& normal : hull.normals)
         EXPECT_NEAR(normal.norm(), 1.0, tolerance);
     }
@@ -380,30 +391,19 @@ TEST(ConvexHullTest, rigidMotionAndPermutation)
   for (const auto& shape : shapes) {
     const Real expected = volume(shape.first, convexHull(shape.first));
     for (int trial = 0; trial < 50; ++trial) {
-      const Vector3 axis = randomInBall(generator).normalized();
-      const Eigen::AngleAxis<Real> rotation(PI * uniform(generator), axis);
-      const Vector3 shift = 1000.0 * randomInBall(generator).normalized();
-      Array<Vector3> moved;
-      for (const Vector3& point : shape.first)
-        moved.push_back(rotation * point + shift);
-      for (size_t i = moved.size() - 1; i > 0; --i)
-        std::swap(moved[i], moved[generator() % (i + 1)]);
+      const Array<Vector3> moved = scrambled(shape.first, generator);
       const ConvexHull hull = checkedSolid(moved, shape.second);
       EXPECT_NEAR(volume(moved, hull), expected, tolerance);
     }
   }
 
   // Planar sets, including points on the edges of a rotated square.
+  Array<Vector3> square;
+  for (int x = -1; x <= 1; ++x)
+    for (int y = -1; y <= 1; ++y)
+      square.push_back(Vector3(x, y, 0));
   for (int trial = 0; trial < 200; ++trial) {
-    const Vector3 axis = randomInBall(generator).normalized();
-    const Eigen::AngleAxis<Real> rotation(PI * uniform(generator), axis);
-    const Vector3 shift = 1000.0 * randomInBall(generator).normalized();
-    Array<Vector3> moved;
-    for (int x = -1; x <= 1; ++x)
-      for (int y = -1; y <= 1; ++y)
-        moved.push_back(rotation * Vector3(x, y, 0) + shift);
-    for (size_t i = moved.size() - 1; i > 0; --i)
-      std::swap(moved[i], moved[generator() % (i + 1)]);
+    const Array<Vector3> moved = scrambled(square, generator);
     const ConvexHull hull = convexHull(moved);
     EXPECT_EQ(hull.triangles.size(), 2u);
     EXPECT_NEAR(checkPlanar(moved, hull), 4.0, tolerance);

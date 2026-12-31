@@ -34,11 +34,12 @@ struct ConvexHull
    * share a single normal.
    */
   bool planar = false;
+
   /**
-   * There is no polygon or solid: fewer than 3 distinct points, collinear
-   * points, or non-finite input. There are no triangles.
+   * @return true if there is no polygon or solid: fewer than 3 distinct points,
+   * collinear points, or non-finite input.
    */
-  bool degenerate = true;
+  bool degenerate() const { return triangles.empty(); }
 };
 
 /**
