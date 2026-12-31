@@ -148,6 +148,27 @@ struct ConformerAtoms
 AVOGADROCORE_EXPORT ConformerAtoms conformerAtoms(const Molecule& molecule);
 
 /**
+ * @return the root mean square fluctuation of each atom of @p molecule about
+ * its average position over the coordinate sets, in Angstrom:
+ * sqrt(<|r - <r>|^2>), a population average. The result has one value per atom
+ * of the molecule. Atoms not named by @p atoms hold a quiet NaN, meaning "not
+ * measured": show them as blank, and never store the value.
+ *
+ * Rigid-body motion is removed first, using only the atoms in @p atoms, all
+ * weighted equally. Every set is superposed on the first, then repeatedly on
+ * the average until that stops moving. In a unit cell, a Solute or Selection
+ * scope is first made whole across the boundaries, while an All scope (a
+ * crystal or a neat liquid) is never rotated: each atom is followed from set
+ * to set by minimum image and only the overall drift is removed.
+ *
+ * Sets lacking any of the counted atoms are skipped. Indices in @p atoms past
+ * the end of the molecule are ignored. An empty vector is returned when fewer
+ * than two sets are usable or no atom is counted.
+ */
+AVOGADROCORE_EXPORT std::vector<double> atomFluctuations(
+  const Molecule& molecule, const ConformerAtoms& atoms);
+
+/**
  * @return whether whole-molecule measures are restricted to the selected atoms.
  *
  * Kept in the molecule's property map under "conformerSelectionOnly". Only the

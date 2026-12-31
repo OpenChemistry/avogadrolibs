@@ -6,6 +6,7 @@
 #include "conformerquantity.h"
 
 #include "molecule.h"
+#include "superposition.h"
 #include "unitcell.h"
 
 #include <algorithm>
@@ -224,70 +225,130 @@ void makeWhole(const UnitCell& cell, const std::vector<WalkStep>& walk,
   }
 }
 
+// The positions of the counted atoms, one coordinate set at a time, with the
+// periodic images sorted out so that sets can be compared. Holding one set at
+// a time keeps long trajectories from being copied.
+class CountedFrames
+{
+public:
+  enum class Periodic
+  {
+    // Keep bonded atoms together within each set.
+    MakeWhole,
+    // Follow each atom from the set read before, as in a crystal or a liquid.
+    Follow
+  };
+
+  CountedFrames(const Molecule& molecule, const std::vector<Index>& counted,
+                Periodic periodic)
+    : m_molecule(molecule), m_periodic(periodic)
+  {
+    for (Index atom : counted) {
+      if (atom < molecule.atomCount())
+        m_atoms.push_back(atom);
+    }
+    std::sort(m_atoms.begin(), m_atoms.end());
+
+    m_cell = molecule.unitCell();
+    if (m_cell != nullptr && !(std::abs(m_cell->volume()) > 1.0e-8))
+      m_cell = nullptr;
+
+    // The connectivity is the same for every set, so walk it only once.
+    if (m_cell != nullptr && m_periodic == Periodic::MakeWhole) {
+      m_walk = bondWalk(molecule, m_atoms);
+      m_counted.assign(molecule.atomCount(), false);
+      for (Index atom : m_atoms)
+        m_counted[atom] = true;
+    }
+  }
+
+  // The counted atoms, in ascending order.
+  const std::vector<Index>& atoms() const { return m_atoms; }
+
+  // Fill @p positions with the counted atoms of coordinate set @p set. A short
+  // set yields only as many as it holds: a prefix of atoms().
+  void read(size_t set, std::vector<Vector3>& positions)
+  {
+    const Array<Vector3>& frame = m_molecule.coordinate3dRef(set);
+    size_t present = 0;
+    while (present < m_atoms.size() && m_atoms[present] < frame.size())
+      ++present;
+    positions.resize(present);
+
+    if (m_cell != nullptr && m_periodic == Periodic::MakeWhole) {
+      m_whole.assign(frame.begin(), frame.end());
+      makeWhole(*m_cell, m_walk, m_counted, frame, m_whole);
+      for (size_t j = 0; j < present; ++j)
+        positions[j] = m_whole[m_atoms[j]];
+      return;
+    }
+
+    for (size_t j = 0; j < present; ++j)
+      positions[j] = frame[m_atoms[j]];
+
+    if (m_cell != nullptr) {
+      const size_t followed = std::min(present, m_previous.size());
+      for (size_t j = 0; j < followed; ++j) {
+        positions[j] =
+          m_previous[j] + m_cell->minimumImage(positions[j] - m_previous[j]);
+        m_previous[j] = positions[j];
+      }
+      for (size_t j = followed; j < present; ++j)
+        m_previous.push_back(positions[j]);
+    }
+  }
+
+private:
+  const Molecule& m_molecule;
+  Periodic m_periodic;
+  const UnitCell* m_cell = nullptr;
+  std::vector<Index> m_atoms;
+  std::vector<WalkStep> m_walk;
+  std::vector<bool> m_counted;
+  std::vector<Vector3> m_whole;
+  std::vector<Vector3> m_previous;
+};
+
 std::vector<double> gyrationSeries(const Molecule& molecule)
 {
   const size_t count = molecule.coordinate3dCount();
   std::vector<double> values(count, 0.0);
 
-  const std::vector<Index> atoms = conformerAtoms(molecule).indices;
-  if (atoms.empty())
+  CountedFrames frames(molecule, conformerAtoms(molecule).indices,
+                       CountedFrames::Periodic::MakeWhole);
+  if (frames.atoms().empty())
     return values;
 
   std::vector<double> masses;
-  masses.reserve(atoms.size());
-  for (Index atom : atoms)
+  masses.reserve(frames.atoms().size());
+  for (Index atom : frames.atoms())
     masses.push_back(molecule.atomMass(atom));
-
-  // The connectivity is the same for every frame, so walk it only once.
-  const UnitCell* cell = molecule.unitCell();
-  if (cell != nullptr && !(std::abs(cell->volume()) > 1.0e-8))
-    cell = nullptr;
-  std::vector<WalkStep> walk;
-  std::vector<bool> counted;
-  if (cell != nullptr) {
-    walk = bondWalk(molecule, atoms);
-    counted.assign(molecule.atomCount(), false);
-    for (Index atom : atoms)
-      counted[atom] = true;
-  }
 
   std::vector<Vector3> positions;
   for (size_t i = 0; i < count; ++i) {
-    const Array<Vector3>& frame = molecule.coordinate3dRef(i);
-    positions.assign(frame.begin(), frame.end());
-    if (cell != nullptr)
-      makeWhole(*cell, walk, counted, frame, positions);
+    frames.read(i, positions);
+    if (positions.empty())
+      continue;
 
     double totalMass = 0.0;
-    size_t present = 0;
-    for (size_t j = 0; j < atoms.size(); ++j) {
-      if (atoms[j] < positions.size()) {
-        totalMass += masses[j];
-        ++present;
-      }
-    }
-    if (present == 0)
-      continue;
+    for (size_t j = 0; j < positions.size(); ++j)
+      totalMass += masses[j];
 
     // Dummy and custom atoms (e.g., a DCD file on its own) weigh nothing, so
     // count them equally instead.
     const bool equalWeights = !(totalMass > 0.0);
     if (equalWeights)
-      totalMass = static_cast<double>(present);
+      totalMass = static_cast<double>(positions.size());
 
     Vector3 center = Vector3::Zero();
-    for (size_t j = 0; j < atoms.size(); ++j) {
-      if (atoms[j] < positions.size())
-        center += (equalWeights ? 1.0 : masses[j]) * positions[atoms[j]];
-    }
+    for (size_t j = 0; j < positions.size(); ++j)
+      center += (equalWeights ? 1.0 : masses[j]) * positions[j];
     center /= totalMass;
 
     double sum = 0.0;
-    for (size_t j = 0; j < atoms.size(); ++j) {
-      if (atoms[j] < positions.size()) {
-        sum += (equalWeights ? 1.0 : masses[j]) *
-               (positions[atoms[j]] - center).squaredNorm();
-      }
+    for (size_t j = 0; j < positions.size(); ++j) {
+      sum += (equalWeights ? 1.0 : masses[j]) *
+             (positions[j] - center).squaredNorm();
     }
     values[i] = std::sqrt(sum / totalMass);
   }
@@ -391,6 +452,91 @@ std::string ConformerQuantity::unit() const
       break;
   }
   return std::string();
+}
+
+std::vector<double> atomFluctuations(const Molecule& molecule,
+                                     const ConformerAtoms& atoms)
+{
+  const size_t count = molecule.coordinate3dCount();
+  if (count < 2)
+    return {};
+
+  // A periodic system with nothing set apart from its surroundings has no
+  // overall orientation to fit: rotating it would tear it from its cell.
+  const bool follow =
+    molecule.unitCell() != nullptr && atoms.scope == ConformerAtomScope::All;
+  CountedFrames frames(molecule, atoms.indices,
+                       follow ? CountedFrames::Periodic::Follow
+                              : CountedFrames::Periodic::MakeWhole);
+  const size_t size = frames.atoms().size();
+  if (size == 0)
+    return {};
+
+  // The average is refined until it moves by less than this, in Angstrom RMS.
+  constexpr double Converged = 1.0e-6;
+  constexpr int MaximumRounds = 50;
+
+  std::vector<Vector3> reference;
+  std::vector<Vector3> positions;
+  std::vector<Vector3> mean;
+  std::vector<double> squares;
+  size_t usable = 0;
+  for (int round = 0; round < MaximumRounds; ++round) {
+    mean.assign(size, Vector3::Zero());
+    squares.assign(size, 0.0);
+    usable = 0;
+
+    for (size_t i = 0; i < count; ++i) {
+      frames.read(i, positions);
+      if (positions.size() != size)
+        continue;
+      if (reference.empty())
+        reference = positions;
+
+      if (follow) {
+        Vector3 drift = Vector3::Zero();
+        for (size_t j = 0; j < size; ++j)
+          drift += positions[j] - reference[j];
+        drift /= static_cast<double>(size);
+        for (size_t j = 0; j < size; ++j)
+          positions[j] -= drift;
+      } else {
+        const Superposition fit = superpose(positions, reference);
+        for (size_t j = 0; j < size; ++j)
+          positions[j] = fit.apply(positions[j]);
+      }
+
+      // Welford's running mean and sum of squared deviations.
+      ++usable;
+      for (size_t j = 0; j < size; ++j) {
+        const Vector3 delta = positions[j] - mean[j];
+        mean[j] += delta / static_cast<double>(usable);
+        squares[j] += delta.dot(positions[j] - mean[j]);
+      }
+    }
+
+    if (usable < 2)
+      return {};
+
+    // Removing drift does not depend on the reference, so once is enough.
+    if (follow)
+      break;
+
+    double moved = 0.0;
+    for (size_t j = 0; j < size; ++j)
+      moved += (mean[j] - reference[j]).squaredNorm();
+    if (std::sqrt(moved / static_cast<double>(size)) < Converged)
+      break;
+    reference = mean;
+  }
+
+  std::vector<double> values(molecule.atomCount(),
+                             std::numeric_limits<double>::quiet_NaN());
+  for (size_t j = 0; j < size; ++j) {
+    values[frames.atoms()[j]] =
+      std::sqrt(squares[j] / static_cast<double>(usable));
+  }
+  return values;
 }
 
 ConformerAtoms conformerAtoms(const Molecule& molecule)

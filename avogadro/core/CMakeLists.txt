@@ -83,6 +83,7 @@ avogadro_headers(Core
   slatersettools.h
   spacegroups.h
   stereo.h
+  superposition.h
   symbolatomtyper.h
   unitcell.h
   variant.h
@@ -125,6 +126,7 @@ target_sources(Core PRIVATE
   slatersettools.cpp
   spacegroups.cpp
   stereo.cpp
+  superposition.cpp
   symbolatomtyper.cpp
   unitcell.cpp
   utilities.cpp

@@ -47,6 +47,7 @@ set(tests
   RingPerceiver
   SecondaryStructure
   SlaterSet
+  Superposition
   Utilities
   UnitCell
   Variant

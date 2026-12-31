@@ -15,12 +15,14 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 using Avogadro::Index;
 using Avogadro::Matrix3;
 using Avogadro::MaxIndex;
 using Avogadro::Vector3;
 using Avogadro::Core::Array;
+using Avogadro::Core::atomFluctuations;
 using Avogadro::Core::conformerAtoms;
 using Avogadro::Core::ConformerAtomScope;
 using Avogadro::Core::ConformerQuantity;
@@ -123,7 +125,203 @@ Molecule solvated()
   return molecule;
 }
 
+// A rigid motion of @p positions that differs from frame to frame.
+Array<Vector3> tumbled(const std::vector<Vector3>& positions, int frame)
+{
+  const Eigen::AngleAxisd rotation(
+    0.9 * frame, Vector3(std::sin(1.0 * frame), 1.0, 0.3 * frame).normalized());
+  const Vector3 shift(3.0 * frame, -1.5 * frame, std::cos(2.0 * frame));
+  Array<Vector3> moved;
+  for (const auto& position : positions)
+    moved.push_back(rotation * position + shift);
+  return moved;
+}
+
+const std::vector<Vector3> bent = { Vector3(0, 0, 0), Vector3(1.5, 0, 0),
+                                    Vector3(2.0, 1.4, 0),
+                                    Vector3(3.4, 1.5, 0.9) };
+
+std::vector<double> fluctuations(const Molecule& molecule)
+{
+  return atomFluctuations(molecule, conformerAtoms(molecule));
+}
+
+Array<Vector3> array(const std::vector<Vector3>& positions)
+{
+  Array<Vector3> result;
+  for (const auto& position : positions)
+    result.push_back(position);
+  return result;
+}
+
+void selectAtoms(Molecule& molecule, const std::vector<Index>& atoms)
+{
+  setConformerSelectionOnly(molecule, true);
+  for (Index atom : atoms)
+    molecule.setAtomSelected(atom, true);
+}
+
 } // namespace
+
+TEST(ConformerQuantityTest, rigidTumblingDoesNotFluctuate)
+{
+  Molecule molecule = structure({ 6, 6, 8, 1 }, bent);
+  for (int i = 1; i < 8; ++i)
+    molecule.setCoordinate3d(tumbled(bent, i), i);
+
+  const auto values = fluctuations(molecule);
+  ASSERT_EQ(values.size(), static_cast<size_t>(4));
+  for (double value : values)
+    EXPECT_NEAR(value, 0.0, 1e-6);
+}
+
+TEST(ConformerQuantityTest, oneOscillatingAtomInARigidFrame)
+{
+  // A large rigid lattice, and one atom in the middle moving by +/- 0.2.
+  std::vector<Vector3> positions;
+  for (int x = -2; x <= 2; ++x)
+    for (int y = -2; y <= 2; ++y)
+      for (int z = -2; z <= 2; ++z)
+        positions.emplace_back(2.0 * x, 2.0 * y, 2.0 * z);
+  const Index moving = positions.size();
+  positions.emplace_back(1.0, 1.0, 1.0);
+
+  Molecule molecule =
+    structure(std::vector<unsigned char>(positions.size(), 6), positions);
+  for (int i = 0; i < 4; ++i) {
+    std::vector<Vector3> moved = positions;
+    moved[moving].x() += (i % 2 == 0) ? 0.2 : -0.2;
+    molecule.setCoordinate3d(tumbled(moved, i), i);
+  }
+
+  const auto values = fluctuations(molecule);
+  ASSERT_EQ(values.size(), positions.size());
+  EXPECT_NEAR(values[moving], 0.2, 0.01);
+  EXPECT_LT(values[0], 0.01);
+}
+
+TEST(ConformerQuantityTest, uncountedAtomsHaveNoFluctuation)
+{
+  Molecule molecule = structure({ 6, 6, 8, 1 }, bent);
+  molecule.setCoordinate3d(tumbled(bent, 1), 1);
+  selectAtoms(molecule, { 1, 2 });
+
+  const auto values = fluctuations(molecule);
+  ASSERT_EQ(values.size(), static_cast<size_t>(4));
+  EXPECT_TRUE(std::isnan(values[0]));
+  EXPECT_NEAR(values[1], 0.0, 1e-6);
+  EXPECT_NEAR(values[2], 0.0, 1e-6);
+  EXPECT_TRUE(std::isnan(values[3]));
+}
+
+TEST(ConformerQuantityTest, soluteSplitAcrossTheCellDoesNotFluctuate)
+{
+  Molecule molecule = solvated();
+  addCell(molecule);
+  molecule.addBond(0, 1, 1);
+  // The solute straddles the boundary in the second set only.
+  Array<Vector3> frame = molecule.coordinate3d(0);
+  molecule.setCoordinate3d(frame, 0);
+  frame[0] = Vector3(9.6, 1.0, 1.0);
+  frame[1] = Vector3(1.1, 1.0, 1.0);
+  molecule.setCoordinate3d(frame, 1);
+
+  const auto values = fluctuations(molecule);
+  ASSERT_EQ(values.size(), static_cast<size_t>(6));
+  EXPECT_NEAR(values[0], 0.0, 1e-6);
+  EXPECT_NEAR(values[1], 0.0, 1e-6);
+  EXPECT_TRUE(std::isnan(values[2]));
+}
+
+TEST(ConformerQuantityTest, crystalWrappingAndDriftDoNotFluctuate)
+{
+  const std::vector<Vector3> start = { Vector3(0.5, 0.5, 0.5),
+                                       Vector3(5.0, 0.5, 2.0),
+                                       Vector3(2.0, 6.0, 9.0) };
+  Molecule molecule = structure({ 11, 17, 11 }, start);
+  addCell(molecule);
+  // A uniform drift that carries atoms across the boundary, further than half
+  // the cell by the end.
+  for (int i = 1; i < 6; ++i) {
+    Array<Vector3> frame;
+    for (const auto& position : start) {
+      Vector3 moved = position + Vector3(1.7, -1.3, 2.1) * i;
+      for (int k = 0; k < 3; ++k)
+        moved[k] -= 10.0 * std::floor(moved[k] / 10.0);
+      frame.push_back(moved);
+    }
+    molecule.setCoordinate3d(frame, i);
+  }
+
+  const auto values = fluctuations(molecule);
+  ASSERT_EQ(values.size(), static_cast<size_t>(3));
+  for (double value : values)
+    EXPECT_NEAR(value, 0.0, 1e-6);
+}
+
+TEST(ConformerQuantityTest, crystalRotationIsNotFittedAway)
+{
+  const std::vector<Vector3> start = { Vector3(4.0, 5.0, 5.0),
+                                       Vector3(6.0, 5.0, 5.0) };
+  Molecule molecule = structure({ 11, 17 }, start);
+  addCell(molecule);
+  molecule.setCoordinate3d(
+    array({ Vector3(5.0, 4.0, 5.0), Vector3(5.0, 6.0, 5.0) }), 1);
+
+  // Each atom moved by sqrt(2), half of it to either side of its average.
+  for (double value : fluctuations(molecule))
+    EXPECT_NEAR(value, std::sqrt(0.5), 1e-10);
+}
+
+TEST(ConformerQuantityTest, fluctuationSkipsShortSets)
+{
+  Molecule molecule = structure({ 6, 6, 8, 1 }, bent);
+  molecule.setCoordinate3d(array({ bent[0] }), 1);
+  molecule.setCoordinate3d(Array<Vector3>(), 2);
+  // Only one usable set so far.
+  EXPECT_TRUE(fluctuations(molecule).empty());
+
+  molecule.setCoordinate3d(tumbled(bent, 3), 3);
+  const auto values = fluctuations(molecule);
+  ASSERT_EQ(values.size(), static_cast<size_t>(4));
+  EXPECT_NEAR(values[3], 0.0, 1e-6);
+}
+
+TEST(ConformerQuantityTest, fluctuationOfSmallAndUnusableSystems)
+{
+  Molecule empty;
+  EXPECT_TRUE(fluctuations(empty).empty());
+  EXPECT_TRUE(fluctuations(structure({ 6, 6 }, { bent[0], bent[1] })).empty());
+
+  Molecule single = structure({ 6 }, { bent[0] });
+  single.setCoordinate3d(array({ bent[1] }), 1);
+  ASSERT_EQ(fluctuations(single).size(), static_cast<size_t>(1));
+  EXPECT_NEAR(fluctuations(single)[0], 0.0, 1e-10);
+
+  // A stretching bond: each end moves 0.1 either side of its average.
+  Molecule pair = structure({ 6, 6 }, { Vector3(0, 0, 0), Vector3(1.2, 0, 0) });
+  pair.setCoordinate3d(array({ Vector3(0, 0, 0), Vector3(1.6, 0, 0) }), 1);
+  for (double value : fluctuations(pair))
+    EXPECT_NEAR(value, 0.1, 1e-10);
+}
+
+// The caller's list can be older than the molecule.
+TEST(ConformerQuantityTest, staleAtomIndicesAreIgnored)
+{
+  Molecule molecule = structure({ 6, 6 }, { bent[0], bent[1] });
+  molecule.setCoordinate3d(tumbled({ bent[0], bent[1] }, 1), 1);
+
+  Avogadro::Core::ConformerAtoms atoms;
+  atoms.scope = ConformerAtomScope::Selection;
+  atoms.indices = { 0, 7, MaxIndex };
+  const auto values = atomFluctuations(molecule, atoms);
+  ASSERT_EQ(values.size(), static_cast<size_t>(2));
+  EXPECT_NEAR(values[0], 0.0, 1e-10);
+  EXPECT_TRUE(std::isnan(values[1]));
+
+  atoms.indices = { 7 };
+  EXPECT_TRUE(atomFluctuations(molecule, atoms).empty());
+}
 
 TEST(ConformerQuantityTest, gyrationOfEqualMasses)
 {
