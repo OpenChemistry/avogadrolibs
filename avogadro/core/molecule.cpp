@@ -2590,7 +2590,7 @@ void Molecule::perceiveBondOrders()
   perceiveBondOrders(BondOrderOptions());
 }
 
-void Molecule::perceiveBondsSimple(const double tolerance, const double min)
+void Molecule::perceiveBondsSimple(const double tolerance, const double minimum)
 {
   // check for coordinates
   if (m_positions3d.size() != atomCount() || m_positions3d.size() < 2)
@@ -2621,6 +2621,8 @@ void Molecule::perceiveBondsSimple(const double tolerance, const double min)
   // atoms in different disorder groups are alternatives and are never bonded;
   // nothing is checked unless the molecule has some disorder
   const bool anyDisorder = hasDisorder();
+  // compare squared distances to avoid an expensive square root per pair
+  const double minsq = minimum * minimum;
   for (Index i = 0; i < atomCount(); i++) {
     // Don't automatically bond nobel gases to anything
     const unsigned char iNumber = atomicNumber(i);
@@ -2661,7 +2663,7 @@ void Molecule::perceiveBondsSimple(const double tolerance, const double min)
       // check radius and add bond if needed
       double cutoffSq = cutoff * cutoff;
       double diffsq = diff.squaredNorm();
-      if (diffsq < cutoffSq && diffsq > min * min) {
+      if (diffsq < cutoffSq && diffsq > minsq) {
         if (anyDisorder && areDisorderAlternatives(i, j))
           continue;
         addBond(atom(i), atom(j), 1);
