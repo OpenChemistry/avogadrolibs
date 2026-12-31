@@ -59,6 +59,12 @@ public:
   static QString countedAtoms(const Core::ConformerAtoms& atoms);
 
   /**
+   * @return how the coordinate sets are aligned before being compared: fully
+   * superposed when @p rotated, otherwise only shifted, as in a crystal.
+   */
+  static QString alignment(bool rotated);
+
+  /**
    * @return what to call @p quantity when the unit has to come with it, as on
    * an axis title or a column heading: the name from name(), with the unit in
    * parentheses after it.

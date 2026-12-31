@@ -98,36 +98,6 @@ std::vector<double> timeSeries(const Molecule& molecule)
   return values;
 }
 
-std::vector<double> rmsdSeries(const Molecule& molecule)
-{
-  const size_t count = molecule.coordinate3dCount();
-  if (count == 0)
-    return {};
-
-  const Array<Vector3>& reference = molecule.coordinate3dRef(0);
-  if (reference.empty())
-    return {};
-
-  std::vector<double> values(count, 0.0);
-  for (size_t i = 0; i < count; ++i) {
-    const Array<Vector3>& positions = molecule.coordinate3dRef(i);
-    // The sets should all describe the same atoms, but compare only as far as
-    // both of them go rather than reading off the end of the reference.
-    const size_t atoms = std::min(positions.size(), reference.size());
-    if (atoms == 0)
-      continue;
-
-    double sum = 0.0;
-    for (size_t j = 0; j < atoms; ++j)
-      sum += (positions[j] - reference[j]).squaredNorm();
-
-    // The mean is over the atoms compared, not over the coordinate sets.
-    values[i] = std::sqrt(sum / atoms);
-  }
-
-  return values;
-}
-
 // One atom to place when making a molecule whole: next to @c parent, or where
 // it is when it starts a fragment (parent == MaxIndex).
 struct WalkStep
@@ -356,6 +326,70 @@ std::vector<double> gyrationSeries(const Molecule& molecule)
   return values;
 }
 
+// A periodic system with nothing set apart from its surroundings has no overall
+// orientation to fit: rotating it would tear it from its cell.
+bool followsAtoms(const Molecule& molecule, ConformerAtomScope scope)
+{
+  return molecule.unitCell() != nullptr && scope == ConformerAtomScope::All;
+}
+
+// Remove the rigid-body motion of @p positions relative to @p reference, which
+// pairs the same atoms. With @p driftOnly only the mean displacement goes.
+void removeRigidMotion(std::vector<Vector3>& positions,
+                       const std::vector<Vector3>& reference, bool driftOnly)
+{
+  if (driftOnly) {
+    Vector3 drift = Vector3::Zero();
+    for (size_t j = 0; j < positions.size(); ++j)
+      drift += positions[j] - reference[j];
+    drift /= static_cast<double>(positions.size());
+    for (Vector3& position : positions)
+      position -= drift;
+    return;
+  }
+
+  const Superposition fit = superpose(positions, reference);
+  for (Vector3& position : positions)
+    position = fit.apply(position);
+}
+
+std::vector<double> rmsdSeries(const Molecule& molecule)
+{
+  const size_t count = molecule.coordinate3dCount();
+  if (count == 0 || molecule.coordinate3dRef(0).empty())
+    return {};
+
+  std::vector<double> values(count, 0.0);
+  const ConformerAtoms counted = conformerAtoms(molecule);
+  const bool follow = followsAtoms(molecule, counted.scope);
+  CountedFrames frames(molecule, counted.indices,
+                       follow ? CountedFrames::Periodic::Follow
+                              : CountedFrames::Periodic::MakeWhole);
+
+  std::vector<Vector3> first;
+  std::vector<Vector3> reference;
+  std::vector<Vector3> positions;
+  frames.read(0, first);
+  for (size_t i = 1; i < count; ++i) {
+    frames.read(i, positions);
+    // Sets can differ in length, so compare the atoms both of them have.
+    const size_t atoms = std::min(positions.size(), first.size());
+    if (atoms == 0)
+      continue;
+
+    positions.resize(atoms);
+    reference.assign(first.begin(), first.begin() + atoms);
+    removeRigidMotion(positions, reference, follow);
+
+    double sum = 0.0;
+    for (size_t j = 0; j < atoms; ++j)
+      sum += (positions[j] - reference[j]).squaredNorm();
+    values[i] = std::sqrt(sum / static_cast<double>(atoms));
+  }
+
+  return values;
+}
+
 std::vector<double> energySeries(const Molecule& molecule)
 {
   std::vector<double> energies = storedList(molecule, "energies");
@@ -461,10 +495,7 @@ std::vector<double> atomFluctuations(const Molecule& molecule,
   if (count < 2)
     return {};
 
-  // A periodic system with nothing set apart from its surroundings has no
-  // overall orientation to fit: rotating it would tear it from its cell.
-  const bool follow =
-    molecule.unitCell() != nullptr && atoms.scope == ConformerAtomScope::All;
+  const bool follow = followsAtoms(molecule, atoms.scope);
   CountedFrames frames(molecule, atoms.indices,
                        follow ? CountedFrames::Periodic::Follow
                               : CountedFrames::Periodic::MakeWhole);
@@ -493,18 +524,7 @@ std::vector<double> atomFluctuations(const Molecule& molecule,
       if (reference.empty())
         reference = positions;
 
-      if (follow) {
-        Vector3 drift = Vector3::Zero();
-        for (size_t j = 0; j < size; ++j)
-          drift += positions[j] - reference[j];
-        drift /= static_cast<double>(size);
-        for (size_t j = 0; j < size; ++j)
-          positions[j] -= drift;
-      } else {
-        const Superposition fit = superpose(positions, reference);
-        for (size_t j = 0; j < size; ++j)
-          positions[j] = fit.apply(positions[j]);
-      }
+      removeRigidMotion(positions, reference, follow);
 
       // Welford's running mean and sum of squared deviations.
       ++usable;

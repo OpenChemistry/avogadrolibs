@@ -79,6 +79,13 @@ QString ConformerQuantityTranslator::countedAtoms(
   return tr("All atoms");
 }
 
+QString ConformerQuantityTranslator::alignment(bool rotated)
+{
+  if (rotated)
+    return tr("Superposed on the first coordinate set");
+  return tr("Overall drift removed, without rotation");
+}
+
 QString ConformerQuantityTranslator::label(const ConformerQuantity& quantity,
                                            const QString& unit)
 {

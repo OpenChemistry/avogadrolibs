@@ -161,7 +161,68 @@ void selectAtoms(Molecule& molecule, const std::vector<Index>& atoms)
     molecule.setAtomSelected(atom, true);
 }
 
+std::vector<double> rmsd(const Molecule& molecule)
+{
+  return Avogadro::Core::evaluateConformerQuantity(
+    molecule, ConformerQuantity(Type::Rmsd));
+}
+
+void expectStill(const Molecule& molecule)
+{
+  const auto values = rmsd(molecule);
+  ASSERT_EQ(values.size(), molecule.coordinate3dCount());
+  for (double value : values)
+    EXPECT_NEAR(value, 0.0, 1e-6);
+}
+
 } // namespace
+
+TEST(ConformerQuantityTest, onlyShapeMeasuresDependOnTheCountedAtoms)
+{
+  EXPECT_TRUE(ConformerQuantity(Type::Rmsd).usesConformerAtoms());
+  EXPECT_TRUE(ConformerQuantity(Type::RadiusOfGyration).usesConformerAtoms());
+  EXPECT_FALSE(ConformerQuantity(Type::Energy).usesConformerAtoms());
+  EXPECT_FALSE(ConformerQuantity(Type::Frame).usesConformerAtoms());
+}
+
+TEST(ConformerQuantityTest, rmsdDoesNotReflect)
+{
+  const std::vector<Vector3> chiral = { Vector3(0, 0, 0), Vector3(1, 0, 0),
+                                        Vector3(0, 2, 0), Vector3(0, 0, 3) };
+  Molecule molecule = structure({ 6, 6, 6, 6 }, chiral);
+  std::vector<Vector3> mirrored = chiral;
+  for (auto& position : mirrored)
+    position.x() = -position.x();
+  molecule.setCoordinate3d(array(mirrored), 1);
+
+  EXPECT_GT(rmsd(molecule)[1], 0.3);
+}
+
+// Short sets are compared over what both have, and nothing in common is 0.
+TEST(ConformerQuantityTest, rmsdOfShortSets)
+{
+  Molecule molecule = structure({ 6, 6, 8, 1 }, bent);
+  molecule.setCoordinate3d(
+    array({ bent[0] + Vector3(3, 0, 0), bent[1] + Vector3(3, 0, 0) }), 1);
+  molecule.setCoordinate3d(Array<Vector3>(), 2);
+  expectStill(molecule);
+
+  // The selected atom is missing from the short set.
+  selectAtoms(molecule, { 3 });
+  expectStill(molecule);
+}
+
+TEST(ConformerQuantityTest, rmsdFollowsTheSelection)
+{
+  Molecule molecule = structure({ 6, 6, 8, 1 }, bent);
+  std::vector<Vector3> moved = bent;
+  moved[3] += Vector3(0, 0, 1.0);
+  molecule.setCoordinate3d(array(moved), 1);
+  EXPECT_GT(rmsd(molecule)[1], 0.1);
+
+  selectAtoms(molecule, { 0, 1, 2 });
+  expectStill(molecule);
+}
 
 TEST(ConformerQuantityTest, rigidTumblingDoesNotFluctuate)
 {
@@ -173,6 +234,7 @@ TEST(ConformerQuantityTest, rigidTumblingDoesNotFluctuate)
   ASSERT_EQ(values.size(), static_cast<size_t>(4));
   for (double value : values)
     EXPECT_NEAR(value, 0.0, 1e-6);
+  expectStill(molecule);
 }
 
 TEST(ConformerQuantityTest, oneOscillatingAtomInARigidFrame)
@@ -231,6 +293,7 @@ TEST(ConformerQuantityTest, soluteSplitAcrossTheCellDoesNotFluctuate)
   EXPECT_NEAR(values[0], 0.0, 1e-6);
   EXPECT_NEAR(values[1], 0.0, 1e-6);
   EXPECT_TRUE(std::isnan(values[2]));
+  expectStill(molecule);
 }
 
 TEST(ConformerQuantityTest, crystalWrappingAndDriftDoNotFluctuate)
@@ -257,6 +320,7 @@ TEST(ConformerQuantityTest, crystalWrappingAndDriftDoNotFluctuate)
   ASSERT_EQ(values.size(), static_cast<size_t>(3));
   for (double value : values)
     EXPECT_NEAR(value, 0.0, 1e-6);
+  expectStill(molecule);
 }
 
 TEST(ConformerQuantityTest, crystalRotationIsNotFittedAway)
@@ -267,6 +331,8 @@ TEST(ConformerQuantityTest, crystalRotationIsNotFittedAway)
   addCell(molecule);
   molecule.setCoordinate3d(
     array({ Vector3(5.0, 4.0, 5.0), Vector3(5.0, 6.0, 5.0) }), 1);
+
+  EXPECT_NEAR(rmsd(molecule)[1], std::sqrt(2.0), 1e-10);
 
   // Each atom moved by sqrt(2), half of it to either side of its average.
   for (double value : fluctuations(molecule))

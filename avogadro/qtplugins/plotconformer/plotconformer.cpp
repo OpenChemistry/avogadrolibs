@@ -472,9 +472,11 @@ void PlotConformer::updateSelectedOnly()
   const auto isGyration = [](const Core::ConformerQuantity& quantity) {
     return quantity.type() == Type::RadiusOfGyration;
   };
+
   const Core::ConformerQuantity* x = quantityAt(xQuantity());
   const Core::ConformerQuantity* y = quantityAt(yQuantity());
-  const bool plotting = (x && isGyration(*x)) || (y && isGyration(*y));
+  const bool plotting =
+    (x && x->usesConformerAtoms()) || (y && y->usesConformerAtoms());
 
   const bool selectionOnly = Core::conformerSelectionOnly(*m_molecule);
   const bool hasSelection = !m_molecule->isSelectionEmpty();

@@ -41,7 +41,12 @@ public:
     Frame,
     /** Elapsed time, in picoseconds. See frameInterval(). */
     Time,
-    /** Root mean square displacement from the first set, in Angstrom. */
+    /**
+     * Root mean square deviation of each set from the first, in Angstrom, over
+     * the atoms named by conformerAtoms(), all weighted equally. The sets are
+     * superposed first; in a unit cell this follows the same periodic rules as
+     * atomFluctuations().
+     */
     Rmsd,
     /**
      * Mass-weighted radius of gyration of the atoms named by
@@ -75,6 +80,14 @@ public:
    * otherwise measures nothing and reports itself invalid.
    */
   const Constraint& coordinate() const { return m_coordinate; }
+
+  /**
+   * @return whether the value depends on which atoms conformerAtoms() counts.
+   */
+  bool usesConformerAtoms() const
+  {
+    return m_type == Type::Rmsd || m_type == Type::RadiusOfGyration;
+  }
 
   /**
    * @return a name for this quantity that survives the list being rebuilt.

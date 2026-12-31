@@ -696,7 +696,7 @@ TEST(PdbTest, altLocOccupancyIsNotStored)
 
 // Reference values from an independent numpy calculation: equal weights over
 // the counted atoms, every model superposed to remove rigid-body motion.
-TEST(PdbTest, villinFluctuations)
+TEST(PdbTest, villinDeviationsAndFluctuations)
 {
   using Avogadro::Index;
 
@@ -728,10 +728,26 @@ TEST(PdbTest, villinFluctuations)
   EXPECT_NEAR(values[563], 0.3607, 0.001);
   EXPECT_TRUE(std::isnan(values[582]));
 
+  const Avogadro::Core::ConformerQuantity rmsd(
+    Avogadro::Core::ConformerQuantity::Type::Rmsd);
+  auto series = Avogadro::Core::evaluateConformerQuantity(molecule, rmsd);
+  ASSERT_EQ(series.size(), static_cast<size_t>(10));
+  const double protein[] = { 0.0,    0.6245, 0.7145, 0.8082, 0.8160,
+                             0.8438, 0.9044, 0.9975, 1.0430, 1.1087 };
+  for (size_t i = 0; i < 10; ++i)
+    EXPECT_NEAR(series[i], protein[i], 0.001) << "model " << i;
+
   // Only part of the protein, fitted on itself.
   Avogadro::Core::setConformerSelectionOnly(molecule, true);
   for (Index i = 159; i <= 241; ++i)
     molecule.setAtomSelected(i, true);
+  series = Avogadro::Core::evaluateConformerQuantity(molecule, rmsd);
+  const double selected[] = { 0.0,    0.4086, 0.6117, 0.5111, 0.6864,
+                              0.6327, 0.6598, 0.7580, 0.5087, 0.5864 };
+  ASSERT_EQ(series.size(), static_cast<size_t>(10));
+  for (size_t i = 0; i < 10; ++i)
+    EXPECT_NEAR(series[i], selected[i], 0.001) << "model " << i;
+
   counted = Avogadro::Core::conformerAtoms(molecule);
   values = Avogadro::Core::atomFluctuations(molecule, counted);
   ASSERT_EQ(values.size(), molecule.atomCount());
