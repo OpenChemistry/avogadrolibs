@@ -20,6 +20,7 @@ set(tests
   Constraint
   ContrastColor
   ConformerQuantity
+  ConvexHull
   CoordinateBlockGenerator
   CoordinateSet
   CrystalTools
