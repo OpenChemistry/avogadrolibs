@@ -29,21 +29,31 @@ constexpr Real epsilon = 1e-8;
 constexpr int coordinateBits = 50;
 
 // A sum of doubles without rounding error (Shewchuk's expansions). The terms
-// do not overlap and increase in magnitude.
-using Exact = std::vector<Real>;
-
-void add(Exact& sum, Real value)
+// do not overlap and increase in magnitude. Each value added takes one term, so
+// the size is known in advance.
+template <int Capacity>
+struct Exact
 {
-  for (Real& term : sum) {
+  std::array<Real, Capacity> terms;
+  int size = 0;
+};
+
+template <int Capacity>
+void add(Exact<Capacity>& sum, Real value)
+{
+  for (int i = 0; i < sum.size; ++i) {
+    Real& term = sum.terms[i];
     const Real total = value + term;
     const Real rounded = total - value;
     term = (value - (total - rounded)) + (term - rounded);
     value = total;
   }
-  sum.push_back(value);
+  if (sum.size < Capacity)
+    sum.terms[sum.size++] = value;
 }
 
-void addProduct(Exact& sum, Real a, Real b)
+template <int Capacity>
+void addProduct(Exact<Capacity>& sum, Real a, Real b)
 {
   const Real product = a * b;
   add(sum, std::fma(a, b, -product));
@@ -51,28 +61,35 @@ void addProduct(Exact& sum, Real a, Real b)
 }
 
 // The nearest double, or close to it. Its sign is exact.
-Real estimate(const Exact& sum)
+template <int Capacity>
+Real estimate(const Exact<Capacity>& sum)
 {
-  return std::accumulate(sum.begin(), sum.end(), Real(0.0));
+  return std::accumulate(sum.terms.begin(), sum.terms.begin() + sum.size,
+                         Real(0.0));
 }
+
+// Two products for each component of a cross product, and two for each of those
+// terms in a triple product.
+using ExactCross = std::array<Exact<4>, 3>;
+using ExactVolume = Exact<24>;
 
 using Edge = std::pair<Index, Index>;
 
 struct Face
 {
   std::array<Index, 3> v;
-  std::array<Exact, 3> cross; // (b - a) x (c - a), outward
-  Vector3 normal;             // unit, outward
+  ExactCross cross; // (b - a) x (c - a), outward
+  Vector3 normal;   // unit, outward
 };
 
 // True if @p point is strictly in front of the face.
 bool sees(const std::vector<Vector3>& p, const Face& face, Index point)
 {
   const Vector3 d = p[point] - p[face.v[0]];
-  Exact volume;
+  ExactVolume volume;
   for (int i = 0; i < 3; ++i) {
-    for (Real term : face.cross[i])
-      addProduct(volume, d[i], term);
+    for (int j = 0; j < face.cross[i].size; ++j)
+      addProduct(volume, d[i], face.cross[i].terms[j]);
   }
   return estimate(volume) > 0.0;
 }
@@ -87,7 +104,7 @@ bool makeFace(const std::vector<Vector3>& p, Index a, Index b, Index c,
   for (int i = 0; i < 3; ++i) {
     const int j = (i + 1) % 3;
     const int k = (i + 2) % 3;
-    face.cross[i].clear();
+    face.cross[i].size = 0;
     addProduct(face.cross[i], u[j], v[k]);
     addProduct(face.cross[i], -u[k], v[j]);
     face.normal[i] = estimate(face.cross[i]);
@@ -174,7 +191,9 @@ void addPoint(const std::vector<Vector3>& p, std::vector<Face>& faces,
               Index apex)
 {
   std::vector<Face> kept;
-  std::vector<Edge> edges; // directed edges of the visible faces
+  std::vector<Edge> edges;        // directed edges of the visible faces
+  kept.reserve(faces.size() + 2); // a closed surface gains two per point
+  edges.reserve(3 * faces.size());
   for (const Face& face : faces) {
     if (sees(p, face, apex)) {
       for (int i = 0; i < 3; ++i)
@@ -206,22 +225,21 @@ ConvexHull convexHull(const Array<Vector3>& points, Real planeTolerance)
     return hull;
 
   Vector3 center = Vector3::Zero();
-  for (const Vector3& point : points) {
-    if (!point.allFinite())
-      return hull;
+  for (const Vector3& point : points)
     center += point / static_cast<Real>(count);
-  }
   Real scale = 1.0;
   for (const Vector3& point : points) {
     const Vector3 offset = point - center;
     if (!offset.allFinite())
-      return hull;
+      return hull; // some point is not finite, and so neither is the center
     scale = std::max(scale, offset.lpNorm<Eigen::Infinity>());
   }
 
   // Work on the distinct points only, remembering where each came from.
   std::vector<Vector3> p;
   std::vector<Index> original;
+  p.reserve(count);
+  original.reserve(count);
   for (Index i = 0; i < count; ++i) {
     const Vector3 q = (points[i] - center) / scale;
     auto same = [&q](const Vector3& other) {
@@ -342,6 +360,8 @@ ConvexHull convexHull(const Array<Vector3>& points, Real planeTolerance)
       addPoint(p, faces, next);
     }
 
+    hull.triangles.reserve(faces.size());
+    hull.normals.reserve(faces.size());
     for (const Face& face : faces) {
       hull.triangles.push_back(
         { original[face.v[0]], original[face.v[1]], original[face.v[2]] });
@@ -349,8 +369,7 @@ ConvexHull convexHull(const Array<Vector3>& points, Real planeTolerance)
     }
   }
 
-  hull.degenerate = hull.triangles.empty();
-  hull.planar = planar && !hull.degenerate;
+  hull.planar = planar && !hull.triangles.empty();
   return hull;
 }
 
