@@ -17,7 +17,6 @@
 #include <avogadro/rendering/groupnode.h>
 #include <avogadro/rendering/meshgeometry.h>
 
-#include <QtCore/QPointer>
 #include <QtCore/QSettings>
 #include <QtCore/QSignalBlocker>
 #include <QtWidgets/QCheckBox>
@@ -31,7 +30,9 @@
 #include <array>
 #include <cmath>
 #include <locale>
+#include <numeric>
 #include <sstream>
+#include <utility>
 
 namespace Avogadro::QtPlugins {
 
@@ -48,6 +49,8 @@ namespace {
 // Ligand positions closer than this are one corner: a packed cell can hold an
 // atom and also reach it as a periodic image.
 constexpr Real samePosition = 0.1;
+
+using Overrides = std::map<unsigned char, bool>;
 
 bool isNonMetalCenter(unsigned char z)
 {
@@ -95,27 +98,28 @@ bool isDefaultCenter(unsigned char z)
   return siliconOrGermanium || (Elements::isMetal(z) && !isExcludedMetal(z));
 }
 
-} // namespace
-
+// True if the element can be a center at all.
 bool isEligible(unsigned char z, bool nonMetalCenters)
 {
   return Elements::isMetal(z) || z == 14 || z == 32 ||
          (nonMetalCenters && isNonMetalCenter(z));
 }
 
+// True if there is no default center, so that the alkali and alkaline earth
+// metals (NaCl, CaF2) count.
 bool useFallback(const std::set<unsigned char>& elements)
 {
   return std::none_of(elements.begin(), elements.end(), isDefaultCenter);
 }
 
-bool isCenter(unsigned char z, const Options& options, bool fallback)
+bool isCenter(unsigned char z, bool nonMetalCenters, const Overrides& overrides,
+              bool fallback)
 {
-  if (!isEligible(z, options.nonMetalCenters))
+  if (!isEligible(z, nonMetalCenters))
     return false;
-  if (auto found = options.overrides.find(z); found != options.overrides.end())
+  if (auto found = overrides.find(z); found != overrides.end())
     return found->second;
-  return isDefaultCenter(z) || isNonMetalCenter(z) ||
-         (fallback && isExcludedMetal(z));
+  return fallback || !isExcludedMetal(z);
 }
 
 bool isLigand(unsigned char center, unsigned char ligand)
@@ -140,6 +144,8 @@ bool isLigand(unsigned char center, unsigned char ligand)
   }
 }
 
+} // namespace
+
 std::vector<Coordination> findCoordination(const Core::Molecule& molecule,
                                            const std::vector<bool>& center,
                                            const std::vector<bool>& hidden)
@@ -151,18 +157,15 @@ std::vector<Coordination> findCoordination(const Core::Molecule& molecule,
     return result;
 
   const Core::UnitCell* cell = molecule.unitCell();
-  std::vector<std::vector<Vector3>> ligands(count);
-  auto addLigand = [&](Index atom, Index ligand, const Vector3i& offset,
-                       int sign) {
+  std::vector<Array<Vector3>> ligands(count);
+  auto addLigand = [&](Index atom, Index ligand, const Vector3i& offset) {
     if (!center[atom] || hidden[ligand] ||
         !isLigand(molecule.atomicNumber(atom), molecule.atomicNumber(ligand)))
       return;
     Vector3 position = molecule.atomPosition3d(ligand);
-    if (cell) {
-      position += cell->imageOffset(sign * offset.x(), sign * offset.y(),
-                                    sign * offset.z());
-    }
-    for (const Vector3& other : ligands[atom]) {
+    if (cell)
+      position += cell->imageOffset(offset.x(), offset.y(), offset.z());
+    for (const Vector3& other : std::as_const(ligands[atom])) {
       if ((other - position).norm() < samePosition)
         return;
     }
@@ -174,8 +177,8 @@ std::vector<Coordination> findCoordination(const Core::Molecule& molecule,
   for (const auto& bond : bonds) {
     if (bond.atom1 >= count || bond.atom2 >= count)
       continue;
-    addLigand(bond.atom1, bond.atom2, bond.offset, 1);
-    addLigand(bond.atom2, bond.atom1, bond.offset, -1);
+    addLigand(bond.atom1, bond.atom2, bond.offset);
+    addLigand(bond.atom2, bond.atom1, -bond.offset);
   }
 
   for (Index i = 0; i < count; ++i) {
@@ -191,7 +194,7 @@ namespace {
 
 // Each side of a flat polyhedron is moved this far (Angstrom) along its own
 // outward direction, so that opaque sides do not fight for the same depth.
-constexpr float planarOffset = 0.005f;
+constexpr float planarOffset = 0.001f;
 
 // The triangles of one color and opacity. The POV-Ray export needs one color
 // per mesh, and the VRML export three vertices per triangle, in order.
@@ -199,7 +202,6 @@ struct Batch
 {
   Array<Vector3f> vertices;
   Array<Vector3f> normals;
-  Array<unsigned int> indices;
 
   // MeshGeometry lights meshes by inward normals, but culls by winding, which
   // stays counter-clockwise seen from outside.
@@ -207,7 +209,6 @@ struct Batch
                    const Vector3f& outward)
   {
     for (const Vector3f& vertex : { a, b, c }) {
-      indices.push_back(static_cast<unsigned int>(vertices.size()));
       vertices.push_back(vertex);
       normals.push_back(-outward);
     }
@@ -216,11 +217,8 @@ struct Batch
 
 using Color = std::array<unsigned char, 4>; // rgb and opacity
 
-void addHull(Batch& batch, const std::vector<Vector3>& ligands)
+void addHull(Batch& batch, const Array<Vector3>& points)
 {
-  Array<Vector3> points;
-  for (const Vector3& ligand : ligands)
-    points.push_back(ligand);
   const Core::ConvexHull hull = Core::convexHull(points);
 
   for (size_t i = 0; i < hull.triangles.size(); ++i) {
@@ -246,15 +244,16 @@ struct LayerPolyhedra : Core::LayerData
   // The panel is parented elsewhere (a dock), which may delete it first.
   QPointer<QWidget> widget;
   float opacity = 0.5f;
-  PolyhedraCenters::Options options;
-  // Elements of the molecule at the last process(), for the list. Not saved.
-  std::set<unsigned char> elements;
+  // Also allow B, P, S, As, Se, Sb, Te, Cl, Br and I.
+  bool nonMetalCenters = false;
+  // Choices for single elements, by atomic number.
+  std::map<unsigned char, bool> overrides;
 
   LayerPolyhedra()
   {
     QSettings settings;
     setOpacity(settings.value("polyhedra/opacity", 0.5).toFloat());
-    options.nonMetalCenters =
+    nonMetalCenters =
       settings.value("polyhedra/nonMetalCenters", false).toBool();
   }
 
@@ -277,8 +276,8 @@ struct LayerPolyhedra : Core::LayerData
   {
     std::ostringstream output;
     output.imbue(std::locale::classic());
-    output << opacity << " " << boolToString(options.nonMetalCenters);
-    for (const auto& [z, center] : options.overrides)
+    output << opacity << " " << boolToString(nonMetalCenters);
+    for (const auto& [z, center] : overrides)
       output << (center ? " on:" : " off:") << static_cast<int>(z);
     return output.str();
   }
@@ -294,7 +293,7 @@ struct LayerPolyhedra : Core::LayerData
         setOpacity(*value);
     }
     if (input >> token && (token == "true" || token == "false"))
-      options.nonMetalCenters = stringToBool(token);
+      nonMetalCenters = stringToBool(token);
     while (input >> token) {
       const bool on = token.rfind("on:", 0) == 0;
       if (!on && token.rfind("off:", 0) != 0)
@@ -305,15 +304,15 @@ struct LayerPolyhedra : Core::LayerData
         continue;
       auto z = Core::lexicalCast<int>(number);
       if (z && *z > 0 && *z < CustomElementMin)
-        options.overrides[static_cast<unsigned char>(*z)] = on;
+        overrides[static_cast<unsigned char>(*z)] = on;
     }
   }
 
-  LayerData* clone() final
+  LayerData* clone() final { return new LayerPolyhedra(serialize()); }
+
+  bool isCenter(unsigned char z, bool fallback) const
   {
-    auto* copy = new LayerPolyhedra(serialize());
-    copy->elements = elements;
-    return copy;
+    return PolyhedraCenters::isCenter(z, nonMetalCenters, overrides, fallback);
   }
 
   void setupWidget(Polyhedra* slot)
@@ -333,7 +332,7 @@ struct LayerPolyhedra : Core::LayerData
 
     auto* check = new QCheckBox(Polyhedra::tr("Non-metal centers"));
     check->setObjectName("polyhedraNonMetals");
-    check->setChecked(options.nonMetalCenters);
+    check->setChecked(nonMetalCenters);
     QObject::connect(check, &QCheckBox::clicked, slot,
                      &Polyhedra::nonMetalCentersChanged);
     form->addRow(check);
@@ -354,8 +353,8 @@ struct LayerPolyhedra : Core::LayerData
     form->addRow(list);
   }
 
-  // Show the eligible elements and whether each is currently a center.
-  void updateWidget()
+  // Show which of these elements are eligible, and which are centers now.
+  void updateWidget(const std::set<unsigned char>& elements)
   {
     if (!widget)
       return;
@@ -365,7 +364,7 @@ struct LayerPolyhedra : Core::LayerData
 
     std::vector<unsigned char> eligible;
     for (unsigned char z : elements) {
-      if (PolyhedraCenters::isEligible(z, options.nonMetalCenters))
+      if (PolyhedraCenters::isEligible(z, nonMetalCenters))
         eligible.push_back(z);
     }
 
@@ -387,9 +386,7 @@ struct LayerPolyhedra : Core::LayerData
     const bool fallback = PolyhedraCenters::useFallback(elements);
     for (int i = 0; i < list->count(); ++i) {
       list->item(i)->setCheckState(
-        PolyhedraCenters::isCenter(eligible[i], options, fallback)
-          ? Qt::Checked
-          : Qt::Unchecked);
+        isCenter(eligible[i], fallback) ? Qt::Checked : Qt::Unchecked);
     }
   }
 };
@@ -408,37 +405,32 @@ void Polyhedra::process(const QtGui::Molecule& molecule,
   auto layers = m_layerManager.snapshot<LayerPolyhedra>();
 
   const Index count = molecule.atomCount();
-  std::set<unsigned char> elements;
-  for (Index i = 0; i < count; ++i)
-    elements.insert(molecule.atomicNumber(i));
-  const bool fallback = PolyhedraCenters::useFallback(elements);
+  const auto present = molecule.elements();
+  m_elements.clear();
+  for (size_t z = 1; z < present.size(); ++z) {
+    if (present[z])
+      m_elements.insert(static_cast<unsigned char>(z));
+  }
+  const bool fallback = PolyhedraCenters::useFallback(m_elements);
 
   std::vector<bool> center(count, false);
   std::vector<bool> hidden(count, false);
-  std::set<size_t> enabledLayers;
   for (Index i = 0; i < count; ++i) {
     const size_t layer = layers.getLayerID(i);
     hidden[i] = !layers.layerVisible(layer);
     if (!layers.layerEnabled(layer))
       continue;
-    enabledLayers.insert(layer);
     const LayerPolyhedra* data = layers.setting(layer);
     center[i] = data->opacity > 0.0f &&
-                PolyhedraCenters::isCenter(molecule.atomicNumber(i),
-                                           data->options, fallback);
+                data->isCenter(molecule.atomicNumber(i), fallback);
   }
 
-  // Refresh the element lists, including that of an active layer with no atoms
-  // to draw, as its panel may be open.
-  auto refresh = [&](LayerPolyhedra* data) {
-    if (data) {
-      data->elements = elements;
-      data->updateWidget();
-    }
-  };
-  refresh(layers.setting(MaxIndex));
-  for (size_t layer : enabledLayers)
-    refresh(layers.setting(layer));
+  // Only the active layer's panel is shown. Without one, don't ask for its
+  // settings, which would create them.
+  if (m_panel) {
+    if (auto* data = layers.setting(MaxIndex))
+      data->updateWidget(m_elements);
+  }
 
   std::map<Color, Batch> batches;
   for (const auto& site :
@@ -454,7 +446,7 @@ void Polyhedra::process(const QtGui::Molecule& molecule,
 
   GeometryNode* geometry = nullptr;
   for (const auto& [color, batch] : batches) {
-    if (batch.indices.empty())
+    if (batch.vertices.empty())
       continue;
     if (!geometry) {
       geometry = new GeometryNode;
@@ -465,7 +457,9 @@ void Polyhedra::process(const QtGui::Molecule& molecule,
     mesh->setColor(Vector3ub(color[0], color[1], color[2]));
     mesh->setOpacity(color[3]);
     mesh->addVertices(batch.vertices, batch.normals);
-    mesh->addTriangles(batch.indices);
+    Array<unsigned int> indices(batch.vertices.size());
+    std::iota(indices.begin(), indices.end(), 0u);
+    mesh->addTriangles(indices);
     mesh->setRenderPass(color[3] == 255 ? Rendering::SolidPass
                                         : Rendering::TranslucentPass);
   }
@@ -477,7 +471,8 @@ QWidget* Polyhedra::setupWidget()
   if (!data)
     return nullptr;
   data->setupWidget(this);
-  data->updateWidget();
+  data->updateWidget(m_elements);
+  m_panel = data->widget;
   return data->widget;
 }
 
@@ -499,9 +494,9 @@ void Polyhedra::nonMetalCentersChanged(bool allow)
   auto* data = m_layerManager.getSetting<LayerPolyhedra>();
   if (!data)
     return;
-  if (allow != data->options.nonMetalCenters) {
-    data->options.nonMetalCenters = allow;
-    data->updateWidget();
+  if (allow != data->nonMetalCenters) {
+    data->nonMetalCenters = allow;
+    data->updateWidget(m_elements);
     emit drawablesChanged();
   }
   QSettings().setValue("polyhedra/nonMetalCenters", allow);
@@ -512,7 +507,7 @@ void Polyhedra::elementToggled(int atomicNumber, bool center)
   auto* data = m_layerManager.getSetting<LayerPolyhedra>();
   if (!data || atomicNumber <= 0 || atomicNumber >= CustomElementMin)
     return;
-  data->options.overrides[static_cast<unsigned char>(atomicNumber)] = center;
+  data->overrides[static_cast<unsigned char>(atomicNumber)] = center;
   emit drawablesChanged();
 }
 

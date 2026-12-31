@@ -288,7 +288,7 @@ TEST_F(PolyhedraTest, squarePlanar)
     EXPECT_NEAR(std::abs(outward.z()), 1.0f, 1e-5f);
     up += outward.z() > 0 ? 1 : 0;
     for (size_t k = i; k < i + 3; ++k) {
-      EXPECT_NEAR(v[k].vertex.z(), 0.005f * outward.z(), 1e-6f);
+      EXPECT_NEAR(v[k].vertex.z(), 0.001f * outward.z(), 1e-6f);
       EXPECT_LT((v[k].normal + outward).norm(), 1e-5f);
     }
   }
@@ -400,8 +400,8 @@ TEST_F(PolyhedraTest, packedRutile)
 
 TEST_F(PolyhedraTest, duplicateImageAtomsAreOneCorner)
 {
-  // Three ligands, one also present as its image a cell length away, so it is
-  // reached twice; still only three corners.
+  // Four ligands, two of them images of each other a cell length apart, so each
+  // is reached both as an atom and as an image; still only four corners.
   m_molecule.setUnitCell(
     new Core::UnitCell(4.0, 10.0, 10.0, PI / 2, PI / 2, PI / 2));
   const Index center = m_molecule.addAtom(26, Vector3(2, 5, 5)).index();

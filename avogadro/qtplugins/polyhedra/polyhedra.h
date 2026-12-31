@@ -6,11 +6,14 @@
 #ifndef AVOGADRO_QTPLUGINS_POLYHEDRA_H
 #define AVOGADRO_QTPLUGINS_POLYHEDRA_H
 
+#include <avogadro/core/array.h>
 #include <avogadro/core/avogadrocore.h>
 #include <avogadro/core/vector.h>
 #include <avogadro/qtgui/sceneplugin.h>
 
-#include <map>
+#include <QtCore/QPointer>
+#include <QtWidgets/QWidget>
+
 #include <set>
 #include <string>
 #include <vector>
@@ -23,37 +26,14 @@ class Molecule;
 
 namespace QtPlugins {
 
-/** Which atoms get coordination polyhedra, and around which neighbors. */
+/** Finding the neighbors that make up each polyhedron. */
 namespace PolyhedraCenters {
-
-struct Options
-{
-  /** Also allow B, P, S, As, Se, Sb, Te, Cl, Br and I. */
-  bool nonMetalCenters = false;
-  /** Per element choices that override the default, by atomic number. */
-  std::map<unsigned char, bool> overrides;
-};
-
-/** @return true if element @p z can be a center at all. */
-bool isEligible(unsigned char z, bool nonMetalCenters);
-
-/**
- * @return true if a molecule with these elements has no default metal, Si or
- * Ge center, so that the alkali and alkaline earth metals (NaCl, CaF2) count.
- */
-bool useFallback(const std::set<unsigned char>& elements);
-
-/** @return true if atoms of element @p z are polyhedron centers. */
-bool isCenter(unsigned char z, const Options& options, bool fallback);
-
-/** @return true if element @p ligand can be a corner around @p center. */
-bool isLigand(unsigned char center, unsigned char ligand);
 
 /** A center atom and the positions of its ligands, in Angstrom. */
 struct Coordination
 {
   Index center;
-  std::vector<Vector3> ligands;
+  Core::Array<Vector3> ligands;
 };
 
 /**
@@ -102,6 +82,9 @@ public slots:
 
 private:
   std::string m_name = "Polyhedra";
+  // Elements of the molecule at the last process(), for the settings panel.
+  std::set<unsigned char> m_elements;
+  QPointer<QWidget> m_panel;
 };
 
 } // namespace QtPlugins
