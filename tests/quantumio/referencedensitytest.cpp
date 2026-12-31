@@ -22,6 +22,7 @@
 
 #include <cmath>
 #include <fstream>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -112,22 +113,17 @@ bool loadWaveFunction(const Case& testCase, Molecule& molecule,
                       std::string& error)
 {
   const std::string path = wavefunctionPath(testCase);
-  bool ok = false;
-  if (testCase.reader == Reader::Molden) {
-    MoldenFile reader;
-    ok = reader.readFile(path, molecule);
-    error = reader.error();
-  } else if (testCase.reader == Reader::Mkl) {
-    MklFile reader;
-    ok = reader.readFile(path, molecule);
-    error = reader.error();
-  } else {
-    GaussianFchk reader;
-    ok = reader.readFile(path, molecule);
-    error = reader.error();
-  }
-  if (!ok)
+  std::unique_ptr<Avogadro::Io::FileFormat> reader;
+  if (testCase.reader == Reader::Molden)
+    reader = std::make_unique<MoldenFile>();
+  else if (testCase.reader == Reader::Mkl)
+    reader = std::make_unique<MklFile>();
+  else
+    reader = std::make_unique<GaussianFchk>();
+  if (!reader->readFile(path, molecule)) {
+    error = reader->error();
     return false;
+  }
   auto* basis = dynamic_cast<GaussianSet*>(molecule.basisSet());
   if (basis == nullptr) {
     error = "no GaussianSet";

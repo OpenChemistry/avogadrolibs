@@ -21,8 +21,8 @@ namespace Avogadro::QuantumIO {
  *
  * The file holds the same wave function as the ORCA Molden file (shells,
  * contraction coefficients, orbital coefficients and energies, occupations),
- * so it is read into the data of MoldenFile and loaded the same way, always
- * with ORCA's conventions.
+ * so it is read into the data of MoldenFile and loaded the same way, as a file
+ * written by ORCA.
  */
 class AVOGADROQUANTUMIO_EXPORT MklFile : public MoldenFile
 {
@@ -49,21 +49,17 @@ public:
   std::vector<std::string> mimeTypes() const override;
 
   [[nodiscard]] bool read(std::istream& in, Core::Molecule& molecule) override;
+  [[nodiscard]] bool write(std::ostream&, const Core::Molecule&) override
+  {
+    // Empty, as we do not write out MKL files.
+    return false;
+  }
 
 private:
   bool readCoordinates(std::istream& in);
   bool readBasis(std::istream& in, size_t& blockCount);
   bool readCoefficients(std::istream& in, bool beta);
   bool readNumbers(std::istream& in, std::vector<double>& values);
-
-  std::vector<double> m_shellScale;
-  std::vector<double> m_charges;
-  bool m_haveOccupationAlpha = false;
-  bool m_haveOccupationBeta = false;
-  bool m_haveBasis = false;
-  int m_charge = 0;
-  int m_multiplicity = 1;
-  bool m_haveChargeMultiplicity = false;
 };
 
 } // namespace Avogadro::QuantumIO

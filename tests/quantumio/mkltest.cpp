@@ -17,7 +17,6 @@
 #include <avogadro/quantumio/mkl.h>
 #include <avogadro/quantumio/molden.h>
 
-#include <algorithm>
 #include <cmath>
 #include <string>
 #include <vector>
@@ -58,6 +57,14 @@ std::string minimalMkl()
          " 0.7 -0.7\n"
          "$END\n"
          "$OCC_ALPHA\n 2.0 0.0\n$END\n";
+}
+
+// The minimal file with the first occurrence of from replaced by to
+std::string minimalMklWith(const std::string& from, const std::string& to)
+{
+  std::string text = minimalMkl();
+  text.replace(text.find(from), from.size(), to);
+  return text;
 }
 
 bool readsMkl(const std::string& text)
@@ -122,13 +129,11 @@ void compareWithMolden(const std::string& stem,
   GaussianSetTools moldenTools(&molden);
   const double relative = 2e-5;
   const double floor = 1e-8;
-  double worst = 0.0;
   for (const Vector3& point : samplePoints(mkl)) {
     const double expected = moldenTools.calculateElectronDensity(point);
     const double got = mklTools.calculateElectronDensity(point);
     EXPECT_GT(expected, 0.0);
     EXPECT_NEAR(got, expected, relative * std::abs(expected) + floor);
-    worst = std::max(worst, std::abs(got - expected) / std::abs(expected));
     for (int orbital : orbitals) {
       const double moExpected =
         moldenTools.calculateMolecularOrbital(point, orbital);
@@ -139,7 +144,6 @@ void compareWithMolden(const std::string& stem,
         << "orbital " << orbital;
     }
   }
-  std::cout << stem << ": worst relative density difference " << worst << "\n";
 }
 
 } // namespace
@@ -182,7 +186,7 @@ TEST(MklTest, h2oBasics)
   ASSERT_EQ(basis->moEnergy().size(), 18u);
   EXPECT_NEAR(basis->moEnergy()[0], -20.5554908 * Avogadro::HARTREE_TO_EV_D,
               1e-6);
-  // ORCA writes a1g for every orbital when there is no symmetry
+  // orca_2mkl writes a1g for every orbital
   EXPECT_TRUE(basis->symmetryLabels().empty());
   // Without occupancies (RHF), lumo() falls back to the electron count and
   // counts from one: five occupied orbitals give a LUMO of 6.
@@ -313,43 +317,26 @@ TEST(MklTest, malformedInput)
   EXPECT_FALSE(readsMkl(text.substr(5)));
 
   // block count differs from the number of atoms
-  text = minimalMkl();
-  text.replace(text.find("$$\n"), 3, "$$\n 1 S 1.0\n 1.0 1.0\n$$\n");
-  EXPECT_FALSE(readsMkl(text));
-  text = minimalMkl();
-  text.replace(text.find("$$\n"), 3, "");
-  EXPECT_FALSE(readsMkl(text));
+  EXPECT_FALSE(
+    readsMkl(minimalMklWith("$$\n", "$$\n 1 S 1.0\n 1.0 1.0\n$$\n")));
+  EXPECT_FALSE(readsMkl(minimalMklWith("$$\n", "")));
 
   // truncated coefficient block
-  text = minimalMkl();
-  text.replace(text.find(" 0.7 -0.7\n"), 10, "");
-  EXPECT_FALSE(readsMkl(text));
-  text = minimalMkl();
-  text.replace(text.find(" 0.7 -0.7\n"), 10, " 0.7\n");
-  EXPECT_FALSE(readsMkl(text));
-  text = minimalMkl();
-  text.replace(text.find(" -0.5 0.3\n"), 10, " -0.5\n");
-  EXPECT_FALSE(readsMkl(text));
+  EXPECT_FALSE(readsMkl(minimalMklWith(" 0.7 -0.7\n", "")));
+  EXPECT_FALSE(readsMkl(minimalMklWith(" 0.7 -0.7\n", " 0.7\n")));
+  EXPECT_FALSE(readsMkl(minimalMklWith(" -0.5 0.3\n", " -0.5\n")));
 
   // a shell with an inconsistent function count
-  text = minimalMkl();
-  text.replace(text.find(" 1 S 1.0"), 8, " 4 D 1.0");
-  EXPECT_FALSE(readsMkl(text));
+  EXPECT_FALSE(readsMkl(minimalMklWith(" 1 S 1.0", " 4 D 1.0")));
 
   // non-numeric coordinate
-  text = minimalMkl();
-  text.replace(text.find("0.74"), 4, "abc");
-  EXPECT_FALSE(readsMkl(text));
+  EXPECT_FALSE(readsMkl(minimalMklWith("0.74", "abc")));
 
   // occupations that do not match the orbitals
-  text = minimalMkl();
-  text.replace(text.find(" 2.0 0.0\n"), 9, " 2.0\n");
-  EXPECT_FALSE(readsMkl(text));
+  EXPECT_FALSE(readsMkl(minimalMklWith(" 2.0 0.0\n", " 2.0\n")));
 
   // more orbitals than basis functions
-  text = minimalMkl();
-  text.replace(text.find(" a1g a1g\n"), 9, " a1g a1g a1g\n");
-  EXPECT_FALSE(readsMkl(text));
+  EXPECT_FALSE(readsMkl(minimalMklWith(" a1g a1g\n", " a1g a1g a1g\n")));
 
   // unterminated section and no atoms
   EXPECT_FALSE(readsMkl("$MKL\n$COORD\n 1 0.0 0.0 0.0\n"));
@@ -358,8 +345,6 @@ TEST(MklTest, malformedInput)
 
 TEST(MklTest, mixedSphericalAndCartesian)
 {
-  std::string text = minimalMkl();
-  text.replace(text.find(" 1 S 1.0\n 1.0 1.0\n$$"), 8,
-               " 5 D 1.0\n 1.0 1.0\n 6 D 1.0");
-  EXPECT_FALSE(readsMkl(text));
+  EXPECT_FALSE(
+    readsMkl(minimalMklWith(" 1 S 1.0", " 5 D 1.0\n 1.0 1.0\n 6 D 1.0")));
 }

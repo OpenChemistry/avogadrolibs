@@ -53,12 +53,46 @@ protected:
    */
   bool buildMolecule(Core::Molecule& molecule, bool withBasis = true);
 
+  unsigned int basisFunctionCount() const;
+
+  // The parsed data
+  bool m_cartesianD = true;
+  bool m_cartesianF = true;
+  bool m_cartesianG = true;
+
+  int m_electrons;
+  int m_electronsBeta = 0; // part of m_electrons from Spin= Beta orbitals
+  std::vector<int> m_aNums;
+  std::vector<double> m_aPos;
+  std::vector<Core::GaussianSet::orbital> m_shellTypes;
+  std::vector<int> m_shellNums;
+  std::vector<int> m_shelltoAtom;
+  std::vector<double> m_a;
+  std::vector<double> m_c;
+  std::vector<double> m_csp;
+  std::vector<double> m_orbitalEnergy;
+  std::vector<double> m_betaOrbitalEnergy;
+  std::vector<std::string> m_symmetryLabels;
+  std::vector<std::string> m_betaSymmetryLabels;
+  // Occupation of each MO of a spin, index-aligned with the energies
+  std::vector<double> m_occupationAlpha;
+  std::vector<double> m_occupationBeta;
+  std::vector<double> m_MOcoeffs;
+  std::vector<double> m_betaMOcoeffs;
+
+  // True if ORCA wrote the file (for Molden files, from the [Title] line).
+  // Its d, f and g conventions then apply, if the contraction coefficients
+  // include the radial normalization.
+  bool m_writtenByOrca = false;
+
+  bool m_openShell = false;
+
+private:
   void outputAll();
 
   void processLine(std::istream& in);
   void readAtom(const std::vector<std::string_view>& list);
   bool load(Core::GaussianSet* basis, size_t atomCount);
-  unsigned int basisFunctionCount() const;
 
   /**
    * @return True if the s and p shells read show that the contraction
@@ -80,31 +114,7 @@ protected:
   // Reused for every line; holds views into the line being processed.
   std::vector<std::string_view> m_tokens;
 
-  bool m_cartesianD = true;
-  bool m_cartesianF = true;
-  bool m_cartesianG = true;
-
   double m_coordFactor;
-  int m_electrons;
-  int m_electronsBeta = 0; // part of m_electrons from Spin= Beta orbitals
-  unsigned int m_numBasisFunctions = 0;
-  std::vector<int> m_aNums;
-  std::vector<double> m_aPos;
-  std::vector<Core::GaussianSet::orbital> m_shellTypes;
-  std::vector<int> m_shellNums;
-  std::vector<int> m_shelltoAtom;
-  std::vector<double> m_a;
-  std::vector<double> m_c;
-  std::vector<double> m_csp;
-  std::vector<double> m_orbitalEnergy;
-  std::vector<double> m_betaOrbitalEnergy;
-  std::vector<std::string> m_symmetryLabels;
-  std::vector<std::string> m_betaSymmetryLabels;
-  // Occupation of each MO of a spin, index-aligned with the energies
-  std::vector<double> m_occupationAlpha;
-  std::vector<double> m_occupationBeta;
-  std::vector<double> m_MOcoeffs;
-  std::vector<double> m_betaMOcoeffs;
 
   Core::Array<double> m_frequencies;
   Core::Array<double> m_IRintensities;
@@ -124,10 +134,6 @@ protected:
   };
   Mode m_mode;
 
-  // True if a [Title] line says the file was written by ORCA (orca_2mkl)
-  bool m_orcaTitle = false;
-
-  bool m_openShell = false;
   bool m_currentSpinBeta = false; // Track current spin during MO parsing
 };
 
