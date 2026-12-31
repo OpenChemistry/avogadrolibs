@@ -561,13 +561,26 @@ std::vector<double> atomFluctuations(const Molecule& molecule,
 
 ConformerAtoms conformerAtoms(const Molecule& molecule)
 {
+  std::vector<Index> selected;
+  if (conformerSelectionOnly(molecule)) {
+    for (Index i = 0; i < molecule.atomCount(); ++i) {
+      if (molecule.atomSelected(i))
+        selected.push_back(i);
+    }
+  }
+  return conformerAtoms(molecule, selected);
+}
+
+ConformerAtoms conformerAtoms(const Molecule& molecule,
+                              const std::vector<Index>& selected)
+{
   ConformerAtoms result;
   const Index count = molecule.atomCount();
 
   if (conformerSelectionOnly(molecule)) {
-    for (Index i = 0; i < count; ++i) {
-      if (molecule.atomSelected(i))
-        result.indices.push_back(i);
+    for (Index atom : selected) {
+      if (atom < count)
+        result.indices.push_back(atom);
     }
     if (!result.indices.empty()) {
       result.scope = ConformerAtomScope::Selection;

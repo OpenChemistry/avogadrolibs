@@ -7,6 +7,7 @@
 
 #include <avogadro/calc/chargemanager.h>
 #include <avogadro/calc/chargemodel.h>
+#include <avogadro/core/conformerquantity.h>
 #include <avogadro/core/elements.h>
 #include <avogadro/core/matrix.h>
 #include <avogadro/qtgui/molecule.h>
@@ -1032,4 +1033,183 @@ TEST(PropertyTablesElementTest, ElementCountIsTheLimit)
   EXPECT_TRUE(inside.accepted);
   EXPECT_EQ(inside.atomicNumber, last);
   EXPECT_FALSE(editElement(QString::number(last + 1)).accepted);
+}
+
+// ---------------------------------------------------------------------------
+// PropertyTablesFluctuationTest: the atom table's RMSF column.
+// ---------------------------------------------------------------------------
+
+namespace {
+
+// Four atoms in two coordinate sets, with the last one moving.
+void buildTrajectory(Molecule& mol)
+{
+  Avogadro::Core::Array<Avogadro::Vector3> positions;
+  positions.push_back(Avogadro::Vector3(0.0, 0.0, 0.0));
+  positions.push_back(Avogadro::Vector3(1.5, 0.0, 0.0));
+  positions.push_back(Avogadro::Vector3(2.0, 1.4, 0.0));
+  positions.push_back(Avogadro::Vector3(3.4, 1.5, 0.9));
+  for (int i = 0; i < 4; ++i)
+    mol.addAtom(6);
+  mol.setAtomPositions3d(positions);
+  mol.setCoordinate3d(positions, 0);
+  positions[3] += Avogadro::Vector3(0.0, 0.0, 1.0);
+  mol.setCoordinate3d(positions, 1);
+}
+
+int columnNamed(const PropertyModel& model, const QString& name)
+{
+  for (int c = 0; c < model.columnCount(); ++c) {
+    if (model.headerData(c, Qt::Horizontal).toString() == name)
+      return c;
+  }
+  return -1;
+}
+
+int rmsfColumn(const PropertyModel& model)
+{
+  return columnNamed(model, QStringLiteral("RMSF (Å)"));
+}
+
+std::vector<double> columnValues(const PropertyModel& model, int column)
+{
+  std::vector<double> values;
+  for (int row = 0; row < model.rowCount(); ++row) {
+    const QVariant value = model.data(model.index(row, column), Qt::UserRole);
+    values.push_back(value.isValid() ? value.toDouble() : -1.0);
+  }
+  return values;
+}
+
+void selectAtoms(Molecule& mol, const std::vector<int>& atoms)
+{
+  for (Avogadro::Index i = 0; i < mol.atomCount(); ++i)
+    mol.setAtomSelected(i, false);
+  for (int atom : atoms)
+    mol.setAtomSelected(atom, true);
+  mol.emitChanged(Molecule::Selection);
+}
+
+} // namespace
+
+TEST(PropertyTablesFluctuationTest, ColumnNeedsSeveralCoordinateSets)
+{
+  Molecule mol;
+  mol.addAtom(6);
+  mol.addAtom(8);
+  mol.atomProperties().createInts("tag", 2);
+  mol.atomProperties().setInt("tag", 1, 7);
+  mol.setCoordinate3d(mol.atomPositions3d(), 0);
+
+  PropertyModel model(PropertyType::AtomType);
+  model.setMolecule(&mol);
+  EXPECT_EQ(rmsfColumn(model), -1);
+  const int tag = columnNamed(model, "tag");
+  ASSERT_EQ(tag, model.columnCount() - 1);
+  EXPECT_EQ(model.data(model.index(1, tag), Qt::DisplayRole).toInt(), 7);
+
+  int resets = 0;
+  QObject::connect(&model, &QAbstractItemModel::modelReset,
+                   [&resets]() { ++resets; });
+  mol.setCoordinate3d(mol.atomPositions3d(), 1);
+  mol.emitChanged(Molecule::Atoms | Molecule::Modified);
+  EXPECT_EQ(resets, 1);
+
+  // After Color, ahead of the custom columns.
+  EXPECT_EQ(rmsfColumn(model), tag);
+  ASSERT_EQ(columnNamed(model, "tag"), tag + 1);
+  EXPECT_EQ(model.data(model.index(1, tag + 1), Qt::DisplayRole).toInt(), 7);
+  EXPECT_TRUE(model.flags(model.index(1, tag + 1)) & Qt::ItemIsEditable);
+  EXPECT_FALSE(model.flags(model.index(1, tag)) & Qt::ItemIsEditable);
+  EXPECT_FALSE(model.setData(model.index(1, tag), 1.0, Qt::EditRole));
+}
+
+TEST(PropertyTablesFluctuationTest, BlankForUncountedAtoms)
+{
+  Molecule mol;
+  buildTrajectory(mol);
+  Avogadro::Core::setConformerSelectionOnly(mol, true);
+  selectAtoms(mol, { 0, 1, 2 });
+
+  PropertyModel model(PropertyType::AtomType);
+  model.setMolecule(&mol);
+  const int column = rmsfColumn(model);
+  ASSERT_GE(column, 0);
+
+  const QModelIndex counted = model.index(0, column);
+  EXPECT_EQ(model.data(counted, Qt::UserRole).typeId(), QMetaType::Double);
+  EXPECT_EQ(model.data(counted, Qt::DisplayRole).toString(),
+            QString("%L1").arg(0.0, 0, 'f', 3));
+  EXPECT_FALSE(model.data(model.index(3, column), Qt::UserRole).isValid());
+  EXPECT_FALSE(model.data(model.index(3, column), Qt::DisplayRole).isValid());
+  EXPECT_TRUE(model.headerData(column, Qt::Horizontal, Qt::ToolTipRole)
+                .toString()
+                .contains("3"));
+}
+
+TEST(PropertyTablesFluctuationTest, OwnSelectionKeepsWhatWasMeasured)
+{
+  Molecule mol;
+  buildTrajectory(mol);
+  Avogadro::Core::setConformerSelectionOnly(mol, true);
+  selectAtoms(mol, { 0, 1, 2 });
+
+  PropertyModel model(PropertyType::AtomType);
+  model.setMolecule(&mol);
+  Avogadro::PropertyView view(PropertyType::AtomType);
+  QSortFilterProxyModel proxy;
+  proxy.setSourceModel(&model);
+  view.setMolecule(&mol);
+  view.setModel(&proxy);
+  view.setSourceModel(&model);
+
+  // Opening the table leaves the selection alone.
+  ASSERT_TRUE(mol.atomSelected(0));
+  const int column = rmsfColumn(model);
+  const std::vector<double> before = columnValues(model, column);
+  ASSERT_EQ(before[3], -1.0);
+
+  view.selectRow(3);
+  ASSERT_TRUE(mol.atomSelected(3));
+  ASSERT_FALSE(mol.atomSelected(0));
+  EXPECT_EQ(columnValues(model, column), before);
+
+  // Neither does a later change that says nothing about the selection, nor a
+  // bond, which makes the model work the atoms out again.
+  mol.emitChanged(Molecule::Properties);
+  EXPECT_EQ(columnValues(model, column), before);
+  mol.addBond(0, 1, 1);
+  mol.emitChanged(Molecule::Bonds | Molecule::Added);
+  EXPECT_EQ(columnValues(model, column), before);
+
+  // A selection made elsewhere is followed.
+  selectAtoms(mol, { 0, 1, 3 });
+  const std::vector<double> after = columnValues(model, column);
+  EXPECT_EQ(after[2], -1.0);
+  EXPECT_GE(after[3], 0.0);
+}
+
+TEST(PropertyTablesFluctuationTest, KeptDuringPlaybackOnly)
+{
+  Molecule mol;
+  buildTrajectory(mol);
+
+  PropertyModel model(PropertyType::AtomType);
+  model.setMolecule(&mol);
+  const int column = rmsfColumn(model);
+  const std::vector<double> before = columnValues(model, column);
+  ASSERT_GT(before[3], 0.1);
+
+  // Flatten the trajectory behind the model's back: only a real edit looks.
+  mol.setCoordinate3d(mol.coordinate3d(0), 1);
+  mol.setCoordinate3d(1);
+  mol.emitChanged(Molecule::Atoms | Molecule::Moved | Molecule::Conformer);
+  EXPECT_EQ(columnValues(model, column), before);
+
+  int repaints = 0;
+  QObject::connect(&model, &QAbstractItemModel::dataChanged,
+                   [&repaints]() { ++repaints; });
+  mol.emitChanged(Molecule::Atoms | Molecule::Modified);
+  EXPECT_GE(repaints, 1);
+  EXPECT_NEAR(columnValues(model, column)[3], 0.0, 1e-10);
 }

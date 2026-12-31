@@ -161,6 +161,14 @@ struct ConformerAtoms
 AVOGADROCORE_EXPORT ConformerAtoms conformerAtoms(const Molecule& molecule);
 
 /**
+ * @return the same, with @p selected (ascending) standing in for the atoms
+ * @p molecule has selected. For a caller that remembers a selection made
+ * earlier.
+ */
+AVOGADROCORE_EXPORT ConformerAtoms
+conformerAtoms(const Molecule& molecule, const std::vector<Index>& selected);
+
+/**
  * @return the root mean square fluctuation of each atom of @p molecule about
  * its average position over the coordinate sets, in Angstrom:
  * sqrt(<|r - <r>|^2>), a population average. The result has one value per atom

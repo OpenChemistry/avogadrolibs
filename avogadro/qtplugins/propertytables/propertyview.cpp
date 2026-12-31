@@ -17,6 +17,7 @@
 #include <QtCore/QAbstractTableModel>
 #include <QtCore/QDir>
 #include <QtCore/QIODevice>
+#include <QtCore/QScopeGuard>
 #include <QtCore/QSortFilterProxyModel>
 #include <QtCore/QString>
 #include <QtCore/QTextStream>
@@ -145,6 +146,13 @@ void PropertyView::selectionChanged(const QItemSelection& selected,
   }
 
   m_updatingSelection = true;
+  // Tell the model this selection change is ours.
+  if (m_model != nullptr)
+    m_model->setOwnSelectionChange(true);
+  const auto done = qScopeGuard([this]() {
+    if (m_model != nullptr)
+      m_model->setOwnSelectionChange(false);
+  });
 
   // Start by clearing the molecule selection
   for (Index i = 0; i < m_molecule->atomCount(); ++i)
