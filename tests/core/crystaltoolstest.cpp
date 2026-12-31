@@ -317,6 +317,44 @@ TEST(CrystalToolsTest, perceivePeriodicBondsLeavesShortAxisBondAlone)
   EXPECT_EQ(bonds[0].offset, Vector3i(0, 0, 0));
 }
 
+TEST(CrystalToolsTest, perceivePeriodicBondsInsideCell)
+{
+  // Two bonds inside the cell, of which the molecule only has the first
+  Molecule mol;
+  mol.setUnitCell(new UnitCell(20.0, 20.0, 20.0, PI / 2, PI / 2, PI / 2));
+  const Index si = mol.addAtom(14, Vector3(10.0, 10.0, 10.0)).index();
+  const Index o1 = mol.addAtom(8, Vector3(11.6, 10.0, 10.0)).index();
+  const Index o2 = mol.addAtom(8, Vector3(8.4, 10.0, 10.0)).index();
+  mol.addBond(si, o1, 2);
+
+  EXPECT_EQ(CrystalTools::perceivePeriodicBonds(mol).size(), 1);
+
+  const auto bonds = CrystalTools::perceivePeriodicBonds(mol, 0.45, true);
+  ASSERT_EQ(bonds.size(), 2);
+  EXPECT_EQ(bonds[0].order, 2);
+  EXPECT_FALSE(bonds[0].perceived);
+  EXPECT_EQ(std::minmax(bonds[1].atom1, bonds[1].atom2), std::minmax(si, o2));
+  EXPECT_TRUE(bonds[1].offset.isZero());
+  EXPECT_TRUE(bonds[1].perceived);
+}
+
+TEST(CrystalToolsTest, perceivePeriodicBondsOutsideCell)
+{
+  // The oxygen is two cells away from the image that is next to the silicon,
+  // which itself lies outside the cell
+  Molecule mol;
+  mol.setUnitCell(new UnitCell(10.0, 10.0, 10.0, PI / 2, PI / 2, PI / 2));
+  const Index si = mol.addAtom(14, Vector3(-13.0, 5.0, 5.0)).index();
+  const Index o = mol.addAtom(8, Vector3(8.6, 5.0, 5.0)).index();
+
+  const auto bonds = CrystalTools::perceivePeriodicBonds(mol);
+  ASSERT_EQ(bonds.size(), 1);
+  EXPECT_EQ(std::minmax(bonds[0].atom1, bonds[0].atom2), std::minmax(si, o));
+  const Vector3 image =
+    mol.atomPosition3d(bonds[0].atom2) + bonds[0].offset.cast<double>() * 10.0;
+  EXPECT_NEAR((image - mol.atomPosition3d(bonds[0].atom1)).norm(), 1.6, 1e-9);
+}
+
 TEST(CrystalToolsTest, perceivePeriodicBondsWithoutCell)
 {
   Molecule mol;

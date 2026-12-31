@@ -143,9 +143,13 @@ public:
    * returned unchanged with zero offsets.
    *
    * @param tolerance Added to the sum of the two covalent radii.
+   * @param insideCell If true, also perceive bonds between atoms inside the
+   * cell. Filling a unit cell adds atoms without bonds, so the molecule's own
+   * bonds are not enough to find every neighbor.
    */
   static Array<PeriodicBond> perceivePeriodicBonds(const Molecule& molecule,
-                                                   double tolerance = 0.45);
+                                                   double tolerance = 0.45,
+                                                   bool insideCell = false);
 
   /**
    * Build a supercell by expanding upon the unit cell of @a molecule. It will
