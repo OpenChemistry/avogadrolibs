@@ -314,6 +314,11 @@ namespace {
 class ReorderAtomsCommand : public RWMolecule::UndoCommand
 {
   std::vector<std::pair<Index, Index>> m_swaps;
+  // swapAtom() pads an array that reaches only one of the two atoms, and
+  // swapping back leaves the padding. A position array that is short has not
+  // been set for the atoms past its end, which is not what zeros mean, so
+  // undo cuts them back to what redo found.
+  Core::Molecule::AtomArrayLengths m_lengths;
 
 public:
   ReorderAtomsCommand(RWMolecule& m,
@@ -324,6 +329,7 @@ public:
 
   void redo() override
   {
+    m_lengths = m_molecule.atomArrayLengths();
     for (const auto& swap : m_swaps)
       m_molecule.swapAtom(swap.first, swap.second);
     m_molecule.emitChanged(Molecule::Atoms | Molecule::Bonds |
@@ -334,6 +340,7 @@ public:
   {
     for (auto it = m_swaps.rbegin(); it != m_swaps.rend(); ++it)
       m_molecule.swapAtom(it->first, it->second);
+    m_molecule.trimAtomArrays(m_lengths);
     m_molecule.emitChanged(Molecule::Atoms | Molecule::Bonds |
                            Molecule::Modified | Molecule::Reordered);
   }

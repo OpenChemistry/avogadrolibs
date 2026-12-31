@@ -3831,6 +3831,48 @@ TEST(RWMoleculeTest, removeAtomOutsideResiduesUndoRepointsTheLastAtom)
   EXPECT_EQ(m.atomicNumber(2), 3);
 }
 
+// Reordering pads a position array that reaches only one of the two atoms
+// swapped, and swapping back used to leave the padding. A coordinate set
+// that covered two atoms then covered all of them, so the next atom added
+// with a position was put into it, and redoing the add lost that position.
+TEST(RWMoleculeTest, undoReorderAtomsRestoresPartialCoordinateSets)
+{
+  Molecule m;
+  RWMolecule mol(m);
+  for (int i = 0; i < 3; ++i)
+    mol.addAtom(6, Vector3(Real(i), 0.0, 0.0));
+  Array<Vector3> partial;
+  partial.push_back(Vector3(10.0, 0.0, 0.0));
+  partial.push_back(Vector3(11.0, 0.0, 0.0));
+  m.setCoordinate3d(partial, 1);
+  mol.undoStack().clear();
+
+  Array<Index> order;
+  order.push_back(2);
+  order.push_back(1);
+  order.push_back(0);
+  ASSERT_TRUE(mol.reorderAtoms(order));
+  EXPECT_EQ(3u, m.coordinate3dRef(1).size());
+  mol.undoStack().undo();
+  ASSERT_EQ(2u, m.coordinate3dRef(1).size());
+  EXPECT_EQ(Vector3(10.0, 0.0, 0.0), m.coordinate3dRef(1)[0]);
+  EXPECT_EQ(Vector3(11.0, 0.0, 0.0), m.coordinate3dRef(1)[1]);
+
+  // Redoing the reorder pads again, and undoing it again trims again.
+  mol.undoStack().redo();
+  EXPECT_EQ(3u, m.coordinate3dRef(1).size());
+  mol.undoStack().undo();
+  EXPECT_EQ(2u, m.coordinate3dRef(1).size());
+
+  // The fourth atom is not in the set, and must not be after a redo either.
+  mol.addAtom(6, Vector3(3.0, 0.0, 0.0));
+  EXPECT_EQ(2u, m.coordinate3dRef(1).size());
+  mol.undoStack().undo();
+  mol.undoStack().redo();
+  EXPECT_EQ(2u, m.coordinate3dRef(1).size());
+  EXPECT_EQ(Vector3(3.0, 0.0, 0.0), m.atomPosition3d(3));
+}
+
 // Decision R4: undoing a removal restores the user's and the structure's
 // state exactly. Custom properties, constraints, scan coordinates, residues
 // and the atom's position in every coordinate set used to be lost.
