@@ -8,18 +8,27 @@
 #include <avogadro/core/array.h>
 #include <avogadro/core/conformerquantity.h>
 #include <avogadro/core/constraint.h>
+#include <avogadro/core/elements.h>
 #include <avogadro/core/molecule.h>
+#include <avogadro/core/unitcell.h>
 #include <avogadro/core/vector.h>
 
 #include <algorithm>
+#include <cmath>
 
 using Avogadro::Index;
+using Avogadro::Matrix3;
 using Avogadro::MaxIndex;
 using Avogadro::Vector3;
 using Avogadro::Core::Array;
+using Avogadro::Core::conformerAtoms;
+using Avogadro::Core::ConformerAtomScope;
 using Avogadro::Core::ConformerQuantity;
 using Avogadro::Core::Constraint;
+using Avogadro::Core::Elements;
 using Avogadro::Core::Molecule;
+using Avogadro::Core::setConformerSelectionOnly;
+using Avogadro::Core::UnitCell;
 using Type = ConformerQuantity::Type;
 
 namespace {
@@ -67,7 +76,240 @@ const ConformerQuantity* find(const std::vector<ConformerQuantity>& quantities,
   return it == quantities.end() ? nullptr : &*it;
 }
 
+// Atoms of the given elements at the given positions, as coordinate set 0.
+Molecule structure(const std::vector<unsigned char>& elements,
+                   const std::vector<Vector3>& positions)
+{
+  Molecule molecule;
+  Array<Vector3> coords;
+  for (size_t i = 0; i < elements.size(); ++i) {
+    molecule.addAtom(elements[i]);
+    coords.push_back(positions[i]);
+  }
+  molecule.setAtomPositions3d(coords);
+  molecule.setCoordinate3d(coords, 0);
+  return molecule;
+}
+
+// A cubic cell 10 Angstrom on a side.
+void addCell(Molecule& molecule)
+{
+  molecule.setUnitCell(new UnitCell(Matrix3(Matrix3::Identity() * 10.0)));
+}
+
+std::vector<double> gyration(const Molecule& molecule)
+{
+  return Avogadro::Core::evaluateConformerQuantity(
+    molecule, ConformerQuantity(Type::RadiusOfGyration));
+}
+
+bool offersGyration(const Molecule& molecule)
+{
+  return offers(Avogadro::Core::conformerQuantities(molecule),
+                Type::RadiusOfGyration);
+}
+
+// A two-carbon solute (atoms 0-1), a water (2-4) and a sodium ion (5).
+Molecule solvated()
+{
+  Molecule molecule =
+    structure({ 6, 6, 8, 1, 1, 11 },
+              { Vector3(1.0, 1.0, 1.0), Vector3(2.5, 1.0, 1.0),
+                Vector3(5.0, 5.0, 5.0), Vector3(5.96, 5.0, 5.0),
+                Vector3(4.76, 5.93, 5.0), Vector3(8.0, 8.0, 8.0) });
+  molecule.addBond(0, 1, 1);
+  molecule.addBond(2, 3, 1);
+  molecule.addBond(2, 4, 1);
+  return molecule;
+}
+
 } // namespace
+
+TEST(ConformerQuantityTest, gyrationOfEqualMasses)
+{
+  Molecule molecule =
+    structure({ 6, 6 }, { Vector3(0, 0, 0), Vector3(3.0, 0, 0) });
+
+  ASSERT_TRUE(offersGyration(molecule));
+  const auto values = gyration(molecule);
+  ASSERT_EQ(values.size(), static_cast<size_t>(1));
+  EXPECT_NEAR(values[0], 1.5, 1e-12);
+}
+
+TEST(ConformerQuantityTest, gyrationIsMassWeighted)
+{
+  Molecule molecule =
+    structure({ 6, 1 }, { Vector3(0, 0, 0), Vector3(2.0, 0, 0) });
+
+  // For two bodies, Rg = d sqrt(m1 m2) / (m1 + m2).
+  const double carbon = Elements::mass(6);
+  const double hydrogen = Elements::mass(1);
+  EXPECT_NEAR(gyration(molecule)[0],
+              2.0 * std::sqrt(carbon * hydrogen) / (carbon + hydrogen), 1e-12);
+
+  molecule.setIsotope(1, 2);
+  const double deuterium = Elements::isotopeMass(1, 2);
+  EXPECT_NEAR(gyration(molecule)[0],
+              2.0 * std::sqrt(carbon * deuterium) / (carbon + deuterium),
+              1e-12);
+}
+
+TEST(ConformerQuantityTest, gyrationOfMasslessAtomsUsesEqualWeights)
+{
+  Molecule molecule =
+    structure({ 0, 0 }, { Vector3(0, 0, 0), Vector3(2.0, 0, 0) });
+  EXPECT_NEAR(gyration(molecule)[0], 1.0, 1e-12);
+}
+
+// One value per frame, unchanged by rigid motion, short frames included.
+TEST(ConformerQuantityTest, gyrationPerFrame)
+{
+  const std::vector<Vector3> start = { Vector3(0, 0, 0), Vector3(1.5, 0, 0),
+                                       Vector3(2.0, 1.4, 0.3) };
+  Molecule molecule = structure({ 6, 8, 1 }, start);
+
+  const Eigen::AngleAxisd rotation(1.1, Vector3(1, 2, 3).normalized());
+  Array<Vector3> moved;
+  for (const auto& position : start)
+    moved.push_back(rotation * position + Vector3(4.0, -2.0, 7.0));
+  molecule.setCoordinate3d(moved, 1);
+
+  Array<Vector3> shorter;
+  shorter.push_back(start[0]);
+  molecule.setCoordinate3d(shorter, 2);
+  molecule.setCoordinate3d(Array<Vector3>(), 3);
+
+  const auto values = gyration(molecule);
+  ASSERT_EQ(values.size(), static_cast<size_t>(4));
+  EXPECT_GT(values[0], 0.0);
+  EXPECT_NEAR(values[1], values[0], 1e-10);
+  EXPECT_NEAR(values[2], 0.0, 1e-12);
+  EXPECT_NEAR(values[3], 0.0, 1e-12);
+  EXPECT_EQ(molecule.coordinate3d(), 0);
+}
+
+TEST(ConformerQuantityTest, gyrationMakesSplitMoleculeWhole)
+{
+  Molecule whole =
+    structure({ 6, 6, 6 },
+              { Vector3(9.0, 5, 5), Vector3(10.5, 5, 5), Vector3(12.0, 5, 5) });
+  Molecule split =
+    structure({ 6, 6, 6 },
+              { Vector3(9.0, 5, 5), Vector3(0.5, 5, 5), Vector3(2.0, 5, 5) });
+  for (Molecule* molecule : { &whole, &split }) {
+    molecule->addBond(0, 1, 1);
+    molecule->addBond(1, 2, 1);
+  }
+  const double expected = gyration(whole)[0];
+  addCell(split);
+  setConformerSelectionOnly(split, true);
+  for (Index i = 0; i < 3; ++i)
+    split.setAtomSelected(i, true);
+
+  EXPECT_NEAR(gyration(split)[0], expected, 1e-10);
+}
+
+// The two ends are selected and the atoms joining them are not: following the
+// bonds puts them 7.5 Angstrom apart, where the nearest image would say 2.5.
+TEST(ConformerQuantityTest, gyrationFollowsUnselectedBridge)
+{
+  std::vector<unsigned char> elements(6, 6);
+  std::vector<Vector3> positions;
+  for (int i = 0; i < 6; ++i)
+    positions.emplace_back(std::fmod(7.0 + 1.5 * i, 10.0), 5.0, 5.0);
+  Molecule molecule = structure(elements, positions);
+  for (Index i = 0; i + 1 < 6; ++i)
+    molecule.addBond(i, i + 1, 1);
+  addCell(molecule);
+  setConformerSelectionOnly(molecule, true);
+  molecule.setAtomSelected(0, true);
+  molecule.setAtomSelected(5, true);
+
+  EXPECT_NEAR(gyration(molecule)[0], 3.75, 1e-10);
+}
+
+TEST(ConformerQuantityTest, gyrationGathersSeparateFragments)
+{
+  Molecule molecule =
+    structure({ 6, 6 }, { Vector3(0.5, 5, 5), Vector3(9.5, 5, 5) });
+  addCell(molecule);
+  setConformerSelectionOnly(molecule, true);
+  molecule.setAtomSelected(0, true);
+  molecule.setAtomSelected(1, true);
+
+  EXPECT_NEAR(gyration(molecule)[0], 0.5, 1e-10);
+}
+
+TEST(ConformerQuantityTest, solventIsLeftOutOfAPeriodicSystem)
+{
+  Molecule molecule = solvated();
+
+  // Without a cell the water is part of the system.
+  auto counted = conformerAtoms(molecule);
+  EXPECT_EQ(counted.scope, ConformerAtomScope::All);
+  EXPECT_EQ(counted.indices.size(), static_cast<size_t>(6));
+  EXPECT_TRUE(offersGyration(molecule));
+
+  addCell(molecule);
+  counted = conformerAtoms(molecule);
+  EXPECT_EQ(counted.scope, ConformerAtomScope::Solute);
+  EXPECT_EQ(counted.indices, (std::vector<Index>{ 0, 1 }));
+  EXPECT_TRUE(offersGyration(molecule));
+  EXPECT_NEAR(gyration(molecule)[0], 0.75, 1e-12);
+}
+
+TEST(ConformerQuantityTest, neatWaterInACellIsNotOffered)
+{
+  Molecule molecule =
+    structure({ 8, 1, 1 }, { Vector3(0, 0, 0), Vector3(0.96, 0, 0),
+                             Vector3(-0.24, 0.93, 0) });
+  molecule.addBond(0, 1, 1);
+  molecule.addBond(0, 2, 1);
+  addCell(molecule);
+
+  EXPECT_TRUE(molecule.isWaterOxygen(0));
+  EXPECT_FALSE(molecule.isWaterOxygen(1));
+  EXPECT_EQ(conformerAtoms(molecule).scope, ConformerAtomScope::All);
+  EXPECT_FALSE(offersGyration(molecule));
+}
+
+TEST(ConformerQuantityTest, selectionOnlyFollowsTheSelection)
+{
+  Molecule molecule = solvated();
+  addCell(molecule);
+
+  EXPECT_FALSE(Avogadro::Core::conformerSelectionOnly(molecule));
+  setConformerSelectionOnly(molecule, true);
+  EXPECT_TRUE(Avogadro::Core::conformerSelectionOnly(molecule));
+
+  // Nothing selected: the usual rules apply.
+  EXPECT_EQ(conformerAtoms(molecule).scope, ConformerAtomScope::Solute);
+
+  // Water the user picked is counted.
+  molecule.setAtomSelected(2, true);
+  molecule.setAtomSelected(3, true);
+  const auto counted = conformerAtoms(molecule);
+  EXPECT_EQ(counted.scope, ConformerAtomScope::Selection);
+  EXPECT_EQ(counted.indices, (std::vector<Index>{ 2, 3 }));
+
+  setConformerSelectionOnly(molecule, false);
+  EXPECT_FALSE(Avogadro::Core::conformerSelectionOnly(molecule));
+  EXPECT_EQ(conformerAtoms(molecule).scope, ConformerAtomScope::Solute);
+}
+
+TEST(ConformerQuantityTest, selectionInACrystalIsOffered)
+{
+  Molecule molecule =
+    structure({ 11, 17, 11 },
+              { Vector3(0, 0, 0), Vector3(2.8, 0, 0), Vector3(5.0, 0, 0) });
+  addCell(molecule);
+  EXPECT_FALSE(offersGyration(molecule));
+
+  setConformerSelectionOnly(molecule, true);
+  molecule.setAtomSelected(0, true);
+  molecule.setAtomSelected(1, true);
+  EXPECT_TRUE(offersGyration(molecule));
+}
 
 // A single geometry is not a trajectory: nothing that needs two coordinate
 // sets to difference should be on offer for it.

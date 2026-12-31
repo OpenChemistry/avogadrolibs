@@ -2861,6 +2861,17 @@ void Molecule::updateVelocityProperties()
   setData("temperatures", temperatures);
 }
 
+bool Molecule::isWaterOxygen(Index atomId) const
+{
+  if (atomId >= atomCount() || atomId >= m_graph.size() ||
+      atomicNumber(atomId) != 8)
+    return false;
+
+  const std::vector<size_t> neighbors = m_graph.neighbors(atomId);
+  return neighbors.size() == 2 && atomicNumber(neighbors[0]) == 1 &&
+         atomicNumber(neighbors[1]) == 1;
+}
+
 double Molecule::atomMass(Index atomId) const
 {
   // A labeled atom weighs what its isotope weighs, which is the difference

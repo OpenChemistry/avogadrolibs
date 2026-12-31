@@ -6,6 +6,7 @@
 #include "conformerquantity.h"
 
 #include "molecule.h"
+#include "unitcell.h"
 
 #include <algorithm>
 #include <cmath>
@@ -20,6 +21,7 @@ namespace {
 constexpr double DefaultFrameInterval = 1.0;
 const char* const FrameIntervalKey = "frameInterval";
 const char* const EnergyUnitKey = "energyUnit";
+const char* const SelectionOnlyKey = "conformerSelectionOnly";
 // What the stored velocities were last differenced at, so that a changed
 // frame interval is noticed without re-deriving the whole trajectory to find
 // out that nothing moved.
@@ -125,6 +127,174 @@ std::vector<double> rmsdSeries(const Molecule& molecule)
   return values;
 }
 
+// One atom to place when making a molecule whole: next to @c parent, or where
+// it is when it starts a fragment (parent == MaxIndex).
+struct WalkStep
+{
+  Index atom;
+  Index parent;
+};
+
+// Breadth-first over the full bond graph from the counted atoms, so that two
+// selected groups joined through unselected atoms keep their relation. Each
+// connected fragment is a contiguous run starting at its root.
+std::vector<WalkStep> bondWalk(const Molecule& molecule,
+                               const std::vector<Index>& counted)
+{
+  const Graph& graph = molecule.graph();
+  const Index atoms = std::min<Index>(molecule.atomCount(), graph.size());
+
+  std::vector<WalkStep> walk;
+  std::vector<bool> visited(atoms, false);
+  for (Index root : counted) {
+    if (root >= atoms || visited[root])
+      continue;
+    visited[root] = true;
+    size_t head = walk.size();
+    walk.push_back({ root, MaxIndex });
+    for (; head < walk.size(); ++head) {
+      const Index atom = walk[head].atom;
+      for (size_t neighbor : graph.neighbors(atom)) {
+        if (neighbor < atoms && !visited[neighbor]) {
+          visited[neighbor] = true;
+          walk.push_back({ neighbor, atom });
+        }
+      }
+    }
+  }
+  return walk;
+}
+
+// Fill @p whole with the atoms of @p frame moved to the periodic images that
+// keep bonded atoms together, and every later fragment next to the first.
+// @p whole must already hold a copy of the frame.
+void makeWhole(const UnitCell& cell, const std::vector<WalkStep>& walk,
+               const std::vector<bool>& counted, const Array<Vector3>& frame,
+               std::vector<Vector3>& whole)
+{
+  const size_t size = std::min(frame.size(), whole.size());
+  Vector3 anchor = Vector3::Zero();
+  bool haveAnchor = false;
+
+  for (size_t begin = 0; begin < walk.size();) {
+    size_t end = begin + 1;
+    while (end < walk.size() && walk[end].parent != MaxIndex)
+      ++end;
+
+    Vector3 center = Vector3::Zero();
+    size_t centerAtoms = 0;
+    Index first = MaxIndex;
+    for (size_t i = begin; i < end; ++i) {
+      const Index atom = walk[i].atom;
+      if (atom >= size)
+        continue;
+
+      // A short frame can be missing the parent; fall back on the fragment.
+      const Index parent = walk[i].parent;
+      const Index reference = parent < size ? parent : first;
+      if (reference != MaxIndex) {
+        whole[atom] =
+          whole[reference] + cell.minimumImage(frame[atom] - whole[reference]);
+      }
+      if (first == MaxIndex)
+        first = atom;
+
+      if (counted[atom]) {
+        center += whole[atom];
+        ++centerAtoms;
+      }
+    }
+
+    if (centerAtoms > 0) {
+      center /= static_cast<double>(centerAtoms);
+      if (!haveAnchor) {
+        anchor = center;
+        haveAnchor = true;
+      } else {
+        const Vector3 shift =
+          anchor + cell.minimumImage(center - anchor) - center;
+        for (size_t i = begin; i < end; ++i) {
+          if (walk[i].atom < size)
+            whole[walk[i].atom] += shift;
+        }
+      }
+    }
+
+    begin = end;
+  }
+}
+
+std::vector<double> gyrationSeries(const Molecule& molecule)
+{
+  const size_t count = molecule.coordinate3dCount();
+  std::vector<double> values(count, 0.0);
+
+  const std::vector<Index> atoms = conformerAtoms(molecule).indices;
+  if (atoms.empty())
+    return values;
+
+  std::vector<double> masses;
+  masses.reserve(atoms.size());
+  for (Index atom : atoms)
+    masses.push_back(molecule.atomMass(atom));
+
+  // The connectivity is the same for every frame, so walk it only once.
+  const UnitCell* cell = molecule.unitCell();
+  if (cell != nullptr && !(std::abs(cell->volume()) > 1.0e-8))
+    cell = nullptr;
+  std::vector<WalkStep> walk;
+  std::vector<bool> counted;
+  if (cell != nullptr) {
+    walk = bondWalk(molecule, atoms);
+    counted.assign(molecule.atomCount(), false);
+    for (Index atom : atoms)
+      counted[atom] = true;
+  }
+
+  std::vector<Vector3> positions;
+  for (size_t i = 0; i < count; ++i) {
+    const Array<Vector3>& frame = molecule.coordinate3dRef(i);
+    positions.assign(frame.begin(), frame.end());
+    if (cell != nullptr)
+      makeWhole(*cell, walk, counted, frame, positions);
+
+    double totalMass = 0.0;
+    size_t present = 0;
+    for (size_t j = 0; j < atoms.size(); ++j) {
+      if (atoms[j] < positions.size()) {
+        totalMass += masses[j];
+        ++present;
+      }
+    }
+    if (present == 0)
+      continue;
+
+    // Dummy and custom atoms (e.g., a DCD file on its own) weigh nothing, so
+    // count them equally instead.
+    const bool equalWeights = !(totalMass > 0.0);
+    if (equalWeights)
+      totalMass = static_cast<double>(present);
+
+    Vector3 center = Vector3::Zero();
+    for (size_t j = 0; j < atoms.size(); ++j) {
+      if (atoms[j] < positions.size())
+        center += (equalWeights ? 1.0 : masses[j]) * positions[atoms[j]];
+    }
+    center /= totalMass;
+
+    double sum = 0.0;
+    for (size_t j = 0; j < atoms.size(); ++j) {
+      if (atoms[j] < positions.size()) {
+        sum += (equalWeights ? 1.0 : masses[j]) *
+               (positions[atoms[j]] - center).squaredNorm();
+      }
+    }
+    values[i] = std::sqrt(sum / totalMass);
+  }
+
+  return values;
+}
+
 std::vector<double> energySeries(const Molecule& molecule)
 {
   std::vector<double> energies = storedList(molecule, "energies");
@@ -172,6 +342,8 @@ std::string ConformerQuantity::identifier() const
       return "time";
     case Type::Rmsd:
       return "rmsd";
+    case Type::RadiusOfGyration:
+      return "radiusOfGyration";
     case Type::Energy:
       return "energy";
     case Type::Forces:
@@ -195,6 +367,7 @@ std::string ConformerQuantity::unit() const
     case Type::Time:
       return "ps";
     case Type::Rmsd:
+    case Type::RadiusOfGyration:
       return "Å";
     case Type::MeanSpeed:
       return "Å/ps";
@@ -220,6 +393,67 @@ std::string ConformerQuantity::unit() const
   return std::string();
 }
 
+ConformerAtoms conformerAtoms(const Molecule& molecule)
+{
+  ConformerAtoms result;
+  const Index count = molecule.atomCount();
+
+  if (conformerSelectionOnly(molecule)) {
+    for (Index i = 0; i < count; ++i) {
+      if (molecule.atomSelected(i))
+        result.indices.push_back(i);
+    }
+    if (!result.indices.empty()) {
+      result.scope = ConformerAtomScope::Selection;
+      return result;
+    }
+  }
+
+  if (molecule.unitCell() != nullptr) {
+    const Graph& graph = molecule.graph();
+    const Index atoms = std::min<Index>(count, graph.size());
+    std::vector<bool> solvent(count, false);
+    bool haveWater = false;
+    for (Index i = 0; i < atoms; ++i) {
+      if (molecule.isWaterOxygen(i)) {
+        haveWater = true;
+        solvent[i] = true;
+        for (size_t hydrogen : graph.neighbors(i))
+          solvent[hydrogen] = true;
+      } else if (graph.degree(i) == 0) {
+        solvent[i] = true;
+      }
+    }
+
+    if (haveWater) {
+      for (Index i = 0; i < count; ++i) {
+        if (!solvent[i])
+          result.indices.push_back(i);
+      }
+      if (!result.indices.empty()) {
+        result.scope = ConformerAtomScope::Solute;
+        return result;
+      }
+    }
+  }
+
+  result.indices.resize(count);
+  for (Index i = 0; i < count; ++i)
+    result.indices[i] = i;
+  return result;
+}
+
+bool conformerSelectionOnly(const Molecule& molecule)
+{
+  return molecule.hasData(SelectionOnlyKey) &&
+         molecule.data(SelectionOnlyKey).toBool();
+}
+
+void setConformerSelectionOnly(Molecule& molecule, bool selectionOnly)
+{
+  molecule.setData(SelectionOnlyKey, selectionOnly);
+}
+
 std::vector<ConformerQuantity> conformerQuantities(const Molecule& molecule)
 {
   using Type = ConformerQuantity::Type;
@@ -236,6 +470,14 @@ std::vector<ConformerQuantity> conformerQuantities(const Molecule& molecule)
   if (isTrajectory)
     quantities.emplace_back(Type::Time);
   quantities.emplace_back(Type::Rmsd);
+  const ConformerAtoms counted = conformerAtoms(molecule);
+  // With nothing to set apart from its periodic surroundings, the radius of
+  // gyration only measures the cell.
+  if (counted.indices.size() >= 2 &&
+      !(molecule.unitCell() != nullptr &&
+        counted.scope == ConformerAtomScope::All)) {
+    quantities.emplace_back(Type::RadiusOfGyration);
+  }
   if (molecule.hasData("energies"))
     quantities.emplace_back(Type::Energy);
   if (molecule.hasData("forces"))
@@ -291,6 +533,8 @@ std::vector<double> evaluateConformerQuantity(const Molecule& molecule,
       return timeSeries(molecule);
     case Type::Rmsd:
       return rmsdSeries(molecule);
+    case Type::RadiusOfGyration:
+      return gyrationSeries(molecule);
     case Type::Energy:
       return energySeries(molecule);
     case Type::Forces:

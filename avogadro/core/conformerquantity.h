@@ -43,6 +43,11 @@ public:
     Time,
     /** Root mean square displacement from the first set, in Angstrom. */
     Rmsd,
+    /**
+     * Mass-weighted radius of gyration of the atoms named by
+     * conformerAtoms(), in Angstrom.
+     */
+    RadiusOfGyration,
     /** Energy relative to the lowest set, in the file's own units. */
     Energy,
     /** RMS gradient, in the file's own units. */
@@ -112,6 +117,48 @@ private:
   Constraint m_coordinate{ MaxIndex, MaxIndex };
 };
 
+/** Which atoms a whole-molecule measure such as the radius of gyration uses. */
+enum class ConformerAtomScope
+{
+  /** Every atom. */
+  All,
+  /** Everything but water and unbonded single atoms, in a unit cell. */
+  Solute,
+  /** The selected atoms, and nothing else. */
+  Selection
+};
+
+/** The atoms counted, and why. See conformerAtoms(). */
+struct ConformerAtoms
+{
+  ConformerAtomScope scope = ConformerAtomScope::All;
+  /** Atom indices, in ascending order. */
+  std::vector<Index> indices;
+};
+
+/**
+ * @return the atoms of @p molecule that a whole-molecule measure counts.
+ *
+ * In order of precedence: the selected atoms, when conformerSelectionOnly() is
+ * on and something is selected; everything but water and unbonded single atoms
+ * (ions), when there is a unit cell containing water and something else
+ * remains; otherwise every atom. Without a unit cell water is always counted,
+ * since there it is part of the system being studied.
+ */
+AVOGADROCORE_EXPORT ConformerAtoms conformerAtoms(const Molecule& molecule);
+
+/**
+ * @return whether whole-molecule measures are restricted to the selected atoms.
+ *
+ * Kept in the molecule's property map under "conformerSelectionOnly". Only the
+ * choice is stored: the atoms are whatever is selected when asked.
+ */
+AVOGADROCORE_EXPORT bool conformerSelectionOnly(const Molecule& molecule);
+
+/** Set the value returned by conformerSelectionOnly(). */
+AVOGADROCORE_EXPORT void setConformerSelectionOnly(Molecule& molecule,
+                                                   bool selectionOnly);
+
 /**
  * @return every quantity @p molecule can supply a value for, in a stable
  * order: the built-in ones first, then one per coordinate being followed.
@@ -120,6 +167,10 @@ private:
  * out -- speed and temperature are differenced from the trajectory, so they
  * are on offer for any molecule with more than one coordinate set, whether or
  * not estimateVelocities() has been called yet.
+ *
+ * The radius of gyration needs at least two counted atoms, and is left out for
+ * a periodic system with nothing to separate from its surroundings (a crystal
+ * or neat liquid with no selection), where it would only measure the cell.
  */
 AVOGADROCORE_EXPORT std::vector<ConformerQuantity> conformerQuantities(
   const Molecule& molecule);

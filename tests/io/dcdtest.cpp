@@ -7,11 +7,13 @@
 
 #include <gtest/gtest.h>
 
+#include <avogadro/core/conformerquantity.h>
 #include <avogadro/core/molecule.h>
 #include <avogadro/core/unitcell.h>
 #include <avogadro/core/utilities.h>
 #include <avogadro/core/vector.h>
 #include <avogadro/io/dcdformat.h>
+#include <avogadro/io/pdbformat.h>
 
 #include <algorithm>
 #include <array>
@@ -809,4 +811,32 @@ TEST(DcdTest, singularCellRejected)
   DcdFormat dcd;
   Molecule mol;
   EXPECT_FALSE(dcd.readString(b.build(), mol));
+}
+
+// The DCD trajectory over its PDB topology, which supplies the elements,
+// bonds and residues. The reference values are from an independent numpy
+// calculation on the same two files.
+TEST(DcdTest, villinRadiusOfGyration)
+{
+  using Avogadro::Core::ConformerQuantity;
+  const std::string data = std::string(AVOGADRO_DATA) + "/data/";
+  Molecule molecule;
+  Molecule frames;
+  ASSERT_TRUE(
+    Avogadro::Io::PdbFormat().readFile(data + "pdb/villin_N68H.pdb", molecule));
+  ASSERT_TRUE(DcdFormat().readFile(data + "dcd/villin_N68H.dcd", frames));
+  ASSERT_EQ(frames.atomCount(), molecule.atomCount());
+  ASSERT_EQ(frames.coordinate3dCount(), static_cast<size_t>(10));
+  for (size_t i = 0; i < frames.coordinate3dCount(); ++i)
+    molecule.setCoordinate3d(frames.coordinate3dRef(i), i);
+
+  const auto counted = Avogadro::Core::conformerAtoms(molecule);
+  EXPECT_EQ(counted.scope, Avogadro::Core::ConformerAtomScope::Solute);
+  EXPECT_EQ(counted.indices.size(), static_cast<size_t>(582));
+
+  const auto values = Avogadro::Core::evaluateConformerQuantity(
+    molecule, ConformerQuantity(ConformerQuantity::Type::RadiusOfGyration));
+  ASSERT_EQ(values.size(), static_cast<size_t>(10));
+  EXPECT_NEAR(values[0], 9.348, 0.005);
+  EXPECT_NEAR(values[9], 9.232, 0.005);
 }

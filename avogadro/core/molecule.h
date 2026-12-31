@@ -533,6 +533,19 @@ public:
   /** @return whether the selection is empty or not */
   bool isSelectionEmpty() const;
 
+  /**
+   * @return true when the atom at @p atomId is an oxygen bonded to exactly two
+   * atoms, both hydrogen -- the oxygen of a water molecule.
+   */
+  bool isWaterOxygen(Index atomId) const;
+
+  /**
+   * @return the mass of the atom at @p atomId in amu, the mass of its isotope
+   * where one is set. The rule mass() uses, for anything that has to weigh
+   * the atoms one at a time.
+   */
+  double atomMass(Index atomId) const;
+
   /** A map of custom element atomic numbers to string identifiers. These ids
    * can be used to override the generic custom element names returned by the
    * Elements class, and should be somewhat meaningful to the user.
@@ -1718,13 +1731,6 @@ private:
    * the center-of-mass translation that was subtracted out.
    */
   double temperature(const Array<Vector3>& velocities) const;
-
-  /**
-   * @return the mass of the atom at @p atomId in amu, the mass of its isotope
-   * where one is set. The rule mass() uses, for anything that has to weigh
-   * the atoms one at a time.
-   */
-  double atomMass(Index atomId) const;
 
   /**
    * Take every data member except the layer state from @p other, leaving it

@@ -211,21 +211,7 @@ void Select::selectElement(int element)
 
 bool Select::isWaterOxygen(Index i)
 {
-  if (m_molecule->atomicNumber(i) != 8)
-    return false;
-
-  // check to see if it has two bonds
-  auto bonds = m_molecule->bonds(i);
-  if (bonds.size() != 2)
-    return false;
-
-  // check to see that both bonds are to hydrogens
-  for (auto& bond : bonds) {
-    if (m_molecule->atomicNumber(bond.getOtherAtom(i).index()) != 1)
-      return false;
-  }
-
-  return true;
+  return m_molecule->isWaterOxygen(i);
 }
 
 void Select::selectWater()
@@ -559,7 +545,7 @@ void Select::selectResidue()
                                                         undoText);
           }
         } // residue matches label
-      } // for(residues)
+      }   // for(residues)
       continue;
     } // 3-character labels
   }
