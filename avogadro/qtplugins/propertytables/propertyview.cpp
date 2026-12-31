@@ -226,8 +226,11 @@ void PropertyView::setSourceModel(PropertyModel* model)
   // undo. Treat a reset as internal from start to finish.
   connect(m_model, &QAbstractItemModel::modelAboutToBeReset, this,
           [this]() { m_updatingSelection = true; });
-  connect(m_model, &QAbstractItemModel::modelReset, this,
-          [this]() { m_updatingSelection = false; });
+  connect(m_model, &QAbstractItemModel::modelReset, this, [this]() {
+    m_updatingSelection = false;
+    // The conformer table keeps the displayed conformer's row selected.
+    syncConformerSelection();
+  });
 }
 
 void PropertyView::setMolecule(Molecule* molecule)

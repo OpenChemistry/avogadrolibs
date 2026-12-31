@@ -1629,19 +1629,34 @@ void PropertyModel::updateTable(unsigned int flags)
     structureChanged = true;
 
   if (!structureChanged) {
-    // For coordinate-only changes, just invalidate the cache
-    // This avoids race conditions during rapid animation updates
-    m_validCache = false;
+    const bool conformers = m_type == ConformerType && m_molecule != nullptr;
+    if (conformers) {
+      // Every conformer is already in the table, so showing another one, as
+      // playback does, leaves the cache good. Rebuilding it walks the whole
+      // trajectory.
+      constexpr unsigned int edits =
+        Molecule::Modified | Molecule::Properties | Molecule::Constraints;
+      if ((flags & Molecule::Conformer) && !(flags & edits))
+        return;
+      // Likewise a selection that no column is measured over.
+      if (flags == Molecule::Selection &&
+          !Core::conformerSelectionOnly(*m_molecule))
+        return;
+    }
 
     // A constraint or property change (e.g. an isotope, including its undo)
-    // adds no rows and moves no atoms, so a reset would be wasted -- but the
-    // lock a constrained value carries, or the property itself, is part of
-    // what the cell says, so the cells still have to be repainted.
-    if (flags & (Molecule::Constraints | Molecule::Properties)) {
-      const int rows = rowCount(QModelIndex());
-      const int columns = columnCount(QModelIndex());
-      if (rows > 0 && columns > 0)
-        emit dataChanged(index(0, 0), index(rows - 1, columns - 1));
+    // adds no rows and moves no atoms, but the lock a constrained value
+    // carries, or the property itself, is part of what the cell says.
+    unsigned int repaint = Molecule::Constraints | Molecule::Properties;
+    if (conformers)
+      repaint |= Molecule::Selection;
+
+    if (flags & repaint) {
+      refreshCache();
+    } else {
+      // For coordinate-only changes, just invalidate the cache
+      // This avoids race conditions during rapid animation updates
+      m_validCache = false;
     }
     return;
   }
@@ -1650,6 +1665,44 @@ void PropertyModel::updateTable(unsigned int flags)
   // Use beginResetModel/endResetModel to ensure thread-safe updates
   updateCache();
   beginResetModel();
+  endResetModel();
+}
+
+void PropertyModel::refreshCache()
+{
+  const auto columnNames = [this]() {
+    std::vector<std::string> names;
+    for (const auto& quantity : m_conformerQuantities)
+      names.push_back(quantity.identifier());
+    for (const auto& column : m_customColumns)
+      names.push_back(column.name);
+    return names;
+  };
+
+  const std::vector<std::string> oldNames = columnNames();
+  auto quantities = m_conformerQuantities;
+  auto values = m_conformerValues;
+  auto customColumns = m_customColumns;
+
+  updateCache();
+
+  if (columnNames() == oldNames) {
+    const int rows = rowCount(QModelIndex());
+    const int columns = columnCount(QModelIndex());
+    if (rows > 0 && columns > 0)
+      emit dataChanged(index(0, 0), index(rows - 1, columns - 1));
+    return;
+  }
+
+  // Columns came or went, which views only follow through a reset. Put the old
+  // ones back until it has begun.
+  m_conformerQuantities.swap(quantities);
+  m_conformerValues.swap(values);
+  m_customColumns.swap(customColumns);
+  beginResetModel();
+  m_conformerQuantities.swap(quantities);
+  m_conformerValues.swap(values);
+  m_customColumns.swap(customColumns);
   endResetModel();
 }
 

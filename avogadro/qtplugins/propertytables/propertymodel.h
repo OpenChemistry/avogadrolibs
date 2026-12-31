@@ -128,6 +128,10 @@ private:
     Type type;
   };
 
+  // Rebuild the cache after a change that may add or remove columns, and tell
+  // the views.
+  void refreshCache();
+
   mutable bool m_validCache;
   // The partial charge column, computed once for the whole molecule rather
   // than once per cell. Reset whenever the molecule or charge type changes;
