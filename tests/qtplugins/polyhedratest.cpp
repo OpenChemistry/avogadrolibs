@@ -11,6 +11,7 @@
 #include <avogadro/core/crystaltools.h>
 #include <avogadro/core/layermanager.h>
 #include <avogadro/core/moleculeinfo.h>
+#include <avogadro/core/spacegroups.h>
 #include <avogadro/core/unitcell.h>
 #include <avogadro/qtgui/molecule.h>
 #include <avogadro/rendering/geometrynode.h>
@@ -414,6 +415,21 @@ TEST_F(PolyhedraTest, duplicateImageAtomsAreOneCorner)
     std::vector<bool>(m_molecule.atomCount(), false));
   ASSERT_EQ(found.size(), 1u);
   EXPECT_EQ(found[0].ligands.size(), 4u);
+}
+
+TEST_F(PolyhedraTest, filledZeolite)
+{
+  // Sodalite: filling the cell adds the atoms, but no bonds
+  m_molecule.setUnitCell(
+    new Core::UnitCell(8.965, 8.965, 8.965, PI / 2, PI / 2, PI / 2));
+  const Core::UnitCell* cell = m_molecule.unitCell();
+  m_molecule.addAtom(14, cell->toCartesian(Vector3(0.25, 0.5, 0.0)));
+  m_molecule.addAtom(8, cell->toCartesian(Vector3(0.1472, 0.1472, 0.5)));
+  Core::SpaceGroups::fillUnitCell(m_molecule, 529, 0.25); // I m -3 m
+  ASSERT_EQ(m_molecule.atomCount(), 36u);
+  ASSERT_EQ(m_molecule.bondCount(), 0u);
+  EXPECT_EQ(triangles(), 12u * 4u);
+  EXPECT_EQ(centerColors(), std::set<unsigned char>({ 14 }));
 }
 
 TEST_F(PolyhedraTest, strontiumTitanate)

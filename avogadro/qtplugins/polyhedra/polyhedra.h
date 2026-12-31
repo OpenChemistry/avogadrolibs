@@ -38,8 +38,9 @@ struct Coordination
 
 /**
  * The coordination environments of the atoms flagged in @p center that have at
- * least four ligands at distinct positions. In a unit cell the ligands include
- * periodic images, so they can lie outside the cell.
+ * least four ligands at distinct positions. In a unit cell the ligands are
+ * found by distance and include periodic images, so they can lie outside the
+ * cell; otherwise they are the bonded atoms.
  *
  * @param center One flag per atom.
  * @param hidden One flag per atom; hidden atoms are not ligands.

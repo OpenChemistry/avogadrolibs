@@ -173,7 +173,10 @@ std::vector<Coordination> findCoordination(const Core::Molecule& molecule,
   };
 
   // A bond joins atom1 to atom2 + offset, and so atom2 to atom1 - offset.
-  const auto bonds = Core::CrystalTools::perceivePeriodicBonds(molecule);
+  // Atoms added by filling a unit cell have no bonds, so look inside the cell
+  // too.
+  const auto bonds =
+    Core::CrystalTools::perceivePeriodicBonds(molecule, 0.45, true);
   for (const auto& bond : bonds) {
     if (bond.atom1 >= count || bond.atom2 >= count)
       continue;
