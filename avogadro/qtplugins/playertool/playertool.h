@@ -49,13 +49,6 @@ public:
   QUndoCommand* mouseDoubleClickEvent(QMouseEvent* e) override;
   QUndoCommand* keyPressEvent(QKeyEvent* e) override;
 
-  /**
-   * Registers nextFrame, previousFrame, setCoordinateSet and
-   * coordinateSetCount, the scripting / RPC equivalents of the panel's frame
-   * controls, and listAnimationSources and setAnimationSource for choosing
-   * what they act on. None of them need the tool widget to exist.
-   */
-  void registerCommands() override;
   bool handleCommand(const QString& command,
                      const QVariantMap& options) override;
 
@@ -104,6 +97,14 @@ protected slots:
   void updateLimits();
 
 private:
+  /// Register all scripting commands with the command registry.
+  void registerPlayerToolCommands();
+
+  /// Step by @p delta across the full [0, frameTotal() - 1] range of the
+  /// active source, wrapping at the ends and ignoring the panel's Start/End
+  /// spin boxes.
+  bool stepFrame(int delta);
+
   /** The id of the source that plays the molecule's coordinate sets. */
   static QString trajectoryId() { return QStringLiteral("trajectory"); }
 

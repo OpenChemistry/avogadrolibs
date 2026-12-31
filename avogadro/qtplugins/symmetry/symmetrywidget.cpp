@@ -238,7 +238,6 @@ void SymmetryWidget::subgroupsSelectionChanged(
     selection.merge(sel, QItemSelectionModel::Select);
   }
 
-  QModelIndexList tmp = selection.indexes();
   // foreach (QModelIndex j, tmp) {
   //   qDebug() << "selecting " << j.row() << " " << j.column();
   // }

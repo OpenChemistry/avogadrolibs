@@ -86,9 +86,7 @@ protected:
 
   double m_coordFactor;
   int m_electrons;
-  // Electrons (from the occupations) of each spin, used for open shells
-  long m_electronsAlpha = 0;
-  long m_electronsBeta = 0;
+  int m_electronsBeta = 0; // part of m_electrons from Spin= Beta orbitals
   unsigned int m_numBasisFunctions = 0;
   std::vector<int> m_aNums;
   std::vector<double> m_aPos;

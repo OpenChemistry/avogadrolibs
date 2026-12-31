@@ -13,6 +13,8 @@
 #include <QEvent>
 #include <QHBoxLayout>
 
+#include <utility>
+
 namespace Avogadro::QtGui {
 
 class ChartWidget::ChartWidgetImpl
@@ -43,7 +45,8 @@ public:
   JKQTPlotter* plot; // widget
 };
 
-ChartWidget::ChartWidget(QWidget* p) : QWidget(p), m_impl(new ChartWidgetImpl)
+ChartWidget::ChartWidget(QWidget* p)
+  : QWidget(p), m_impl(std::make_unique<ChartWidgetImpl>())
 {
   auto* hLayout = new QHBoxLayout(this);
   auto* plot = m_impl->plot;
@@ -282,7 +285,7 @@ void ChartWidget::setFontSize(int size)
 void ChartWidget::setLineWidth(float width)
 {
   m_lineWidth = width;
-  for (auto* g : m_impl->plot->getGraphs()) {
+  for (auto* g : std::as_const(m_impl->plot->getGraphs())) {
     auto* lineGraph = dynamic_cast<JKQTPXYLineGraph*>(g);
     if (lineGraph != nullptr)
       lineGraph->setLineWidth(m_lineWidth);

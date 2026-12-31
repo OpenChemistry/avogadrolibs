@@ -80,7 +80,7 @@ void PLY::render()
   visitor.begin();
   m_scene->rootNode().accept(visitor);
 
-  // Centre on the atoms (not on the exported geometry, so that e.g.
+  // Center on the atoms (not on the exported geometry, so that e.g.
   // ball-and-stick and surface exports coincide), in Molecular Nodes units.
   visitor.centerOn(m_molecule);
   visitor.setScale(Rendering::PLYVisitor::MolecularNodesScale);

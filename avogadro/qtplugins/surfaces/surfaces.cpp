@@ -403,7 +403,7 @@ void Surfaces::waitForOwnWorkers()
   m_displayMeshWatcher.waitForFinished();
   m_displayMeshWatcher.blockSignals(false);
 
-  // The colouring worker works on a snapshot, but cannot be interrupted.
+  // The coloring worker works on a snapshot, but cannot be interrupted.
   waitForColoring();
 
   if (m_gaussianConcurrent != nullptr) {
@@ -552,7 +552,13 @@ void Surfaces::surfacesActivated()
       if (b.rows() > 0 && b.cols() > 0)
         beta = true;
     }
-    m_dialog->setupBasis(m_basis->electronCount(),
+    // Some readers only set the total electron count of an open-shell file,
+    // which says nothing about the beta orbitals.
+    const bool betaKnown = m_basis->electronCount(Core::BasisSet::Beta) > 0 ||
+                           !m_basis->moOccupancy(Core::BasisSet::Beta).empty();
+    const unsigned int homo = m_basis->homo();
+    m_dialog->setupBasis(homo,
+                         betaKnown ? m_basis->homo(Core::BasisSet::Beta) : homo,
                          m_basis->molecularOrbitalCount(), beta);
   }
   // only show cubes from files so we don't duplicate orbitals
@@ -794,16 +800,24 @@ void Surfaces::qmFinished()
     watcher = &m_gaussianConcurrent->watcher();
   else if (m_cubeProducer == CubeProducer::Slater && m_slaterConcurrent)
     watcher = &m_slaterConcurrent->watcher();
-  // A stale signal from a job that was dropped, or one from a cancelled run
+  // A stale signal from a job that was dropped, or one from a canceled run
   // arriving while its replacement is still running.
   if (watcher == nullptr || watcher->isRunning())
     return;
-  // Cancelled from the progress dialog, or by an edit to the molecule: the
+  if (!watcher->isCanceled() && m_cubeProducer == CubeProducer::Gaussian &&
+      !m_gaussianConcurrent->succeeded()) {
+    // e.g. more electrons than orbitals: the grid was not filled.
+    // TODO: translate after 2.1 (string freeze)
+    publishCube(true, QStringLiteral("The basis set is inconsistent and cannot "
+                                     "be used."));
+    return;
+  }
+  // Canceled from the progress dialog, or by an edit to the molecule: the
   // cube is only partly filled, so it is never shown.
   publishCube(watcher->isCanceled());
 }
 
-void Surfaces::publishCube(bool canceled)
+void Surfaces::publishCube(bool canceled, const QString& reason)
 {
   std::unique_ptr<Cube> cube = std::move(m_pendingCube);
   const bool stale = m_cubeJobStale;
@@ -811,7 +825,7 @@ void Surfaces::publishCube(bool canceled)
   m_cubeJobStale = false;
 
   if (!cube || stale || canceled || m_molecule == nullptr) {
-    reportInterrupted();
+    reportInterrupted(reason);
     return;
   }
 
@@ -823,7 +837,7 @@ void Surfaces::publishCube(bool canceled)
   displayMesh();
 }
 
-void Surfaces::reportInterrupted()
+void Surfaces::reportInterrupted(const QString& reason)
 {
   if (m_dialog != nullptr)
     m_dialog->reenableCalculateButton();
@@ -840,7 +854,8 @@ void Surfaces::reportInterrupted()
   if (m_commandPending) {
     m_commandPending = false;
     m_commandResolution = 0.0f;
-    emit commandFailed(tr("The calculation was interrupted."));
+    emit commandFailed(reason.isEmpty() ? tr("The calculation was interrupted.")
+                                        : reason);
   }
 }
 
@@ -1085,7 +1100,7 @@ void Surfaces::displayMesh()
   else
     m_smoothingPasses = m_commandSmoothing;
 
-  // A colouring job still in flight belongs to the pending meshes about to
+  // A coloring job still in flight belongs to the pending meshes about to
   // be replaced; its result is dropped.
   waitForColoring();
 
@@ -1134,7 +1149,7 @@ void Surfaces::displayMesh()
 }
 
 namespace {
-// Free of any plugin state, so that the colouring worker can call it.
+// Free of any plugin state, so that the coloring worker can call it.
 Core::Color3f gradientColor(double value, double clamp, ColormapType colormap)
 {
   // okay, typically color scales have blue at the bottom, red at the top.
@@ -1157,8 +1172,8 @@ Core::Color3f gradientColor(double value, double clamp, ColormapType colormap)
   return r;
 }
 
-// Colours for a set of potentials, scaled by the largest magnitude. Pure
-// function of its arguments, so the colouring worker can call it.
+// Colors for a set of potentials, scaled by the largest magnitude. Pure
+// function of its arguments, so the coloring worker can call it.
 Core::Array<Core::Color3f> colorsFromPotentials(
   const Core::Array<double>& potentials, ColormapType colormap)
 {
@@ -1349,7 +1364,7 @@ void Surfaces::meshFinished()
     return;
   }
 
-  // Colouring by ESP runs on a worker; colorFinished() publishes.
+  // Coloring by ESP runs on a worker; colorFinished() publishes.
   if (startColoring())
     return;
 

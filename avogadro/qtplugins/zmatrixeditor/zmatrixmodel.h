@@ -92,7 +92,7 @@ public:
   /**
    * Constrain, or release, the coordinate @p column shows for each of
    * @p rows, at the value it currently has. Rows without that coordinate are
-   * skipped. The molecule is signalled once for the lot.
+   * skipped. The molecule is signaled once for the lot.
    * @return False if nothing changed.
    */
   bool setConstrained(const QList<int>& rows, int column, bool constrained);

@@ -81,7 +81,7 @@ public:
 
   /**
    * Forwarders so the Core::AtomTemplate/BondTemplate proxies can reach the
-   * underlying property maps when parameterised on RWMolecule. MSVC checks
+   * underlying property maps when parameterized on RWMolecule. MSVC checks
    * template-member-function bodies eagerly, so these must exist even if no
    * caller currently sets matrix/dense properties via an RWAtom/RWBond.
    * @{
@@ -173,8 +173,8 @@ public:
    * Everything holding an atom index follows its atom: positions, labels,
    * charges, colors, selection, layers, bonds, residue membership,
    * constraints, normal mode displacements, the atom each basis function is
-   * centred on, coordinate sets and unique ids. No atom or bond is added or
-   * removed, so this is a relabelling of the same structure, and results
+   * centered on, coordinate sets and unique ids. No atom or bond is added or
+   * removed, so this is a relabeling of the same structure, and results
    * computed for it -- a wavefunction, a set of vibrations -- stay valid.
    *
    * @param newOrder A permutation of [0, atomCount()): newOrder[i] is the

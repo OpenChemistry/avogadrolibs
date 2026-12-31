@@ -196,7 +196,7 @@ void ConfigurePythonDialog::setOptions(const QStringList& options)
 
   for (int i = 0; i < options.size(); ++i) {
     m_ui->environmentCombo->addItem(
-      QString("%1 (%2)").arg(options.at(i)).arg(versions.at(i)));
+      QString("%1 (%2)").arg(options.at(i), versions.at(i)));
     // if the conda environment isn't the current, check the python interpreter
     if (options.at(i) == currentInterpreter && index == -1)
       index = m_ui->environmentCombo->count() - 1;

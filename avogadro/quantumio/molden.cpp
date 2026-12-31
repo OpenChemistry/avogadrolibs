@@ -10,6 +10,7 @@
 #include <avogadro/core/molecule.h>
 #include <avogadro/core/utilities.h>
 
+#include <algorithm>
 #include <cmath>
 #include <iomanip>
 #include <iostream>
@@ -76,6 +77,16 @@ double orcaShellAdjustment(GaussianSet::orbital type, vector<size_t>& flips,
     default:
       return 1.0;
   }
+}
+
+// Electrons in one orbital, rounded to a whole number. An orbital holds zero
+// to two electrons, so clamp anything else: a damaged file could otherwise
+// overflow the electron counts, which are sums over all the orbitals.
+int orbitalElectrons(double occupation)
+{
+  if (std::isnan(occupation))
+    return 0;
+  return static_cast<int>(std::lround(std::clamp(occupation, 0.0, 2.0)));
 }
 
 } // namespace
@@ -314,15 +325,16 @@ void MoldenFile::processLine(std::istream& in)
         string pendingSymmetry;
         bool havePendingSymmetry = false;
         bool pendingSpinBeta = m_currentSpinBeta; // default to current state
-        long pendingOccupation = 0;
+        int pendingOccupation = 0;
         bool havePendingOccupation = false;
 
         // Parse the occupation, spin, energy, etc (Occup, Spin, Ene).
         while (!line.empty() && Core::contains(line, "=")) {
           if (Core::contains(line, "Occup")) {
-            pendingOccupation =
-              std::lround(Core::lexicalCast<double>(list.back()).value_or(0.0));
-            m_electrons += pendingOccupation;
+            // counted below, once the spin is known and (with a basis count)
+            // once the orbital is known not to be all-zero padding
+            pendingOccupation = orbitalElectrons(
+              Core::lexicalCast<double>(list.back()).value_or(0.0));
             havePendingOccupation = true;
           } else if (Core::contains(line, "Ene")) {
             pendingEnergy =
@@ -349,10 +361,6 @@ void MoldenFile::processLine(std::istream& in)
         // Set the correct spin before reading coefficients; the legacy
         // (no basis count) path below routes coefficients based on it.
         m_currentSpinBeta = pendingSpinBeta;
-        if (m_currentSpinBeta)
-          m_electronsBeta += pendingOccupation;
-        else
-          m_electronsAlpha += pendingOccupation;
 
         // For the legacy path (no basis count) commit the header fields now,
         // since coefficients are streamed directly and cannot be buffered.
@@ -360,6 +368,9 @@ void MoldenFile::processLine(std::istream& in)
         // coefficients are read, so all-zero "padding" orbitals can be
         // dropped as a unit (see below).
         if (numBasisFunctions == 0) {
+          m_electrons += pendingOccupation;
+          if (m_currentSpinBeta)
+            m_electronsBeta += pendingOccupation;
           if (havePendingEnergy) {
             if (m_currentSpinBeta)
               m_betaOrbitalEnergy.push_back(pendingEnergy);
@@ -433,6 +444,9 @@ void MoldenFile::processLine(std::istream& in)
           }
 
           if (!allZero) {
+            m_electrons += pendingOccupation;
+            if (m_currentSpinBeta)
+              m_electronsBeta += pendingOccupation;
             if (havePendingEnergy) {
               if (m_currentSpinBeta)
                 m_betaOrbitalEnergy.push_back(pendingEnergy);
@@ -673,8 +687,17 @@ bool MoldenFile::coefficientsIncludeRadialNormalization() const
 
 bool MoldenFile::load(GaussianSet* basis, size_t atomCount)
 {
-  // Now load up our basis set
-  basis->setElectronCount(m_electrons);
+  // Now load up our basis set. An open-shell file has separate alpha and beta
+  // orbitals, with different numbers of electrons.
+  if (m_openShell) {
+    basis->setElectronCount(
+      static_cast<unsigned int>(std::max(m_electrons - m_electronsBeta, 0)),
+      BasisSet::Alpha);
+    basis->setElectronCount(
+      static_cast<unsigned int>(std::max(m_electronsBeta, 0)), BasisSet::Beta);
+  } else {
+    basis->setElectronCount(m_electrons);
+  }
 
   if (m_shellTypes.size() != m_shellNums.size() ||
       m_shellTypes.size() != m_shelltoAtom.size()) {
@@ -794,13 +817,6 @@ bool MoldenFile::load(GaussianSet* basis, size_t atomCount)
   if (m_openShell) {
     // Set SCF type to UHF for open-shell calculations
     basis->setScfType(Core::Uhf);
-    // The density matrix of a UHF wave function needs the electrons of each
-    // spin: electronCount() is then the number of alpha electrons.
-    basis->setElectronCount(static_cast<unsigned int>(m_electronsAlpha),
-                            BasisSet::Alpha);
-    basis->setElectronCount(static_cast<unsigned int>(m_electronsBeta),
-                            BasisSet::Beta);
-
     // Occupancies let BasisSet::homo() and lumo() find the frontier orbitals
     // of each spin. Only set when they line up with that spin's orbitals.
     for (auto spin : { BasisSet::Alpha, BasisSet::Beta }) {
@@ -813,11 +829,9 @@ bool MoldenFile::load(GaussianSet* basis, size_t atomCount)
         continue;
       vector<unsigned char> occupancy;
       occupancy.reserve(occupations.size());
-      for (double occupation : occupations) {
-        long value = std::isfinite(occupation) ? std::lround(occupation) : 0;
-        occupancy.push_back(static_cast<unsigned char>(
-          value < 0 ? 0 : (value > 255 ? 255 : value)));
-      }
+      for (double occupation : occupations)
+        occupancy.push_back(
+          static_cast<unsigned char>(orbitalElectrons(occupation)));
       basis->setMolecularOrbitalOccupancy(occupancy, spin);
     }
 
@@ -1054,10 +1068,10 @@ void MoldenFile::writeMO(std::ostream& out, const Core::GaussianSet* basis)
         occup = occupancies[mo];
       } else if (!isOpenShell) {
         // For closed shell, assume doubly occupied up to HOMO
-        occup = (mo < basis->lumo(type)) ? 2 : 0;
+        occup = (mo < basis->homo(type)) ? 2 : 0;
       } else {
         // For open shell, assume singly occupied up to HOMO
-        occup = (mo < basis->lumo(type)) ? 1 : 0;
+        occup = (mo < basis->homo(type)) ? 1 : 0;
       }
       out << " Occup= " << occup << "\n";
 

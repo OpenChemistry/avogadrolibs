@@ -11,6 +11,7 @@
 #include <QWidget>
 
 #include <array>
+#include <memory>
 #include <string>
 
 namespace Avogadro::QtGui {
@@ -257,7 +258,7 @@ private:
 
   // private members
   class ChartWidgetImpl;
-  ChartWidgetImpl* m_impl;
+  std::unique_ptr<ChartWidgetImpl> m_impl;
 };
 
 } // namespace Avogadro::QtGui

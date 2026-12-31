@@ -67,7 +67,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* Data, size_t Size)
 
   // A payload that is itself a stream of the very codec being tested cannot
   // round trip, and deliberately so: libarchive strips every layer of a codec
-  // it recognises, so the reader refuses such input rather than hand back
+  // it recognizes, so the reader refuses such input rather than hand back
   // bytes that were never in the file. Identity is not the contract there.
   // This is exactly the case the fuzzer found (an xz payload beginning with
   // the xz magic number), and the reader's refusal is the fix.

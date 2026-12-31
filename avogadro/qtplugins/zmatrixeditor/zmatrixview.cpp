@@ -128,7 +128,7 @@ void ZMatrixView::contextMenuEvent(QContextMenuEvent* event)
       return;
   }
 
-  // A menu offering both halves and greying the one that would do nothing
+  // A menu offering both halves and graying the one that would do nothing
   // says which rows are already constrained without having to read the
   // locks off the cells.
   const QList<int> rows = contextRows(clicked);

@@ -12,7 +12,7 @@
 // Taps on a different surface are dropped, so occlusion does not bleed across a
 // silhouette into whatever lies behind it. The weights are all or nothing,
 // rather than falling off smoothly, because that is what keeps the pattern
-// cancelling exactly wherever the taps belong to one surface.
+// canceling exactly wherever the taps belong to one surface.
 //
 //////////////////////////////////////////////////////////////////////
 
@@ -78,7 +78,7 @@ void main()
   }
   float tolerance = AO_BLUR_SLOPE_LIMIT * texelSize(center.y, float(size.y));
 
-  // The centre tap always belongs, so seed with it and skip it in the loop. Any
+  // The center tap always belongs, so seed with it and skip it in the loop. Any
   // AO_BLUR_TILE consecutive offsets cover the tile, whatever the alignment.
   float total = center.x;
   float weight = 1.0;

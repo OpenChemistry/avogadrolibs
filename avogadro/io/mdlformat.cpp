@@ -44,7 +44,7 @@ using std::string;
 namespace {
 // Element symbols are case-sensitive in the element table, but many files
 // (e.g. RCSB Chemical Component Dictionary SDFs) write them in upper case
-// ("FE", "CL"). Normalise to first upper, rest lower. This also makes "d" and
+// ("FE", "CL"). Normalize to first upper, rest lower. This also makes "d" and
 // "t" match the deuterium / tritium checks. Only A-Z / a-z change, whatever
 // the C locale: std::tolower() under a Turkish LC_CTYPE turns the "I" of "SI"
 // into a dotless i, and the lookup then fails.
@@ -54,6 +54,19 @@ std::string normalizeSymbol(const std::string& symbol)
   if (!result.empty() && result[0] >= 'a' && result[0] <= 'z')
     result[0] = static_cast<char>(result[0] - 'a' + 'A');
   return result;
+}
+
+// Read the number of entries on an "M  CHG", "M  RAD" or "M  ISO" line and
+// check that the line is long enough to hold them: 9 columns, then 8 for each
+// entry. The caller has checked for the 6-column tag. A negative count must be
+// rejected before it becomes a size_t, or the length check wraps around.
+bool readEntryCount(const std::string& line, size_t& entryCount)
+{
+  const int count = lexicalCast<int>(line.substr(6, 3)).value_or(0);
+  if (count < 0)
+    return false;
+  entryCount = static_cast<size_t>(count);
+  return line.size() >= 9 + 8 * entryCount;
 }
 } // namespace
 
@@ -272,8 +285,8 @@ bool MdlFormat::read(std::istream& in, Core::Molecule& mol)
       if (charge == 4) // doublet radical
         spinMultiplicity += 1;
 
-      charge = (charge > 4) ? ((charge <= 7) ? 4 - charge : 0)
-                            : ((charge < 4) ? charge : 0);
+      // CTfile: 1 = +3, 2 = +2, 3 = +1, 5 = -1, 6 = -2, 7 = -3
+      charge = (charge >= 1 && charge <= 7 && charge != 4) ? 4 - charge : 0;
       if (charge)
         chargeList.emplace_back(newAtom.index(), charge);
 
@@ -369,6 +382,7 @@ bool MdlFormat::read(std::istream& in, Core::Molecule& mol)
   // Property lines count is not used, as it it now unsupported.
   bool foundEnd(false);
   bool foundChgProperty(false);
+  bool foundRadProperty(false);
   while (Core::getLine(in, buffer)) {
     if (!in.good() || buffer.size() < 5) {
       break;
@@ -378,10 +392,12 @@ bool MdlFormat::read(std::istream& in, Core::Molecule& mol)
       foundEnd = true;
       break;
     } else if (buffer.size() >= 6 && buffer.substr(0, 6) == "M  CHG") {
+      // The first M  CHG line supersedes the atom block; later lines add to it
       if (!foundChgProperty)
         chargeList.clear(); // Forget old-style charges
-      size_t entryCount(lexicalCast<int>(buffer.substr(6, 3), ok));
-      if (buffer.length() < 17 + 8 * (entryCount - 1)) {
+      foundChgProperty = true;
+      size_t entryCount = 0;
+      if (!readEntryCount(buffer, entryCount)) {
         appendError("Error parsing charge block.");
         std::cout << " " << entryCount << " " << buffer.length() << '\n';
         return false;
@@ -405,9 +421,12 @@ bool MdlFormat::read(std::istream& in, Core::Molecule& mol)
       }
     } else if (buffer.size() >= 6 && buffer.substr(0, 6) == "M  RAD") {
       // radical center
-      spinMultiplicity = 1; // reset and count
-      size_t entryCount(lexicalCast<int>(buffer.substr(6, 3), ok));
-      if (buffer.length() < 17 + 8 * (entryCount - 1)) {
+      // The first M  RAD line supersedes the atom block; later lines add to it
+      if (!foundRadProperty)
+        spinMultiplicity = 1; // reset and count
+      foundRadProperty = true;
+      size_t entryCount = 0;
+      if (!readEntryCount(buffer, entryCount)) {
         appendError("Error parsing radical block.");
         return false;
       }
@@ -435,8 +454,8 @@ bool MdlFormat::read(std::istream& in, Core::Molecule& mol)
       }
     } else if (buffer.size() >= 6 && buffer.substr(0, 6) == "M  ISO") {
       // isotope
-      size_t entryCount(lexicalCast<int>(buffer.substr(6, 3), ok));
-      if (buffer.length() < 17 + 8 * (entryCount - 1)) {
+      size_t entryCount = 0;
+      if (!readEntryCount(buffer, entryCount)) {
         appendError("Error parsing isotope block.");
         return false;
       }
@@ -1094,7 +1113,7 @@ bool MdlFormat::write(std::ostream& out, const Core::Molecule& mol)
   out << "  Avogadro" << std::put_time(local_time, "%m%d%y%H%M") << "3D\n\n";
 
   // Counts line.
-  // The V3000 variants always write V3000; the plain formats honour the option
+  // The V3000 variants always write V3000; the plain formats honor the option
   bool useV3000 = false;
   boolOption("v3000", useV3000);
   if (m_writeV3000 || useV3000 || mol.atomCount() > 999 ||
@@ -1112,8 +1131,9 @@ bool MdlFormat::write(std::ostream& out, const Core::Molecule& mol)
     signed int charge = atom.formalCharge();
     if (charge)
       chargeList.emplace_back(atom.index(), charge);
-    unsigned int chargeField = (charge < 0) ? ((charge >= -3) ? 4 - charge : 0)
-                                            : ((charge <= 3) ? charge : 0);
+    // CTfile: 1 = +3, 2 = +2, 3 = +1, 5 = -1, 6 = -2, 7 = -3, 0 = other
+    unsigned int chargeField =
+      (charge != 0 && charge >= -3 && charge <= 3) ? 4 - charge : 0;
     out << setw(10) << std::right << std::fixed << setprecision(4)
         << atom.position3d().x() << setw(10) << atom.position3d().y()
         << setw(10) << atom.position3d().z() << ' ' << setw(3) << std::left

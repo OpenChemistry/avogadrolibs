@@ -134,18 +134,18 @@ std::string describe(const CommandOutcome& outcome);
 void reportLateSignals(const std::string& description);
 
 /**
- * Record, in the test XML, a behaviour that differs from the command
+ * Record, in the test XML, a behavior that differs from the command
  * contract as decided (design note, "Decisions (Geoff, 2026-09-29)"). A
- * `knownDeviation...` test asserts the *current* behaviour, so it fails --
+ * `knownDeviation...` test asserts the *current* behavior, so it fails --
  * and must be rewritten to the contract -- once the plugin is fixed.
  */
 void recordKnownDeviation(const char* what);
 
 /**
- * Record a behaviour the decisions do not settle either way (e.g. a command
+ * Record a behavior the decisions do not settle either way (e.g. a command
  * that silently does nothing when an app-level precondition such as a
  * camera or unit cell is missing). `undecided...` tests pin the current
- * behaviour so that a change to it is noticed.
+ * behavior so that a change to it is noticed.
  */
 void recordUndecided(const char* what);
 

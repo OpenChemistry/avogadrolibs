@@ -24,7 +24,7 @@ using QtGui::Molecule;
 
 namespace {
 
-// Distances are shown to a hundredth of a picometre and angles to a
+// Distances are shown to a hundredth of a picometer and angles to a
 // thousandth of a degree, which is finer than any method that produced them
 // and coarse enough to stay readable.
 const int distanceDecimals = 4;
@@ -120,7 +120,7 @@ QVariant ZMatrixModel::headerData(int section, Qt::Orientation orientation,
       case AColumn:
       case BColumn:
       case CColumn:
-        // The three reference columns are unlabelled on purpose: a header of
+        // The three reference columns are unlabeled on purpose: a header of
         // "a", "b", "c" reads as data in a table that is otherwise numbers.
         return QString();
       case DistanceColumn:
@@ -527,7 +527,7 @@ void ZMatrixModel::updateTable(unsigned int changes)
 {
   Q_UNUSED(changes);
 
-  // Every atom dragged and every optimisation step reaches here. Doing the
+  // Every atom dragged and every optimization step reaches here. Doing the
   // work for a dock nobody is looking at would cost an acos and an atan2 per
   // atom each time, so note it and catch up when the dock is shown.
   if (!m_active) {

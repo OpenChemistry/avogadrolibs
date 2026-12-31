@@ -7,6 +7,7 @@
 
 #include <avogadro/calc/energycalculator.h>
 #include <avogadro/calc/energyoptimizer.h>
+#include <avogadro/calc/internalpreconditioner.h>
 #include <avogadro/core/hiddenatoms.h>
 
 #include <algorithm>
@@ -36,9 +37,11 @@ void CalcWorker::initCalculator(Calc::EnergyCalculator* calculator,
                                 Eigen::VectorXd mask,
                                 std::vector<Core::Constraint> constraints)
 {
-  m_cancelled = false;
+  m_canceled = false;
   m_calc.reset(calculator);
   m_optState.reset();
+  m_lastOptimized.resize(0);
+  m_preconditioner.reset();
 
   // Hidden atoms are left out entirely: no energy terms, no forces, and no
   // movement. (Frozen would not do -- a frozen minor disorder site would
@@ -136,7 +139,7 @@ Eigen::VectorXd CalcWorker::scatterGradient(const Eigen::VectorXd& reduced,
 void CalcWorker::runOptimizeChunk(Eigen::VectorXd positions,
                                   Calc::OptimizationOptions options)
 {
-  if (!m_calc || m_cancelled) {
+  if (!m_calc || m_canceled) {
     emit optimizeFinished(positions, Eigen::VectorXd(), 0.0, true, 0, false);
     return;
   }
@@ -148,6 +151,15 @@ void CalcWorker::runOptimizeChunk(Eigen::VectorXd positions,
     return;
   }
 
+  // The optimizer state (cached energy and gradient, L-BFGS history) is only
+  // valid at the positions the last chunk ended at, and the optimizer cannot
+  // tell otherwise. If the caller moved anything since (e.g., a user drag),
+  // start afresh. Exact equality is intended: callers feed our result back
+  // unchanged when nothing else moved, and a needless reset only costs speed.
+  if (m_lastOptimized.size() != positions.size() ||
+      m_lastOptimized != positions)
+    m_optState.reset();
+
   // Only a reduced run needs the full vector back to scatter into.
   const bool reduce = reduced();
   Eigen::VectorXd fullPositions;
@@ -156,14 +168,20 @@ void CalcWorker::runOptimizeChunk(Eigen::VectorXd positions,
     positions = gather(positions);
   }
 
-  bool ok = Calc::optimizeSteps(*m_calc, positions, options, &m_optState);
+  if (!m_preconditioner)
+    m_preconditioner = std::make_unique<Calc::InternalPreconditioner>(
+      m_molSnapshot, m_calc->mask(), m_calc->constraints());
 
-  if (m_cancelled) {
+  bool ok = Calc::optimizeSteps(*m_calc, positions, options, &m_optState,
+                                m_preconditioner.get());
+
+  if (m_canceled) {
     // The iterations did run before the cancellation arrived.
     const int ran = ok ? static_cast<int>(m_optState.iterationsRun) : 0;
-    emit optimizeFinished(reduce ? scatterPositions(positions, fullPositions)
-                                 : positions,
-                          Eigen::VectorXd(), 0.0, true, ran, false);
+    m_lastOptimized =
+      reduce ? scatterPositions(positions, fullPositions) : positions;
+    emit optimizeFinished(m_lastOptimized, Eigen::VectorXd(), 0.0, true, ran,
+                          false);
     return;
   }
 
@@ -182,19 +200,17 @@ void CalcWorker::runOptimizeChunk(Eigen::VectorXd positions,
   const int iterationsRun = ok ? static_cast<int>(m_optState.iterationsRun) : 0;
   const bool stalled =
     ok && m_optState.stopReason == Calc::OptimizerStopReason::Stalled;
-  if (reduce) {
-    emit optimizeFinished(scatterPositions(positions, fullPositions),
-                          scatterGradient(gradient, fullPositions.size()),
-                          energy, !ok, iterationsRun, stalled);
-    return;
-  }
-  emit optimizeFinished(positions, gradient, energy, !ok, iterationsRun,
-                        stalled);
+  m_lastOptimized =
+    reduce ? scatterPositions(positions, fullPositions) : positions;
+  emit optimizeFinished(m_lastOptimized,
+                        reduce ? scatterGradient(gradient, fullPositions.size())
+                               : gradient,
+                        energy, !ok, iterationsRun, stalled);
 }
 
 void CalcWorker::runEvaluate(Eigen::VectorXd positions, bool computeGradient)
 {
-  if (!m_calc || m_cancelled) {
+  if (!m_calc || m_canceled) {
     emit evaluateFinished(Eigen::VectorXd(), 0.0);
     return;
   }
@@ -226,7 +242,7 @@ void CalcWorker::runEvaluate(Eigen::VectorXd positions, bool computeGradient)
 
 void CalcWorker::runGradient(Eigen::VectorXd positions)
 {
-  if (!m_calc || m_cancelled) {
+  if (!m_calc || m_canceled) {
     emit evaluateFinished(Eigen::VectorXd(), 0.0);
     return;
   }
@@ -252,7 +268,7 @@ void CalcWorker::runEvaluateBatch(std::vector<Eigen::VectorXd> coordsList,
   std::vector<double> energies;
   std::vector<Eigen::VectorXd> gradients;
 
-  if (!m_calc || coordsList.empty() || m_cancelled) {
+  if (!m_calc || coordsList.empty() || m_canceled) {
     emit evaluateBatchFinished(energies, gradients);
     return;
   }
@@ -300,7 +316,7 @@ void CalcWorker::runEvaluateBatch(std::vector<Eigen::VectorXd> coordsList,
 
   for (std::size_t start = 0; start < coordsList.size();
        start += static_cast<std::size_t>(chunkSize)) {
-    if (m_cancelled)
+    if (m_canceled)
       break;
 
     const std::size_t end =
@@ -335,7 +351,7 @@ void CalcWorker::runEvaluateBatch(std::vector<Eigen::VectorXd> coordsList,
 
 void CalcWorker::cancel()
 {
-  m_cancelled = true;
+  m_canceled = true;
 }
 
 } // namespace Avogadro::QtGui

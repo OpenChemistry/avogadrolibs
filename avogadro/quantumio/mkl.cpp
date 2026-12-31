@@ -9,6 +9,7 @@
 #include <avogadro/core/molecule.h>
 #include <avogadro/core/utilities.h>
 
+#include <algorithm>
 #include <cctype>
 #include <cmath>
 #include <istream>
@@ -65,6 +66,17 @@ bool parseDoubles(const vector<std::string_view>& tokens, size_t first,
     out.push_back(*value);
   }
   return true;
+}
+
+// Sum the occupations before rounding, since those of natural orbitals are
+// fractional. An orbital holds zero to two electrons: clamp anything else, so
+// that a damaged file cannot overflow the count.
+int countElectrons(const vector<double>& occupations)
+{
+  double electrons = 0.0;
+  for (double occupation : occupations)
+    electrons += std::clamp(occupation, 0.0, 2.0);
+  return static_cast<int>(std::lround(electrons));
 }
 
 struct ShellKind
@@ -462,18 +474,9 @@ bool MklFile::read(std::istream& in, Core::Molecule& molecule)
       return false;
     }
   }
-  double alphaElectrons = 0.0;
-  double betaElectrons = 0.0;
-  for (double occupation : m_occupationAlpha)
-    alphaElectrons += occupation;
-  if (haveBeta) {
-    for (double occupation : m_occupationBeta)
-      betaElectrons += occupation;
-  }
-  const double electrons = alphaElectrons + betaElectrons;
-  m_electrons = static_cast<int>(std::lround(electrons));
-  m_electronsAlpha = std::lround(alphaElectrons);
-  m_electronsBeta = std::lround(betaElectrons);
+  // m_electrons is the total, of which m_electronsBeta are beta electrons
+  m_electronsBeta = haveBeta ? countElectrons(m_occupationBeta) : 0;
+  m_electrons = countElectrons(m_occupationAlpha) + m_electronsBeta;
   m_openShell = haveBeta;
 
   // ORCA labels every orbital a1g when there is no point-group symmetry

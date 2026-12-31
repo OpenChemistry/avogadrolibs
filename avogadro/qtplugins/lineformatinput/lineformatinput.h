@@ -13,9 +13,6 @@
 #include <string>
 
 namespace Avogadro {
-namespace Io {
-class FileFormat;
-}
 namespace QtPlugins {
 
 /**
@@ -45,8 +42,6 @@ private:
   QMap<QString, std::string> m_formats;
 
   QtGui::Molecule* m_molecule;
-  Io::FileFormat* m_reader;
-  std::string m_descriptor;
 };
 
 inline QString LineFormatInput::description() const

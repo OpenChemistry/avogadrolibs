@@ -531,7 +531,7 @@ void Select::selectResidue()
     }
 
     // okay it's not just a number, so see if it's HIS57, etc.
-    QRegularExpression re("([a-zA-Z]+)([0-9]+)");
+    static const QRegularExpression re("([a-zA-Z]+)([0-9]+)");
     QRegularExpressionMatch match = re.match(label);
     if (match.hasMatch()) {
       QString name = match.captured(1);

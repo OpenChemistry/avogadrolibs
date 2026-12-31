@@ -190,7 +190,7 @@ TEST(NeighborPerceiverTest, sparsePointsOverHugeRange)
 {
   // A few points spread over 1e6 A on each axis at a small cutoff would need
   // ~1e18 dense bins. Only occupied bins are stored, so the grid stays small
-  // and no neighbour is lost: the close pair still finds each other and
+  // and no neighbor is lost: the close pair still finds each other and
   // nothing else needs to be reported.
   Array<Vector3> points;
   points.push_back(Vector3(0.0, 0.0, 0.0));

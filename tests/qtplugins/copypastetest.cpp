@@ -98,7 +98,7 @@ TEST_F(CopyPasteCommandTest, copyAsFormatsIncludeV3000)
 }
 
 // The selection-only copy used to keep nothing but element, position and bond
-// order, so a charged or labelled atom came out neutral.
+// order, so a charged or labeled atom came out neutral.
 TEST_F(CopyPasteCommandTest, selectionCopyKeepsChargeAndIsotope)
 {
   Avogadro::QtGui::Molecule* mol = m_harness.molecule();

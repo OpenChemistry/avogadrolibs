@@ -42,7 +42,8 @@ public:
 
   QStringList menuPath(QAction*) const override;
 
-  void registerCommands() override;
+  /// Replace the QNetworkAccessManager used for requests (for tests).
+  void setNetworkAccessManager(QNetworkAccessManager* network);
 
 public slots:
   void setMolecule(QtGui::Molecule* mol) override;
@@ -65,6 +66,9 @@ private:
   /// commandFinished() with the resolved @p name and the @p source that
   /// answered ("cactus" or "pubchem"). No-op when not command-driven.
   void reportCommandSuccess(const QString& name, const QString& source);
+
+  /// Add every scripting command to the command registry.
+  void registerNetworkDatabasesCommands();
 
   QAction* m_action;
   QtGui::Molecule* m_molecule;

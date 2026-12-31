@@ -82,9 +82,9 @@ public:
   const std::vector<Line*>& lines() const { return m_lines; };
 
   /**
-   * Compute the triangle mesh (or, for flat lines, the centre-line polyline)
+   * Compute the triangle mesh (or, for flat lines, the center-line polyline)
    * for one line, without touching OpenGL. This is exactly the data uploaded
-   * to the GPU by render(), and honours the circleResolution(),
+   * to the GPU by render(), and honors the circleResolution(),
    * fillRingTemplate() and computeScale() hooks of subclasses.
    *
    * @param lineIndex Index into lines().
@@ -99,7 +99,7 @@ public:
   /**
    * @return true if the line is drawn on screen as a GL_LINE_STRIP of width
    * -lines()[lineIndex]->radius pixels. For such lines tessellate() returns
-   * the polyline vertices along the curve (colour and a normal each) and no
+   * the polyline vertices along the curve (color and a normal each) and no
    * indices.
    */
   bool isFlatLine(size_t lineIndex) const;
@@ -115,7 +115,7 @@ public:
   }
 
   /**
-   * Where the curve is centred, as a (fractional) control point index in
+   * Where the curve is centered, as a (fractional) control point index in
    * [0, count - 1], at fraction @p f of segment @p segment of a curve with one
    * segment per control point: segment k covers the half residue before and
    * after k, and the first and last only the half inside the chain.
@@ -159,9 +159,9 @@ protected:
    * The curve has one segment per control point, running from the first
    * control point to the last. Segment k (0 <= k < points.size()) belongs to
    * control point k, the one nearest to the whole segment (see
-   * residueCoordinate()), so the colour, computeScale() index and secondary
+   * residueCoordinate()), so the color, computeScale() index and secondary
    * structure of its samples come from control point k. A sample takes the
-   * colour of k for the strip that arrives at it (of k - 1 at f = 0, which
+   * color of k for the strip that arrives at it (of k - 1 at f = 0, which
    * ends the previous segment). @p f in [0, 1] is the position within the
    * segment.
    */

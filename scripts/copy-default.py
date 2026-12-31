@@ -190,7 +190,7 @@ YSE_RE = re.compile(
 
 
 def match_case(source, replacement):
-    """Give the replacement the capitalisation style of the source word."""
+    """Give the replacement the capitalization style of the source word."""
     if len(source) > 1 and source.isupper():
         return replacement.upper()
     if source[0].isupper():

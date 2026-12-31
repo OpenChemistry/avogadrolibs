@@ -92,10 +92,6 @@ void SymmetryScene::process(const QtGui::Molecule& molecule,
     }
   }
 
-  if (improperRotation.isValid()) {
-    QVariantList improperRotationVariantList = improperRotation.toList();
-  }
-
   if (reflection.isValid()) {
     Vector3ub color(255, 255, 0);
     QVariantList reflectionVariantList = reflection.toList();

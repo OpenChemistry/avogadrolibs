@@ -236,11 +236,11 @@ TEST(MklTest, ch2FrontierOrbitals)
     ASSERT_TRUE(ok) << extension;
     auto* basis = dynamic_cast<GaussianSet*>(molecule.basisSet());
     ASSERT_NE(basis, nullptr);
-    // five alpha and three beta electrons
-    EXPECT_EQ(basis->homo(BasisSet::Alpha), 4u) << extension;
-    EXPECT_EQ(basis->lumo(BasisSet::Alpha), 5u) << extension;
-    EXPECT_EQ(basis->homo(BasisSet::Beta), 2u) << extension;
-    EXPECT_EQ(basis->lumo(BasisSet::Beta), 3u) << extension;
+    // five alpha and three beta electrons, with orbitals numbered from one
+    EXPECT_EQ(basis->homo(BasisSet::Alpha), 5u) << extension;
+    EXPECT_EQ(basis->lumo(BasisSet::Alpha), 6u) << extension;
+    EXPECT_EQ(basis->homo(BasisSet::Beta), 3u) << extension;
+    EXPECT_EQ(basis->lumo(BasisSet::Beta), 4u) << extension;
   }
 }
 

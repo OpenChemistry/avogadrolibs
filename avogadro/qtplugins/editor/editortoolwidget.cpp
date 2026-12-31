@@ -16,6 +16,7 @@
 #include <QSignalBlocker>
 
 #include <algorithm>
+#include <utility>
 
 namespace {
 // The ItemData of the "Other" entry in the combo box
@@ -236,7 +237,7 @@ void EditorToolWidget::buildBondOrders()
 void EditorToolWidget::saveElements()
 {
   QVariantList atomicNums;
-  for (unsigned char m_userElement : m_userElements)
+  for (unsigned char m_userElement : std::as_const(m_userElements))
     atomicNums << QVariant(m_userElement);
 
   QSettings().setValue("editortool/userElements", atomicNums);

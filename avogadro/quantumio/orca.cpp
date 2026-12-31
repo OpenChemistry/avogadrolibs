@@ -1392,9 +1392,25 @@ void ORCAOutput::processLine(std::istream& in,
 void ORCAOutput::load(GaussianSet* basis, Index atomCount)
 {
   // Now load up our basis set
-  basis->setElectronCount(m_electrons);
-  if (m_openShell)
+  if (m_openShell) {
     basis->setScfType(Core::Uhf);
+    // Alpha and beta electrons differ: N_alpha - N_beta = multiplicity - 1
+    // (2S), and N_alpha + N_beta = N. If the printed multiplicity does not
+    // fit the electron count, assume the lowest spin state of that parity.
+    // Subtracting (never adding) values from the file cannot overflow here.
+    const int electrons = std::max(m_electrons, 0);
+    int unpaired = std::max(m_spin, 1) - 1;
+    if (unpaired > electrons || (electrons - unpaired) % 2 != 0)
+      unpaired = electrons % 2;
+    const int beta = (electrons - unpaired) / 2;
+    const int alpha = electrons - beta;
+    basis->setElectronCount(static_cast<unsigned int>(alpha),
+                            Core::BasisSet::Alpha);
+    basis->setElectronCount(static_cast<unsigned int>(beta),
+                            Core::BasisSet::Beta);
+  } else {
+    basis->setElectronCount(m_electrons);
+  }
 
   // Check the shells before adding any. A malformed basis set is skipped
   // whole, which also leaves the MO coefficients below unloaded (they need

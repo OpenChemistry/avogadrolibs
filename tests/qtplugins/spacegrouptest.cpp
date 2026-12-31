@@ -237,8 +237,8 @@ TEST_F(SpaceGroupCommandTest, fillWithHallNumber)
   expectFilled("fillTranslationalCell", options, 8u, NaClHall);
 
   // fillUnitCell also copies the atoms on the cell boundary: Na (0,0,0) gets
-  // 7 copies, the three Na at a face centre 1 each, the three Cl on an edge
-  // centre 3 each, and Cl (1/2,1/2,1/2) none: 8 + 7 + 3 + 9 = 27.
+  // 7 copies, the three Na at a face center 1 each, the three Cl on an edge
+  // center 3 each, and Cl (1/2,1/2,1/2) none: 8 + 7 + 3 + 9 = 27.
   buildNaCl();
   expectFilled("fillUnitCell", options, 27u, NaClHall);
 
@@ -522,7 +522,7 @@ TEST_F(SpaceGroupCommandTest, selectDialogListsOnlyTheKnownNumber)
     EXPECT_GT(watcher.typedRows.size(), 6u);
     EXPECT_NE(watcher.typedRows, watcher.initialRows);
   }
-  // cancelled: nothing was filled
+  // canceled: nothing was filled
   EXPECT_EQ(atomCount(), 2u);
   EXPECT_EQ(m_harness.molecule()->hallNumber(), 0);
 
@@ -537,4 +537,54 @@ TEST_F(SpaceGroupCommandTest, selectDialogListsOnlyTheKnownNumber)
     EXPECT_GT(watcher.initialRows.size(), 6u);
   }
   EXPECT_EQ(atomCount(), 2u);
+}
+
+TEST_F(SpaceGroupCommandTest, registersDocumentedCommandsAndDescriptions)
+{
+  const auto registered = m_harness.registerCommands();
+  EXPECT_TRUE(m_harness.registrationViolations().isEmpty())
+    << m_harness.registrationViolations().join("; ").toStdString();
+  EXPECT_EQ(registered.keys(),
+            QStringList({ "fillTranslationalCell", "fillUnitCell" }));
+  EXPECT_TRUE(registered.value("fillUnitCell").contains("boundary images"));
+  EXPECT_TRUE(
+    registered.value("fillTranslationalCell").contains("minimal repeat unit"));
+}
+
+TEST_F(SpaceGroupCommandTest, rejectsUnknownOptionsAndReturnsAtomCount)
+{
+  buildNaCl();
+  const CommandOutcome badExtra = m_harness.run(
+    "fillUnitCell", { { "hallNumber", NaClHall }, { "extra", 1 } });
+  EXPECT_TRUE(badExtra.claimed);
+  EXPECT_EQ(badExtra.status, CommandStatus::Failed) << describe(badExtra);
+  EXPECT_TRUE(badExtra.message.contains("unknown option"))
+    << describe(badExtra);
+  EXPECT_TRUE(badExtra.clean()) << describe(badExtra);
+
+  const CommandOutcome ok =
+    m_harness.run("fillTranslationalCell", { { "hallNumber", NaClHall } });
+  EXPECT_TRUE(ok.claimed);
+  EXPECT_EQ(ok.status, CommandStatus::Finished) << describe(ok);
+  EXPECT_TRUE(ok.clean()) << describe(ok);
+  EXPECT_EQ(ok.result.value("atomCount").toInt(), 8);
+  EXPECT_FALSE(ok.result.contains("warning"));
+}
+
+TEST_F(SpaceGroupCommandTest, reportsWarningForCenteredGroupOnPrimitiveCell)
+{
+  m_harness.buildEmpty();
+  constexpr double sixtyDeg = 60.0 * 3.14159265358979323846 / 180.0;
+  m_harness.molecule()->setUnitCell(
+    new UnitCell(5.0, 5.0, 5.0, sixtyDeg, sixtyDeg, sixtyDeg));
+  m_harness.molecule()->addAtom(30);
+  m_harness.molecule()->setAtomPosition3d(0, Vector3(0.0, 0.0, 0.0));
+
+  const CommandOutcome out =
+    m_harness.run("fillUnitCell", { { "hallNumber", ZincBlendeHall } });
+  EXPECT_TRUE(out.claimed);
+  EXPECT_EQ(out.status, CommandStatus::Finished) << describe(out);
+  EXPECT_TRUE(out.clean()) << describe(out);
+  EXPECT_TRUE(out.result.value("warning").toString().contains("primitive"));
+  EXPECT_GT(out.result.value("atomCount").toInt(), 0);
 }

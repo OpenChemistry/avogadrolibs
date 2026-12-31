@@ -6,6 +6,7 @@
 #include "networkdatabases.h"
 
 #include <avogadro/io/fileformatmanager.h>
+#include <avogadro/qtgui/commandregistry.h>
 #include <avogadro/qtgui/molecule.h>
 
 #include <QtCore/QUrl>
@@ -28,6 +29,8 @@ NetworkDatabases::NetworkDatabases(QObject* parent_)
   m_action->setText(tr("Download by &Name…"));
   m_action->setProperty("menu priority", 190);
   connect(m_action, &QAction::triggered, this, &NetworkDatabases::showDialog);
+
+  registerNetworkDatabasesCommands();
 }
 
 NetworkDatabases::~NetworkDatabases() {}
@@ -60,32 +63,57 @@ bool NetworkDatabases::readMolecule(QtGui::Molecule& mol)
   return readOK;
 }
 
-void NetworkDatabases::registerCommands()
+// Used by tests to supply a mock QNetworkAccessManager without taking
+// ownership. In normal use m_network is created lazily in requestStructure().
+void NetworkDatabases::setNetworkAccessManager(QNetworkAccessManager* network)
 {
-  emit registerCommand(
-    "fetchByName", tr("Download a structure by name from an online database."));
+  if (m_network == network)
+    return;
+  if (m_network != nullptr) {
+    disconnect(m_network, &QNetworkAccessManager::finished, this,
+               &NetworkDatabases::replyFinished);
+  }
+  m_network = network;
+  if (m_network != nullptr) {
+    connect(m_network, &QNetworkAccessManager::finished, this,
+            &NetworkDatabases::replyFinished);
+  }
+}
+
+void NetworkDatabases::registerNetworkDatabasesCommands()
+{
+  QtGui::CommandSpec spec;
+  spec.name = QStringLiteral("fetchByName");
+  spec.description =
+    tr("Download a structure by name from an online database.");
+  spec.needsMolecule = false;
+  spec.async = true;
+  spec.arguments = { QtGui::CommandArgumentSpec::string(
+                       QStringLiteral("name"),
+                       tr("Chemical name to download (e.g., \"caffeine\")."))
+                       .withRequired() };
+  spec.handler = [this](const QtGui::CommandArguments& args) {
+    const QString structureName = args.string(QStringLiteral("name")).trimmed();
+    if (structureName.isEmpty()) {
+      emit commandFailed(
+        tr("fetchByName requires a non-empty 'name' parameter."));
+      return;
+    }
+
+    // Everything below hands the request to the network, so the caller's
+    // reply is held until replyFinished() reports back (possibly after a
+    // PubChem retry).
+    emit commandStarted();
+    m_commandPending = true;
+    requestStructure(structureName);
+  };
+  commandRegistry().add(std::move(spec));
 }
 
 bool NetworkDatabases::handleCommand(const QString& command,
                                      const QVariantMap& options)
 {
-  if (command.compare("fetchByName", Qt::CaseInsensitive) != 0)
-    return false;
-
-  QString structureName = options.value("name").toString().trimmed();
-  if (structureName.isEmpty()) {
-    emit commandFailed(
-      tr("fetchByName requires a non-empty 'name' parameter."));
-    return true;
-  }
-
-  // Everything below hands the request to the network, so the caller's
-  // reply is held until replyFinished() reports back (possibly after a
-  // PubChem retry).
-  emit commandStarted();
-  m_commandPending = true;
-  requestStructure(structureName);
-  return true;
+  return commandRegistry().handle(command, options, m_molecule);
 }
 
 void NetworkDatabases::requestStructure(const QString& structureName)

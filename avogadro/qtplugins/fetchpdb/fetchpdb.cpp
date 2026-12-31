@@ -7,13 +7,14 @@
 
 #include <avogadro/io/compression.h>
 #include <avogadro/io/fileformatmanager.h>
+#include <avogadro/qtgui/commandregistry.h>
 #include <avogadro/qtgui/molecule.h>
 
 #include <cstddef>
 
 #include <QAction>
 #include <QtCore/QDir>
-#include <QtCore/QFile>
+#include <QtCore/QTemporaryFile>
 #include <QtNetwork/QNetworkAccessManager>
 #include <QtNetwork/QNetworkReply>
 #include <QtWidgets/QInputDialog>
@@ -40,6 +41,8 @@ FetchPDB::FetchPDB(QObject* parent_)
   m_action->setText(tr("Fetch from &PDB…"));
   m_action->setProperty("menu priority", 180);
   connect(m_action, &QAction::triggered, this, &FetchPDB::showDialog);
+
+  registerFetchPDBCommands();
 }
 
 FetchPDB::~FetchPDB() {}
@@ -81,29 +84,53 @@ bool FetchPDB::readMolecule(QtGui::Molecule& mol)
   return readOK;
 }
 
-void FetchPDB::registerCommands()
+// Used by tests to supply a mock QNetworkAccessManager without taking
+// ownership. In normal use m_network is created lazily in requestStructure().
+void FetchPDB::setNetworkAccessManager(QNetworkAccessManager* network)
 {
-  emit registerCommand("fetchPDB",
-                       tr("Download a structure from the Protein Data Bank."));
+  if (m_network == network)
+    return;
+  if (m_network != nullptr) {
+    disconnect(m_network, &QNetworkAccessManager::finished, this,
+               &FetchPDB::replyFinished);
+  }
+  m_network = network;
+  if (m_network != nullptr) {
+    connect(m_network, &QNetworkAccessManager::finished, this,
+            &FetchPDB::replyFinished);
+  }
+}
+
+void FetchPDB::registerFetchPDBCommands()
+{
+  QtGui::CommandSpec spec;
+  spec.name = QStringLiteral("fetchPDB");
+  spec.description = tr("Download a structure from the Protein Data Bank.");
+  spec.needsMolecule = false;
+  spec.async = true;
+  spec.arguments = { QtGui::CommandArgumentSpec::string(
+                       QStringLiteral("code"),
+                       tr("Four-character PDB identifier (e.g., \"1CRN\")."))
+                       .withRequired() };
+  spec.handler = [this](const QtGui::CommandArguments& args) {
+    const QString pdbCode = args.string(QStringLiteral("code")).trimmed();
+    QString error;
+    if (!isValidPdbCode(pdbCode, &error)) {
+      emit commandFailed(error);
+      return;
+    }
+
+    // The request goes to the network, so the caller's reply is held until
+    // replyFinished() reports back.
+    emit commandStarted();
+    requestStructure(pdbCode, /* commandDriven = */ true);
+  };
+  commandRegistry().add(std::move(spec));
 }
 
 bool FetchPDB::handleCommand(const QString& command, const QVariantMap& options)
 {
-  if (command.compare("fetchPDB", Qt::CaseInsensitive) != 0)
-    return false;
-
-  QString pdbCode = options.value("code").toString().trimmed();
-  QString error;
-  if (!isValidPdbCode(pdbCode, &error)) {
-    emit commandFailed(error);
-    return true;
-  }
-
-  // The request goes to the network, so the caller's reply is held until
-  // replyFinished() reports back.
-  emit commandStarted();
-  requestStructure(pdbCode, /* commandDriven = */ true);
-  return true;
+  return commandRegistry().handle(command, options, m_molecule);
 }
 
 bool FetchPDB::isValidPdbCode(const QString& pdbCode, QString* error)
@@ -292,17 +319,22 @@ void FetchPDB::replyFinished(QNetworkReply* reply)
     return;
   }
 
-  m_tempFileName =
-    QDir::tempPath() + QDir::separator() + pdbCode + downloadSuffix;
-  QFile out(m_tempFileName);
-  if (!out.open(QIODevice::WriteOnly)) {
-    reportFailure(tr("Error"), tr("Cannot save file %1.").arg(m_tempFileName));
+  QTemporaryFile tempFile(QDir::tempPath() + QDir::separator() + pdbCode +
+                          QStringLiteral("_XXXXXX") + downloadSuffix);
+  if (!tempFile.open() ||
+      tempFile.write(m_moleculeData) != m_moleculeData.size() ||
+      !tempFile.flush()) {
+    reportFailure(tr("Error"),
+                  tr("Cannot save file %1.").arg(tempFile.fileName()));
     return;
   }
-  out.write(m_moleculeData);
-  out.close();
+  m_tempFileName = tempFile.fileName();
+  // Close the handle before readFile() opens the path (required on Windows);
+  // QTemporaryFile still removes the file on scope exit.
+  tempFile.close();
 
   emit moleculeReady(1);
+  m_tempFileName.clear();
 
   // MainWindow calls readMolecule() synchronously from moleculeReady() but
   // does not pass its result back, so m_lastReadOk carries it. Only the

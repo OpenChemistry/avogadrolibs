@@ -20,10 +20,10 @@ env:
   # Pull requests get a quick smoke run; the nightly run fuzzes for longer.
   FUZZ_SECONDS: ${{ github.event_name == 'pull_request' && '10' || github.event.inputs.fuzz_seconds || '60' }}
 
-# Never cancel a master run: a cancelled run never saves its compiler cache.
+# Never cancel a master run: a canceled run never saves its compiler cache.
 # Master runs here come only from the nightly schedule (and manual dispatch),
 # so the group just keeps two of them from overlapping. Pull requests keep
-# cancelling superseded runs.
+# canceling superseded runs.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
@@ -537,7 +537,7 @@ jobs:
 
     # Saved when a target crashed: the corpus built up to that point is still
     # worth keeping, and a rolling key means the next run restores the most
-    # recent entry. Not saved when the job was cancelled or timed out: the
+    # recent entry. Not saved when the job was canceled or timed out: the
     # corpus was never minimized then, and may be the very thing that wedged
     # the run, so saving it would wedge every later run the same way.
     - name: Save fuzz corpus

@@ -4,8 +4,8 @@
 ******************************************************************************/
 
 // The rope: one Bezier curve over all of a chain's control points, drawn from
-// the first to the last, with each stretch coloured by the control point it
-// is centred on.
+// the first to the last, with each stretch colored by the control point it
+// is centered on.
 
 #include <gtest/gtest.h>
 
@@ -77,10 +77,10 @@ TEST(BezierGeometryTest, isTheBezierCurveOverAllControlPoints)
   EXPECT_LT(maxDiff, 2e-3f);
 }
 
-TEST(BezierGeometryTest, straightChainShowsWhichResidueEachStretchIsCentredOn)
+TEST(BezierGeometryTest, straightChainShowsWhichResidueEachStretchIsCenteredOn)
 {
-  // On a straight chain with unit spacing the Bezier point is at the centre
-  // index, so a stretch coloured k lies within half a residue of k.
+  // On a straight chain with unit spacing the Bezier point is at the center
+  // index, so a stretch colored k lies within half a residue of k.
   for (int n : { 2, 3, 5, 12, 60 }) {
     BezierGeometry g;
     std::vector<Vector3f> pts;
@@ -88,15 +88,15 @@ TEST(BezierGeometryTest, straightChainShowsWhichResidueEachStretchIsCentredOn)
       pts.emplace_back(3.8f * i, 0.0f, 0.0f);
     fill(g, pts);
     const Rings r = rings(g);
-    ASSERT_GT(r.centre.size(), 10u);
-    EXPECT_LT(r.centre.front().norm(), 1e-3f);
-    EXPECT_LT((r.centre.back() - pts.back()).norm(), 1e-3f);
+    ASSERT_GT(r.center.size(), 10u);
+    EXPECT_LT(r.center.front().norm(), 1e-3f);
+    EXPECT_LT((r.center.back() - pts.back()).norm(), 1e-3f);
     EXPECT_EQ(r.owner.front(), 0u);
     EXPECT_EQ(r.owner.back(), static_cast<size_t>(n - 1));
     std::vector<size_t> perResidue(n, 0);
     size_t previous = 0;
-    for (size_t i = 0; i < r.centre.size(); ++i) {
-      const float index = r.centre[i].x() / 3.8f;
+    for (size_t i = 0; i < r.center.size(); ++i) {
+      const float index = r.center[i].x() / 3.8f;
       const size_t k = r.owner[i];
       EXPECT_GE(k, previous);
       previous = k;
@@ -104,7 +104,7 @@ TEST(BezierGeometryTest, straightChainShowsWhichResidueEachStretchIsCentredOn)
       EXPECT_LE(std::abs(index - static_cast<float>(k)), 0.5f + 1e-3f)
         << "n=" << n << " ring " << i;
       if (i > 0)
-        EXPECT_GE(r.centre[i].x(), r.centre[i - 1].x() - 1e-4f);
+        EXPECT_GE(r.center[i].x(), r.center[i - 1].x() - 1e-4f);
     }
     for (int k = 0; k < n; ++k)
       EXPECT_GE(perResidue[k], 7u) << "residue " << k << " has a stretch";
@@ -146,8 +146,8 @@ TEST(BezierGeometryTest, longChainsStayFinite)
     BezierGeometry g;
     fill(g, helix(n));
     const Rings r = rings(g);
-    ASSERT_GT(r.centre.size(), 100u);
-    for (const auto& c : r.centre)
+    ASSERT_GT(r.center.size(), 100u);
+    for (const auto& c : r.center)
       ASSERT_TRUE(c.allFinite()) << n;
     checkChain(helix(n), r);
   }

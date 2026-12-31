@@ -9,7 +9,7 @@ cmake_language(DEFER CALL avogadro_fail_on_empty_gtest)
 # this needs BUILD_STATIC_PLUGINS; tests/CMakeLists.txt skips the directory
 # otherwise.
 
-find_package(Qt${QT_VERSION} COMPONENTS Widgets Test REQUIRED)
+find_package(Qt${QT_VERSION} COMPONENTS Widgets Network Test REQUIRED)
 
 # Plugin targets under test, and the test file for each (lowercased name).
 # Only plugins that need nothing but a molecule (and, for Focus, a plain
@@ -26,19 +26,27 @@ set(plugins
   CopyPaste
   Crystal
   Editor
+  FetchPDB
   Focus
   Forcefield
   GLTF
   Hydrogens
   MeasureTool
+  MolecularProperties
   Navigator
+  NetworkDatabases
   OpenBabel
   PlayerTool
+  PlotPdf
+  PlotXrd
   PropertyTables
+  QTAIMExtension
   ResetView
+  ScriptCharges
   ScriptFileFormats
   Select
   SpaceGroup
+  Spectra
   Symmetry
   Surfaces
   TemplateTool
@@ -114,7 +122,7 @@ target_link_libraries(AvogadroQtPluginsTests
   ${pluginTargets}
   Avogadro::QtGui Avogadro::Calc
   ${GTEST_LIBRARIES} ${EXTRA_LINK_LIB}
-  Qt${QT_VERSION}::Widgets Qt${QT_VERSION}::Test)
+  Qt${QT_VERSION}::Widgets Qt${QT_VERSION}::Network Qt${QT_VERSION}::Test)
 
 if(haveGLWidgetTest)
   target_link_libraries(AvogadroQtPluginsTests Avogadro::QtOpenGL)
@@ -167,9 +175,20 @@ foreach(plugin ${testNames})
   elseif(plugin STREQUAL "PlayerTool")
     # playertooltest.cpp also defines PlayerToolSourceTest.
     set(filter "PlayerToolCommandTest.*:PlayerToolSourceTest.*")
+  elseif(plugin STREQUAL "QTAIMExtension")
+    # qtaimextensiontest.cpp defines QTAIMWavefunctionTest and
+    # QTAIMCriticalPointTest.
+    set(filter "QTAIMWavefunctionTest.*:QTAIMCriticalPointTest.*")
   elseif(plugin STREQUAL "Vibrations")
     # vibrationstest.cpp also defines VibrationsPluginTest.
     set(filter "VibrationsCommandTest.*:VibrationsPluginTest.*")
+  elseif(plugin STREQUAL "AutoOpt")
+    # autoopttest.cpp also defines AutoOptVelocityTest and AutoOptLockedTest.
+    set(filter
+      "AutoOptCommandTest.*:AutoOptVelocityTest.*:AutoOptLockedTest.*")
+  elseif(plugin STREQUAL "Spectra")
+    # spectratest.cpp also defines SpectraDialogTest.
+    set(filter "SpectraCommandTest.*:SpectraDialogTest.*")
   elseif(plugin STREQUAL "Surfaces")
     # surfacestest.cpp also defines SurfacesResolutionTest and
     # SurfacesDistanceFieldTest. SurfacesSolventExcludedTest runs separately
@@ -185,6 +204,14 @@ foreach(plugin ${testNames})
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
     TIMEOUT 120)
 endforeach()
+
+# Reads the QTAIM reference wavefunction from the test data. The numerical
+# code runs at -O0 with gcov counters in the coverage build.
+if("QTAIMExtension" IN_LIST testNames)
+  target_compile_definitions(AvogadroQtPluginsTests PRIVATE
+    AVOGADRO_DATA_ROOT="${AVOGADRO_DATA_ROOT}")
+  set_tests_properties("QtPlugins-QTAIMExtension" PROPERTIES TIMEOUT 600)
+endif()
 
 # Under the coverage build (-O0, atomic gcov counters) the Surfaces tests run
 # several hundred times slower than optimized, so they are split to run in

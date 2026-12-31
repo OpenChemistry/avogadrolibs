@@ -293,7 +293,7 @@ bool PdbFormat::read(std::istream& in, Core::Molecule& mol)
         element = trimmed(buffer.substr(76, 2));
         if (!element.empty()) {
           // The field is written upper case ("FE"), while the symbols are
-          // capitalised ("Fe"), so normalise rather than trusting the file.
+          // capitalized ("Fe"), so normalize rather than trusting the file.
           element[0] = static_cast<char>(
             std::toupper(static_cast<unsigned char>(element[0])));
           if (element.length() == 2)
@@ -345,7 +345,7 @@ bool PdbFormat::read(std::istream& in, Core::Molecule& mol)
         while (!element.empty() && std::isdigit(element.back()))
           element.pop_back();
 
-        if (element == "SE") // For Sulphur
+        if (element == "SE") // For Sulfur
           element = 'S';
 
         atomicNum = Elements::atomicNumberFromSymbol(element);
