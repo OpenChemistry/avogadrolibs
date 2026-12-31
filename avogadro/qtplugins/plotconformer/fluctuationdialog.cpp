@@ -1,0 +1,316 @@
+/******************************************************************************
+  This source file is part of the Avogadro project.
+  This source code is released under the 3-Clause BSD License, (see "LICENSE").
+******************************************************************************/
+
+#include "fluctuationdialog.h"
+
+#include "plotconformer.h"
+
+#include <avogadro/core/conformerquantity.h>
+#include <avogadro/core/elements.h>
+#include <avogadro/core/hiddenatoms.h>
+#include <avogadro/core/residue.h>
+#include <avogadro/qtgui/chartwidget.h>
+#include <avogadro/qtgui/conformerquantitytranslator.h>
+#include <avogadro/qtgui/molecule.h>
+#include <avogadro/qtgui/rwmolecule.h>
+
+#include <QtCore/QLocale>
+#include <QtCore/QSignalBlocker>
+#include <QtWidgets/QCheckBox>
+#include <QtWidgets/QComboBox>
+#include <QtWidgets/QHBoxLayout>
+#include <QtWidgets/QLabel>
+#include <QtWidgets/QVBoxLayout>
+
+#include <algorithm>
+#include <cctype>
+
+using Avogadro::QtGui::Molecule;
+
+namespace Avogadro::QtPlugins {
+
+FluctuationDialog::FluctuationDialog(QWidget* parent_)
+  : QDialog(parent_), m_layerManager("PlotConformer"),
+    m_chartWidget(new QtGui::ChartWidget(this)),
+    m_modeCombo(new QComboBox(this)),
+    m_selectedOnlyCheck(
+      new QCheckBox(PlotConformer::tr("Selected atoms only"), this)),
+    m_countedAtomsLabel(new QLabel(this)), m_pointLabel(new QLabel(this))
+{
+  setWindowTitle(tr("Atomic Fluctuations"));
+  resize(600, 450);
+
+  m_modeCombo->setObjectName("modeCombo");
+  m_selectedOnlyCheck->setObjectName("selectedOnlyCheck");
+  m_pointLabel->setObjectName("pointLabel");
+  m_countedAtomsLabel->setTextFormat(Qt::PlainText);
+  m_pointLabel->setTextFormat(Qt::PlainText);
+
+  auto* mainLayout = new QVBoxLayout(this);
+  mainLayout->addWidget(m_chartWidget, 1);
+  mainLayout->addWidget(m_pointLabel);
+
+  auto* modeLayout = new QHBoxLayout;
+  auto* modeLabel = new QLabel(tr("Plot by:"), this);
+  modeLabel->setBuddy(m_modeCombo);
+  modeLayout->addWidget(modeLabel);
+  modeLayout->addWidget(m_modeCombo);
+  modeLayout->addStretch();
+  mainLayout->addLayout(modeLayout);
+
+  auto* atomsLayout = new QHBoxLayout;
+  atomsLayout->addWidget(m_selectedOnlyCheck);
+  atomsLayout->addWidget(m_countedAtomsLabel);
+  atomsLayout->addStretch();
+  mainLayout->addLayout(atomsLayout);
+
+  connect(m_chartWidget, &QtGui::ChartWidget::clicked, this,
+          &FluctuationDialog::clicked);
+  connect(m_modeCombo, QOverload<int>::of(&QComboBox::currentIndexChanged),
+          this, [this]() {
+            m_preferredMode = mode();
+            plot();
+          });
+  connect(m_selectedOnlyCheck, &QCheckBox::toggled, this, [this](bool checked) {
+    if (!m_molecule)
+      return;
+    // Stored on the molecule so the conformer plot and table agree.
+    Core::setConformerSelectionOnly(*m_molecule, checked);
+    m_molecule->emitChanged(Molecule::Properties);
+  });
+}
+
+FluctuationDialog::~FluctuationDialog() = default;
+
+void FluctuationDialog::setMolecule(QtGui::Molecule* molecule)
+{
+  if (m_molecule == molecule)
+    return;
+
+  if (m_molecule)
+    m_molecule->disconnect(this);
+
+  m_molecule = molecule;
+  m_fluctuations.clear();
+  m_series.clear();
+
+  if (m_molecule) {
+    connect(m_molecule.data(), &Molecule::changed, this,
+            &FluctuationDialog::moleculeChanged);
+    connect(m_molecule.data(), &QObject::destroyed, this,
+            &FluctuationDialog::dismiss);
+  }
+
+  if (!isVisible())
+    return;
+  if (m_molecule && m_molecule->coordinate3dCount() > 1)
+    refresh();
+  else
+    dismiss();
+}
+
+void FluctuationDialog::showEvent(QShowEvent* event)
+{
+  // Changes are ignored while hidden.
+  refresh();
+  QDialog::showEvent(event);
+}
+
+void FluctuationDialog::moleculeChanged(unsigned int changes)
+{
+  if (!m_molecule || !isVisible())
+    return;
+
+  if (m_molecule->coordinate3dCount() < 2) {
+    dismiss();
+    return;
+  }
+
+  const bool countsChanged = m_molecule->atomCount() != m_atomCount ||
+                             m_molecule->coordinate3dCount() != m_frameCount;
+  const bool selectionChanged = (changes & Molecule::Selection) != 0;
+  const bool remeasureSelection =
+    selectionChanged && Core::conformerSelectionOnly(*m_molecule);
+
+  // Showing another frame, as playback does, leaves every value as it was,
+  // and measuring walks the whole trajectory.
+  if (!countsChanged && !remeasureSelection &&
+      (changes & Molecule::Conformer) &&
+      !(changes &
+        (Molecule::Modified | Molecule::Properties | Molecule::Constraints)))
+    return;
+
+  constexpr unsigned int edits = Molecule::Modified | Molecule::Moved |
+                                 Molecule::Added | Molecule::Removed |
+                                 Molecule::Reordered | Molecule::Residues |
+                                 Molecule::UnitCell | Molecule::Properties;
+  if (countsChanged || remeasureSelection || (changes & edits))
+    refresh();
+  else if (selectionChanged)
+    updateControls();
+}
+
+void FluctuationDialog::refresh()
+{
+  m_fluctuations.clear();
+  bool hasResidues = false;
+  if (m_molecule) {
+    m_atomCount = m_molecule->atomCount();
+    m_frameCount = m_molecule->coordinate3dCount();
+    if (m_frameCount > 1) {
+      m_fluctuations =
+        Core::atomFluctuations(*m_molecule, Core::conformerAtoms(*m_molecule));
+      hasResidues = !fluctuationSeries(*m_molecule, m_fluctuations,
+                                       FluctuationMode::Residue)
+                       .empty();
+    }
+  }
+
+  {
+    QSignalBlocker blocker(m_modeCombo);
+    m_modeCombo->clear();
+    if (hasResidues) {
+      m_modeCombo->addItem(tr("Residue (Cα)"),
+                           static_cast<int>(FluctuationMode::Residue));
+    }
+    m_modeCombo->addItem(tr("Atom"), static_cast<int>(FluctuationMode::Atom));
+    const int preferred =
+      m_modeCombo->findData(static_cast<int>(m_preferredMode));
+    m_modeCombo->setCurrentIndex(std::max(preferred, 0));
+  }
+
+  updateControls();
+  plot();
+}
+
+void FluctuationDialog::updateControls()
+{
+  if (!m_molecule)
+    return;
+
+  const bool selectionOnly = Core::conformerSelectionOnly(*m_molecule);
+  QSignalBlocker blocker(m_selectedOnlyCheck);
+  m_selectedOnlyCheck->setChecked(selectionOnly);
+  m_selectedOnlyCheck->setEnabled(selectionOnly ||
+                                  !m_molecule->isSelectionEmpty());
+  m_countedAtomsLabel->setText(QtGui::ConformerQuantityTranslator::countedAtoms(
+    Core::conformerAtoms(*m_molecule)));
+}
+
+FluctuationMode FluctuationDialog::mode() const
+{
+  return static_cast<FluctuationMode>(m_modeCombo->currentData().toInt());
+}
+
+void FluctuationDialog::plot()
+{
+  m_chartWidget->clearPlots();
+  m_pointLabel->clear();
+  m_series.clear();
+  if (m_molecule)
+    m_series = fluctuationSeries(*m_molecule, m_fluctuations, mode());
+  m_ranges = fluctuationRanges(m_series);
+
+  if (m_series.empty())
+    m_pointLabel->setText(tr("No fluctuations to plot."));
+
+  const bool byResidue = mode() == FluctuationMode::Residue;
+  m_chartWidget->setShowPoints(true);
+  m_chartWidget->setLegendLocation(
+    m_series.size() > 1 ? QtGui::ChartWidget::LegendLocation::TopRight
+                        : QtGui::ChartWidget::LegendLocation::None);
+  for (const FluctuationSeries& line : m_series) {
+    QtGui::color4ub color{ 255, 0, 0, 255 };
+    QString name;
+    if (byResidue) {
+      // The chain color used when drawing residues.
+      Core::Residue chain;
+      chain.setChainId(line.chain);
+      const Vector3ub rgb = chain.color();
+      color = { rgb[0], rgb[1], rgb[2], 255 };
+      name = tr("Chain %1").arg(QLatin1Char(line.chain));
+    }
+    m_chartWidget->addPlot(line.x, line.y, color, QStringLiteral("x"), name);
+  }
+
+  m_chartWidget->setXAxisLimits(m_ranges.xMin, m_ranges.xMax);
+  m_chartWidget->setYAxisLimits(0.0f, m_ranges.yMax);
+  m_chartWidget->setXAxisTitle(byResidue ? tr("Residue Number")
+                                         : tr("Atom Number"));
+  m_chartWidget->setYAxisTitle(tr("RMSF (Å)"));
+}
+
+QString FluctuationDialog::pointName(Index item) const
+{
+  if (mode() == FluctuationMode::Atom) {
+    return tr("Atom %1 (%2)")
+      .arg(item + 1)
+      .arg(QString::fromLatin1(
+        Core::Elements::symbol(m_molecule->atomicNumber(item))));
+  }
+
+  const Core::Residue& residue = m_molecule->residue(item);
+  const QString name = QStringLiteral("%1 %2")
+                         .arg(QString::fromStdString(residue.residueName()))
+                         .arg(static_cast<qlonglong>(residue.residueId()));
+  if (!std::isalnum(static_cast<unsigned char>(residue.chainId())))
+    return name;
+  return tr("%1, chain %2", "residue, then the chain it belongs to")
+    .arg(name)
+    .arg(QLatin1Char(residue.chainId()));
+}
+
+void FluctuationDialog::clicked(float x, float y)
+{
+  const auto nearest = nearestFluctuationPoint(m_series, m_ranges, x, y);
+  if (!m_molecule || !nearest)
+    return;
+
+  const FluctuationSeries& line = m_series[nearest->series];
+  const Index item = line.items[nearest->point];
+  m_pointLabel->setText(
+    tr("%1: %2 Å", "an atom or residue, then its fluctuation")
+      .arg(pointName(item),
+           QLocale().toString(line.y[nearest->point], 'f', 3)));
+
+  // With "Selected atoms only" on, the selection says what is measured, so
+  // selecting here would measure again over just the clicked residue.
+  if (Core::conformerSelectionOnly(*m_molecule))
+    return;
+
+  if (mode() == FluctuationMode::Atom)
+    select({ item });
+  else
+    select(m_molecule->residue(item).atomIndices());
+}
+
+void FluctuationDialog::select(const std::vector<Index>& atoms)
+{
+  std::vector<bool> wanted(m_molecule->atomCount(), false);
+  for (Index atom : atoms) {
+    if (atom < wanted.size())
+      wanted[atom] = true;
+  }
+
+  QtGui::RWMolecule* undoMolecule = m_molecule->undoMolecule();
+  for (Index i = 0; i < m_molecule->atomCount(); ++i) {
+    // As in the Select plugin, leave locked and hidden atoms alone.
+    if (m_layerManager.atomLocked(i) || Core::isAtomHidden(*m_molecule, i))
+      continue;
+    undoMolecule->setAtomSelected(i, wanted[i], tr("Select Atoms"));
+  }
+  m_molecule->emitChanged(Molecule::Selection);
+}
+
+void FluctuationDialog::dismiss()
+{
+  m_fluctuations.clear();
+  m_series.clear();
+  m_chartWidget->clearPlots();
+  m_pointLabel->clear();
+  hide();
+}
+
+} // namespace Avogadro::QtPlugins

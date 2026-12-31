@@ -5,6 +5,8 @@
 
 #include "plotconformer.h"
 
+#include "fluctuationdialog.h"
+
 #include <QAction>
 #include <QCheckBox>
 #include <QComboBox>
@@ -171,6 +173,12 @@ PlotConformer::PlotConformer(QObject* parent_)
   m_actions.push_back(m_displayDialogAction);
   m_displayDialogAction->setProperty("menu priority", -890);
 
+  auto* fluctuations = new QAction(tr("Plot Atomic Fluctuations…"), this);
+  fluctuations->setProperty("menu priority", -891);
+  connect(fluctuations, &QAction::triggered, this,
+          &PlotConformer::displayFluctuationDialog);
+  m_actions.push_back(fluctuations);
+
   updateActions();
 }
 
@@ -208,6 +216,9 @@ void PlotConformer::setMolecule(QtGui::Molecule* mol)
   m_staleVelocities = true;
   m_timeStepSeeded = false;
   seedTimeStepFromMolecule();
+
+  if (m_fluctuationDialog)
+    m_fluctuationDialog->setMolecule(m_molecule);
 
   if (m_dialog && m_dialog->isVisible()) {
     if (m_molecule && m_molecule->coordinate3dCount() > 1) {
@@ -732,6 +743,22 @@ void PlotConformer::displayDialog()
   m_dialog->raise();
   m_dialog->activateWindow();
   m_chartWidget->setFocus();
+}
+
+void PlotConformer::displayFluctuationDialog()
+{
+  if (!m_molecule)
+    return;
+
+  if (!m_fluctuationDialog) {
+    m_fluctuationDialog = std::make_unique<FluctuationDialog>(
+      qobject_cast<QWidget*>(this->parent()));
+  }
+
+  m_fluctuationDialog->setMolecule(m_molecule);
+  m_fluctuationDialog->show();
+  m_fluctuationDialog->raise();
+  m_fluctuationDialog->activateWindow();
 }
 
 std::optional<PlotConformer::QuantitySeries> PlotConformer::evaluateQuantity(

@@ -31,6 +31,8 @@ class ChartWidget;
 
 namespace QtPlugins {
 
+class FluctuationDialog;
+
 using DataSeries = std::vector<float>;
 
 /**
@@ -63,6 +65,7 @@ private slots:
   void updateActions();
 
   void displayDialog();
+  void displayFluctuationDialog();
   void updatePlot();
 
   void clicked(float x, float y, Qt::KeyboardModifiers modifiers);
@@ -142,6 +145,7 @@ private:
 
   QAction* m_displayDialogAction;
   std::unique_ptr<QDialog> m_dialog;
+  std::unique_ptr<FluctuationDialog> m_fluctuationDialog;
   QtGui::ChartWidget* m_chartWidget;
   QComboBox* m_yAxisCombo;
   QComboBox* m_xAxisCombo;
