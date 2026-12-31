@@ -44,7 +44,7 @@ struct Bounds
   bool empty;
 };
 
-// Bounding box of the pixels that differ from the background colour.
+// Bounding box of the pixels that differ from the background color.
 Bounds objectBounds(const QImage& image)
 {
   Bounds b{ image.width(), image.height(), -1, -1, true };
@@ -146,7 +146,7 @@ protected:
       widget.reset();
       return;
     }
-    // The application keeps the pipeline's fog colour in step with the scene
+    // The application keeps the pipeline's fog color in step with the scene
     // background.
     widget->renderer().solidPipeline().setBackgroundColor(Background);
     QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
@@ -273,7 +273,7 @@ TEST_F(GLWidgetRenderImageTest, opaqueCornerIsBackground)
   }
 }
 
-TEST_F(GLWidgetRenderImageTest, fitKeepsObjectInsideAndCentred)
+TEST_F(GLWidgetRenderImageTest, fitKeepsObjectInsideAndCentered)
 {
   struct Case
   {
@@ -465,7 +465,7 @@ TEST_F(GLWidgetRenderImageTest, translucentAloneKeepsPartialAlpha)
                         "translucent-transparent.png");
   ASSERT_FALSE(image.isNull());
   EXPECT_EQ(image.format(), QImage::Format_ARGB32);
-  // The centre of the quad covers only background.
+  // The center of the quad covers only background.
   const QRgb c = image.pixel(200, 150);
   EXPECT_GT(qAlpha(c), 10);
   EXPECT_LT(qAlpha(c), 245);

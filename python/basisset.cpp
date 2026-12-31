@@ -31,13 +31,15 @@ void exportBasisSet(py::module_& m)
 
   basisSetClass
     .def("electron_count", &BasisSet::electronCount,
-         py::arg("type") = BasisSet::Paired, "The number of electrons")
+         py::arg("type") = BasisSet::Paired,
+         "The number of electrons of the given type. With separate alpha and "
+         "beta counts, Paired gives the alpha count, not the total")
     .def("molecular_orbital_count", &BasisSet::molecularOrbitalCount,
          py::arg("type") = BasisSet::Paired, "The number of molecular orbitals")
     .def("homo", &BasisSet::homo, py::arg("type") = BasisSet::Paired,
-         "The HOMO orbital index")
+         "The number of the HOMO, counting from one: subtract one for an index")
     .def("lumo", &BasisSet::lumo, py::arg("type") = BasisSet::Paired,
-         "The LUMO orbital index")
+         "The number of the LUMO, counting from one: subtract one for an index")
     .def("is_valid", &BasisSet::isValid, "Check if the basis set is valid")
     .def_property_readonly("name", &BasisSet::name, "The basis set name")
     .def_property_readonly("theory_name", &BasisSet::theoryName,

@@ -24,6 +24,11 @@ namespace Avogadro::Core {
 class AVOGADROCORE_EXPORT Layer
 {
 public:
+  /** The most layers a file reader creates: layer ids run from 0 to
+   * MaxLayerCount - 1. Ids index per-layer state, so readers refuse
+   * anything beyond this rather than trust an id from a file. */
+  static constexpr size_t MaxLayerCount = 256;
+
   Layer() = default;
   ~Layer() = default;
 

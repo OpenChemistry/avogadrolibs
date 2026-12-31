@@ -498,7 +498,7 @@ void checkTool(const QString& id)
     const QPoint other = h.pointOnAtom(1);
     const QPoint bond = h.pointOnBond(0);
     const QPoint empty = h.emptyPoint();
-    const QPoint centre(ToolInteractionHarness::ViewportSize / 2,
+    const QPoint center(ToolInteractionHarness::ViewportSize / 2,
                         ToolInteractionHarness::ViewportSize / 2);
     for (Qt::MouseButton button :
          { Qt::LeftButton, Qt::RightButton, Qt::MiddleButton }) {
@@ -510,14 +510,14 @@ void checkTool(const QString& id)
         h.click(bond, button, modifiers);
         h.click(empty, button, modifiers);
         h.drag(atom, other, button, modifiers);
-        h.drag(empty, centre, button, modifiers);
+        h.drag(empty, center, button, modifiers);
       }
       h.dblClick(atom, button);
       h.dblClick(empty, button);
     }
-    h.move(centre);
-    h.wheel(centre, 120);
-    h.wheel(centre, -240);
+    h.move(center);
+    h.wheel(center, 120);
+    h.wheel(center, -240);
     for (int key : { int(Qt::Key_Escape), int(Qt::Key_Delete),
                      int(Qt::Key_Left), int(Qt::Key_Up) }) {
       h.keyPress(key);

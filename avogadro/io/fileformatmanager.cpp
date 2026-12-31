@@ -41,7 +41,7 @@ namespace {
 // The last error, per thread. FileFormatManager is a singleton shared by
 // everything, and each public operation clears this before it starts, so a
 // single shared string would let two concurrent reads scribble over each
-// other's diagnostics -- and racing on a std::string is undefined behaviour,
+// other's diagnostics -- and racing on a std::string is undefined behavior,
 // not merely a confusing message. Keeping it thread local also means the
 // manager holds no mutable state of its own, so the const read and write
 // methods stay honestly const.

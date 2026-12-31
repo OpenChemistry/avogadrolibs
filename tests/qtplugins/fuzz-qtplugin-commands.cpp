@@ -267,7 +267,7 @@ void buildMolecule(CommandTestHarness& harness, uint8_t spec, uint8_t selection)
     mol->setAtomSelected(i, (selection >> i) & 1);
 }
 
-// Behaviours the command tests already record as known deviations from the
+// Behaviors the command tests already record as known deviations from the
 // contract (decision 2: an undo step must do something), found again by the
 // fuzzer on every run until the plugins are fixed. Listed so that they do not
 // bury new findings; delete an entry when its plugin is brought into line.

@@ -43,8 +43,9 @@ ResetView::ResetView(QObject* parent_)
   m_centerAction->setProperty("menu priority", 210);
   m_viewToAxesAction->setProperty("menu priority", 200);
 
-  connect(m_centerAction, SIGNAL(triggered()), SLOT(centerView()));
-  connect(m_viewToAxesAction, SIGNAL(triggered()), SLOT(alignToAxes()));
+  connect(m_centerAction, &QAction::triggered, this, &ResetView::centerView);
+  connect(m_viewToAxesAction, &QAction::triggered, this,
+          &ResetView::alignToAxes);
 
   registerResetViewCommands();
 }
@@ -113,7 +114,10 @@ void ResetView::setActiveWidget(QWidget* widget)
 {
   if (widget != nullptr) {
     m_glWidget = widget;
-    connect(this, SIGNAL(updateRequested()), m_glWidget, SLOT(requestUpdate()));
+    if (auto* glWidget = qobject_cast<QtOpenGL::GLWidget*>(widget)) {
+      connect(this, &ResetView::updateRequested, glWidget,
+              &QtOpenGL::GLWidget::requestUpdate);
+    }
   }
 }
 

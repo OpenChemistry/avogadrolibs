@@ -234,7 +234,7 @@ TEST(UndoMergeTrackerTest, CancelEditRedoesTheUndoneStepAndEndsTheRun)
   EXPECT_FALSE(stack.canRedo());
 
   // The run ended: the next edit on the same field starts fresh rather than
-  // merging with the cancelled one.
+  // merging with the canceled one.
   EXPECT_FALSE(tracker.beginEdit(1));
 }
 

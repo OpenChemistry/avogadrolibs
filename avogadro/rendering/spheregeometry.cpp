@@ -23,7 +23,6 @@
 #include <cstddef>
 #include <iostream>
 #include <type_traits>
-#include <vector>
 
 using std::cout;
 using std::endl;
@@ -53,7 +52,6 @@ public:
   Private() {}
 
   BufferObject vbo;
-  BufferObject ibo;
   VertexArrayObject vao;
   ContextStamp contextStamp;
 
@@ -97,7 +95,7 @@ void SphereGeometry::update()
   if (program == nullptr)
     return;
 
-  if (d->contextStamp.forgetIfReplaced(d->vbo, d->ibo, d->vao))
+  if (d->contextStamp.forgetIfReplaced(d->vbo, d->vao))
     m_dirty = true;
 
   // Check if the VBOs are ready, if not get them ready.
@@ -105,13 +103,6 @@ void SphereGeometry::update()
     // The per-instance data is m_spheres itself: no CPU vertex build.
     if (!d->vbo.upload(m_spheres, BufferObject::ArrayBuffer))
       cout << d->vbo.error() << '\n';
-
-    // Every sphere draws the same quad, so this never changes.
-    if (!d->ibo.ready()) {
-      const std::vector<unsigned int> quadIndices = { 0, 1, 2, 3, 2, 1 };
-      if (!d->ibo.upload(quadIndices, BufferObject::ElementArrayBuffer))
-        cout << d->ibo.error() << '\n';
-    }
 
     // Set up VAO with vertex attribute bindings (OpenGL 4.0 core profile)
     // Check bind() return values - if binding fails (e.g., no GL context),
@@ -122,11 +113,6 @@ void SphereGeometry::update()
     }
     if (!d->vbo.bind()) {
       cout << "SphereGeometry: VBO bind failed" << '\n';
-      d->vao.release();
-      return;
-    }
-    if (!d->ibo.bind()) {
-      cout << "SphereGeometry: IBO bind failed" << '\n';
       d->vao.release();
       return;
     }
@@ -198,8 +184,10 @@ void SphereGeometry::render(const Camera& camera)
 
   // Render the loaded spheres using the shader and VAO.
   if (d->numberOfInstances > 0) {
-    glDrawElementsInstanced(GL_TRIANGLES, 6, GL_UNSIGNED_INT, nullptr,
-                            static_cast<GLsizei>(d->numberOfInstances));
+    // Every sphere is one quad, a strip of four corners taken from
+    // gl_VertexID in the vertex shader: no index buffer.
+    glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4,
+                          static_cast<GLsizei>(d->numberOfInstances));
   }
 
   d->vao.release();

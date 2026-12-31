@@ -9,6 +9,7 @@
 #include <avogadro/core/array.h>
 #include <avogadro/core/variant.h>
 #include <avogadro/core/vector.h>
+#include <avogadro/qtgui/commandregistry.h>
 #include <avogadro/qtgui/molecule.h>
 
 #include <avogadro/qtgui/chartdialog.h>
@@ -28,8 +29,10 @@ Spectra::Spectra(QObject* p)
   action->setEnabled(false);
   action->setText(tr("Plot Spectra…"));
   action->setProperty("menu priority", -900);
-  connect(action, SIGNAL(triggered()), SLOT(openDialog()));
+  connect(action, &QAction::triggered, this, &Spectra::openDialog);
   m_actions.push_back(action);
+
+  registerSpectraCommands();
 }
 
 QList<QAction*> Spectra::actions() const
@@ -67,8 +70,8 @@ void Spectra::setMolecule(QtGui::Molecule* mol)
   foreach (auto action, m_actions)
     action->setEnabled(enableAction);
 
-  connect(m_molecule, SIGNAL(changed(unsigned int)),
-          SLOT(moleculeChanged(unsigned int)));
+  connect(m_molecule, &QtGui::Molecule::changed, this,
+          &Spectra::moleculeChanged);
 
   if (enableAction && m_dialog != nullptr) {
     gatherSpectra();
@@ -158,37 +161,29 @@ void Spectra::gatherSpectra()
   m_dialog->setSpectra(spectra);
 }
 
-void Spectra::registerCommands()
+void Spectra::registerSpectraCommands()
 {
-  emit registerCommand("showSpectra", tr("Open spectra dialog."));
-}
-
-bool Spectra::handleCommand(const QString& command,
-                            [[maybe_unused]] const QVariantMap& options)
-{
-  if (command != "showSpectra")
-    return false; // not one of our commands
-
-  if (m_molecule == nullptr) {
-    emit commandFailed(tr("No molecule"));
-    return true;
-  }
-
-  if (command == "showSpectra") {
+  QtGui::CommandSpec showSpectraSpec;
+  showSpectraSpec.name = QStringLiteral("showSpectra");
+  showSpectraSpec.description = tr("Open spectra dialog.");
+  showSpectraSpec.handler = [this](const QtGui::CommandArguments&) {
     // Guard: Prevent Eigen crash by ensuring spectra data actually exists
-    bool hasSpectra = !m_molecule->vibrationFrequencies().empty() ||
-                      !m_molecule->spectraTypes().empty();
-
+    const bool hasSpectra = !m_molecule->vibrationFrequencies().empty() ||
+                            !m_molecule->spectraTypes().empty();
     if (!hasSpectra) {
       emit commandFailed(tr("The molecule has no spectra data."));
-      return true;
+      return;
     }
 
     openDialog();
-    return true;
-  }
+    emit commandFinished(tr("Opened spectra dialog."));
+  };
+  commandRegistry().add(std::move(showSpectraSpec));
+}
 
-  return false;
+bool Spectra::handleCommand(const QString& command, const QVariantMap& options)
+{
+  return commandRegistry().handle(command, options, m_molecule);
 }
 
 } // namespace Avogadro::QtPlugins

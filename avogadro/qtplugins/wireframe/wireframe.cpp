@@ -123,8 +123,8 @@ struct LayerWireframe : Core::LayerData
       spin->setSingleStep(0.25);
       spin->setDecimals(2);
       spin->setValue(lineWidth);
-      QObject::connect(spin, SIGNAL(valueChanged(double)), slot,
-                       SLOT(setWidth(double)));
+      QObject::connect(spin, &QDoubleSpinBox::valueChanged, slot,
+                       &Wireframe::setWidth);
       auto* form = new QFormLayout;
       form->addRow(QObject::tr("Line width:"), spin);
       v->addLayout(form);
@@ -186,7 +186,7 @@ void Wireframe::process(const QtGui::Molecule& molecule,
     Index a2 = bond.atom2().index();
     size_t layer1 = layers.getLayerID(a1);
     size_t layer2 = layers.getLayerID(a2);
-    if (!layers.layerEnabled(layer1) && !layers.layerEnabled(layer2)) {
+    if (!layers.bondEnabled(layer1, layer2)) {
       continue;
     }
     auto* interface1 = layers.setting(layer1);

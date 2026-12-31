@@ -17,6 +17,7 @@
 
 #include <avogadro/core/array.h>
 #include <avogadro/core/atom.h>
+#include <avogadro/core/hiddenatoms.h>
 #include <avogadro/core/vector.h>
 #include <avogadro/qtgui/molecule.h>
 #include <avogadro/qtgui/rwlayermanager.h>
@@ -77,10 +78,10 @@ QWidget* SelectionTool::toolWidget() const
     // Stay hidden until the tool dock takes the panel: a child of a GLWidget
     // that is not yet shown would otherwise appear inside the view.
     m_toolWidget->hide();
-    connect(m_toolWidget, SIGNAL(colorApplied(Vector3ub)), this,
-            SLOT(applyColor(Vector3ub)));
-    connect(m_toolWidget, SIGNAL(changeLayer(int)), this,
-            SLOT(applyLayer(int)));
+    connect(m_toolWidget, &SelectionToolWidget::colorApplied, this,
+            &SelectionTool::applyColor);
+    connect(m_toolWidget, &SelectionToolWidget::changeLayer, this,
+            &SelectionTool::applyLayer);
   }
   return m_toolWidget;
 }
@@ -348,6 +349,11 @@ bool SelectionTool::shouldClean(QMouseEvent* e)
 bool SelectionTool::selectAtom(QMouseEvent* e, const Index& index)
 {
   if (m_layerManager.atomLocked(index)) {
+    return false;
+  }
+  // Atoms on a hidden layer cannot be picked, by click, box or linked
+  // molecule. Whatever is already selected stays as it is.
+  if (m_molecule != nullptr && Core::isAtomHidden(*m_molecule, index)) {
     return false;
   }
   // control toggles the selection
