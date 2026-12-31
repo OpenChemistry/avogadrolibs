@@ -92,6 +92,10 @@ private:
   // Enable the selection button only for a selection that names a coordinate.
   void updateSelectionButton();
 
+  // Bring the "Selected atoms only" box, and the note saying which atoms are
+  // counted, in step with the molecule and the axes.
+  void updateSelectedOnly();
+
   // Index into m_quantities of the quantity selected on each axis, or -1 when
   // the dialog does not exist yet or the selection has gone stale.
   int xQuantity() const;
@@ -147,6 +151,8 @@ private:
   QCheckBox* m_unwrapDihedralsCheck;
   QLabel* m_timeStepLabel;
   QPushButton* m_addSelectionButton;
+  QCheckBox* m_selectedOnlyCheck;
+  QLabel* m_countedAtomsLabel;
   QLabel* m_frameLabel;
   // Everything measurable on the molecule, in the order the combos list it.
   std::vector<Core::ConformerQuantity> m_quantities;

@@ -47,6 +47,8 @@ QString ConformerQuantityTranslator::name(const ConformerQuantity& quantity)
       return tr("Time");
     case Type::Rmsd:
       return tr("RMSD", "root mean square displacement");
+    case Type::RadiusOfGyration:
+      return tr("Radius of Gyration");
     case Type::Energy:
       return tr("Relative Energy");
     case Type::Forces:
@@ -60,6 +62,21 @@ QString ConformerQuantityTranslator::name(const ConformerQuantity& quantity)
   }
 
   return QString();
+}
+
+QString ConformerQuantityTranslator::countedAtoms(
+  const Core::ConformerAtoms& atoms)
+{
+  const int count = static_cast<int>(atoms.indices.size());
+  switch (atoms.scope) {
+    case Core::ConformerAtomScope::Selection:
+      return tr("Selected atoms only (%Ln atom(s))", nullptr, count);
+    case Core::ConformerAtomScope::Solute:
+      return tr("Water and ions excluded (%Ln atom(s))", nullptr, count);
+    case Core::ConformerAtomScope::All:
+      break;
+  }
+  return tr("All atoms");
 }
 
 QString ConformerQuantityTranslator::label(const ConformerQuantity& quantity,

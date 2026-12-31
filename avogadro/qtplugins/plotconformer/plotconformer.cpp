@@ -162,7 +162,8 @@ PlotConformer::PlotConformer(QObject* parent_)
     m_yAxisCombo(nullptr), m_xAxisCombo(nullptr), m_unitsCombo(nullptr),
     m_timeStepSpin(nullptr), m_targetUnitsCombo(nullptr),
     m_unwrapDihedralsCheck(nullptr), m_timeStepLabel(nullptr),
-    m_addSelectionButton(nullptr), m_frameLabel(nullptr)
+    m_addSelectionButton(nullptr), m_selectedOnlyCheck(nullptr),
+    m_countedAtomsLabel(nullptr), m_frameLabel(nullptr)
 {
   m_displayDialogAction->setText(tr("Plot Conformer Data…"));
   connect(m_displayDialogAction, &QAction::triggered, this,
@@ -260,13 +261,16 @@ void PlotConformer::moleculeChanged(unsigned int c)
   }
 
   if (selectionChange && !structural && !constraintChange && !propertyChange) {
-    // Selecting atoms changes nothing that is plotted, only whether a new
-    // coordinate can be made from them.
     updateSelectionButton();
-    return;
+    // Unless the selection says which atoms are counted, selecting changes
+    // nothing that is plotted.
+    if (!Core::conformerSelectionOnly(*m_molecule)) {
+      updateSelectedOnly();
+      return;
+    }
   }
 
-  if (structural || constraintChange || propertyChange) {
+  if (structural || constraintChange || propertyChange || selectionChange) {
     // Atoms, coordinate sets, energies, constraints or scan coordinates may
     // all have changed under us, and deleting atoms can invalidate the
     // coordinate currently driving an axis.
@@ -459,6 +463,41 @@ void PlotConformer::addCoordinateFromSelection()
   m_molecule->emitChanged(Molecule::Properties);
 }
 
+void PlotConformer::updateSelectedOnly()
+{
+  if (!m_molecule || !m_selectedOnlyCheck || !m_countedAtomsLabel)
+    return;
+
+  using Type = Core::ConformerQuantity::Type;
+  const auto isGyration = [](const Core::ConformerQuantity& quantity) {
+    return quantity.type() == Type::RadiusOfGyration;
+  };
+  const Core::ConformerQuantity* x = quantityAt(xQuantity());
+  const Core::ConformerQuantity* y = quantityAt(yQuantity());
+  const bool plotting = (x && isGyration(*x)) || (y && isGyration(*y));
+
+  const bool selectionOnly = Core::conformerSelectionOnly(*m_molecule);
+  const bool hasSelection = !m_molecule->isSelectionEmpty();
+  // In a crystal the radius of gyration is only on offer for a selection, so
+  // this box has to work before it can be put on an axis.
+  const bool needsSelection =
+    m_molecule->unitCell() != nullptr && hasSelection &&
+    std::none_of(m_quantities.begin(), m_quantities.end(), isGyration);
+
+  QSignalBlocker blocker(m_selectedOnlyCheck);
+  m_selectedOnlyCheck->setChecked(selectionOnly);
+  m_selectedOnlyCheck->setEnabled(
+    needsSelection || (plotting && (hasSelection || selectionOnly)));
+
+  if (plotting) {
+    m_countedAtomsLabel->setText(
+      QtGui::ConformerQuantityTranslator::countedAtoms(
+        Core::conformerAtoms(*m_molecule)));
+  } else {
+    m_countedAtomsLabel->clear();
+  }
+}
+
 int PlotConformer::xQuantity() const
 {
   if (!m_xAxisCombo)
@@ -555,6 +594,17 @@ void PlotConformer::displayDialog()
       new QPushButton(tr("Add from Selection"), m_dialog.get());
     axisLayout->addWidget(m_addSelectionButton);
 
+    // Which atoms the whole-molecule quantities count.
+    QHBoxLayout* atomsLayout = new QHBoxLayout();
+    m_selectedOnlyCheck =
+      new QCheckBox(tr("Selected atoms only"), m_dialog.get());
+    m_countedAtomsLabel = new QLabel(m_dialog.get());
+    m_countedAtomsLabel->setTextFormat(Qt::PlainText);
+    atomsLayout->addWidget(m_selectedOnlyCheck);
+    atomsLayout->addWidget(m_countedAtomsLabel);
+    atomsLayout->addStretch();
+    mainLayout->addLayout(atomsLayout);
+
     m_unwrapDihedralsCheck =
       new QCheckBox(tr("Unwrap dihedral scans"), m_dialog.get());
     m_unwrapDihedralsCheck->setChecked(true);
@@ -648,6 +698,15 @@ void PlotConformer::displayDialog()
               // the same interval rather than its own default, and is told to
               // go and read it. Handling that change replots this too.
               Core::setFrameInterval(*m_molecule, interval);
+              m_molecule->emitChanged(Molecule::Properties);
+            });
+    connect(m_selectedOnlyCheck, &QCheckBox::toggled, this,
+            [this](bool checked) {
+              if (!m_molecule)
+                return;
+              // Stored on the molecule so the conformer table agrees; handling
+              // the change replots.
+              Core::setConformerSelectionOnly(*m_molecule, checked);
               m_molecule->emitChanged(Molecule::Properties);
             });
     connect(m_addSelectionButton, &QPushButton::clicked, this,
@@ -763,6 +822,8 @@ void PlotConformer::updatePlot()
   const bool yIsTorsion = isTorsionQuantity(yq);
   if (m_unwrapDihedralsCheck)
     m_unwrapDihedralsCheck->setEnabled(xIsTorsion || yIsTorsion);
+
+  updateSelectedOnly();
 
   std::optional<QuantitySeries> xSeries = evaluateQuantity(xq);
   std::optional<QuantitySeries> ySeries = evaluateQuantity(yq);

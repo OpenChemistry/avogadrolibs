@@ -942,6 +942,20 @@ QVariant PropertyModel::headerData(int section, Qt::Orientation orientation,
     }
   }
 
+  // Say which atoms the radius of gyration was measured over.
+  if (role == Qt::ToolTipRole && orientation == Qt::Horizontal &&
+      m_type == ConformerType && m_molecule != nullptr) {
+    if (!m_validCache)
+      updateCache();
+    if (section >= 0 &&
+        section < static_cast<int>(m_conformerQuantities.size()) &&
+        m_conformerQuantities[section].type() ==
+          Core::ConformerQuantity::Type::RadiusOfGyration) {
+      return QtGui::ConformerQuantityTranslator::countedAtoms(
+        Core::conformerAtoms(*m_molecule));
+    }
+  }
+
   if (role != Qt::DisplayRole)
     return QVariant();
 

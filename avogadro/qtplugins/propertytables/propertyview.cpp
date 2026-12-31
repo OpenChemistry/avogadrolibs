@@ -964,6 +964,22 @@ void PropertyView::contextMenuEvent(QContextMenuEvent* event)
             &PropertyView::addProperty);
   }
 
+  // Which atoms the whole-molecule quantities count.
+  if (m_type == PropertyType::ConformerType && m_molecule != nullptr) {
+    const bool selectionOnly = Core::conformerSelectionOnly(*m_molecule);
+    QAction* selectionAction = menu.addAction(tr("Selected Atoms Only"));
+    selectionAction->setCheckable(true);
+    selectionAction->setChecked(selectionOnly);
+    selectionAction->setEnabled(selectionOnly ||
+                                !m_molecule->isSelectionEmpty());
+    connect(selectionAction, &QAction::triggered, this, [this](bool checked) {
+      if (m_molecule == nullptr)
+        return;
+      Core::setConformerSelectionOnly(*m_molecule, checked);
+      m_molecule->emitChanged(Molecule::Properties);
+    });
+  }
+
   // Energies come out of a file in a unit the file does not record, so the
   // one place they are shown is also the place to say which it was.
   if (m_type == PropertyType::ConformerType && m_molecule != nullptr &&
