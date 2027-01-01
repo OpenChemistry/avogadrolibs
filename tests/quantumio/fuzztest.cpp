@@ -13,6 +13,7 @@
 #include <avogadro/quantumio/gaussianfchk.h>
 #include <avogadro/quantumio/genericjson.h>
 #include <avogadro/quantumio/genericoutput.h>
+#include <avogadro/quantumio/mkl.h>
 #include <avogadro/quantumio/molden.h>
 #include <avogadro/quantumio/mopacaux.h>
 #include <avogadro/quantumio/nwchemjson.h>
@@ -39,6 +40,7 @@ bool registerFormats()
   FileFormatManager::registerFormat(new Avogadro::QuantumIO::GaussianCube);
   FileFormatManager::registerFormat(new Avogadro::QuantumIO::GenericJson);
   FileFormatManager::registerFormat(new Avogadro::QuantumIO::GenericOutput);
+  FileFormatManager::registerFormat(new Avogadro::QuantumIO::MklFile);
   FileFormatManager::registerFormat(new Avogadro::QuantumIO::MoldenFile);
   FileFormatManager::registerFormat(new Avogadro::QuantumIO::MopacAux);
   FileFormatManager::registerFormat(new Avogadro::QuantumIO::NWChemJson);

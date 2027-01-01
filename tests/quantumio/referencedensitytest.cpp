@@ -15,12 +15,14 @@
 #include <avogadro/io/compression.h>
 
 #include <avogadro/quantumio/gaussianfchk.h>
+#include <avogadro/quantumio/mkl.h>
 #include <avogadro/quantumio/molden.h>
 
 #include <nlohmann/json.hpp>
 
 #include <cmath>
 #include <fstream>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -29,6 +31,7 @@ using Avogadro::Core::GaussianSet;
 using Avogadro::Core::GaussianSetTools;
 using Avogadro::Core::Molecule;
 using Avogadro::QuantumIO::GaussianFchk;
+using Avogadro::QuantumIO::MklFile;
 using Avogadro::QuantumIO::MoldenFile;
 
 namespace {
@@ -44,14 +47,23 @@ namespace {
 // The 20 points: 0-1 bond midpoints (N2: 0 only), then valence region points,
 // and 4 tail points 2.5 to 5 bohr from the nearest nucleus.
 
+enum class Reader
+{
+  Fchk,
+  Molden,
+  Mkl
+};
+
 struct Case
 {
   std::string name;
   std::string directory; // under data/
   std::string folder;    // may be empty
   std::string file;
-  bool molden;
+  Reader reader;
   std::string reference = "reference-points.json";
+  // Key of the wavefunction in the reference file, if not folder/file
+  std::string referenceKey;
 };
 
 std::string wavefunctionPath(const Case& testCase)
@@ -101,18 +113,17 @@ bool loadWaveFunction(const Case& testCase, Molecule& molecule,
                       std::string& error)
 {
   const std::string path = wavefunctionPath(testCase);
-  bool ok = false;
-  if (testCase.molden) {
-    MoldenFile reader;
-    ok = reader.readFile(path, molecule);
-    error = reader.error();
-  } else {
-    GaussianFchk reader;
-    ok = reader.readFile(path, molecule);
-    error = reader.error();
-  }
-  if (!ok)
+  std::unique_ptr<Avogadro::Io::FileFormat> reader;
+  if (testCase.reader == Reader::Molden)
+    reader = std::make_unique<MoldenFile>();
+  else if (testCase.reader == Reader::Mkl)
+    reader = std::make_unique<MklFile>();
+  else
+    reader = std::make_unique<GaussianFchk>();
+  if (!reader->readFile(path, molecule)) {
+    error = reader->error();
     return false;
+  }
   auto* basis = dynamic_cast<GaussianSet*>(molecule.basisSet());
   if (basis == nullptr) {
     error = "no GaussianSet";
@@ -151,24 +162,33 @@ bool gzipMissing(const Case& testCase)
 const std::string H2O = "qtaim/h2o-hf-631gd";
 
 const Case CASES[] = {
-  { "gaussian_6d_fchk", H2O, "gaussian-hf-6-31gd-6d", "h2o.fchk.gz", false },
-  { "gaussian_5d_fchk", H2O, "gaussian-hf-6-31gd-5d", "h2o.fchk.gz", false },
-  { "orca_5d_molden", H2O, "orca-hf-6-31gd-5d", "h2o.molden", true },
-  { "psi4_6d_molden", H2O, "psi4-hf-6-31gd-6d", "h2o.molden", true },
-  { "psi4_5d_molden", H2O, "psi4-hf-6-31gd-5d", "h2o.molden", true },
-  { "pyscf_6d_molden", H2O, "pyscf-hf-6-31gd-6d", "h2o.molden", true },
-  { "pyscf_5d_molden", H2O, "pyscf-hf-6-31gd-5d", "h2o.molden", true },
+  { "gaussian_6d_fchk", H2O, "gaussian-hf-6-31gd-6d", "h2o.fchk.gz",
+    Reader::Fchk },
+  { "gaussian_5d_fchk", H2O, "gaussian-hf-6-31gd-5d", "h2o.fchk.gz",
+    Reader::Fchk },
+  { "orca_5d_molden", H2O, "orca-hf-6-31gd-5d", "h2o.molden", Reader::Molden },
+  { "psi4_6d_molden", H2O, "psi4-hf-6-31gd-6d", "h2o.molden", Reader::Molden },
+  { "psi4_5d_molden", H2O, "psi4-hf-6-31gd-5d", "h2o.molden", Reader::Molden },
+  { "pyscf_6d_molden", H2O, "pyscf-hf-6-31gd-6d", "h2o.molden",
+    Reader::Molden },
+  { "pyscf_5d_molden", H2O, "pyscf-hf-6-31gd-5d", "h2o.molden",
+    Reader::Molden },
   // xtb: valence-only density, Cartesian d; the Molden file has the radial
   // normalization in its coefficients (RadialIncluded).
-  { "xtb_gfn2_molden", H2O, "xtb-gfn2", "h2o.molden", true },
+  { "xtb_gfn2_molden", H2O, "xtb-gfn2", "h2o.molden", Reader::Molden },
   // xtb, SF4 with Cartesian d on sulfur; 12 points around S.
-  { "xtb_sf4_molden", "molden", "", "SF4.molden", true,
+  { "xtb_sf4_molden", "molden", "", "SF4.molden", Reader::Molden,
     "SF4-reference-points.json" },
   // ORCA f and g shells (H2O cc-pVTZ, N2 cc-pVQZ).
   { "orca_ccpvtz_h2o_molden", "qtaim/h2o-hf-ccpvtz", "orca-hf-cc-pvtz",
-    "h2o.molden", true },
+    "h2o.molden", Reader::Molden },
+  // The same ORCA calculations, as MKL files
+  { "orca_5d_mkl", H2O, "orca-hf-6-31gd-5d", "h2o.mkl", Reader::Mkl,
+    "reference-points.json", "orca-hf-6-31gd-5d/h2o.molden" },
+  { "orca_ccpvtz_h2o_mkl", "qtaim/h2o-hf-ccpvtz", "orca-hf-cc-pvtz", "h2o.mkl",
+    Reader::Mkl, "reference-points.json", "orca-hf-cc-pvtz/h2o.molden" },
   { "orca_ccpvqz_n2_molden", "qtaim/n2-b3lyp-ccpvqz", "orca-b3lyp-cc-pvqz",
-    "n2.molden", true },
+    "n2.molden", Reader::Molden },
 };
 
 } // namespace
@@ -188,9 +208,11 @@ TEST_P(ReferenceDensityTest, densityMatchesCritic2)
 
   const nlohmann::json reference = readReference(testCase);
   const std::vector<Vector3> points = readPoints(reference);
-  const std::string key = testCase.folder.empty()
-                            ? testCase.file
-                            : testCase.folder + "/" + testCase.file;
+  const std::string key =
+    !testCase.referenceKey.empty()
+      ? testCase.referenceKey
+      : (testCase.folder.empty() ? testCase.file
+                                 : testCase.folder + "/" + testCase.file);
   const auto& values = reference.at("wavefunctions").at(key);
   ASSERT_EQ(values.at("points").size(), points.size());
 
