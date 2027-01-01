@@ -712,3 +712,37 @@ TEST(CrystalToolsTest, buildSupercellKeepsSpaceGroup)
     EXPECT_EQ(mol.hallNumber(), 2);
   }
 }
+
+// The only neighbors of an atom alone in its cell are its own images. For Cu
+// (covalent radius 1.12) the cutoff is 2.69 A: the edges (2.5 A) are inside
+// it and the face diagonals (3.54 A) are not.
+TEST(CrystalToolsTest, perceivePeriodicBondsOneAtomCell)
+{
+  Molecule mol;
+  mol.setUnitCell(new UnitCell(Vector3(2.5, 0.0, 0.0), Vector3(0.0, 2.5, 0.0),
+                               Vector3(0.0, 0.0, 2.5)));
+  mol.addAtom(29).setPosition3d(Vector3(0.0, 0.0, 0.0));
+
+  for (bool insideCell : { false, true }) {
+    SCOPED_TRACE(insideCell);
+    const auto bonds =
+      CrystalTools::perceivePeriodicBonds(mol, 0.45, insideCell);
+    ASSERT_EQ(bonds.size(), 3u);
+    // One bond along each axis, not one for each direction.
+    Vector3i axes(0, 0, 0);
+    for (const auto& bond : bonds) {
+      EXPECT_EQ(bond.atom1, 0u);
+      EXPECT_EQ(bond.atom2, 0u);
+      EXPECT_EQ(bond.offset.cwiseAbs().sum(), 1);
+      axes += bond.offset.cwiseAbs();
+    }
+    EXPECT_EQ(axes, Vector3i(1, 1, 1));
+  }
+
+  // The copies are bonded along the edges of the block they form.
+  ASSERT_TRUE(CrystalTools::buildSupercell(
+    mol, 2, 2, 2, CrystalTools::PerceivePeriodicBonds));
+  EXPECT_EQ(mol.atomCount(), 8u);
+  EXPECT_EQ(mol.bondCount(), 12u);
+  EXPECT_NEAR(longestBond(mol), 2.5, 1e-6);
+}

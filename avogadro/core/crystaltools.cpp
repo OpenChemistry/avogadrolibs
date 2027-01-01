@@ -606,8 +606,9 @@ Array<CrystalTools::PeriodicBond> CrystalTools::perceivePeriodicBonds(
 
   // Nothing is periodic without a cell, and nothing can be perceived without
   // coordinates. Either way the molecule's own bonds are the whole answer.
+  // A single atom still bonds to its own images.
   const UnitCell* cell = molecule.unitCell();
-  if (!cell || numAtoms < 2 || molecule.atomPositions3d().size() != numAtoms)
+  if (!cell || numAtoms == 0 || molecule.atomPositions3d().size() != numAtoms)
     return bonds;
 
   const Array<Vector3>& positions = molecule.atomPositions3d();

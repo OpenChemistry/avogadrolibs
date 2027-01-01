@@ -139,6 +139,9 @@ public:
    * the cell are left to the molecule's own connectivity, so this never
    * second-guesses the bonding that a file specified.
    *
+   * In a small cell an atom can be bonded to its own images, so @a atom1 and
+   * @a atom2 are then equal and @a offset is not zero.
+   *
    * If @a molecule has no unit cell, or has no coordinates, its bonds are
    * returned unchanged with zero offsets.
    *
