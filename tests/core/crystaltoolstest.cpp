@@ -1345,12 +1345,15 @@ TEST(CrystalToolsTest, fillFromSymmetry)
   EXPECT_EQ(mol.bondOrder(0), 2);
   EXPECT_NEAR(mol.atomPosition3d(0).x(), 1.0, 1e-9);
 
+  EXPECT_EQ(CrystalTools::uniqueSiteCount(mol), 8u);
+
   // Nothing is added to a cell that is full, or to a packed view of it.
   Molecule full(mol);
   ASSERT_TRUE(CrystalTools::fillFromSymmetry(full).success);
   EXPECT_EQ(full.atomCount(), 8u);
   ASSERT_TRUE(pack(full, PackingMode::MoleculesCentroid, -0.5, 1.5).success);
   const Index packed = full.atomCount();
+  EXPECT_EQ(CrystalTools::uniqueSiteCount(full), 8u);
   ASSERT_TRUE(CrystalTools::fillFromSymmetry(full).success);
   EXPECT_EQ(full.atomCount(), packed);
 

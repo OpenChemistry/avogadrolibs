@@ -342,6 +342,12 @@ public:
                                    Options opts = None);
 
   /**
+   * @return The number of atoms of @a molecule that are not lattice
+   * translations of an earlier one, or 0 if it cannot be packed.
+   */
+  static Index uniqueSiteCount(const Molecule& molecule);
+
+  /**
    * @return Whether the unit cell of @a molecule can be filled from its space
    * group (the Hall number, or else the stored symmetry operations).
    */

@@ -226,7 +226,7 @@ void Crystal::editUnitCell()
 
 void Crystal::buildSupercell()
 {
-  SupercellDialog d;
+  SupercellDialog d(qobject_cast<QWidget*>(parent()));
   d.buildSupercell(*m_molecule);
 }
 

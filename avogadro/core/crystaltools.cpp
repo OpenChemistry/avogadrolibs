@@ -1872,6 +1872,20 @@ Index filledAtomCount(const Molecule& sites, Index limit)
 
 } // namespace
 
+Index CrystalTools::uniqueSiteCount(const Molecule& molecule)
+{
+  if (!hasPackablePositions(molecule))
+    return 0;
+  const std::vector<Index> site =
+    findSites(molecule, fractionalPositions(molecule));
+  Index count = 0;
+  for (Index i = 0; i < site.size(); ++i) {
+    if (site[i] == i)
+      ++count;
+  }
+  return count;
+}
+
 CrystalTools::FillStatus CrystalTools::symmetryFillStatus(
   const Molecule& molecule)
 {
