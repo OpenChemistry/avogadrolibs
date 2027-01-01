@@ -517,6 +517,118 @@ TEST(CrystalToolsTest, buildSupercellWithoutOccupancyStoresNone)
   EXPECT_TRUE(mol.occupancies().empty());
 }
 
+namespace {
+
+// A molecule with no atoms and a cell built from lengths and angles (degrees).
+Molecule cellFromParameters(Real a, Real b, Real c, Real alphaDeg, Real betaDeg,
+                            Real gammaDeg)
+{
+  const Real toRad = static_cast<Real>(M_PI / 180.0);
+  Molecule mol;
+  auto* cell = new UnitCell;
+  cell->setCellParameters(a, b, c, alphaDeg * toRad, betaDeg * toRad,
+                          gammaDeg * toRad);
+  mol.setUnitCell(cell);
+  return mol;
+}
+
+} // namespace
+
+TEST(CrystalToolsTest, isNiggliReducedTypeIIAllNegative)
+{
+  // a < b < c, alpha = beta = gamma = 100 deg: xi, eta, zeta all negative
+  // (type II). xi = 2bc cos(alpha) < 0 etc. Reduced.
+  Molecule mol = cellFromParameters(5.0, 6.0, 7.0, 100.0, 100.0, 100.0);
+  EXPECT_TRUE(CrystalTools::isNiggliReduced(mol));
+}
+
+TEST(CrystalToolsTest, isNiggliReducedRejectsMixedSigns)
+{
+  // a=5, b=6, c=7 (A < B < C). alpha = 80: xi = 2*6*7*cos(80) = +14.6;
+  // beta = 100: eta = 2*5*7*cos(100) = -12.2; gamma = 90: zeta = 0.
+  // Mixed signs are neither type I (all > 0) nor type II (all <= 0), so the
+  // cell is not reduced. The old check only looked at zeta and accepted it.
+  Molecule mixed = cellFromParameters(5.0, 6.0, 7.0, 80.0, 100.0, 90.0);
+  EXPECT_FALSE(CrystalTools::isNiggliReduced(mixed));
+
+  // xi < 0, eta > 0, zeta <= 0: alpha = 100, beta = 80, gamma = 90.
+  Molecule mixed2 = cellFromParameters(5.0, 6.0, 7.0, 100.0, 80.0, 90.0);
+  EXPECT_FALSE(CrystalTools::isNiggliReduced(mixed2));
+
+  // xi < 0, eta < 0, zeta > 0 is rejected too (gamma = 80).
+  Molecule mixed3 = cellFromParameters(5.0, 6.0, 7.0, 100.0, 100.0, 80.0);
+  EXPECT_FALSE(CrystalTools::isNiggliReduced(mixed3));
+}
+
+TEST(CrystalToolsTest, isNiggliReducedTypeIAndOrthogonal)
+{
+  // All three angles acute (all positive, type I) and all 90 deg (all zero).
+  Molecule acute = cellFromParameters(5.0, 6.0, 7.0, 80.0, 80.0, 80.0);
+  EXPECT_TRUE(CrystalTools::isNiggliReduced(acute));
+  Molecule ortho = cellFromParameters(5.0, 6.0, 7.0, 90.0, 90.0, 90.0);
+  EXPECT_TRUE(CrystalTools::isNiggliReduced(ortho));
+}
+
+TEST(CrystalToolsTest, niggliReduceOutputIsReduced)
+{
+  // A deliberately skewed cell: c has a large component along a and b.
+  Molecule mol;
+  mol.setUnitCell(new UnitCell(Vector3(5.0, 0.0, 0.0), Vector3(1.0, 6.0, 0.0),
+                               Vector3(11.0, 13.0, 7.0)));
+  EXPECT_FALSE(CrystalTools::isNiggliReduced(mol));
+  const Real volume = mol.unitCell()->volume();
+  EXPECT_TRUE(CrystalTools::niggliReduce(mol));
+  EXPECT_TRUE(CrystalTools::isNiggliReduced(mol));
+  EXPECT_NEAR(mol.unitCell()->volume(), volume, 1e-6);
+}
+
+TEST(CrystalToolsTest, setCellMatrixFailureLeavesAtomsAlone)
+{
+  Molecule mol = cubicCell();
+  const Vector3 before = mol.atomPosition3d(1);
+  const Matrix3 cellBefore = mol.unitCell()->cellMatrix();
+
+  Matrix3 singular = Matrix3::Zero();
+  singular.col(0) = Vector3(1.0, 0.0, 0.0);
+  singular.col(1) = Vector3(2.0, 0.0, 0.0); // parallel to column 0
+  singular.col(2) = Vector3(0.0, 0.0, 1.0);
+
+  EXPECT_FALSE(
+    CrystalTools::setCellMatrix(mol, singular, CrystalTools::TransformAtoms));
+  EXPECT_EQ(mol.atomPosition3d(1), before);
+  EXPECT_EQ(mol.unitCell()->cellMatrix(), cellBefore);
+}
+
+TEST(CrystalToolsTest, setCellMatrixTransformsAtoms)
+{
+  Molecule mol = cubicCell();
+  Matrix3 doubled = mol.unitCell()->cellMatrix() * 2.0;
+  EXPECT_TRUE(
+    CrystalTools::setCellMatrix(mol, doubled, CrystalTools::TransformAtoms));
+  EXPECT_NEAR(mol.atomPosition3d(1).x(), 5.0, 1e-9);
+  EXPECT_NEAR(mol.unitCell()->a(), 10.0, 1e-9);
+}
+
+TEST(CrystalToolsTest, setVolumeRejectsNonPositive)
+{
+  Molecule mol = cubicCell();
+  const Vector3 before = mol.atomPosition3d(1);
+  const Real volume = mol.unitCell()->volume();
+
+  EXPECT_FALSE(CrystalTools::setVolume(mol, 0.0, CrystalTools::TransformAtoms));
+  EXPECT_FALSE(
+    CrystalTools::setVolume(mol, -10.0, CrystalTools::TransformAtoms));
+  EXPECT_FALSE(CrystalTools::setVolume(
+    mol, std::numeric_limits<Real>::quiet_NaN(), CrystalTools::TransformAtoms));
+  EXPECT_EQ(mol.atomPosition3d(1), before);
+  EXPECT_NEAR(mol.unitCell()->volume(), volume, 1e-9);
+
+  EXPECT_TRUE(
+    CrystalTools::setVolume(mol, 8.0 * volume, CrystalTools::TransformAtoms));
+  EXPECT_NEAR(mol.unitCell()->volume(), 8.0 * volume, 1e-6);
+  EXPECT_NEAR(mol.atomPosition3d(1).x(), 5.0, 1e-9);
+}
+
 // The copies of an atom in a supercell join the layer of the atom they copy.
 TEST(CrystalToolsTest, buildSupercellKeepsTheLayerOfEachAtom)
 {
@@ -564,6 +676,32 @@ void expectAtoms(const Molecule& mol,
     EXPECT_EQ(mol.atomicNumber(i), atoms[i].first) << i;
     EXPECT_NEAR(mol.atomPosition3d(i).x(), atoms[i].second, 1e-6) << i;
   }
+}
+
+// One carbon in a cell whose axes are not in order of length, so a Niggli
+// reduction moves the unique axis of P 21 from b to a.
+Molecule unorderedCell()
+{
+  Molecule mol;
+  mol.setUnitCell(new UnitCell(Vector3(9.0, 0.0, 0.0), Vector3(0.0, 6.0, 0.0),
+                               Vector3(0.0, 0.0, 7.0)));
+  mol.addAtom(6).setPosition3d(Vector3(0.9, 1.2, 2.1));
+  return mol;
+}
+
+// The two atoms of P 21, whichever axes describe the lattice.
+void expectFilledP21(const Molecule& mol)
+{
+  ASSERT_EQ(mol.atomCount(), 2u);
+  EXPECT_NEAR(mol.unitCell()->a(), 6.0, 1e-6);
+  EXPECT_NEAR(mol.unitCell()->b(), 7.0, 1e-6);
+  EXPECT_NEAR(mol.unitCell()->c(), 9.0, 1e-6);
+  EXPECT_NEAR(
+    mol.unitCell()->distance(mol.atomPosition3d(0), Vector3(0.9, 1.2, 2.1)),
+    0.0, 1e-6);
+  EXPECT_NEAR(
+    mol.unitCell()->distance(mol.atomPosition3d(1), Vector3(-0.9, 4.2, -2.1)),
+    0.0, 1e-6);
 }
 
 } // namespace
@@ -763,4 +901,52 @@ TEST(CrystalToolsTest, buildSupercellWithoutChargeStoresNone)
   ASSERT_TRUE(CrystalTools::buildSupercell(mol, 2, 1, 1));
   EXPECT_TRUE(mol.formalCharges().empty());
   EXPECT_TRUE(mol.isotopes().empty());
+}
+
+TEST(CrystalToolsTest, niggliReduceFillsTheCellAndSetsP1)
+{
+  const unsigned short hall = SpaceGroups::hallNumber("P 1 21 1");
+  ASSERT_GT(hall, 1);
+  for (int opts :
+       { int(CrystalTools::None), int(CrystalTools::TransformAtoms) }) {
+    for (bool filled : { false, true }) {
+      SCOPED_TRACE(filled);
+      Molecule mol = unorderedCell();
+      mol.setHallNumber(hall);
+      if (filled)
+        SpaceGroups::fillUnitCell(mol, hall);
+      ASSERT_TRUE(CrystalTools::niggliReduce(mol, opts));
+      EXPECT_EQ(mol.hallNumber(), 1);
+      expectFilledP21(mol);
+    }
+  }
+}
+
+TEST(CrystalToolsTest, niggliReduceUsesStoredOperations)
+{
+  Molecule mol = unorderedCell();
+  ASSERT_TRUE(
+    SpaceGroups::setStoredOperations(mol, { "x,y,z", "-x,y+1/2,-z" }, "P 21"));
+  ASSERT_TRUE(CrystalTools::niggliReduce(mol, CrystalTools::TransformAtoms));
+  EXPECT_EQ(mol.hallNumber(), 1);
+  EXPECT_FALSE(mol.hasData(SpaceGroups::operationsKey()));
+  expectFilledP21(mol);
+}
+
+// Nothing to replace: a cell that is reduced already keeps its space group and
+// its asymmetric unit, and an unknown space group stays unknown.
+TEST(CrystalToolsTest, niggliReduceKeepsValidSymmetry)
+{
+  Molecule reduced = cellFromParameters(5.0, 6.0, 7.0, 90.0, 90.0, 90.0);
+  reduced.addAtom(6).setPosition3d(Vector3(0.9, 1.2, 2.1));
+  const unsigned short hall = SpaceGroups::hallNumber("P 1 21 1");
+  reduced.setHallNumber(hall);
+  ASSERT_TRUE(CrystalTools::niggliReduce(reduced));
+  EXPECT_EQ(reduced.hallNumber(), hall);
+  EXPECT_EQ(reduced.atomCount(), 1u);
+
+  Molecule unknown = unorderedCell();
+  ASSERT_TRUE(CrystalTools::niggliReduce(unknown));
+  EXPECT_EQ(unknown.hallNumber(), 0);
+  EXPECT_EQ(unknown.atomCount(), 1u);
 }

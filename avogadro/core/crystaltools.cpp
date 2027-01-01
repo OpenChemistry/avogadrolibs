@@ -19,6 +19,7 @@
 #include <iostream>
 #include <memory>
 #include <set>
+#include <string>
 #include <tuple>
 #include <unordered_map>
 #include <utility>
@@ -143,8 +144,15 @@ bool CrystalTools::setVolume(Molecule& molecule, Real newVolume, Options opts)
 
   const UnitCell& cell = *molecule.unitCell();
 
+  // Reject non-positive (or NaN) volumes: they have no real scale factor.
+  const Real oldVolume = cell.volume();
+  if (!(newVolume > static_cast<Real>(0)) ||
+      !(oldVolume > static_cast<Real>(0))) {
+    return false;
+  }
+
   const Real scaleFactor =
-    std::pow(newVolume / cell.volume(), static_cast<Real>(1.0 / 3.0));
+    std::pow(newVolume / oldVolume, static_cast<Real>(1.0 / 3.0));
 
   const Matrix3 newMatrix(cell.cellMatrix() * scaleFactor);
 
@@ -204,6 +212,24 @@ T niggliRound(T v, T dec)
   const T shift = std::pow(10.0, dec);
   const T shifted = v * shift;
   return std::floor(shifted + 0.5) / shift;
+}
+
+// Replace a known space group with P1, after adding the atoms it generates. An
+// international number alone does not say which operations to use, so it is
+// left as it is.
+void fillCellAsP1(Molecule& molecule)
+{
+  // the distance in Angstrom within which two atoms are the same one
+  constexpr double tolerance = 0.25;
+  const std::vector<std::string> operations =
+    SpaceGroups::storedOperations(molecule);
+  if (molecule.hallNumber() > 1) {
+    SpaceGroups::fillUnitCell(molecule, molecule.hallNumber(), tolerance);
+  } else if (operations.empty() || !SpaceGroups::fillUnitCellFromOperations(
+                                     molecule, operations, tolerance)) {
+    return;
+  }
+  molecule.setHallNumber(1);
 }
 } // namespace
 
@@ -447,6 +473,12 @@ bool CrystalTools::niggliReduce(Molecule& molecule, Options opts)
   if (!ret)
     return false;
 
+  // The symmetry operations are written for the old axes, so they cannot be
+  // kept if the axes change. Use them first, or atoms that are still missing
+  // from the cell could not be added any more.
+  if (!cob.isIdentity())
+    fillCellAsP1(molecule);
+
   // Update atoms if needed
   if (opts & TransformAtoms) {
     // Get fractional coordinates
@@ -515,9 +547,16 @@ bool CrystalTools::isNiggliReduced(const Molecule& molecule)
   if (!(fuzzyGreaterThan(xi, static_cast<Real>(0.0), tol) &&
         fuzzyGreaterThan(eta, static_cast<Real>(0.0), tol) &&
         fuzzyGreaterThan(zeta, static_cast<Real>(0.0), tol)) &&
-      !(fuzzyLessThanEq(zeta, static_cast<Real>(0.0), tol) &&
-        fuzzyLessThanEq(zeta, static_cast<Real>(0.0), tol) &&
+      !(fuzzyLessThanEq(xi, static_cast<Real>(0.0), tol) &&
+        fuzzyLessThanEq(eta, static_cast<Real>(0.0), tol) &&
         fuzzyLessThanEq(zeta, static_cast<Real>(0.0), tol))) {
+    return false;
+  }
+
+  // Main conditions: |xi| <= B, |eta| <= A, |zeta| <= A.
+  if (fuzzyGreaterThan(std::fabs(xi), B, tol) ||
+      fuzzyGreaterThan(std::fabs(eta), A, tol) ||
+      fuzzyGreaterThan(std::fabs(zeta), A, tol)) {
     return false;
   }
 
@@ -1188,17 +1227,23 @@ struct TransformAtomsFunctor
 bool CrystalTools::setCellMatrix(Molecule& molecule,
                                  const Matrix3& newCellColMatrix, Options opt)
 {
+  // Validate before touching any coordinates.
+  if (!UnitCell::isRegular(newCellColMatrix)) {
+    std::cerr << __FUNCTION__ << " cell matrix is singular\n";
+    return false;
+  }
+
   if (opt & TransformAtoms && molecule.unitCell()) {
+    // The transform needs the inverse of the current cell.
+    if (!UnitCell::isRegular(molecule.unitCell()->cellMatrix())) {
+      std::cerr << __FUNCTION__ << " current cell matrix is singular\n";
+      return false;
+    }
     const Matrix3 xform(newCellColMatrix *
                         molecule.unitCell()->cellMatrix().inverse());
     std::for_each(molecule.atomPositions3d().begin(),
                   molecule.atomPositions3d().end(),
                   TransformAtomsFunctor(xform));
-  }
-
-  if (!UnitCell::isRegular(newCellColMatrix)) {
-    std::cerr << __FUNCTION__ << " cell matrix is singular\n";
-    return false;
   }
 
   // only create a new unit cell if it doesn't exist

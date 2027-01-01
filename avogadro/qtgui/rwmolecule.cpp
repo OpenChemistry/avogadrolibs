@@ -1078,8 +1078,9 @@ void RWMolecule::niggliReduceCell()
   CrystalTools::wrapAtomsToUnitCell(newMolecule);
 
   // We will just modify the whole molecule since there may be many changes
-  Molecule::MoleculeChanges changes =
-    Molecule::UnitCell | Molecule::Atoms | Molecule::Modified;
+  Molecule::MoleculeChanges changes = Molecule::UnitCell | Molecule::Atoms |
+                                      Molecule::Modified | Molecule::Added |
+                                      Molecule::Removed;
   QString undoText = tr("Niggli Reduction");
 
   modifyMolecule(newMolecule, changes, undoText);
