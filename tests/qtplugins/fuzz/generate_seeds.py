@@ -12,7 +12,8 @@ import sys
 
 KEYS = ["atoms", "id", "index", "element", "axis", "value", "tolerance",
         "atom", "indices", "resolution", "position", "bondTo", "bondOrder",
-        "order", "mode"]
+        "order", "mode", "a", "b", "c", "rangeMin", "rangeMax", "packingMode",
+        "fillFromSymmetry", "periodicBonds"]
 
 
 def u8(v):
@@ -163,6 +164,12 @@ SEEDS = {
         command("standardCrystalOrientation"), command("wrapUnitCell"),
         UNDO_REDO, command("alignAtom", options(id=small(1),
                                                 axis=text("y")))]),
+    "crystal_supercell": seed(2, [
+        command("buildSupercell", options(a=small(2), packingMode=text(
+            "centroid"))), UNDO, REDO,
+        command("buildSupercell", options(rangeMin=lst(*[f64(-0.25)] * 3),
+                                          rangeMax=lst(*[f64(1.25)] * 3))),
+        UNDO_REDO]),
     "crystal_no_cell": seed(0, [
         command("wrapUnitCell"), command("standardCrystalOrientation")]),
     "focus_selection": seed(0, [

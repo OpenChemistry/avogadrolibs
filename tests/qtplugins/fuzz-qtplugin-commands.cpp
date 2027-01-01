@@ -107,10 +107,29 @@ constexpr int kMaxListLength = 6;
 
 // The option keys the commands read (atoms, id, index, element, axis, value),
 // plus decoys, so that most keys in a map are ones some command looks at.
-const char* const kKeys[] = { "atoms",     "id",         "index",     "element",
-                              "axis",      "value",      "tolerance", "atom",
-                              "indices",   "resolution", "position",  "bondTo",
-                              "bondOrder", "order",      "mode" };
+const char* const kKeys[] = { "atoms",
+                              "id",
+                              "index",
+                              "element",
+                              "axis",
+                              "value",
+                              "tolerance",
+                              "atom",
+                              "indices",
+                              "resolution",
+                              "position",
+                              "bondTo",
+                              "bondOrder",
+                              "order",
+                              "mode",
+                              "a",
+                              "b",
+                              "c",
+                              "rangeMin",
+                              "rangeMax",
+                              "packingMode",
+                              "fillFromSymmetry",
+                              "periodicBonds" };
 constexpr int kKeyCount = sizeof(kKeys) / sizeof(kKeys[0]);
 
 // Front-to-back reader over FuzzedDataProvider. FuzzedDataProvider's own
@@ -237,6 +256,32 @@ QVariantMap makeOptions(Reader& r, int depth)
     options.insert(key, makeValue(r, depth));
   }
   return options;
+}
+
+// buildSupercell accepts requests for millions of atoms, far too slow to fuzz,
+// so keep its numbers small.
+void boundSupercell(QVariantMap& options)
+{
+  auto bound = [](QVariant value, double low, double high) {
+    const double number = value.toDouble();
+    if (value.typeId() != QMetaType::QString && number > high)
+      return QVariant(high);
+    if (value.typeId() != QMetaType::QString && number < low)
+      return QVariant(low);
+    return value;
+  };
+  for (const char* key : { "a", "b", "c" }) {
+    if (options.contains(key))
+      options[key] = bound(options[key], -3.0, 3.0);
+  }
+  for (const char* key : { "rangeMin", "rangeMax" }) {
+    if (options.value(key).typeId() != QMetaType::QVariantList)
+      continue;
+    QVariantList list = options.value(key).toList();
+    for (QVariant& value : list)
+      value = bound(value, -2.0, 2.0);
+    options[key] = list;
+  }
 }
 
 void buildMolecule(CommandTestHarness& harness, uint8_t spec, uint8_t selection)
@@ -438,7 +483,9 @@ extern "C" __attribute__((visibility("default"))) int LLVMFuzzerTestOneInput(
       } else {
         command = reader.str();
       }
-      const QVariantMap options = makeOptions(reader, 0);
+      QVariantMap options = makeOptions(reader, 0);
+      if (command == "buildSupercell")
+        boundSupercell(options);
       trace.push_back(describeOperation(command, options).toStdString());
 
       const CommandOutcome outcome =
