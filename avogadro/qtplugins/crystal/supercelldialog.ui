@@ -11,7 +11,7 @@
    </rect>
   </property>
   <property name="windowTitle">
-   <string>Supercell Parameters</string>
+   <string>Build Supercell</string>
   </property>
   <layout class="QVBoxLayout" name="verticalLayout_2">
    <item>
@@ -19,7 +19,7 @@
      <item row="0" column="0" colspan="2">
       <widget class="QGroupBox" name="groupBox">
        <property name="title">
-        <string>Super Cell Options</string>
+        <string>Range and Packing</string>
        </property>
        <layout class="QGridLayout">
         <item row="0" column="1">
