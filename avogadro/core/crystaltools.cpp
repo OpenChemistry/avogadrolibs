@@ -8,6 +8,7 @@
 #include "elements.h"
 #include "molecule.h"
 #include "neighborperceiver.h"
+#include "spacegroups.h"
 #include "unitcell.h"
 
 #include <algorithm>
@@ -16,6 +17,7 @@
 #include <cstdint>
 #include <iostream>
 #include <set>
+#include <string>
 #include <tuple>
 #include <unordered_map>
 #include <utility>
@@ -208,6 +210,24 @@ T niggliRound(T v, T dec)
   const T shift = std::pow(10.0, dec);
   const T shifted = v * shift;
   return std::floor(shifted + 0.5) / shift;
+}
+
+// Replace a known space group with P1, after adding the atoms it generates. An
+// international number alone does not say which operations to use, so it is
+// left as it is.
+void fillCellAsP1(Molecule& molecule)
+{
+  // the distance in Angstrom within which two atoms are the same one
+  constexpr double tolerance = 0.25;
+  const std::vector<std::string> operations =
+    SpaceGroups::storedOperations(molecule);
+  if (molecule.hallNumber() > 1) {
+    SpaceGroups::fillUnitCell(molecule, molecule.hallNumber(), tolerance);
+  } else if (operations.empty() || !SpaceGroups::fillUnitCellFromOperations(
+                                     molecule, operations, tolerance)) {
+    return;
+  }
+  molecule.setHallNumber(1);
 }
 } // namespace
 
@@ -450,6 +470,12 @@ bool CrystalTools::niggliReduce(Molecule& molecule, Options opts)
   // Iteration limit exceeded:
   if (!ret)
     return false;
+
+  // The symmetry operations are written for the old axes, so they cannot be
+  // kept if the axes change. Use them first, or atoms that are still missing
+  // from the cell could not be added any more.
+  if (!cob.isIdentity())
+    fillCellAsP1(molecule);
 
   // Update atoms if needed
   if (opts & TransformAtoms) {

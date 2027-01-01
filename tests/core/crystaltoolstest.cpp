@@ -7,6 +7,7 @@
 
 #include <avogadro/core/crystaltools.h>
 #include <avogadro/core/molecule.h>
+#include <avogadro/core/spacegroups.h>
 #include <avogadro/core/unitcell.h>
 
 #include <algorithm>
@@ -639,4 +640,82 @@ TEST(CrystalToolsTest, buildSupercellWithOneLayerStaysInTheActiveLayer)
   ASSERT_TRUE(CrystalTools::buildSupercell(mol, 2, 1, 1));
   for (Index i = 0; i < mol.atomCount(); ++i)
     EXPECT_EQ(mol.layer(i), 0u);
+}
+
+namespace {
+
+// One carbon in a cell whose axes are not in order of length, so a Niggli
+// reduction moves the unique axis of P 21 from b to a.
+Molecule unorderedCell()
+{
+  Molecule mol;
+  mol.setUnitCell(new UnitCell(Vector3(9.0, 0.0, 0.0), Vector3(0.0, 6.0, 0.0),
+                               Vector3(0.0, 0.0, 7.0)));
+  mol.addAtom(6).setPosition3d(Vector3(0.9, 1.2, 2.1));
+  return mol;
+}
+
+// The two atoms of P 21, whichever axes describe the lattice.
+void expectFilledP21(const Molecule& mol)
+{
+  ASSERT_EQ(mol.atomCount(), 2u);
+  EXPECT_NEAR(mol.unitCell()->a(), 6.0, 1e-6);
+  EXPECT_NEAR(mol.unitCell()->b(), 7.0, 1e-6);
+  EXPECT_NEAR(mol.unitCell()->c(), 9.0, 1e-6);
+  EXPECT_NEAR(
+    mol.unitCell()->distance(mol.atomPosition3d(0), Vector3(0.9, 1.2, 2.1)),
+    0.0, 1e-6);
+  EXPECT_NEAR(
+    mol.unitCell()->distance(mol.atomPosition3d(1), Vector3(-0.9, 4.2, -2.1)),
+    0.0, 1e-6);
+}
+
+} // namespace
+
+TEST(CrystalToolsTest, niggliReduceFillsTheCellAndSetsP1)
+{
+  const unsigned short hall = SpaceGroups::hallNumber("P 1 21 1");
+  ASSERT_GT(hall, 1);
+  for (int opts :
+       { int(CrystalTools::None), int(CrystalTools::TransformAtoms) }) {
+    for (bool filled : { false, true }) {
+      SCOPED_TRACE(filled);
+      Molecule mol = unorderedCell();
+      mol.setHallNumber(hall);
+      if (filled)
+        SpaceGroups::fillUnitCell(mol, hall);
+      ASSERT_TRUE(CrystalTools::niggliReduce(mol, opts));
+      EXPECT_EQ(mol.hallNumber(), 1);
+      expectFilledP21(mol);
+    }
+  }
+}
+
+TEST(CrystalToolsTest, niggliReduceUsesStoredOperations)
+{
+  Molecule mol = unorderedCell();
+  ASSERT_TRUE(
+    SpaceGroups::setStoredOperations(mol, { "x,y,z", "-x,y+1/2,-z" }, "P 21"));
+  ASSERT_TRUE(CrystalTools::niggliReduce(mol, CrystalTools::TransformAtoms));
+  EXPECT_EQ(mol.hallNumber(), 1);
+  EXPECT_FALSE(mol.hasData(SpaceGroups::operationsKey()));
+  expectFilledP21(mol);
+}
+
+// Nothing to replace: a cell that is reduced already keeps its space group and
+// its asymmetric unit, and an unknown space group stays unknown.
+TEST(CrystalToolsTest, niggliReduceKeepsValidSymmetry)
+{
+  Molecule reduced = cellFromParameters(5.0, 6.0, 7.0, 90.0, 90.0, 90.0);
+  reduced.addAtom(6).setPosition3d(Vector3(0.9, 1.2, 2.1));
+  const unsigned short hall = SpaceGroups::hallNumber("P 1 21 1");
+  reduced.setHallNumber(hall);
+  ASSERT_TRUE(CrystalTools::niggliReduce(reduced));
+  EXPECT_EQ(reduced.hallNumber(), hall);
+  EXPECT_EQ(reduced.atomCount(), 1u);
+
+  Molecule unknown = unorderedCell();
+  ASSERT_TRUE(CrystalTools::niggliReduce(unknown));
+  EXPECT_EQ(unknown.hallNumber(), 0);
+  EXPECT_EQ(unknown.atomCount(), 1u);
 }
