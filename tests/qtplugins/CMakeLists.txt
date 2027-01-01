@@ -78,6 +78,7 @@ set(scenePlugins
   Cartoons
   Label
   Licorice
+  Polyhedra
   VanDerWaals
   Wireframe
 )
@@ -92,7 +93,7 @@ endforeach()
 if(haveScenePlugins)
   message(STATUS "Adding scene plugin serialize test.")
   list(APPEND testSrcs scenepluginserializetest.cpp labelchargetest.cpp
-    ballandstickupdatetest.cpp)
+    ballandstickupdatetest.cpp polyhedratest.cpp)
   foreach(plugin ${scenePlugins})
     list(APPEND pluginTargets ${plugin})
     get_target_property(pluginDir ${plugin} SOURCE_DIR)
@@ -244,6 +245,14 @@ if(haveScenePlugins)
   add_test(NAME "QtPlugins-BallAndStickUpdate"
     COMMAND AvogadroQtPluginsTests "--gtest_filter=BallAndStickUpdateTest.*")
   set_tests_properties("QtPlugins-BallAndStickUpdate" PROPERTIES
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+    TIMEOUT 120)
+endif()
+
+if(haveScenePlugins)
+  add_test(NAME "QtPlugins-PolyhedraScene"
+    COMMAND AvogadroQtPluginsTests "--gtest_filter=PolyhedraTest.*")
+  set_tests_properties("QtPlugins-PolyhedraScene" PROPERTIES
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
     TIMEOUT 120)
 endif()
