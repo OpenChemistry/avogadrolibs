@@ -78,6 +78,15 @@ AVOGADROCORE_EXPORT Eigen::VectorXd activeCoordinateMask(
   const Molecule& molecule);
 
 /**
+ * @brief Remove from @p molecule every atom whose flag in @p remove is set,
+ * along with its bonds, keeping the order and the layers of the rest. Atoms
+ * past the end of @p remove are kept. This edits the molecule in place with
+ * removeAtom(), so the same data is discarded as by that function.
+ */
+AVOGADROCORE_EXPORT void removeAtomsKeepingOrder(
+  Molecule& molecule, const std::vector<bool>& remove);
+
+/**
  * @brief Copy @p molecule without the atoms flagged in @p remove.
  *
  * This is the structural part of moleculeWithoutHiddenAtoms(): the copy keeps

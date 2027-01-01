@@ -6,6 +6,7 @@
 #include "crystaltools.h"
 
 #include "elements.h"
+#include "hiddenatoms.h"
 #include "molecule.h"
 #include "neighborperceiver.h"
 #include "spacegroups.h"
@@ -16,6 +17,7 @@
 #include <cmath>
 #include <cstdint>
 #include <iostream>
+#include <memory>
 #include <set>
 #include <string>
 #include <tuple>
@@ -644,8 +646,9 @@ Array<CrystalTools::PeriodicBond> CrystalTools::perceivePeriodicBonds(
 
   // Nothing is periodic without a cell, and nothing can be perceived without
   // coordinates. Either way the molecule's own bonds are the whole answer.
+  // A single atom still bonds to its own images.
   const UnitCell* cell = molecule.unitCell();
-  if (!cell || numAtoms < 2 || molecule.atomPositions3d().size() != numAtoms)
+  if (!cell || numAtoms == 0 || molecule.atomPositions3d().size() != numAtoms)
     return bonds;
 
   const Array<Vector3>& positions = molecule.atomPositions3d();
@@ -993,8 +996,11 @@ bool CrystalTools::buildSupercell(Molecule& molecule, const Vector3& rangeMin,
   std::array<long, 3> tMin, tMax;
   for (int i = 0; i < 3; ++i) {
     if (isSupercell) {
-      tMin[i] = static_cast<long>(std::lround(rangeMin[i]));
-      tMax[i] = static_cast<long>(std::lround(rangeMax[i])) - 1;
+      // rangeMin becomes the new origin, and it is a lattice vector, so a
+      // supercell depends only on its size. Starting at zero keeps every
+      // original atom where it is.
+      tMin[i] = 0;
+      tMax[i] = std::lround(rangeMax[i]) - std::lround(rangeMin[i]) - 1;
     } else {
       // An atom's fractional coordinate is f + n, and f may itself lie outside
       // [0, 1), so widen the translation window by the span of f.
@@ -1009,12 +1015,71 @@ bool CrystalTools::buildSupercell(Molecule& molecule, const Vector3& rangeMin,
     }
   }
 
+  // True if a fractional coordinate lies inside the closed packing range.
+  auto axisInRange = [&](int axis, Real frac) {
+    return frac >= rangeMin[axis] - fracTol && frac <= rangeMax[axis] + fracTol;
+  };
+  auto inRange = [&](const Vector3& frac) {
+    return axisInRange(0, frac[0]) && axisInRange(1, frac[1]) &&
+           axisInRange(2, frac[2]);
+  };
+
+  // The original atoms are the copies at translation (0, 0, 0). A packing view
+  // drops those outside the range.
+  std::vector<bool> removeOriginal(numAtoms, false);
+  if (!isSupercell) {
+    for (Index i = 0; i < numAtoms; ++i)
+      removeOriginal[i] = !inRange(fracCoords[i]);
+  }
+  const bool removeAny = std::find(removeOriginal.begin(), removeOriginal.end(),
+                                   true) != removeOriginal.end();
+
+  // Leave the molecule alone if no copy of any atom falls inside the range.
+  // The axes are independent, so look for a translation along each in turn.
+  if (removeAny) {
+    auto hasCopy = [&](const Vector3& frac) {
+      for (int k = 0; k < 3; ++k) {
+        bool found = false;
+        for (long t = tMin[k]; t <= tMax[k] && !found; ++t)
+          found = axisInRange(k, frac[k] + static_cast<Real>(t));
+        if (!found)
+          return false;
+      }
+      return true;
+    };
+    if (std::none_of(fracCoords.begin(), fracCoords.end(), hasCopy)) {
+      std::cerr << "Warning: in buildSupercell(), no atoms fall inside the "
+                << "range. Returning false.";
+      return false;
+    }
+  }
+
+  // The molecule's own bonds come first in the periodic list, in molecule bond
+  // order. Any of them that turned out to cross a boundary will be added again
+  // pointing at the right image, so drop the stale stretched one first.
+  // Descending order keeps the remaining bond indices valid.
+  if (usePeriodicBonds) {
+    for (Index i = bondPairs.size(); i > 0; --i) {
+      if (!periodicBonds[i - 1].offset.isZero())
+        molecule.removeBond(i - 1);
+    }
+  }
+
+  // Remove atoms before adding the copies, while the molecule is small. The
+  // copies are then made from the unmodified molecule.
+  std::unique_ptr<const Molecule> unmodified;
+  if (removeAny) {
+    unmodified = std::make_unique<const Molecule>(molecule);
+    removeAtomsKeepingOrder(molecule, removeOriginal);
+  }
+  const Molecule& source = unmodified ? *unmodified : molecule;
+
   // Duplicate positions are possible: translational copies at fractional ~1.0
   // overlap with the next subcell's ~0.0.
   const double dupTol = 0.01;
   PositionGrid grid(dupTol);
-  for (Index i = 0; i < numAtoms; ++i)
-    grid.insert(atoms.at(i), i);
+  for (Index i = 0; i < molecule.atomCount(); ++i)
+    grid.insert(molecule.atomPosition3d(i), i);
 
   // For every translation, map each original atom onto the atom it became, so
   // the bonds can be copied even where duplicates were skipped. Absent atoms
@@ -1036,28 +1101,15 @@ bool CrystalTools::buildSupercell(Molecule& molecule, const Vector3& rangeMin,
         std::vector<Index>& copyMap = indexMap.back();
 
         for (Index i = 0; i < numAtoms; ++i) {
-          if (!isSupercell) {
-            // Keep only the atoms whose translated fractional coordinates fall
-            // inside the requested range.
-            const Vector3 frac = fracCoords[i] + translation;
-            bool inRange = true;
-            for (int k = 0; k < 3; ++k) {
-              if (frac[k] < rangeMin[k] - fracTol ||
-                  frac[k] > rangeMax[k] + fracTol) {
-                inRange = false;
-                break;
-              }
-            }
-            if (!inRange)
-              continue;
-          }
+          if (!isSupercell && !inRange(fracCoords[i] + translation))
+            continue;
 
           const Vector3 newPos = atoms.at(i) + displacement;
           Index existingIdx = MaxIndex;
           // Coincident atoms with different disorder labels are different
           // sites (substitutional disorder), so only merge matching labels.
-          const std::string assembly = molecule.disorderAssembly(i);
-          const std::string group = molecule.disorderGroup(i);
+          const std::string assembly = source.disorderAssembly(i);
+          const std::string group = source.disorderGroup(i);
           auto sameLabels = [&](Index idx) {
             return !hasDisorder ||
                    (molecule.disorderAssembly(idx) == assembly &&
@@ -1068,7 +1120,7 @@ bool CrystalTools::buildSupercell(Molecule& molecule, const Vector3& rangeMin,
           } else {
             Atom newAtom = molecule.addAtom(atomicNums.at(i));
             newAtom.setPosition3d(newPos);
-            molecule.copySiteProperties(newAtom.index(), molecule, i);
+            molecule.copySiteProperties(newAtom.index(), source, i);
             if (i < sourceLayers.size() && sourceLayers[i] != MaxIndex)
               molecule.layer().addAtom(sourceLayers[i], newAtom.index());
             copyMap[i] = newAtom.index();
@@ -1081,16 +1133,6 @@ bool CrystalTools::buildSupercell(Molecule& molecule, const Vector3& rangeMin,
 
   // Now add the bonds using the index map
   if (usePeriodicBonds) {
-    // The molecule's own bonds come first in the periodic list, in molecule
-    // bond order. Any of them that turned out to cross a boundary is about to
-    // be re-added pointing at the right image, so drop the stale stretched one
-    // first. Descending order keeps the remaining bond indices valid.
-    for (Index i = bondPairs.size(); i > 0; --i) {
-      const Vector3i& offset = periodicBonds[i - 1].offset;
-      if (offset.x() != 0 || offset.y() != 0 || offset.z() != 0)
-        molecule.removeBond(i - 1);
-    }
-
     const long spanB = tMax[1] - tMin[1] + 1;
     const long spanC = tMax[2] - tMin[2] + 1;
     // The copy that a given translation produced, or null if that translation
@@ -1153,19 +1195,19 @@ bool CrystalTools::buildSupercell(Molecule& molecule, const Vector3& rangeMin,
   }
 
   if (isSupercell) {
-    // Shift the atoms so that rangeMin sits at the new origin, then grow the
-    // cell to span the range.
-    const Vector3 origin =
-      rangeMin[0] * oldA + rangeMin[1] * oldB + rangeMin[2] * oldC;
-    if (!origin.isZero()) {
-      Array<Vector3>& positions = molecule.atomPositions3d();
-      for (auto& pos : positions)
-        pos -= origin;
-    }
-
+    // Grow the cell to span the range.
     molecule.unitCell()->setAVector(oldA * (rangeMax[0] - rangeMin[0]));
     molecule.unitCell()->setBVector(oldB * (rangeMax[1] - rangeMin[1]));
     molecule.unitCell()->setCVector(oldC * (rangeMax[2] - rangeMin[2]));
+
+    // The symmetry of one cell does not hold for a cell made of several.
+    const bool enlarged = tMax[0] > 0 || tMax[1] > 0 || tMax[2] > 0;
+    const bool hasSymmetry =
+      molecule.hallNumber() > 1 ||
+      molecule.hasData(SpaceGroups::operationsKey()) ||
+      molecule.hasData(SpaceGroups::internationalNumberKey());
+    if (enlarged && hasSymmetry)
+      molecule.setHallNumber(1);
   }
 
   // We're done!

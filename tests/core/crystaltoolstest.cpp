@@ -12,6 +12,8 @@
 
 #include <algorithm>
 #include <limits>
+#include <utility>
+#include <vector>
 
 using namespace Avogadro;
 using namespace Avogadro::Core;
@@ -218,13 +220,20 @@ TEST(CrystalToolsTest, buildSupercellMergesDuplicateAtoms)
 
 namespace {
 
-// A CO unit split across the a boundary: 1.0 Angstrom apart under periodic
-// boundary conditions, but 9.0 Angstrom apart in plain Cartesian space.
-Molecule splitAcrossBoundary(bool withBond)
+// A 10 Angstrom cubic cell with no atoms.
+Molecule emptyTenCell()
 {
   Molecule mol;
   mol.setUnitCell(new UnitCell(Vector3(10.0, 0.0, 0.0), Vector3(0.0, 10.0, 0.0),
                                Vector3(0.0, 0.0, 10.0)));
+  return mol;
+}
+
+// A CO unit split across the a boundary: 1.0 Angstrom apart under periodic
+// boundary conditions, but 9.0 Angstrom apart in plain Cartesian space.
+Molecule splitAcrossBoundary(bool withBond)
+{
+  Molecule mol = emptyTenCell();
   Atom c = mol.addAtom(6);
   c.setPosition3d(Vector3(9.5, 5.0, 5.0));
   Atom o = mol.addAtom(8);
@@ -644,6 +653,31 @@ TEST(CrystalToolsTest, buildSupercellWithOneLayerStaysInTheActiveLayer)
 
 namespace {
 
+// Four atoms along a, of which C and O fall outside [-0.5, 0.5].
+Molecule chainCell()
+{
+  Molecule mol = emptyTenCell();
+  mol.addAtom(6).setPosition3d(Vector3(7.0, 1.0, 1.0));
+  mol.addAtom(7).setPosition3d(Vector3(1.0, 1.0, 1.0));
+  mol.addAtom(8).setPosition3d(Vector3(8.2, 1.0, 1.0));
+  mol.addAtom(16).setPosition3d(Vector3(2.4, 1.0, 1.0));
+  mol.addBond(Index(0), Index(2), 2); // C-O, both removed
+  mol.addBond(Index(1), Index(3), 1); // N-S, both kept
+  mol.addBond(Index(0), Index(1), 1); // C removed, N kept
+  return mol;
+}
+
+// The atoms as (atomic number, x coordinate), in molecule order.
+void expectAtoms(const Molecule& mol,
+                 const std::vector<std::pair<int, double>>& atoms)
+{
+  ASSERT_EQ(mol.atomCount(), atoms.size());
+  for (Index i = 0; i < mol.atomCount(); ++i) {
+    EXPECT_EQ(mol.atomicNumber(i), atoms[i].first) << i;
+    EXPECT_NEAR(mol.atomPosition3d(i).x(), atoms[i].second, 1e-6) << i;
+  }
+}
+
 // One carbon in a cell whose axes are not in order of length, so a Niggli
 // reduction moves the unique axis of P 21 from b to a.
 Molecule unorderedCell()
@@ -671,6 +705,203 @@ void expectFilledP21(const Molecule& mol)
 }
 
 } // namespace
+
+TEST(CrystalToolsTest, buildSupercellRemovesOriginalsOutsideRange)
+{
+  Molecule mol = emptyTenCell();
+  mol.addAtom(6).setPosition3d(Vector3(1.0, 1.0, 1.0));
+  ASSERT_TRUE(CrystalTools::buildSupercell(mol, Vector3(0.5, 0.0, 0.0),
+                                           Vector3(1.5, 1.0, 1.0)));
+  expectAtoms(mol, { { 6, 11.0 } });
+}
+
+TEST(CrystalToolsTest, buildSupercellRemovesOriginalsOfShiftedSupercell)
+{
+  Molecule mol = emptyTenCell();
+  mol.addAtom(6).setPosition3d(Vector3(1.0, 1.0, 1.0));
+  ASSERT_TRUE(CrystalTools::buildSupercell(mol, Vector3(1.0, 0.0, 0.0),
+                                           Vector3(3.0, 1.0, 1.0)));
+  expectAtoms(mol, { { 6, 1.0 }, { 6, 11.0 } });
+  EXPECT_NEAR(mol.unitCell()->a(), 20.0, 1e-6);
+}
+
+TEST(CrystalToolsTest, buildSupercellKeepsOrderAndBondsWhenRemoving)
+{
+  for (int opts :
+       { int(CrystalTools::None), int(CrystalTools::PerceivePeriodicBonds) }) {
+    SCOPED_TRACE(opts);
+    Molecule mol = chainCell();
+    ASSERT_TRUE(CrystalTools::buildSupercell(mol, Vector3(-0.5, 0.0, 0.0),
+                                             Vector3(0.5, 1.0, 1.0), opts));
+
+    // N and S stay, then the copies of C and O one cell back.
+    expectAtoms(mol, { { 7, 1.0 }, { 16, 2.4 }, { 6, -3.0 }, { 8, -1.8 } });
+
+    EXPECT_TRUE(mol.bond(Index(0), Index(1)).isValid());
+    ASSERT_TRUE(mol.bond(Index(2), Index(3)).isValid());
+    EXPECT_EQ(mol.bond(Index(2), Index(3)).order(), 2);
+    // The copy of C reaches N only through the periodic form of their bond.
+    EXPECT_EQ(mol.bond(Index(2), Index(0)).isValid(), opts != 0);
+    EXPECT_EQ(mol.bondCount(), opts != 0 ? 3u : 2u);
+  }
+}
+
+// A stretched bond between a removed atom and a kept one is rerouted to the
+// copy of the removed atom.
+TEST(CrystalToolsTest, buildSupercellReroutesBondsWhenRemoving)
+{
+  Molecule mol = splitAcrossBoundary(true);
+  ASSERT_TRUE(CrystalTools::buildSupercell(
+    mol, Vector3(-0.5, 0.0, 0.0), Vector3(0.5, 1.0, 1.0),
+    CrystalTools::PerceivePeriodicBonds));
+  expectAtoms(mol, { { 8, 0.5 }, { 6, -0.5 } });
+  ASSERT_EQ(mol.bondCount(), 1);
+  EXPECT_EQ(mol.bondOrders()[0], 2);
+  EXPECT_NEAR(longestBond(mol), 1.0, 1e-6);
+}
+
+TEST(CrystalToolsTest, buildSupercellKeepsLayersAndDisorderWhenRemoving)
+{
+  Molecule mol = chainCell();
+  mol.layer().addAtom(1, 2); // the oxygen
+  mol.layer().addAtom(2, 3); // the sulfur
+  ASSERT_TRUE(mol.setDisorder(2, "A", "1"));
+  ASSERT_TRUE(mol.setDisorder(3, "B", "2"));
+  ASSERT_TRUE(CrystalTools::buildSupercell(mol, Vector3(-0.5, 0.0, 0.0),
+                                           Vector3(0.5, 1.0, 1.0)));
+  ASSERT_EQ(mol.atomCount(), 4u);
+
+  // N and S stay, then the copies of C and O.
+  const size_t layers[] = { 0, 2, 0, 1 };
+  const char* assemblies[] = { "", "B", "", "A" };
+  const char* groups[] = { "", "2", "", "1" };
+  for (Index i = 0; i < mol.atomCount(); ++i) {
+    EXPECT_EQ(mol.layer(i), layers[i]) << i;
+    EXPECT_EQ(mol.disorderAssembly(i), assemblies[i]) << i;
+    EXPECT_EQ(mol.disorderGroup(i), groups[i]) << i;
+  }
+}
+
+TEST(CrystalToolsTest, buildSupercellRefusesToRemoveEveryAtom)
+{
+  Molecule mol = emptyTenCell();
+  mol.addAtom(6).setPosition3d(Vector3(1.0, 1.0, 1.0));
+  mol.addAtom(8).setPosition3d(Vector3(2.0, 1.0, 1.0));
+  mol.addBond(Index(0), Index(1), 2);
+  for (int opts :
+       { int(CrystalTools::None), int(CrystalTools::PerceivePeriodicBonds) }) {
+    SCOPED_TRACE(opts);
+    EXPECT_FALSE(CrystalTools::buildSupercell(mol, Vector3(0.3, 0.0, 0.0),
+                                              Vector3(0.5, 1.0, 1.0), opts));
+    expectAtoms(mol, { { 6, 1.0 }, { 8, 2.0 } });
+    EXPECT_EQ(mol.bondCount(), 1);
+    EXPECT_NEAR(mol.unitCell()->a(), 10.0, 1e-6);
+  }
+}
+
+TEST(CrystalToolsTest, buildSupercellDropsSpaceGroup)
+{
+  Molecule mol = cubicCell();
+  mol.setHallNumber(2);
+  ASSERT_TRUE(CrystalTools::buildSupercell(mol, 2, 1, 1));
+  EXPECT_EQ(mol.hallNumber(), 1);
+}
+
+TEST(CrystalToolsTest, buildSupercellDropsStoredSymmetry)
+{
+  Molecule operations = cubicCell();
+  ASSERT_TRUE(SpaceGroups::setStoredOperations(
+    operations, { "x,y,z", "-x+0.25,-y,-z" }, "P -1 (shifted)"));
+  ASSERT_TRUE(CrystalTools::buildSupercell(operations, 1, 1, 2));
+  EXPECT_EQ(operations.hallNumber(), 1);
+  EXPECT_FALSE(operations.hasData(SpaceGroups::operationsKey()));
+  EXPECT_FALSE(operations.hasData(SpaceGroups::fileNameKey()));
+
+  Molecule number = cubicCell();
+  number.setData(SpaceGroups::internationalNumberKey(), 227);
+  ASSERT_TRUE(CrystalTools::buildSupercell(number, 1, 2, 1));
+  EXPECT_EQ(number.hallNumber(), 1);
+  EXPECT_FALSE(number.hasData(SpaceGroups::internationalNumberKey()));
+
+  // Unknown symmetry stays unknown.
+  Molecule none = cubicCell();
+  ASSERT_TRUE(CrystalTools::buildSupercell(none, 2, 2, 2));
+  EXPECT_EQ(none.hallNumber(), 0);
+}
+
+// One cell, shifted by a lattice vector or not, and a packing view both keep
+// the space group.
+TEST(CrystalToolsTest, buildSupercellKeepsSpaceGroup)
+{
+  const std::pair<Vector3, Vector3> ranges[] = {
+    { Vector3(0.0, 0.0, 0.0), Vector3(1.0, 1.0, 1.0) },
+    { Vector3(1.0, 0.0, -1.0), Vector3(2.0, 1.0, 0.0) },
+    { Vector3(0.0, 0.0, 0.0), Vector3(2.5, 1.0, 1.0) }
+  };
+  for (const auto& range : ranges) {
+    SCOPED_TRACE(range.second.x());
+    Molecule mol = cubicCell();
+    mol.setHallNumber(2);
+    ASSERT_TRUE(CrystalTools::buildSupercell(mol, range.first, range.second));
+    EXPECT_EQ(mol.hallNumber(), 2);
+  }
+}
+
+// The only neighbors of an atom alone in its cell are its own images. For Cu
+// (covalent radius 1.12) the cutoff is 2.69 A: the edges (2.5 A) are inside
+// it and the face diagonals (3.54 A) are not.
+TEST(CrystalToolsTest, perceivePeriodicBondsOneAtomCell)
+{
+  Molecule mol;
+  mol.setUnitCell(new UnitCell(Vector3(2.5, 0.0, 0.0), Vector3(0.0, 2.5, 0.0),
+                               Vector3(0.0, 0.0, 2.5)));
+  mol.addAtom(29).setPosition3d(Vector3(0.0, 0.0, 0.0));
+
+  for (bool insideCell : { false, true }) {
+    SCOPED_TRACE(insideCell);
+    const auto bonds =
+      CrystalTools::perceivePeriodicBonds(mol, 0.45, insideCell);
+    ASSERT_EQ(bonds.size(), 3u);
+    // One bond along each axis, not one for each direction.
+    Vector3i axes(0, 0, 0);
+    for (const auto& bond : bonds) {
+      EXPECT_EQ(bond.atom1, 0u);
+      EXPECT_EQ(bond.atom2, 0u);
+      EXPECT_EQ(bond.offset.cwiseAbs().sum(), 1);
+      axes += bond.offset.cwiseAbs();
+    }
+    EXPECT_EQ(axes, Vector3i(1, 1, 1));
+  }
+
+  // The copies are bonded along the edges of the block they form.
+  ASSERT_TRUE(CrystalTools::buildSupercell(
+    mol, 2, 2, 2, CrystalTools::PerceivePeriodicBonds));
+  EXPECT_EQ(mol.atomCount(), 8u);
+  EXPECT_EQ(mol.bondCount(), 12u);
+  EXPECT_NEAR(longestBond(mol), 2.5, 1e-6);
+}
+
+TEST(CrystalToolsTest, buildSupercellCarriesChargeAndIsotope)
+{
+  Molecule mol = cubicCell();
+  ASSERT_TRUE(mol.setFormalCharge(1, -2));
+  ASSERT_TRUE(mol.setIsotope(1, 18));
+  ASSERT_TRUE(CrystalTools::buildSupercell(mol, 2, 1, 1));
+  ASSERT_EQ(mol.atomCount(), 4u);
+  for (Index i = 0; i < mol.atomCount(); ++i) {
+    const bool oxygen = mol.atomicNumber(i) == 8;
+    EXPECT_EQ(mol.formalCharge(i), oxygen ? -2 : 0) << i;
+    EXPECT_EQ(mol.isotope(i), oxygen ? 18 : 0) << i;
+  }
+}
+
+TEST(CrystalToolsTest, buildSupercellWithoutChargeStoresNone)
+{
+  Molecule mol = cubicCell();
+  ASSERT_TRUE(CrystalTools::buildSupercell(mol, 2, 1, 1));
+  EXPECT_TRUE(mol.formalCharges().empty());
+  EXPECT_TRUE(mol.isotopes().empty());
+}
 
 TEST(CrystalToolsTest, niggliReduceFillsTheCellAndSetsP1)
 {

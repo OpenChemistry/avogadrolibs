@@ -143,6 +143,9 @@ public:
    * the cell are left to the molecule's own connectivity, so this never
    * second-guesses the bonding that a file specified.
    *
+   * In a small cell an atom can be bonded to its own images, so @a atom1 and
+   * @a atom2 are then equal and @a offset is not zero.
+   *
    * If @a molecule has no unit cell, or has no coordinates, its bonds are
    * returned unchanged with zero offsets.
    *
@@ -165,6 +168,8 @@ public:
    * @param opts If PerceivePeriodicBonds is specified, the copies are bonded to
    * each other across the cell boundaries they share.
    * @return True on success, false on failure.
+   * @note As with the range form below, a supercell of more than one cell has
+   * no space group but P1.
    */
   static bool buildSupercell(Molecule& molecule, unsigned int a, unsigned int b,
                              unsigned int c, Options opts = None);
@@ -178,19 +183,26 @@ public:
    * treated as half-open, the cell vectors are scaled by (max - min), and the
    * atoms are shifted so that @a rangeMin lands on the new origin. Passing
    * (0, 0, 0) and (a, b, c) is therefore identical to the integer form above.
+   * If the range spans more than one cell along any axis, the symmetry of the
+   * original cell need not hold for the new one, so any space group (Hall
+   * number, stored operations or international number) is replaced with P1.
    *
    * A non-integer limit cannot describe a lattice, so in that case the unit
    * cell is left untouched and the replicated atoms simply extend beyond it -
    * the usual crystal packing view. The range is then treated as closed, so
    * atoms lying on either bounding face are included.
    *
+   * The original atoms come first, in their order, followed by the copies. A
+   * packing view removes the original atoms that are outside the range.
+   *
    * @param rangeMin The lower fractional limit along a, b and c.
    * @param rangeMax The upper fractional limit along a, b and c.
    * @param opts If PerceivePeriodicBonds is specified, the copies are bonded to
    * each other across the cell boundaries they share, so that a molecule split
    * by a boundary is drawn whole wherever both of its halves are present.
-   * @return True on success, false if @a molecule has no unit cell or if any
-   * axis has an empty range (max <= min).
+   * @return True on success. False, leaving @a molecule unchanged, if it has
+   * no unit cell, if any axis has an empty range (max <= min), if a value is
+   * not finite, or if no atom falls inside the range.
    */
   static bool buildSupercell(Molecule& molecule, const Vector3& rangeMin,
                              const Vector3& rangeMax, Options opts = None);

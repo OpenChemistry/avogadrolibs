@@ -10,6 +10,7 @@
 
 #include <avogadro/core/cube.h>
 #include <avogadro/core/gaussianset.h>
+#include <avogadro/core/hiddenatoms.h>
 #include <avogadro/core/residue.h>
 #include <avogadro/core/spacegroups.h>
 #include <avogadro/core/unitcell.h>
@@ -4767,6 +4768,78 @@ TEST(RWMoleculeTest, setAtomPosition2dUndoRestoresEmptyArray)
   ASSERT_EQ(2, mol.atomPositions2d().size());
   EXPECT_EQ(Avogadro::Vector2(0, 0), mol.atomPosition2d(0));
   EXPECT_EQ(p, mol.atomPosition2d(1));
+}
+
+// Reordering the atoms that are left must take their unique ids along.
+TEST(RWMoleculeTest, removeAtomsKeepingOrderKeepsUniqueIds)
+{
+  Molecule mol;
+  for (unsigned char number : { 6, 7, 8, 9 })
+    mol.addAtom(number);
+  Avogadro::Core::removeAtomsKeepingOrder(mol, { true, false, false, false });
+  ASSERT_EQ(mol.atomCount(), 3u);
+  for (Index id = 1; id < 4; ++id) {
+    ASSERT_TRUE(mol.atomByUniqueId(id).isValid()) << id;
+    EXPECT_EQ(mol.atomByUniqueId(id).index(), id - 1) << id;
+    EXPECT_EQ(mol.atomByUniqueId(id).atomicNumber(), 6 + id) << id;
+  }
+}
+
+// A packing view removes the atoms outside the range, which must leave the
+// unique ids consistent, and undo must bring them back.
+TEST(RWMoleculeTest, buildSupercellRemovingAtomsUndoRedo)
+{
+  Molecule mol;
+  mol.setUnitCell(new Avogadro::Core::UnitCell(
+    Vector3(10.0, 0.0, 0.0), Vector3(0.0, 10.0, 0.0), Vector3(0.0, 0.0, 10.0)));
+  mol.addAtom(6).setPosition3d(Vector3(8.0, 1.0, 1.0));
+  mol.addAtom(7).setPosition3d(Vector3(1.0, 1.0, 1.0));
+  RWMolecule* rw = mol.undoMolecule();
+  rw->buildSupercell(Vector3(-0.5, 0.0, 0.0), Vector3(0.5, 1.0, 1.0));
+
+  ASSERT_EQ(mol.atomCount(), 2u);
+  EXPECT_EQ(mol.atomicNumber(0), 7);
+  EXPECT_EQ(mol.atomicNumber(1), 6);
+  for (Index i = 0; i < mol.atomCount(); ++i)
+    EXPECT_EQ(mol.atomByUniqueId(mol.atomUniqueId(i)).index(), i);
+
+  rw->undoStack().undo();
+  ASSERT_EQ(mol.atomCount(), 2u);
+  EXPECT_EQ(mol.atomicNumber(0), 6);
+  EXPECT_NEAR(mol.atomPosition3d(0).x(), 8.0, 1e-6);
+  rw->undoStack().redo();
+  EXPECT_EQ(mol.atomicNumber(0), 7);
+}
+
+// The integer form is the range form starting at the origin.
+TEST(RWMoleculeTest, buildSupercellIntegerRepeats)
+{
+  Molecule mol;
+  mol.setUnitCell(new Avogadro::Core::UnitCell(
+    Vector3(10.0, 0.0, 0.0), Vector3(0.0, 10.0, 0.0), Vector3(0.0, 0.0, 10.0)));
+  mol.addAtom(6).setPosition3d(Vector3(1.0, 1.0, 1.0));
+  mol.addAtom(8).setPosition3d(Vector3(2.2, 1.0, 1.0));
+  mol.addBond(Index(0), Index(1), 2);
+  RWMolecule* rw = mol.undoMolecule();
+
+  unsigned int changes = 0;
+  QObject::connect(&mol, &Molecule::changed,
+                   [&changes](unsigned int change) { changes |= change; });
+  rw->buildSupercell(2, 1, 1);
+  EXPECT_EQ(mol.atomCount(), 4u);
+  EXPECT_EQ(mol.bondCount(), 2u);
+  EXPECT_NEAR(mol.unitCell()->a(), 20.0, 1e-6);
+  EXPECT_TRUE(changes & Molecule::Bonds);
+  EXPECT_EQ(rw->undoStack().count(), 1);
+
+  // a repeat of zero is refused, without an undo step
+  rw->buildSupercell(0, 1, 1);
+  EXPECT_EQ(mol.atomCount(), 4u);
+  EXPECT_EQ(rw->undoStack().count(), 1);
+
+  rw->undoStack().undo();
+  EXPECT_EQ(mol.atomCount(), 2u);
+  EXPECT_NEAR(mol.unitCell()->a(), 10.0, 1e-6);
 }
 
 // The reduction fills the cell first, which has to be one undo step.

@@ -14,6 +14,7 @@
 #include <avogadro/io/fileformatmanager.h>
 
 #include <avogadro/core/avogadrocore.h>
+#include <avogadro/core/crystaltools.h>
 #include <avogadro/core/elements.h>
 #include <avogadro/core/molecule.h>
 #include <avogadro/core/moleculeinfo.h>
@@ -1964,4 +1965,43 @@ TEST(CifTest, tooManyDisorderGroupsLeaveEverythingOnLayerZero)
   for (std::size_t i = 0; i < molecule.atomCount(); ++i)
     EXPECT_EQ(molecule.layer(i), 0u) << i;
   EXPECT_EQ(molecule.disorderGroup(5), "6");
+}
+
+// A supercell is written with the atoms it has: the symmetry of the original
+// cell must not be applied to it a second time.
+TEST(CifTest, writeSupercell)
+{
+  // A screw axis along b does not survive doubling b; inversion in P -1 does.
+  const struct
+  {
+    const char* spaceGroup;
+    unsigned int a;
+    unsigned int b;
+  } cases[] = { { "P -1", 2, 1 }, { "P 1 21 1", 1, 2 } };
+  for (const auto& test : cases) {
+    SCOPED_TRACE(test.spaceGroup);
+    const unsigned short hall = SpaceGroups::hallNumber(test.spaceGroup);
+    ASSERT_GT(hall, 1);
+
+    Molecule molecule;
+    auto* cell = new UnitCell(Vector3(5.0, 0.0, 0.0), Vector3(0.0, 6.0, 0.0),
+                              Vector3(0.0, 0.0, 7.0));
+    molecule.setUnitCell(cell);
+    molecule.addAtom(6).setPosition3d(
+      cell->toCartesian(Vector3(0.1, 0.2, 0.3)));
+    SpaceGroups::fillUnitCell(molecule, hall);
+    ASSERT_EQ(molecule.atomCount(), 2u);
+    molecule.setHallNumber(hall);
+    ASSERT_TRUE(Avogadro::Core::CrystalTools::buildSupercell(molecule, test.a,
+                                                             test.b, 1));
+    ASSERT_EQ(molecule.atomCount(), 4u);
+
+    CifFormat format;
+    std::string text;
+    ASSERT_TRUE(format.writeString(text, molecule)) << format.error();
+    Molecule read;
+    ASSERT_TRUE(format.readString(text, read)) << format.error();
+    expectSameCell(*molecule.unitCell(), *read.unitCell());
+    expectSameAtoms(molecule, read);
+  }
 }
