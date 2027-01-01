@@ -9,6 +9,7 @@
 #include "hiddenatoms.h"
 #include "molecule.h"
 #include "neighborperceiver.h"
+#include "residue.h"
 #include "spacegroups.h"
 #include "unitcell.h"
 
@@ -19,6 +20,7 @@
 #include <iostream>
 #include <memory>
 #include <set>
+#include <string>
 #include <tuple>
 #include <unordered_map>
 #include <utility>
@@ -868,6 +870,24 @@ private:
     m_bins;
 };
 
+// Turn the cell into a supercell of @a size cells along each axis.
+void enlargeCell(Molecule& molecule, const Vector3& size)
+{
+  UnitCell& cell = *molecule.unitCell();
+  cell.setAVector(cell.aVector() * size[0]);
+  cell.setBVector(cell.bVector() * size[1]);
+  cell.setCVector(cell.cVector() * size[2]);
+
+  // The symmetry of one cell does not hold for a cell made of several.
+  const bool enlarged = (size.array() > 1.5).any();
+  const bool hasSymmetry =
+    molecule.hallNumber() > 1 ||
+    molecule.hasData(SpaceGroups::operationsKey()) ||
+    molecule.hasData(SpaceGroups::internationalNumberKey());
+  if (enlarged && hasSymmetry)
+    molecule.setHallNumber(1);
+}
+
 } // namespace
 
 bool CrystalTools::buildSupercell(Molecule& molecule, const Vector3& rangeMin,
@@ -1162,24 +1182,649 @@ bool CrystalTools::buildSupercell(Molecule& molecule, const Vector3& rangeMin,
     }
   }
 
-  if (isSupercell) {
-    // Grow the cell to span the range.
-    molecule.unitCell()->setAVector(oldA * (rangeMax[0] - rangeMin[0]));
-    molecule.unitCell()->setBVector(oldB * (rangeMax[1] - rangeMin[1]));
-    molecule.unitCell()->setCVector(oldC * (rangeMax[2] - rangeMin[2]));
-
-    // The symmetry of one cell does not hold for a cell made of several.
-    const bool enlarged = tMax[0] > 0 || tMax[1] > 0 || tMax[2] > 0;
-    const bool hasSymmetry =
-      molecule.hallNumber() > 1 ||
-      molecule.hasData(SpaceGroups::operationsKey()) ||
-      molecule.hasData(SpaceGroups::internationalNumberKey());
-    if (enlarged && hasSymmetry)
-      molecule.setHallNumber(1);
-  }
+  // Grow the cell to span the range.
+  if (isSupercell)
+    enlargeCell(molecule, rangeMax - rangeMin);
 
   // We're done!
   return true;
+}
+
+namespace {
+
+// A fractional coordinate this close to a limit or a face counts as on it.
+constexpr Real packingTolerance = 1e-5;
+
+// Atoms this close (in Angstrom) once whole cells are taken out are one site.
+constexpr Real siteTolerance = 0.01;
+
+// Beyond this many cells, coordinates and ranges are nonsense, and could
+// overflow the integer translations.
+constexpr Real maxCells = 1.0e6;
+
+// True if the cell and positions can be split into whole lattice vectors.
+bool hasPackablePositions(const Molecule& molecule)
+{
+  const UnitCell* cell = molecule.unitCell();
+  if (!cell || !cell->cellMatrix().allFinite() ||
+      !UnitCell::isRegular(cell->cellMatrix()))
+    return false;
+  const Array<Vector3>& positions = molecule.atomPositions3d();
+  if (positions.size() != molecule.atomCount())
+    return false;
+  for (const Vector3& position : positions) {
+    // also false for NaN
+    if (!(cell->toFractional(position).cwiseAbs().maxCoeff() < maxCells))
+      return false;
+  }
+  return true;
+}
+
+// Assigns each atom to the first atom of its site. Atoms are binned by their
+// position within the cell, and the bins wrap around, so that copies on
+// opposite faces meet.
+std::vector<Index> findSites(const Molecule& molecule,
+                             const std::vector<Vector3>& frac)
+{
+  const UnitCell& cell = *molecule.unitCell();
+  const Vector3 a = cell.aVector();
+  const Vector3 b = cell.bVector();
+  const Vector3 c = cell.cVector();
+  const Real volume = std::abs(a.dot(b.cross(c)));
+  const std::array<Real, 3> area = { b.cross(c).norm(), c.cross(a).norm(),
+                                     a.cross(b).norm() };
+  // A bin is at least twice the tolerance wide, so a match is never more than
+  // one bin away.
+  std::array<std::int64_t, 3> bins;
+  for (int k = 0; k < 3; ++k) {
+    const Real count =
+      area[k] > 0.0 ? volume / area[k] / (2.0 * siteTolerance) : 1.0;
+    bins[k] = count > 1.0
+                ? static_cast<std::int64_t>(std::min<Real>(count, 1 << 20))
+                : 1;
+  }
+
+  const bool hasDisorder = !molecule.disorderGroups().empty();
+  std::unordered_map<std::int64_t, std::vector<Index>> grid;
+  std::vector<Index> site(frac.size());
+  for (Index i = 0; i < frac.size(); ++i) {
+    std::array<std::int64_t, 3> bin;
+    for (int k = 0; k < 3; ++k) {
+      const Real within = frac[i][k] - std::floor(frac[i][k]);
+      bin[k] = static_cast<std::int64_t>(within * bins[k]) % bins[k];
+    }
+    auto key = [&bins](std::int64_t x, std::int64_t y, std::int64_t z) {
+      return ((x + bins[0]) % bins[0]) +
+             bins[0] * (((y + bins[1]) % bins[1]) +
+                        bins[1] * ((z + bins[2]) % bins[2]));
+    };
+
+    // Take the earliest match, whatever order the bins are searched in.
+    Index match = MaxIndex;
+    for (std::int64_t x = -1; x <= 1; ++x) {
+      for (std::int64_t y = -1; y <= 1; ++y) {
+        for (std::int64_t z = -1; z <= 1; ++z) {
+          auto found = grid.find(key(bin[0] + x, bin[1] + y, bin[2] + z));
+          if (found == grid.end())
+            continue;
+          for (Index j : found->second) {
+            if (j >= match ||
+                molecule.atomicNumber(i) != molecule.atomicNumber(j))
+              continue;
+            if (hasDisorder &&
+                (molecule.disorderAssembly(i) != molecule.disorderAssembly(j) ||
+                 molecule.disorderGroup(i) != molecule.disorderGroup(j)))
+              continue;
+            const Vector3 delta = frac[i] - frac[j];
+            const Vector3 nearest = delta - delta.array().round().matrix();
+            if (cell.toCartesian(nearest).norm() < siteTolerance)
+              match = j;
+          }
+        }
+      }
+    }
+
+    // Only the first atom of a site is compared with, so sites do not chain.
+    if (match == MaxIndex) {
+      site[i] = i;
+      grid[key(bin[0], bin[1], bin[2])].push_back(i);
+    } else {
+      site[i] = match;
+    }
+  }
+  return site;
+}
+
+// The whole cells to subtract to bring @a value into [0, 1).
+int cellOf(Real value)
+{
+  Real whole = std::floor(value);
+  if (value - whole > 1.0 - packingTolerance)
+    whole += 1.0;
+  return static_cast<int>(whole);
+}
+
+struct SiteBond
+{
+  Index atom1;
+  Index atom2;
+  Vector3i offset; // of atom2, relative to its position in the molecule
+  unsigned char order;
+};
+
+// periodicComponents(), also returning the site of every atom. The molecule
+// must satisfy hasPackablePositions().
+Array<CrystalTools::PeriodicComponent> findComponents(const Molecule& molecule,
+                                                      double tolerance,
+                                                      std::vector<Index>& site)
+{
+  Array<CrystalTools::PeriodicComponent> components;
+  const UnitCell& cell = *molecule.unitCell();
+  const Index numAtoms = molecule.atomCount();
+
+  std::vector<Vector3> frac(numAtoms);
+  for (Index i = 0; i < numAtoms; ++i)
+    frac[i] = cell.toFractional(molecule.atomPositions3d()[i]);
+  site = findSites(molecule, frac);
+
+  // Whole cells between an atom and the first atom of its site.
+  auto wrap = [&](Index i) -> Vector3i {
+    return (frac[i] - frac[site[i]]).array().round().matrix().cast<int>();
+  };
+
+  // Move the bonds onto the sites. The molecule's own bonds come first in the
+  // periodic list, so they win over perceived ones and keep their order.
+  std::vector<std::vector<std::pair<Index, Vector3i>>> neighbors(numAtoms);
+  std::vector<SiteBond> bonds;
+  std::set<std::tuple<Index, Index, int, int, int>> seen;
+  for (const auto& bond :
+       CrystalTools::perceivePeriodicBonds(molecule, tolerance, true)) {
+    Index i = site[bond.atom1];
+    Index j = site[bond.atom2];
+    Vector3i offset = bond.offset + wrap(bond.atom2) - wrap(bond.atom1);
+    // One direction for each undirected bond.
+    const bool negative =
+      offset.x() < 0 ||
+      (offset.x() == 0 &&
+       (offset.y() < 0 || (offset.y() == 0 && offset.z() < 0)));
+    if (i > j || (i == j && negative)) {
+      std::swap(i, j);
+      offset = -offset;
+    }
+    // A bond between two copies of one atom is no bond.
+    if (i == j && offset.isZero())
+      continue;
+    if (!seen.emplace(i, j, offset.x(), offset.y(), offset.z()).second)
+      continue;
+    neighbors[i].emplace_back(j, offset);
+    neighbors[j].emplace_back(i, Vector3i(-offset));
+    bonds.push_back(SiteBond{ i, j, offset, bond.order });
+  }
+
+  const std::vector<bool> hidden = hiddenAtomMask(molecule);
+  std::vector<Vector3i> shift(numAtoms, Vector3i::Zero());
+  std::vector<Index> componentOf(numAtoms, MaxIndex);
+  std::vector<Index> localIndex(numAtoms, MaxIndex);
+  std::vector<Index> members;
+  for (Index seed = 0; seed < numAtoms; ++seed) {
+    if (site[seed] != seed || componentOf[seed] != MaxIndex)
+      continue;
+
+    // Breadth-first, placing each atom next to the one it was reached from.
+    // Reaching an atom again somewhere else means the component never ends.
+    const Index id = components.size();
+    CrystalTools::PeriodicComponent component;
+    members.assign(1, seed);
+    componentOf[seed] = id;
+    for (std::size_t next = 0; next < members.size(); ++next) {
+      const Index u = members[next];
+      for (const auto& neighbor : neighbors[u]) {
+        const Index v = neighbor.first;
+        const Vector3i reached = shift[u] + neighbor.second;
+        if (componentOf[v] == MaxIndex) {
+          componentOf[v] = id;
+          shift[v] = reached;
+          members.push_back(v);
+        } else if (shift[v] != reached) {
+          component.isPeriodic = true;
+        }
+      }
+    }
+    std::sort(members.begin(), members.end());
+
+    Vector3 visibleSum = Vector3::Zero();
+    Vector3 sum = Vector3::Zero();
+    Index visible = 0;
+    for (Index i : members) {
+      if (component.isPeriodic) {
+        for (int k = 0; k < 3; ++k)
+          shift[i][k] = -cellOf(frac[i][k]);
+      }
+      const Vector3 position = frac[i] + shift[i].cast<Real>();
+      sum += position;
+      if (!hidden[i]) {
+        visibleSum += position;
+        ++visible;
+      }
+    }
+    // members is never empty
+    Vector3 centroid = visible > 0
+                         ? Vector3(visibleSum / static_cast<Real>(visible))
+                         : Vector3(sum / static_cast<Real>(members.size()));
+    if (!component.isPeriodic) {
+      const Vector3i move(-cellOf(centroid.x()), -cellOf(centroid.y()),
+                          -cellOf(centroid.z()));
+      for (Index i : members)
+        shift[i] += move;
+      centroid += move.cast<Real>();
+    }
+
+    component.fractionalCentroid = centroid;
+    component.fractionalMin = frac[seed] + shift[seed].cast<Real>();
+    component.fractionalMax = component.fractionalMin;
+    component.atoms.reserve(members.size());
+    component.shifts.reserve(members.size());
+    for (Index i : members) {
+      const Vector3 position = frac[i] + shift[i].cast<Real>();
+      component.fractionalMin = component.fractionalMin.cwiseMin(position);
+      component.fractionalMax = component.fractionalMax.cwiseMax(position);
+      localIndex[i] = component.atoms.size();
+      component.atoms.push_back(i);
+      component.shifts.push_back(shift[i]);
+    }
+    components.push_back(component);
+  }
+
+  for (const SiteBond& bond : bonds) {
+    CrystalTools::PeriodicComponent& component =
+      components[componentOf[bond.atom1]];
+    component.bonds.push_back(std::make_tuple(
+      localIndex[bond.atom1], localIndex[bond.atom2], bond.order));
+    component.bondOffsets.push_back(
+      Vector3i(bond.offset + shift[bond.atom1] - shift[bond.atom2]));
+  }
+
+  return components;
+}
+
+// The translations along each axis that place something.
+struct TranslationBox
+{
+  std::array<int, 3> first = { 0, 0, 0 };
+  std::array<int, 3> count = { 0, 0, 0 };
+
+  double size() const
+  {
+    return static_cast<double>(count[0]) * count[1] * count[2];
+  }
+
+  Vector3i at(int a, int b, int c) const
+  {
+    return Vector3i(first[0] + a, first[1] + b, first[2] + c);
+  }
+
+  // Calls @a function with every translation in the box.
+  template <typename Function>
+  void forEach(Function function) const
+  {
+    for (int a = 0; a < count[0]; ++a) {
+      for (int b = 0; b < count[1]; ++b) {
+        for (int c = 0; c < count[2]; ++c)
+          function(at(a, b, c));
+      }
+    }
+  }
+};
+
+// The translations t with low + t >= rangeMin and high + t <= rangeMax. The
+// same point twice tests that point, the corners of a box test that all of it
+// is in the range, and the corners swapped test that it overlaps the range.
+TranslationBox translationsInRange(const Vector3& low, const Vector3& high,
+                                   const Vector3& rangeMin,
+                                   const Vector3& rangeMax)
+{
+  TranslationBox box;
+  for (int k = 0; k < 3; ++k) {
+    const Real first = std::ceil(rangeMin[k] - packingTolerance - low[k]);
+    const Real last = std::floor(rangeMax[k] + packingTolerance - high[k]);
+    box.first[k] = static_cast<int>(first);
+    box.count[k] = last < first ? 0 : static_cast<int>(last - first) + 1;
+  }
+  return box;
+}
+
+// Where the copies of one component go.
+struct ComponentPlacement
+{
+  // finite components: whole copies
+  std::vector<Vector3i> copies;
+  // periodic components: copies of each atom
+  std::vector<TranslationBox> boxes;
+};
+
+// Decide what packCrystal() places, without building anything. Returns the
+// number of atoms, or a number over the cap as soon as it is passed.
+double planPlacements(const Molecule& molecule,
+                      const Array<CrystalTools::PeriodicComponent>& components,
+                      const Vector3& rangeMin, const Vector3& rangeMax,
+                      CrystalTools::PackingMode mode,
+                      const TranslationBox* supercell,
+                      std::vector<ComponentPlacement>& placements)
+{
+  constexpr double cap = static_cast<double>(CrystalTools::maxPackedAtoms);
+  const Matrix3 toFractionalPosition =
+    molecule.unitCell()->cellMatrix().inverse();
+  double total = 0.0;
+
+  placements.assign(components.size(), ComponentPlacement());
+  std::vector<Vector3> positions;
+  for (std::size_t n = 0; n < components.size(); ++n) {
+    const auto& component = components[n];
+    ComponentPlacement& placement = placements[n];
+    const Index size = component.atoms.size();
+    positions.resize(size);
+    for (Index i = 0; i < size; ++i) {
+      positions[i] =
+        toFractionalPosition * molecule.atomPositions3d()[component.atoms[i]] +
+        component.shifts[i].cast<Real>();
+    }
+
+    if (component.isPeriodic) {
+      placement.boxes.resize(size);
+      for (Index i = 0; i < size; ++i) {
+        placement.boxes[i] = supercell
+                               ? *supercell
+                               : translationsInRange(positions[i], positions[i],
+                                                     rangeMin, rangeMax);
+        total += placement.boxes[i].size();
+        if (total > cap)
+          return total;
+      }
+      continue;
+    }
+
+    const bool anyAtom = mode == CrystalTools::PackingMode::MoleculesAnyAtom;
+    TranslationBox box;
+    if (supercell) {
+      box = *supercell;
+    } else if (mode == CrystalTools::PackingMode::MoleculesCentroid) {
+      box =
+        translationsInRange(component.fractionalCentroid,
+                            component.fractionalCentroid, rangeMin, rangeMax);
+    } else if (anyAtom) {
+      box = translationsInRange(component.fractionalMax,
+                                component.fractionalMin, rangeMin, rangeMax);
+    } else {
+      box = translationsInRange(component.fractionalMin,
+                                component.fractionalMax, rangeMin, rangeMax);
+    }
+
+    if (box.size() == 0.0)
+      continue;
+    // Every copy in an "any atom" box has to be tested, so limit the box too.
+    const double expected = anyAtom ? box.size() : box.size() * size;
+    if (expected > cap)
+      return expected;
+
+    box.forEach([&](const Vector3i& t) {
+      if (total > cap)
+        return;
+      if (anyAtom) {
+        const Vector3 offset = t.cast<Real>();
+        const bool inside = std::any_of(
+          positions.begin(), positions.end(), [&](const Vector3& position) {
+            const Vector3 p = position + offset;
+            return (p.array() >= rangeMin.array() - packingTolerance).all() &&
+                   (p.array() <= rangeMax.array() + packingTolerance).all();
+          });
+        if (!inside)
+          return;
+      }
+      placement.copies.push_back(t);
+      total += static_cast<double>(size);
+    });
+    if (total > cap)
+      return total;
+  }
+  return total;
+}
+
+// Replace the atoms of @a molecule with the planned copies. Everything is
+// edited through virtual functions, so that a subclass keeps its own tables in
+// step.
+void buildPlacements(Molecule& molecule,
+                     const Array<CrystalTools::PeriodicComponent>& components,
+                     const std::vector<ComponentPlacement>& placements,
+                     const std::vector<Index>& site)
+{
+  const Molecule source(molecule);
+  const Index numAtoms = source.atomCount();
+  const Matrix3 cellMatrix = source.unitCell()->cellMatrix();
+
+  // The copy constructor can change the layers, so read the original's.
+  std::vector<size_t> sourceLayers(numAtoms);
+  for (Index i = 0; i < numAtoms; ++i)
+    sourceLayers[i] = molecule.layer().getLayerID(i);
+
+  // Drop what names atoms first, so removing them does not have to update it.
+  molecule.clearConstraints();
+  if (!molecule.scanCoordinates().empty())
+    molecule.setScanCoordinates({});
+  molecule.residues().clear();
+  molecule.setResidueLabels(Array<std::string>());
+  molecule.residueProperties().clear();
+  molecule.conformerProperties().clear();
+  molecule.clearCoordinate3d();
+  molecule.setBasisSet(nullptr);
+
+  // Not clearAtoms(), which would also forget the layers and leave a
+  // subclass's atom and bond tables stale. Removing the last atom moves no
+  // others, and takes its bonds with it.
+  for (Index i = numAtoms; i > 0; --i)
+    molecule.removeAtom(i - 1);
+
+  std::vector<Index> firstCopy(numAtoms, MaxIndex);
+  auto addCopy = [&](Index from, const Vector3i& translation) {
+    const Vector3 position =
+      source.atomPositions3d()[from] + cellMatrix * translation.cast<Real>();
+    const Index index = molecule.addAtom(source.atomicNumber(from)).index();
+    molecule.setAtomPosition3d(index, position);
+    molecule.copySiteProperties(index, source, from);
+    if (sourceLayers[from] != MaxIndex)
+      molecule.layer().addAtom(sourceLayers[from], index);
+    if (firstCopy[from] == MaxIndex)
+      firstCopy[from] = index;
+    return index;
+  };
+
+  for (std::size_t n = 0; n < components.size(); ++n) {
+    const auto& component = components[n];
+    const ComponentPlacement& placement = placements[n];
+    const Index size = component.atoms.size();
+
+    if (!component.isPeriodic) {
+      std::vector<Index> indices(size);
+      for (const Vector3i& t : placement.copies) {
+        for (Index i = 0; i < size; ++i) {
+          indices[i] = addCopy(component.atoms[i], component.shifts[i] + t);
+        }
+        for (const auto& bond : component.bonds) {
+          molecule.addBond(indices[std::get<0>(bond)],
+                           indices[std::get<1>(bond)], std::get<2>(bond));
+        }
+      }
+      continue;
+    }
+
+    // The copies of each atom fill a box, so their indices are consecutive.
+    std::vector<Index> start(size, 0);
+    for (Index i = 0; i < size; ++i) {
+      start[i] = molecule.atomCount();
+      placement.boxes[i].forEach([&](const Vector3i& t) {
+        addCopy(component.atoms[i], component.shifts[i] + t);
+      });
+    }
+    for (Index b = 0; b < component.bonds.size(); ++b) {
+      const Index i = std::get<0>(component.bonds[b]);
+      const Index j = std::get<1>(component.bonds[b]);
+      const TranslationBox& from = placement.boxes[i];
+      const TranslationBox& to = placement.boxes[j];
+      Index first = start[i];
+      from.forEach([&](const Vector3i& t) {
+        const Vector3i target = t + component.bondOffsets[b];
+        const Index atom1 = first++;
+        std::array<int, 3> at;
+        for (int k = 0; k < 3; ++k) {
+          at[k] = target[k] - to.first[k];
+          if (at[k] < 0 || at[k] >= to.count[k])
+            return; // the other end is outside the range
+        }
+        const Index atom2 =
+          start[j] +
+          (static_cast<Index>(at[0]) * to.count[1] + at[1]) * to.count[2] +
+          at[2];
+        molecule.addBond(atom1, atom2, std::get<2>(component.bonds[b]));
+      });
+    }
+  }
+
+  // A residue goes to the first copy of its atoms, if they were all placed.
+  Array<std::string> residueLabels;
+  const auto sourceLabels = source.residueLabels();
+  for (Index r = 0; r < source.residueCount(); ++r) {
+    const Residue& old = source.residue(r);
+    std::string name = old.residueName();
+    Index id = old.residueId();
+    char chain = old.chainId();
+    Residue residue(name, id, chain);
+    residue.setHeterogen(old.isHeterogen());
+    residue.setSecondaryStructure(old.secondaryStructure());
+    if (old.color() != residue.color())
+      residue.setColor(old.color());
+
+    bool complete = true;
+    for (const auto& entry : old.atomIndexMap()) {
+      if (entry.second >= numAtoms ||
+          firstCopy[site[entry.second]] == MaxIndex) {
+        complete = false;
+        break;
+      }
+      residue.addResidueAtom(entry.first,
+                             molecule.atom(firstCopy[site[entry.second]]));
+    }
+    if (!complete)
+      continue;
+    molecule.addResidue(residue);
+    residueLabels.push_back(r < sourceLabels.size() ? sourceLabels[r]
+                                                    : std::string());
+  }
+  if (!sourceLabels.empty())
+    molecule.setResidueLabels(residueLabels);
+}
+
+} // namespace
+
+Array<CrystalTools::PeriodicComponent> CrystalTools::periodicComponents(
+  const Molecule& molecule, double tolerance)
+{
+  if (!std::isfinite(tolerance) || !hasPackablePositions(molecule))
+    return Array<PeriodicComponent>();
+  std::vector<Index> site;
+  return findComponents(molecule, tolerance, site);
+}
+
+CrystalTools::PackingResult CrystalTools::packCrystal(Molecule& molecule,
+                                                      const Vector3& rangeMin,
+                                                      const Vector3& rangeMax,
+                                                      PackingMode mode,
+                                                      Options opts)
+{
+  PackingResult result;
+  // also false for NaN
+  if (!(rangeMin.cwiseAbs().maxCoeff() <= maxCells &&
+        rangeMax.cwiseAbs().maxCoeff() <= maxCells) ||
+      !rangeMin.allFinite() || !rangeMax.allFinite() ||
+      (rangeMax.array() <= rangeMin.array()).any() ||
+      !hasPackablePositions(molecule))
+    return result;
+
+  bool integerLimits = true;
+  TranslationBox cells; // the copies in a supercell
+  for (int k = 0; k < 3; ++k) {
+    integerLimits =
+      integerLimits &&
+      std::abs(rangeMin[k] - std::round(rangeMin[k])) <= packingTolerance &&
+      std::abs(rangeMax[k] - std::round(rangeMax[k])) <= packingTolerance;
+    cells.count[k] =
+      static_cast<int>(std::lround(rangeMax[k]) - std::lround(rangeMin[k]));
+    cells.count[k] = std::max(cells.count[k], 0);
+  }
+  constexpr double cap = static_cast<double>(maxPackedAtoms);
+
+  if (mode == PackingMode::Atoms) {
+    // Count what buildSupercell() would make, and how far it would search.
+    const Index numAtoms = molecule.atomCount();
+    double total = 0.0;
+    Vector3 low = Vector3::Zero();
+    Vector3 high = Vector3::Zero();
+    for (Index i = 0; i < numAtoms; ++i) {
+      const Vector3 frac =
+        molecule.unitCell()->toFractional(molecule.atomPositions3d()[i]);
+      low = low.cwiseMin(frac);
+      high = high.cwiseMax(frac);
+      total += integerLimits
+                 ? cells.size()
+                 : translationsInRange(frac, frac, rangeMin, rangeMax).size();
+    }
+    if (total == 0.0) {
+      result.nothingFits = true;
+      return result;
+    }
+    // buildSupercell() visits every atom and bond at every translation that
+    // any atom might need, which a stray atom far from the cell can make very
+    // large.
+    const double visited =
+      integerLimits
+        ? total
+        : translationsInRange(high, low, rangeMin, rangeMax).size() *
+            (numAtoms + molecule.bondCount());
+    if (total > cap || visited > 32.0 * cap) {
+      result.tooManyAtoms = true;
+      return result;
+    }
+    result.success = buildSupercell(molecule, rangeMin, rangeMax, opts);
+    return result;
+  }
+
+  std::vector<Index> site;
+  const Array<PeriodicComponent> components =
+    findComponents(molecule, 0.45, site);
+
+  const bool trueCell = mode == PackingMode::MoleculesCentroid && integerLimits;
+  std::vector<ComponentPlacement> placements;
+  const double total =
+    planPlacements(molecule, components, rangeMin, rangeMax, mode,
+                   trueCell ? &cells : nullptr, placements);
+  if (total > cap) {
+    result.tooManyAtoms = true;
+    return result;
+  }
+  if (total == 0.0) {
+    result.nothingFits = true;
+    return result;
+  }
+  for (std::size_t n = 0; n < components.size(); ++n) {
+    for (const TranslationBox& box : placements[n].boxes)
+      result.hadPeriodicComponent =
+        result.hadPeriodicComponent || box.size() > 0.0;
+  }
+
+  buildPlacements(molecule, components, placements, site);
+  if (trueCell)
+    enlargeCell(molecule, rangeMax - rangeMin);
+
+  result.success = true;
+  return result;
 }
 
 namespace {

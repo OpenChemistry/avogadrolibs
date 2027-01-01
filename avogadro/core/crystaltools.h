@@ -13,6 +13,8 @@
 #include "matrix.h"
 #include "vector.h"
 
+#include <tuple>
+
 namespace Avogadro::Core {
 class Molecule;
 class UnitCell;
@@ -41,6 +43,67 @@ public:
     PerceivePeriodicBonds = 0x4
   };
   using Options = int;
+
+  /** The most atoms packCrystal() will build. */
+  static constexpr Index maxPackedAtoms = 2000000;
+
+  /** Which atoms packCrystal() places in the requested range. */
+  enum class PackingMode
+  {
+    /** Every atom in the range, as buildSupercell() does. */
+    Atoms,
+    /** Whole molecules whose centroid is in the range. */
+    MoleculesCentroid,
+    /** Whole molecules with at least one atom in the range. */
+    MoleculesAnyAtom,
+    /** Whole molecules with every atom in the range. */
+    MoleculesAllAtoms
+  };
+
+  /**
+   * @brief A set of connected atoms of a periodic structure, with one atom for
+   * each translationally unique site.
+   *
+   * Atom k of the component lies at the fractional position of atoms[k] in
+   * the molecule plus shifts[k].
+   */
+  struct PeriodicComponent
+  {
+    /** Indices of the atoms in the molecule, ascending. */
+    Array<Index> atoms;
+    /** Whole cells to move each atom by. For a finite component this makes it
+     * contiguous, with its centroid in [0, 1); for a periodic one each atom is
+     * in [0, 1). A value within 1e-5 below 1 counts as 0. */
+    Array<Vector3i> shifts;
+    /** Bonds as (first, second, order), indices into atoms. */
+    Array<std::tuple<Index, Index, unsigned char>> bonds;
+    /** Parallel to bonds: the lattice offset of the second atom of the bond
+     * from its shifted position. Always zero for a finite component. */
+    Array<Vector3i> bondOffsets;
+    /** True if the component is infinite: a chain, sheet or framework. */
+    bool isPeriodic = false;
+    /** Plain mean of the shifted positions of the visible atoms, or of all
+     * atoms if none is visible. */
+    Vector3 fractionalCentroid = Vector3::Zero();
+    /** Lower corner of the box around all the shifted positions. */
+    Vector3 fractionalMin = Vector3::Zero();
+    /** Upper corner of that box. */
+    Vector3 fractionalMax = Vector3::Zero();
+  };
+
+  /** The outcome of packCrystal(). */
+  struct PackingResult
+  {
+    /** True if the molecule was rebuilt. */
+    bool success = false;
+    /** True if an infinite component was packed atom by atom. */
+    bool hadPeriodicComponent = false;
+    /** True if no atom would be placed. The molecule is unchanged. */
+    bool nothingFits = false;
+    /** True if the result was refused as larger than maxPackedAtoms. The
+     * molecule is unchanged. */
+    bool tooManyAtoms = false;
+  };
 
   CrystalTools() = delete;  // not implemented
   ~CrystalTools() = delete; // not implemented
@@ -203,6 +266,56 @@ public:
    */
   static bool buildSupercell(Molecule& molecule, const Vector3& rangeMin,
                              const Vector3& rangeMax, Options opts = None);
+
+  /**
+   * Split a periodic structure into its connected components.
+   *
+   * Atoms that are lattice translations of one another, within 0.01 Angstrom
+   * and with the same element and disorder labels, are one site: only the
+   * first is listed. Bonds are the molecule's own together with those of
+   * perceivePeriodicBonds() inside the cell and across its faces.
+   *
+   * @param tolerance Added to the sum of the two covalent radii.
+   * @return The components, ordered by their first atom. Empty if the
+   * molecule has no atoms or no usable unit cell, if an atom has no position,
+   * or if a position is not finite or over a million cells away.
+   */
+  static Array<PeriodicComponent> periodicComponents(const Molecule& molecule,
+                                                     double tolerance = 0.45);
+
+  /**
+   * Replace the atoms of @a molecule with the copies of its molecules that
+   * fall in a fractional range. Only the atoms present are packed; fill the
+   * cell first to pack from symmetry.
+   *
+   * PackingMode::Atoms is buildSupercell(). The other modes keep the
+   * components of periodicComponents() whole. Infinite components are packed
+   * atom by atom instead.
+   *
+   * MoleculesCentroid with integer limits gives a true supercell, as
+   * buildSupercell() does: the range is half-open, only its size matters, the
+   * cell is scaled and an enlarged cell is set to P1. Otherwise the range is
+   * closed and the cell and space group are unchanged.
+   *
+   * Copies keep the element, isotope, formal charge, occupancy, disorder
+   * labels, layer and bonds. Except in Atoms mode, other per-atom data,
+   * constraints, coordinate sets, calculated results and the basis set are
+   * dropped. Cubes and meshes are kept. A residue goes to the first copy of
+   * its atoms, and is dropped if any of them is not placed.
+   *
+   * @param rangeMin The lower fractional limit along a, b and c.
+   * @param rangeMax The upper fractional limit along a, b and c.
+   * @param mode What has to be inside the range.
+   * @param opts Passed to buildSupercell() in Atoms mode. The other modes
+   * always bond the atoms they place.
+   * @return success is false, and @a molecule unchanged, if nothing fits, the
+   * result would be too large, or the input is unusable: no unit cell, an
+   * empty range, a limit that is not finite or beyond a million cells, or a
+   * missing or non-finite atom position.
+   */
+  static PackingResult packCrystal(Molecule& molecule, const Vector3& rangeMin,
+                                   const Vector3& rangeMax, PackingMode mode,
+                                   Options opts = None);
 
   /**
    * Set the unit cell in @a molecule to represent the real-space column-vector
