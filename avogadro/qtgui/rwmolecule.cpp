@@ -14,6 +14,8 @@
 #include <cassert>
 #include <cmath>
 #include <set>
+#include <tuple>
+#include <vector>
 
 #ifdef USE_SPGLIB
 #include <avogadro/core/avospglib.h>
@@ -1058,6 +1060,73 @@ void RWMolecule::buildSupercell(const Vector3& rangeMin,
   QString undoText = tr("Build Super Cell");
 
   modifyMolecule(newMolecule, changes, undoText);
+}
+
+namespace {
+
+// True if packing left every atom, bond and the cell as they were.
+bool sameStructure(const Core::Molecule& a, const Core::Molecule& b)
+{
+  if (a.atomCount() != b.atomCount() || a.bondCount() != b.bondCount() ||
+      a.atomicNumbers() != b.atomicNumbers() ||
+      a.atomPositions3d() != b.atomPositions3d() ||
+      a.hallNumber() != b.hallNumber() ||
+      a.unitCell()->cellMatrix() != b.unitCell()->cellMatrix() ||
+      Core::SpaceGroups::storedOperations(a) !=
+        Core::SpaceGroups::storedOperations(b))
+    return false;
+
+  // The same bonds may be listed in another order.
+  auto bonds = [](const Core::Molecule& molecule) {
+    std::vector<std::tuple<Index, Index, unsigned char>> result;
+    const auto& pairs = molecule.bondPairs();
+    const auto& orders = molecule.bondOrders();
+    result.reserve(pairs.size());
+    for (Index i = 0; i < pairs.size() && i < orders.size(); ++i) {
+      result.emplace_back(std::min(pairs[i].first, pairs[i].second),
+                          std::max(pairs[i].first, pairs[i].second), orders[i]);
+    }
+    std::sort(result.begin(), result.end());
+    return result;
+  };
+  return bonds(a) == bonds(b);
+}
+
+} // namespace
+
+CrystalTools::PackingResult RWMolecule::packCrystal(
+  const Vector3& rangeMin, const Vector3& rangeMax,
+  CrystalTools::PackingMode mode, bool fillFromSymmetry,
+  CrystalTools::Options options)
+{
+  CrystalTools::PackingResult result;
+  if (!m_molecule.unitCell())
+    return result;
+
+  // Edit a plain copy: packing removes atoms one by one, which is very slow
+  // while QtGui::Molecule keeps their unique ids in step.
+  cancelBackgroundCalculations();
+  const Core::Molecule& current = m_molecule;
+  Core::Molecule packed(current);
+
+  if (fillFromSymmetry && CrystalTools::symmetryFillStatus(packed) ==
+                            CrystalTools::FillStatus::Available) {
+    result = CrystalTools::fillFromSymmetry(packed);
+    if (!result.success)
+      return result;
+  }
+  result = CrystalTools::packCrystal(packed, rangeMin, rangeMax, mode, options);
+  if (!result.success || sameStructure(packed, current))
+    return result;
+
+  Molecule::MoleculeChanges changes = Molecule::UnitCell | Molecule::Modified |
+                                      Molecule::Atoms | Molecule::Bonds |
+                                      Molecule::Added | Molecule::Removed;
+  QString undoText = mode == CrystalTools::PackingMode::Atoms
+                       ? tr("Build Super Cell")
+                       : tr("Pack Crystal");
+  modifyMolecule(Molecule(packed), changes, undoText);
+  return result;
 }
 
 void RWMolecule::niggliReduceCell()

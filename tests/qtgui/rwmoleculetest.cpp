@@ -4841,3 +4841,146 @@ TEST(RWMoleculeTest, buildSupercellIntegerRepeats)
   EXPECT_EQ(mol.atomCount(), 2u);
   EXPECT_NEAR(mol.unitCell()->a(), 10.0, 1e-6);
 }
+
+namespace {
+
+using PackingMode = Avogadro::Core::CrystalTools::PackingMode;
+using CrystalTools = Avogadro::Core::CrystalTools;
+
+// A C=O molecule in a P 21/c cell (hall number 81) with the oxygen on a second
+// layer.
+void buildAsymmetricUnit(Molecule& mol)
+{
+  mol.setUnitCell(new Avogadro::Core::UnitCell(
+    Vector3(9.0, 0.0, 0.0), Vector3(0.0, 10.0, 0.0), Vector3(0.0, 0.0, 11.0)));
+  mol.addAtom(6).setPosition3d(Vector3(1.0, 1.5, 2.0));
+  mol.addAtom(8).setPosition3d(Vector3(2.1, 1.5, 2.0));
+  mol.addBond(Index(0), Index(1), 2);
+  mol.setHallNumber(81);
+  mol.layer().addAtom(1, 1);
+}
+
+// Everything packing can change.
+struct Structure
+{
+  explicit Structure(const Molecule& mol)
+    : numbers(mol.atomicNumbers()), positions(mol.atomPositions3d()),
+      orders(mol.bondOrders()), cell(mol.unitCell()->cellMatrix()),
+      hall(mol.hallNumber()),
+      operations(Avogadro::Core::SpaceGroups::storedOperations(mol))
+  {
+    for (const auto& pair : mol.bondPairs())
+      bonds.push_back(pair);
+    for (Index i = 0; i < mol.atomCount(); ++i)
+      layers.push_back(mol.layer().getLayerID(i));
+  }
+
+  bool operator==(const Structure& o) const
+  {
+    return numbers == o.numbers && positions == o.positions &&
+           bonds == o.bonds && orders == o.orders && cell == o.cell &&
+           hall == o.hall && operations == o.operations && layers == o.layers;
+  }
+
+  Array<unsigned char> numbers;
+  Array<Vector3> positions;
+  std::vector<std::pair<Index, Index>> bonds;
+  Array<unsigned char> orders;
+  Avogadro::Matrix3 cell;
+  unsigned short hall;
+  std::vector<std::string> operations;
+  std::vector<size_t> layers;
+};
+
+CrystalTools::PackingResult packInto(Molecule& mol, PackingMode mode,
+                                     double low, double high, bool fill)
+{
+  return mol.undoMolecule()->packCrystal(Vector3::Constant(low),
+                                         Vector3::Constant(high), mode, fill,
+                                         CrystalTools::PerceivePeriodicBonds);
+}
+
+void expectUndoRedo(Molecule& mol, const Structure& before)
+{
+  QUndoStack& stack = mol.undoMolecule()->undoStack();
+  const Structure after(mol);
+  stack.undo();
+  EXPECT_TRUE(Structure(mol) == before);
+  for (Index i = 0; i < mol.atomCount(); ++i)
+    EXPECT_EQ(mol.atomByUniqueId(mol.atomUniqueId(i)).index(), i);
+  stack.redo();
+  EXPECT_TRUE(Structure(mol) == after);
+  for (Index i = 0; i < mol.atomCount(); ++i)
+    EXPECT_EQ(mol.atomByUniqueId(mol.atomUniqueId(i)).index(), i);
+}
+
+} // namespace
+
+// Filling and packing are one step, and undo restores all of it.
+TEST(RWMoleculeTest, packCrystalFillUndoRedo)
+{
+  Molecule mol;
+  buildAsymmetricUnit(mol);
+  const Structure before(mol);
+
+  ASSERT_TRUE(
+    packInto(mol, PackingMode::MoleculesCentroid, 0, 2, true).success);
+  EXPECT_EQ(mol.atomCount(), 64u);
+  EXPECT_EQ(mol.bondCount(), 32u);
+  EXPECT_EQ(mol.hallNumber(), 1);
+  EXPECT_EQ(mol.undoMolecule()->undoStack().count(), 1);
+  EXPECT_EQ(mol.undoMolecule()->undoStack().undoText(), "Pack Crystal");
+  for (Index i = 0; i < mol.atomCount(); ++i)
+    EXPECT_EQ(mol.layer(i), mol.atomicNumber(i) == 8 ? 1u : 0u);
+  expectUndoRedo(mol, before);
+}
+
+TEST(RWMoleculeTest, packCrystalStoredOperationsUndoRedo)
+{
+  Molecule mol;
+  buildAsymmetricUnit(mol);
+  ASSERT_TRUE(Avogadro::Core::SpaceGroups::setStoredOperations(
+    mol, { "x,y,z", "-x+1/4,-y,-z" }, "shifted"));
+  const Structure before(mol);
+
+  ASSERT_TRUE(packInto(mol, PackingMode::Atoms, 0, 2, true).success);
+  EXPECT_EQ(mol.atomCount(), 32u);
+  EXPECT_EQ(mol.undoMolecule()->undoStack().undoText(), "Build Super Cell");
+  EXPECT_TRUE(Avogadro::Core::SpaceGroups::storedOperations(mol).empty());
+  expectUndoRedo(mol, before);
+}
+
+TEST(RWMoleculeTest, packCrystalFailureChangesNothing)
+{
+  Molecule mol;
+  buildAsymmetricUnit(mol);
+  const Structure before(mol);
+  unsigned int changes = 0;
+  QObject::connect(&mol, &Molecule::changed,
+                   [&changes](unsigned int change) { changes |= change; });
+
+  // no whole molecule, an empty range, and too many atoms
+  EXPECT_TRUE(
+    packInto(mol, PackingMode::MoleculesAllAtoms, 0.4, 0.5, true).nothingFits);
+  EXPECT_FALSE(packInto(mol, PackingMode::Atoms, 1, 1, true).success);
+  EXPECT_TRUE(packInto(mol, PackingMode::Atoms, -100, 100, true).tooManyAtoms);
+
+  EXPECT_TRUE(Structure(mol) == before);
+  EXPECT_EQ(mol.undoMolecule()->undoStack().count(), 0);
+  EXPECT_EQ(changes, 0u);
+}
+
+// The original cell with nothing to add is a success without an undo step.
+TEST(RWMoleculeTest, packCrystalNoChangeHasNoUndoStep)
+{
+  Molecule mol;
+  buildAsymmetricUnit(mol);
+  EXPECT_TRUE(packInto(mol, PackingMode::Atoms, 0, 1, false).success);
+  EXPECT_EQ(mol.undoMolecule()->undoStack().count(), 0);
+
+  ASSERT_TRUE(packInto(mol, PackingMode::Atoms, 0, 1, true).success);
+  EXPECT_EQ(mol.atomCount(), 8u);
+  EXPECT_EQ(mol.undoMolecule()->undoStack().count(), 1);
+  EXPECT_TRUE(packInto(mol, PackingMode::Atoms, 0, 1, true).success);
+  EXPECT_EQ(mol.undoMolecule()->undoStack().count(), 1);
+}

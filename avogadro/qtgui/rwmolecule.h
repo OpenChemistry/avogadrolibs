@@ -716,6 +716,25 @@ public:
     Core::CrystalTools::Options options = Core::CrystalTools::None);
 
   /**
+   * Pack the crystal, optionally filling the cell from its symmetry first, as
+   * a single undo step. Changes are emitted.
+   * @param rangeMin The lower fractional limit along a, b and c.
+   * @param rangeMax The upper fractional limit along a, b and c.
+   * @param mode What has to be inside the range.
+   * @param fillFromSymmetry Fill the cell first, if
+   *                Core::CrystalTools::symmetryFillStatus() says it can be.
+   * @param options Passed to Core::CrystalTools::packCrystal().
+   * @return The result of the packing. If success is false, nothing changed.
+   *                A packing that leaves the structure as it was succeeds
+   *                without an undo step.
+   * @sa Core::CrystalTools::packCrystal
+   */
+  Core::CrystalTools::PackingResult packCrystal(
+    const Vector3& rangeMin, const Vector3& rangeMax,
+    Core::CrystalTools::PackingMode mode, bool fillFromSymmetry,
+    Core::CrystalTools::Options options = Core::CrystalTools::None);
+
+  /**
    * Perform a Niggli reduction on the cell. Changes are emitted.
    */
   void niggliReduceCell();
