@@ -80,6 +80,10 @@ public:
   /**
    * Perform a Niggli reduction on @a molecule's unit cell. This produces a
    * canonical unit cell representation that strives to be as cubic as possible.
+   *
+   * The space group of the old axes does not hold for the new ones. If the axes
+   * change, the cell is first filled with the atoms that the Hall number or the
+   * stored operations generate, and the space group becomes P1.
    * @note Implements the niggli reduction algorithm detailed in:
    * Grosse-Kunstleve RW, Sauter NK, Adams PD. Numerically stable
    * algorithms for the computation of reduced unit cells. Acta
