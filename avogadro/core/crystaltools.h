@@ -106,6 +106,20 @@ public:
     bool tooManyAtoms = false;
   };
 
+  /** Whether fillFromSymmetry() can be used on a molecule. */
+  enum class FillStatus
+  {
+    /** The space group is P1, so the atoms present already fill the cell. */
+    NothingToFill,
+    /** The cell can be filled. */
+    Available,
+    /** The space group is not known, or there is no unit cell. */
+    UnknownSpaceGroup,
+    /** The space group has a centered lattice but the cell looks primitive, so
+     * its symmetry operations would put atoms in the wrong places. */
+    PrimitiveCell
+  };
+
   CrystalTools() = delete;  // not implemented
   ~CrystalTools() = delete; // not implemented
 
@@ -293,6 +307,11 @@ public:
    * components of periodicComponents() whole. Infinite components are packed
    * atom by atom instead.
    *
+   * If @a molecule holds more than one atom of a site, such as an earlier
+   * packing view or a cell with boundary copies, Atoms mode also starts from
+   * one atom per site, so that no atoms are stacked. It then keeps and drops
+   * the same data as the other modes.
+   *
    * A molecule is judged by its visible atoms: its centroid, whether any atom
    * and whether every atom is in the range ignore hidden ones, unless all of
    * them are hidden. The copies placed include the hidden atoms.
@@ -321,6 +340,36 @@ public:
   static PackingResult packCrystal(Molecule& molecule, const Vector3& rangeMin,
                                    const Vector3& rangeMax, PackingMode mode,
                                    Options opts = None);
+
+  /**
+   * @return Whether the unit cell of @a molecule can be filled from its space
+   * group (the Hall number, or else the stored symmetry operations).
+   */
+  static FillStatus symmetryFillStatus(const Molecule& molecule);
+
+  /**
+   * Add the atoms that the space group implies and @a molecule lacks, with a
+   * tolerance of 0.25 Angstrom and no copies on the cell boundaries. The atoms
+   * and bonds present are kept as they are. Lattice translations of one site
+   * count as one, so a packed view is not filled copy by copy. New atoms are
+   * wrapped into the cell and bonded, with single bonds, to their neighbors.
+   *
+   * @return success is true if the cell was filled, which may add nothing.
+   * Otherwise @a molecule is unchanged: symmetryFillStatus() is not Available,
+   * an atom position is unusable, or (tooManyAtoms) the filled cell would hold
+   * more than maxPackedAtoms.
+   */
+  static PackingResult fillFromSymmetry(Molecule& molecule);
+
+  /**
+   * @return MoleculesCentroid if every component of the cell is a finite
+   * molecule and at least one has more than one atom, otherwise Atoms.
+   *
+   * @param fill Judge the cell as fillFromSymmetry() would leave it.
+   * @param maxAtoms Larger cells are not examined, and give Atoms.
+   */
+  static PackingMode suggestedPackingMode(const Molecule& molecule, bool fill,
+                                          Index maxAtoms = 2000);
 
   /**
    * Set the unit cell in @a molecule to represent the real-space column-vector

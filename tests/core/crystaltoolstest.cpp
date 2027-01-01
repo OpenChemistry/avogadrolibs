@@ -1269,3 +1269,151 @@ TEST(CrystalToolsTest, packCrystalRefusals)
     EXPECT_TRUE(CrystalTools::periodicComponents(bad).empty());
   }
 }
+
+namespace {
+
+using FillStatus = CrystalTools::FillStatus;
+
+// A C=O molecule in a P 21/c cell (hall number 81), four copies when filled.
+Molecule asymmetricUnit()
+{
+  Molecule mol =
+    boxCell(Vector3(9.0, 10.0, 11.0),
+            { { 6, { 1.0, 1.5, 2.0 } }, { 8, { 2.1, 1.5, 2.0 } } });
+  mol.setHallNumber(81);
+  mol.addBond(Index(0), Index(1), 2);
+  return mol;
+}
+
+// The bonds as (first atom, second atom, order), in a fixed order.
+std::vector<std::array<long, 7>> bondSet(const Molecule& mol)
+{
+  std::vector<std::array<long, 7>> bonds;
+  for (Index i = 0; i < mol.bondCount(); ++i) {
+    const auto pair = mol.bondPair(i);
+    Vector3 a = mol.atomPosition3d(pair.first) * 1000.0;
+    Vector3 b = mol.atomPosition3d(pair.second) * 1000.0;
+    std::array<long, 3> first = { std::lround(a.x()), std::lround(a.y()),
+                                  std::lround(a.z()) };
+    std::array<long, 3> second = { std::lround(b.x()), std::lround(b.y()),
+                                   std::lround(b.z()) };
+    if (second < first)
+      std::swap(first, second);
+    bonds.push_back({ first[0], first[1], first[2], second[0], second[1],
+                      second[2], mol.bondOrder(i) });
+  }
+  std::sort(bonds.begin(), bonds.end());
+  return bonds;
+}
+
+} // namespace
+
+TEST(CrystalToolsTest, symmetryFillStatus)
+{
+  Molecule mol = asymmetricUnit();
+  EXPECT_EQ(CrystalTools::symmetryFillStatus(mol), FillStatus::Available);
+  mol.setHallNumber(1);
+  EXPECT_EQ(CrystalTools::symmetryFillStatus(mol), FillStatus::NothingToFill);
+  mol.setHallNumber(0);
+  EXPECT_EQ(CrystalTools::symmetryFillStatus(mol),
+            FillStatus::UnknownSpaceGroup);
+  ASSERT_TRUE(SpaceGroups::setStoredOperations(mol, { "x,y,z", "-x+1/4,-y,-z" },
+                                               "shifted"));
+  EXPECT_EQ(CrystalTools::symmetryFillStatus(mol), FillStatus::Available);
+  ASSERT_TRUE(CrystalTools::fillFromSymmetry(mol).success);
+  EXPECT_EQ(mol.atomCount(), 4u);
+
+  // A centered space group on a cell with two oblique angles.
+  Molecule primitive = asymmetricUnit();
+  primitive.unitCell()->setCellParameters(5.0, 5.0, 5.0, 1.0, 1.0, 1.0);
+  primitive.setHallNumber(SpaceGroups::hallNumber("C 1 2/c 1"));
+  EXPECT_EQ(CrystalTools::symmetryFillStatus(primitive),
+            FillStatus::PrimitiveCell);
+  EXPECT_FALSE(CrystalTools::fillFromSymmetry(primitive).success);
+  EXPECT_EQ(primitive.atomCount(), 2u);
+
+  EXPECT_EQ(CrystalTools::symmetryFillStatus(Molecule()),
+            FillStatus::UnknownSpaceGroup);
+}
+
+TEST(CrystalToolsTest, fillFromSymmetry)
+{
+  Molecule mol = asymmetricUnit();
+  ASSERT_TRUE(CrystalTools::fillFromSymmetry(mol).success);
+  ASSERT_EQ(mol.atomCount(), 8u);
+  ASSERT_EQ(mol.bondCount(), 4u);
+  EXPECT_EQ(mol.bondOrder(0), 2);
+  EXPECT_NEAR(mol.atomPosition3d(0).x(), 1.0, 1e-9);
+
+  // Nothing is added to a cell that is full, or to a packed view of it.
+  Molecule full(mol);
+  ASSERT_TRUE(CrystalTools::fillFromSymmetry(full).success);
+  EXPECT_EQ(full.atomCount(), 8u);
+  ASSERT_TRUE(pack(full, PackingMode::MoleculesCentroid, -0.5, 1.5).success);
+  const Index packed = full.atomCount();
+  ASSERT_TRUE(CrystalTools::fillFromSymmetry(full).success);
+  EXPECT_EQ(full.atomCount(), packed);
+
+  // Positions missing, as a damaged file can give.
+  Molecule damaged = asymmetricUnit();
+  damaged.addAtom(1);
+  EXPECT_FALSE(CrystalTools::fillFromSymmetry(damaged).success);
+  EXPECT_EQ(CrystalTools::suggestedPackingMode(damaged, true),
+            PackingMode::Atoms);
+}
+
+TEST(CrystalToolsTest, repackingEqualsPackingTheOriginal)
+{
+  Molecule original = asymmetricUnit();
+  ASSERT_TRUE(CrystalTools::fillFromSymmetry(original).success);
+  Molecule view(original);
+  ASSERT_TRUE(pack(view, PackingMode::MoleculesCentroid, -0.5, 1.5).success);
+
+  std::vector<PackingMode> modes = moleculeModes;
+  modes.push_back(PackingMode::Atoms);
+  for (PackingMode mode : modes) {
+    for (const auto& range : std::vector<std::pair<double, double>>{
+           { 0.0, 2.0 }, { -0.25, 1.25 } }) {
+      SCOPED_TRACE(static_cast<int>(mode));
+      SCOPED_TRACE(range.first);
+      auto build = [&](Molecule mol) {
+        EXPECT_TRUE(CrystalTools::fillFromSymmetry(mol).success);
+        EXPECT_TRUE(
+          CrystalTools::packCrystal(mol, Vector3::Constant(range.first),
+                                    Vector3::Constant(range.second), mode,
+                                    CrystalTools::PerceivePeriodicBonds)
+            .success);
+        return mol;
+      };
+      const Molecule expected = build(original);
+      const Molecule repacked = build(view);
+      EXPECT_EQ(atomSet(repacked), atomSet(expected));
+      EXPECT_EQ(bondSet(repacked), bondSet(expected));
+      EXPECT_EQ(repacked.unitCell()->cellMatrix(),
+                expected.unitCell()->cellMatrix());
+    }
+  }
+
+  // Without periodic bonds a repacked view has none across the faces.
+  ASSERT_TRUE(pack(view, PackingMode::Atoms, 0, 1).success);
+  EXPECT_EQ(view.atomCount(), 8u);
+  EXPECT_LT(longestBond(view), 1.2);
+}
+
+TEST(CrystalToolsTest, suggestedPackingMode)
+{
+  const Molecule mol = asymmetricUnit();
+  EXPECT_EQ(CrystalTools::suggestedPackingMode(mol, true),
+            PackingMode::MoleculesCentroid);
+  EXPECT_EQ(CrystalTools::suggestedPackingMode(mol, true, 7),
+            PackingMode::Atoms);
+  EXPECT_EQ(CrystalTools::suggestedPackingMode(mol, false, 7),
+            PackingMode::MoleculesCentroid);
+  // single atoms, and a chain
+  EXPECT_EQ(CrystalTools::suggestedPackingMode(
+              boxCell(Vector3(8.0, 8.0, 8.0), { { 18, { 1, 1, 1 } } }), false),
+            PackingMode::Atoms);
+  EXPECT_EQ(CrystalTools::suggestedPackingMode(
+              boxCell(Vector3(1.4, 8.0, 8.0), { { 6, { 0, 0, 0 } } }), false),
+            PackingMode::Atoms);
+}

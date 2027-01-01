@@ -1312,19 +1312,27 @@ struct SiteBond
   unsigned char order;
 };
 
+std::vector<Vector3> fractionalPositions(const Molecule& molecule)
+{
+  std::vector<Vector3> frac(molecule.atomCount());
+  for (Index i = 0; i < frac.size(); ++i) {
+    frac[i] = molecule.unitCell()->toFractional(molecule.atomPositions3d()[i]);
+  }
+  return frac;
+}
+
 // periodicComponents(), also returning the site of every atom. The molecule
-// must satisfy hasPackablePositions().
+// must satisfy hasPackablePositions(). With @a atomByAtom every component is
+// treated as infinite.
 Array<CrystalTools::PeriodicComponent> findComponents(const Molecule& molecule,
                                                       double tolerance,
-                                                      std::vector<Index>& site)
+                                                      std::vector<Index>& site,
+                                                      bool atomByAtom = false)
 {
   Array<CrystalTools::PeriodicComponent> components;
-  const UnitCell& cell = *molecule.unitCell();
   const Index numAtoms = molecule.atomCount();
 
-  std::vector<Vector3> frac(numAtoms);
-  for (Index i = 0; i < numAtoms; ++i)
-    frac[i] = cell.toFractional(molecule.atomPositions3d()[i]);
+  const std::vector<Vector3> frac = fractionalPositions(molecule);
   site = findSites(molecule, frac);
 
   // Whole cells between an atom and the first atom of its site.
@@ -1374,6 +1382,7 @@ Array<CrystalTools::PeriodicComponent> findComponents(const Molecule& molecule,
     // Reaching an atom again somewhere else means the component never ends.
     const Index id = components.size();
     CrystalTools::PeriodicComponent component;
+    component.isPeriodic = atomByAtom;
     members.assign(1, seed);
     componentOf[seed] = id;
     for (std::size_t next = 0; next < members.size(); ++next) {
@@ -1613,7 +1622,7 @@ double planPlacements(const Molecule& molecule,
 void buildPlacements(Molecule& molecule,
                      const Array<CrystalTools::PeriodicComponent>& components,
                      const std::vector<ComponentPlacement>& placements,
-                     const std::vector<Index>& site)
+                     const std::vector<Index>& site, bool bondAcross)
 {
   const Molecule source(molecule);
   const Index numAtoms = source.atomCount();
@@ -1685,6 +1694,8 @@ void buildPlacements(Molecule& molecule,
     for (Index b = 0; b < component.bonds.size(); ++b) {
       const Index i = std::get<0>(component.bonds[b]);
       const Index j = std::get<1>(component.bonds[b]);
+      if (!bondAcross && !component.bondOffsets[b].isZero())
+        continue;
       const TranslationBox& from = placement.boxes[i];
       const TranslationBox& to = placement.boxes[j];
       Index first = start[i];
@@ -1742,6 +1753,211 @@ void buildPlacements(Molecule& molecule,
 
 } // namespace
 
+namespace {
+
+// The position moved into the cell. Anything just below a far face goes just
+// below the near one, so that filling leaves these atoms where they are.
+Vector3 wrappedPosition(const UnitCell& cell, const Vector3& position)
+{
+  Vector3 frac = cell.toFractional(position);
+  for (int k = 0; k < 3; ++k) {
+    frac[k] -= std::floor(frac[k]);
+    if (frac[k] > 0.998)
+      frac[k] -= 1.0;
+  }
+  return cell.toCartesian(frac);
+}
+
+// A copy of the cell holding one atom per site of @a molecule, with the site
+// properties, layers, bonds and space group. The molecule must satisfy
+// hasPackablePositions().
+Molecule oneAtomPerSite(const Molecule& molecule)
+{
+  const UnitCell& cell = *molecule.unitCell();
+  const std::vector<Index> site =
+    findSites(molecule, fractionalPositions(molecule));
+
+  Molecule sites;
+  sites.setUnitCell(new UnitCell(cell));
+  sites.setHallNumber(molecule.hallNumber());
+  const char* key = SpaceGroups::operationsKey();
+  if (molecule.hasData(key))
+    sites.setData(key, molecule.data(key));
+
+  const bool hasLayers = molecule.layer().maxLayer() > 0;
+  std::vector<Index> local(site.size(), MaxIndex);
+  for (Index i = 0; i < site.size(); ++i) {
+    if (site[i] != i)
+      continue;
+    const Index index = sites.addAtom(molecule.atomicNumber(i)).index();
+    local[i] = index;
+    sites.setAtomPosition3d(
+      index, wrappedPosition(cell, molecule.atomPositions3d()[i]));
+    sites.copySiteProperties(index, molecule, i);
+    const size_t layer = molecule.layer().getLayerID(i);
+    if (hasLayers && layer != MaxIndex)
+      sites.layer().addAtom(layer, index);
+  }
+
+  const Array<std::pair<Index, Index>>& pairs = molecule.bondPairs();
+  const Array<unsigned char>& orders = molecule.bondOrders();
+  for (Index i = 0; i < pairs.size(); ++i) {
+    const Index a = local[site[pairs[i].first]];
+    const Index b = local[site[pairs[i].second]];
+    if (a != b && !sites.bond(a, b).isValid())
+      sites.addBond(a, b, orders[i]);
+  }
+  return sites;
+}
+
+void applySymmetry(Molecule& molecule)
+{
+  constexpr double tolerance = 0.25; // Angstrom, as Fill Unit Cell uses
+  if (molecule.hallNumber() != 0) {
+    SpaceGroups::fillUnitCell(molecule, molecule.hallNumber(), tolerance, true,
+                              false);
+  } else {
+    SpaceGroups::fillUnitCellFromOperations(
+      molecule, SpaceGroups::storedOperations(molecule), tolerance, true,
+      false);
+  }
+}
+
+// The number of symmetry operations, an upper bound on the atoms per site.
+Index operationCount(const Molecule& molecule)
+{
+  if (molecule.hallNumber() != 0) {
+    return SpaceGroups::getTransforms(molecule.hallNumber(), Vector3::Zero())
+      .size();
+  }
+  return SpaceGroups::storedOperations(molecule).size();
+}
+
+// The atoms in the filled cell, counting no further than just past @a limit.
+// Only one atom is filled at a time, so this is cheap next to filling.
+Index filledAtomCount(const Molecule& sites, Index limit)
+{
+  const UnitCell& cell = *sites.unitCell();
+  PositionGrid grid(0.25);
+  Index count = 0;
+  for (Index i = 0; i < sites.atomCount() && count <= limit; ++i) {
+    auto sameSite = [&](Index j) {
+      return sites.atomicNumber(j) == sites.atomicNumber(i) &&
+             (sites.disorderGroups().empty() ||
+              (sites.disorderAssembly(j) == sites.disorderAssembly(i) &&
+               sites.disorderGroup(j) == sites.disorderGroup(i)));
+    };
+    Index found = 0;
+    if (grid.find(sites.atomPosition3d(i), found, sameSite))
+      continue;
+
+    Molecule orbit;
+    orbit.setUnitCell(new UnitCell(cell));
+    orbit.setHallNumber(sites.hallNumber());
+    const char* key = SpaceGroups::operationsKey();
+    if (sites.hasData(key))
+      orbit.setData(key, sites.data(key));
+    orbit.addAtom(sites.atomicNumber(i)).setPosition3d(sites.atomPosition3d(i));
+    applySymmetry(orbit);
+    for (Index k = 0; k < orbit.atomCount(); ++k) {
+      const Vector3 position = wrappedPosition(cell, orbit.atomPosition3d(k));
+      if (!grid.find(position, found, sameSite)) {
+        grid.insert(position, i);
+        ++count;
+      }
+    }
+  }
+  return count;
+}
+
+} // namespace
+
+CrystalTools::FillStatus CrystalTools::symmetryFillStatus(
+  const Molecule& molecule)
+{
+  const UnitCell* cell = molecule.unitCell();
+  const unsigned short hall = molecule.hallNumber();
+  if (!cell || hall > SpaceGroups::lastHallNumber)
+    return FillStatus::UnknownSpaceGroup;
+  if (hall == 1)
+    return FillStatus::NothingToFill;
+  if (hall == 0) {
+    return SpaceGroups::operationsAreValid(
+             SpaceGroups::storedOperations(molecule))
+             ? FillStatus::Available
+             : FillStatus::UnknownSpaceGroup;
+  }
+  return SpaceGroups::cellLooksPrimitive(hall, *cell)
+           ? FillStatus::PrimitiveCell
+           : FillStatus::Available;
+}
+
+CrystalTools::PackingResult CrystalTools::fillFromSymmetry(Molecule& molecule)
+{
+  PackingResult result;
+  if (symmetryFillStatus(molecule) != FillStatus::Available ||
+      !hasPackablePositions(molecule))
+    return result;
+
+  Molecule sites = oneAtomPerSite(molecule);
+  const Index numSites = sites.atomCount();
+  if (static_cast<double>(numSites) * operationCount(sites) >
+        static_cast<double>(maxPackedAtoms) &&
+      filledAtomCount(sites, maxPackedAtoms) > maxPackedAtoms) {
+    result.tooManyAtoms = true;
+    return result;
+  }
+  applySymmetry(sites);
+  result.success = true;
+
+  // Only the atoms the symmetry added go into the molecule.
+  const Index oldCount = molecule.atomCount();
+  const bool hasLayers = molecule.layer().maxLayer() > 0;
+  for (Index i = numSites; i < sites.atomCount(); ++i) {
+    const Index index = molecule.addAtom(sites.atomicNumber(i)).index();
+    molecule.setAtomPosition3d(index, sites.atomPosition3d(i));
+    molecule.copySiteProperties(index, sites, i);
+    const size_t layer = sites.layer().getLayerID(i);
+    if (hasLayers && layer != MaxIndex)
+      molecule.layer().addAtom(layer, index);
+  }
+  if (molecule.atomCount() == oldCount)
+    return result;
+
+  // The bonds across the faces are left to packing.
+  for (const PeriodicBond& bond : perceivePeriodicBonds(molecule, 0.45, true)) {
+    if (bond.perceived && bond.offset.isZero() &&
+        std::max(bond.atom1, bond.atom2) >= oldCount &&
+        !molecule.bond(bond.atom1, bond.atom2).isValid())
+      molecule.addBond(bond.atom1, bond.atom2, bond.order);
+  }
+  return result;
+}
+
+CrystalTools::PackingMode CrystalTools::suggestedPackingMode(
+  const Molecule& molecule, bool fill, Index maxAtoms)
+{
+  if (!hasPackablePositions(molecule))
+    return PackingMode::Atoms;
+
+  Molecule sites = oneAtomPerSite(molecule);
+  if (sites.atomCount() > maxAtoms)
+    return PackingMode::Atoms;
+  if (fill && symmetryFillStatus(sites) == FillStatus::Available) {
+    if (filledAtomCount(sites, maxAtoms) > maxAtoms)
+      return PackingMode::Atoms;
+    fillFromSymmetry(sites);
+  }
+
+  bool molecular = false;
+  for (const PeriodicComponent& component : periodicComponents(sites)) {
+    if (component.isPeriodic)
+      return PackingMode::Atoms;
+    molecular = molecular || component.atoms.size() > 1;
+  }
+  return molecular ? PackingMode::MoleculesCentroid : PackingMode::Atoms;
+}
+
 Array<CrystalTools::PeriodicComponent> CrystalTools::periodicComponents(
   const Molecule& molecule, double tolerance)
 {
@@ -1779,7 +1995,17 @@ CrystalTools::PackingResult CrystalTools::packCrystal(Molecule& molecule,
   }
   constexpr double cap = static_cast<double>(maxPackedAtoms);
 
+  // More than one atom per site, such as an earlier packing view, would be
+  // copied on top of each other, so such input is packed from its sites.
+  bool repeatedSites = false;
   if (mode == PackingMode::Atoms) {
+    const std::vector<Index> sites =
+      findSites(molecule, fractionalPositions(molecule));
+    for (Index i = 0; i < sites.size(); ++i)
+      repeatedSites = repeatedSites || sites[i] != i;
+  }
+
+  if (mode == PackingMode::Atoms && !repeatedSites) {
     // Count what buildSupercell() would make, and how far it would search.
     const Index numAtoms = molecule.atomCount();
     double total = 0.0;
@@ -1814,11 +2040,13 @@ CrystalTools::PackingResult CrystalTools::packCrystal(Molecule& molecule,
     return result;
   }
 
+  const bool atomByAtom = mode == PackingMode::Atoms;
   std::vector<Index> site;
   const Array<PeriodicComponent> components =
-    findComponents(molecule, 0.45, site);
+    findComponents(molecule, 0.45, site, atomByAtom);
 
-  const bool trueCell = mode == PackingMode::MoleculesCentroid && integerLimits;
+  const bool trueCell =
+    (atomByAtom || mode == PackingMode::MoleculesCentroid) && integerLimits;
   std::vector<ComponentPlacement> placements;
   const double total =
     planPlacements(molecule, components, rangeMin, rangeMax, mode,
@@ -1831,13 +2059,14 @@ CrystalTools::PackingResult CrystalTools::packCrystal(Molecule& molecule,
     result.nothingFits = true;
     return result;
   }
-  for (std::size_t n = 0; n < components.size(); ++n) {
+  for (std::size_t n = 0; !atomByAtom && n < components.size(); ++n) {
     for (const TranslationBox& box : placements[n].boxes)
       result.hadPeriodicComponent =
         result.hadPeriodicComponent || box.size() > 0.0;
   }
 
-  buildPlacements(molecule, components, placements, site);
+  const bool bondAcross = !atomByAtom || (opts & PerceivePeriodicBonds) != 0;
+  buildPlacements(molecule, components, placements, site, bondAcross);
   if (trueCell)
     enlargeCell(molecule, rangeMax - rangeMin);
 
