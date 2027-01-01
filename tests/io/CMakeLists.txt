@@ -5,6 +5,7 @@ cmake_language(DEFER CALL avogadro_fail_on_empty_gtest)
 set(tests
   Cif
   CifSymmetry
+  CrystalPacking
   BondOrdersCorpus
   Cjson
   Cml
