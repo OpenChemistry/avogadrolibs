@@ -1420,3 +1420,18 @@ TEST(CrystalToolsTest, suggestedPackingMode)
               boxCell(Vector3(1.4, 8.0, 8.0), { { 6, { 0, 0, 0 } } }), false),
             PackingMode::Atoms);
 }
+
+// Perceiving bonds among every copy in a large view would take the square of
+// its size in memory, so this would not finish.
+TEST(CrystalToolsTest, repackLargeView)
+{
+  Molecule mol = asymmetricUnit();
+  ASSERT_TRUE(CrystalTools::fillFromSymmetry(mol).success);
+  ASSERT_TRUE(pack(mol, PackingMode::MoleculesCentroid, -0.25, 15.25).success);
+  ASSERT_GT(mol.atomCount(), 25000u);
+
+  ASSERT_TRUE(CrystalTools::fillFromSymmetry(mol).success);
+  ASSERT_TRUE(pack(mol, PackingMode::MoleculesCentroid, 0, 1).success);
+  EXPECT_EQ(mol.atomCount(), 8u);
+  EXPECT_EQ(mol.bondCount(), 4u);
+}

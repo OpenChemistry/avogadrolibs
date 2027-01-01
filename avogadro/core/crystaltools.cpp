@@ -590,6 +590,31 @@ PeriodicBondKey periodicBondKey(Index atom1, Index atom2,
   return forward < reverse ? forward : reverse;
 }
 
+// The radius used to perceive bonds, matching Molecule::perceiveBondsSimple().
+double bondingRadius(unsigned char atomicNumber)
+{
+  const double radius = Elements::radiusCovalent(atomicNumber);
+  return radius > 0.0 ? radius : 2.0;
+}
+
+// The lattice offset for the second atom of a bond the molecule already has,
+// @a delta being its fractional position from the first. Only a bond too long
+// to be a bond at all is moved to another image: in a cell whose shortest axis
+// is under twice a bond length (rutile's c axis) an ordinary bond can reach
+// past the half-cell mark, to an image it was never bonded to.
+Vector3i bondImageOffset(const UnitCell& cell, const Vector3& delta,
+                         double cutoff)
+{
+  if (!(cell.toCartesian(delta).norm() > cutoff))
+    return Vector3i(0, 0, 0);
+  return Vector3i(-static_cast<int>(std::lround(delta.x())),
+                  -static_cast<int>(std::lround(delta.y())),
+                  -static_cast<int>(std::lround(delta.z())));
+}
+
+// Bonds shorter than this are coincident atoms, as for perceiveBondsSimple().
+constexpr double minBondDistance = 0.45;
+
 } // namespace
 
 Array<CrystalTools::PeriodicBond> CrystalTools::perceivePeriodicBonds(
@@ -619,40 +644,23 @@ Array<CrystalTools::PeriodicBond> CrystalTools::perceivePeriodicBonds(
   for (Index i = 0; i < numAtoms; ++i)
     frac[i] = cell->toFractional(positions[i]);
 
-  // Cache the covalent radii, matching Molecule::perceiveBondsSimple().
   std::vector<double> radii(numAtoms);
   double maxRadius = 0.0;
   for (Index i = 0; i < numAtoms; ++i) {
-    radii[i] = Elements::radiusCovalent(molecule.atomicNumber(i));
-    if (radii[i] <= 0.0)
-      radii[i] = 2.0;
+    radii[i] = bondingRadius(molecule.atomicNumber(i));
     maxRadius = std::max(maxRadius, radii[i]);
   }
   const double maxDistance = 2.0 * maxRadius + tolerance;
 
   // Re-point the existing bonds that were stored stretched right across the
   // cell, so they become the short bonds they really are.
-  //
-  // Only bonds that are already too long to be a bond at all are touched. The
-  // nearest image is not a safe test on its own: in a cell whose shortest axis
-  // is under twice a bond length - rutile's c axis is 2.96 A, shorter than two
-  // Ti-O bonds - an ordinary bond can reach past the half-cell mark and be
-  // "corrected" onto an image it was never bonded to.
   std::set<PeriodicBondKey> seen;
   for (auto& bond : bonds) {
     const double cutoff = radii[bond.atom1] + radii[bond.atom2] + tolerance;
-    const Vector3 delta = frac[bond.atom2] - frac[bond.atom1];
-    if (cell->toCartesian(delta).norm() > cutoff) {
-      bond.offset = Vector3i(-static_cast<int>(std::lround(delta.x())),
-                             -static_cast<int>(std::lround(delta.y())),
-                             -static_cast<int>(std::lround(delta.z())));
-    }
+    bond.offset =
+      bondImageOffset(*cell, frac[bond.atom2] - frac[bond.atom1], cutoff);
     seen.insert(periodicBondKey(bond.atom1, bond.atom2, bond.offset));
   }
-  // Bonds shorter than this are treated as coincident atoms rather than a bond,
-  // again matching perceiveBondsSimple().
-  const double minDistance = 0.45;
-
   const Vector3 aVec = cell->aVector();
   const Vector3 bVec = cell->bVector();
   const Vector3 cVec = cell->cVector();
@@ -753,7 +761,7 @@ Array<CrystalTools::PeriodicBond> CrystalTools::perceivePeriodicBonds(
       const double distanceSq =
         (searchPositions[n] - searchPositions[i]).squaredNorm();
       if (distanceSq >= cutoff * cutoff ||
-          distanceSq <= minDistance * minDistance)
+          distanceSq <= minBondDistance * minBondDistance)
         continue;
 
       // Each bond is found twice, once from either end.
@@ -1332,6 +1340,7 @@ Array<CrystalTools::PeriodicComponent> findComponents(const Molecule& molecule,
   Array<CrystalTools::PeriodicComponent> components;
   const Index numAtoms = molecule.atomCount();
 
+  const UnitCell& cell = *molecule.unitCell();
   const std::vector<Vector3> frac = fractionalPositions(molecule);
   site = findSites(molecule, frac);
 
@@ -1345,11 +1354,8 @@ Array<CrystalTools::PeriodicComponent> findComponents(const Molecule& molecule,
   std::vector<std::vector<std::pair<Index, Vector3i>>> neighbors(numAtoms);
   std::vector<SiteBond> bonds;
   std::set<std::tuple<Index, Index, int, int, int>> seen;
-  for (const auto& bond :
-       CrystalTools::perceivePeriodicBonds(molecule, tolerance, true)) {
-    Index i = site[bond.atom1];
-    Index j = site[bond.atom2];
-    Vector3i offset = bond.offset + wrap(bond.atom2) - wrap(bond.atom1);
+  auto addSiteBond = [&](Index i, Index j, Vector3i offset,
+                         unsigned char order) {
     // One direction for each undirected bond.
     const bool negative =
       offset.x() < 0 ||
@@ -1361,12 +1367,42 @@ Array<CrystalTools::PeriodicComponent> findComponents(const Molecule& molecule,
     }
     // A bond between two copies of one atom is no bond.
     if (i == j && offset.isZero())
-      continue;
+      return;
     if (!seen.emplace(i, j, offset.x(), offset.y(), offset.z()).second)
-      continue;
+      return;
     neighbors[i].emplace_back(j, offset);
     neighbors[j].emplace_back(i, Vector3i(-offset));
-    bonds.push_back(SiteBond{ i, j, offset, bond.order });
+    bonds.push_back(SiteBond{ i, j, offset, order });
+  };
+
+  const Array<std::pair<Index, Index>>& pairs = molecule.bondPairs();
+  const Array<unsigned char>& orders = molecule.bondOrders();
+  for (Index b = 0; b < pairs.size() && b < orders.size(); ++b) {
+    const Index u = pairs[b].first;
+    const Index v = pairs[b].second;
+    const double cutoff = bondingRadius(molecule.atomicNumber(u)) +
+                          bondingRadius(molecule.atomicNumber(v)) + tolerance;
+    const Vector3i offset = bondImageOffset(cell, frac[v] - frac[u], cutoff);
+    addSiteBond(site[u], site[v], offset + wrap(v) - wrap(u), orders[b]);
+  }
+
+  // Perceive bonds between the sites alone. Among all the copies that a packing
+  // view holds, the number of bonded pairs would grow as its square.
+  Molecule unbonded;
+  unbonded.setUnitCell(new UnitCell(cell));
+  std::vector<Index> source;
+  for (Index i = 0; i < numAtoms; ++i) {
+    if (site[i] != i)
+      continue;
+    const Index index = unbonded.addAtom(molecule.atomicNumber(i)).index();
+    unbonded.setAtomPosition3d(index, molecule.atomPositions3d()[i]);
+    unbonded.copySiteProperties(index, molecule, i);
+    source.push_back(i);
+  }
+  for (const auto& bond :
+       CrystalTools::perceivePeriodicBonds(unbonded, tolerance, true)) {
+    addSiteBond(source[bond.atom1], source[bond.atom2], bond.offset,
+                bond.order);
   }
 
   const std::vector<bool> hidden = hiddenAtomMask(molecule);
@@ -1833,6 +1869,40 @@ Index operationCount(const Molecule& molecule)
   return SpaceGroups::storedOperations(molecule).size();
 }
 
+// Bond every atom from @a first on to the atoms within bonding distance of it.
+// Bonds across the faces of the cell are left to packing. Perceiving periodic
+// bonds instead would be quadratic in the copies of a packing view.
+void bondNewAtoms(Molecule& molecule, Index first)
+{
+  constexpr double tolerance = 0.45;
+  double maxRadius = 0.0;
+  for (Index i = 0; i < molecule.atomCount(); ++i)
+    maxRadius = std::max(maxRadius, bondingRadius(molecule.atomicNumber(i)));
+
+  const Array<Vector3> positions = molecule.atomPositions3d();
+  const NeighborPerceiver perceiver(
+    positions, static_cast<float>(2.0 * maxRadius + tolerance));
+  Array<Index> neighbors;
+  for (Index i = first; i < molecule.atomCount(); ++i) {
+    const unsigned char element = molecule.atomicNumber(i);
+    if (isNobleGas(element))
+      continue;
+    perceiver.getNeighborsInclusiveInPlace(neighbors, positions[i]);
+    for (Index j : neighbors) {
+      const unsigned char other = molecule.atomicNumber(j);
+      if (j == i || isNobleGas(other) || (element == 1 && other == 1) ||
+          molecule.areDisorderAlternatives(i, j))
+        continue;
+      const double cutoff =
+        bondingRadius(element) + bondingRadius(other) + tolerance;
+      const double distance = (positions[j] - positions[i]).norm();
+      if (distance < cutoff && distance > minBondDistance &&
+          !molecule.bond(i, j).isValid())
+        molecule.addBond(i, j, 1);
+    }
+  }
+}
+
 // The atoms in the filled cell, counting no further than just past @a limit.
 // Only one atom is filled at a time, so this is cheap next to filling.
 Index filledAtomCount(const Molecule& sites, Index limit)
@@ -1938,13 +2008,7 @@ CrystalTools::PackingResult CrystalTools::fillFromSymmetry(Molecule& molecule)
   if (molecule.atomCount() == oldCount)
     return result;
 
-  // The bonds across the faces are left to packing.
-  for (const PeriodicBond& bond : perceivePeriodicBonds(molecule, 0.45, true)) {
-    if (bond.perceived && bond.offset.isZero() &&
-        std::max(bond.atom1, bond.atom2) >= oldCount &&
-        !molecule.bond(bond.atom1, bond.atom2).isValid())
-      molecule.addBond(bond.atom1, bond.atom2, bond.order);
-  }
+  bondNewAtoms(molecule, oldCount);
   return result;
 }
 
