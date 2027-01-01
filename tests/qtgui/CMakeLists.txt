@@ -40,6 +40,7 @@ set(tests
   PluginLayerManager
   RWLayerManager
   RWMolecule
+  ScientificSpinBox
   TimedProgressDialog
   TomlParse
   UndoMergeTracker
@@ -61,6 +62,11 @@ if(USE_SUBPROCESS)
   if(Python3_EXECUTABLE)
     list(APPEND tests InterfaceScript PythonScript)
   endif()
+endif()
+
+if(USE_SUBPROCESS AND Python3_EXECUTABLE AND TARGET Avogadro::MoleQueue)
+  list(APPEND tests InputGeneratorError)
+  set(InputGeneratorLink Avogadro::MoleQueue)
 endif()
 
 if (BUILD_MOLEQUEUE AND USE_SUBPROCESS)
@@ -96,7 +102,7 @@ endforeach()
 # main.cpp creates the one QApplication, so link gtest without gtest_main.
 add_executable(AvogadroQtGuiTests main.cpp ${testSrcs})
 target_link_libraries(AvogadroQtGuiTests Avogadro::QtGui ${QtOpenGLLink}
- ${MoleQueueLink}
+ ${MoleQueueLink} ${InputGeneratorLink}
  ${GTEST_LIBRARIES} ${EXTRA_LINK_LIB}
  Qt${QT_VERSION}::Widgets Qt${QT_VERSION}::Test)
 
@@ -106,6 +112,20 @@ add_executable(AvogadroQtGuiCoreAppTests colorthemecoreapptest.cpp)
 target_link_libraries(AvogadroQtGuiCoreAppTests Avogadro::QtGui
  ${GTEST_LIBRARIES} ${EXTRA_LINK_LIB} Qt${QT_VERSION}::Core)
 add_test(NAME "QtGui-ColorThemeCoreApp" COMMAND AvogadroQtGuiCoreAppTests)
+
+# The peptide builder of the InsertPeptide plugin has no widgets, so it is
+# compiled straight into its test rather than through the plugin. It reads the
+# amino acid z-matrices of the fragments repository, which the test skips
+# itself without.
+set(peptideSrc "${AvogadroLibs_SOURCE_DIR}/avogadro/qtplugins/insertpeptide")
+add_executable(AvogadroPeptideBuilderTests
+  peptidebuildertest.cpp "${peptideSrc}/peptidebuilder.cpp")
+target_include_directories(AvogadroPeptideBuilderTests PRIVATE "${peptideSrc}")
+target_compile_definitions(AvogadroPeptideBuilderTests PRIVATE
+  PEPTIDE_AMINO_DIR="${AvogadroLibs_SOURCE_DIR}/../fragments/amino")
+target_link_libraries(AvogadroPeptideBuilderTests Avogadro::Core
+ ${GTEST_BOTH_LIBRARIES} ${EXTRA_LINK_LIB} Qt${QT_VERSION}::Core)
+add_test(NAME "QtGui-PeptideBuilder" COMMAND AvogadroPeptideBuilderTests)
 
 # Now add all of the tests, using the gtest_filter argument so that only those
 # cases are run in each test invocation.

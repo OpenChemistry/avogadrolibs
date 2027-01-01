@@ -17,6 +17,7 @@
 #include <QtCore/QAbstractTableModel>
 #include <QtCore/QDir>
 #include <QtCore/QIODevice>
+#include <QtCore/QScopeGuard>
 #include <QtCore/QSortFilterProxyModel>
 #include <QtCore/QString>
 #include <QtCore/QTextStream>
@@ -145,6 +146,13 @@ void PropertyView::selectionChanged(const QItemSelection& selected,
   }
 
   m_updatingSelection = true;
+  // Tell the model this selection change is ours.
+  if (m_model != nullptr)
+    m_model->setOwnSelectionChange(true);
+  const auto done = qScopeGuard([this]() {
+    if (m_model != nullptr)
+      m_model->setOwnSelectionChange(false);
+  });
 
   // Start by clearing the molecule selection
   for (Index i = 0; i < m_molecule->atomCount(); ++i)
@@ -211,6 +219,15 @@ void PropertyView::selectionChanged(const QItemSelection& selected,
   QTableView::selectionChanged(selected, deselected);
 }
 
+void PropertyView::setModel(QAbstractItemModel* model)
+{
+  // Qt reports an empty selection for a new model, which selectionChanged()
+  // would take for the user deselecting every atom.
+  m_updatingSelection = true;
+  QTableView::setModel(model);
+  m_updatingSelection = false;
+}
+
 void PropertyView::setSourceModel(PropertyModel* model)
 {
   if (m_model != nullptr)
@@ -226,8 +243,11 @@ void PropertyView::setSourceModel(PropertyModel* model)
   // undo. Treat a reset as internal from start to finish.
   connect(m_model, &QAbstractItemModel::modelAboutToBeReset, this,
           [this]() { m_updatingSelection = true; });
-  connect(m_model, &QAbstractItemModel::modelReset, this,
-          [this]() { m_updatingSelection = false; });
+  connect(m_model, &QAbstractItemModel::modelReset, this, [this]() {
+    m_updatingSelection = false;
+    // The conformer table keeps the displayed conformer's row selected.
+    syncConformerSelection();
+  });
 }
 
 void PropertyView::setMolecule(Molecule* molecule)
@@ -571,7 +591,7 @@ void PropertyView::copySelectedRowsToClipboard()
 void PropertyView::constrainSelectedRows()
 {
   // get the selected rows (if any)
-  QModelIndexList selectedRows = selectionModel()->selectedRows();
+  const QModelIndexList selectedRows = selectionModel()->selectedRows();
 
   // if nothing is selected, we're done
   if (selectedRows.isEmpty())
@@ -645,7 +665,7 @@ void PropertyView::constrainSelectedRows()
 void PropertyView::unconstrainSelectedRows()
 {
   // get the selected rows (if any)
-  QModelIndexList selectedRows = selectionModel()->selectedRows();
+  const QModelIndexList selectedRows = selectionModel()->selectedRows();
 
   // if nothing is selected, we're done
   if (selectedRows.isEmpty())
@@ -715,7 +735,7 @@ void PropertyView::unfreezeAtom()
 void PropertyView::setFrozen(bool freeze)
 {
   // get the selected rows (if any)
-  QModelIndexList selectedRows = selectionModel()->selectedRows();
+  const QModelIndexList selectedRows = selectionModel()->selectedRows();
 
   // if nothing is selected, we're done
   if (selectedRows.isEmpty())
@@ -765,7 +785,7 @@ void PropertyView::freezeZ()
 void PropertyView::freezeAxis(int axis)
 {
   // get the selected rows (if any)
-  QModelIndexList selectedRows = selectionModel()->selectedRows();
+  const QModelIndexList selectedRows = selectionModel()->selectedRows();
 
   // if nothing is selected, we're done
   if (selectedRows.isEmpty())
@@ -962,6 +982,22 @@ void PropertyView::contextMenuEvent(QContextMenuEvent* event)
     QAction* addPropertyAction = menu.addAction(tr("Add Property…"));
     connect(addPropertyAction, &QAction::triggered, this,
             &PropertyView::addProperty);
+  }
+
+  // Which atoms the whole-molecule quantities count.
+  if (m_type == PropertyType::ConformerType && m_molecule != nullptr) {
+    const bool selectionOnly = Core::conformerSelectionOnly(*m_molecule);
+    QAction* selectionAction = menu.addAction(tr("Selected Atoms Only"));
+    selectionAction->setCheckable(true);
+    selectionAction->setChecked(selectionOnly);
+    selectionAction->setEnabled(selectionOnly ||
+                                !m_molecule->isSelectionEmpty());
+    connect(selectionAction, &QAction::triggered, this, [this](bool checked) {
+      if (m_molecule == nullptr)
+        return;
+      Core::setConformerSelectionOnly(*m_molecule, checked);
+      m_molecule->emitChanged(Molecule::Properties);
+    });
   }
 
   // Energies come out of a file in a unit the file does not record, so the

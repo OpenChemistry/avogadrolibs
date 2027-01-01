@@ -463,7 +463,7 @@ Index valueToIndex(double value)
   constexpr double maxExactInteger = 9007199254740992.0; // 2^53
   // Both comparisons are written so that NaN, which compares false against
   // everything, and infinity fail them rather than reaching the cast below,
-  // where they would be undefined behaviour.
+  // where they would be undefined behavior.
   if (!(value >= 0.0) || !(value <= maxExactInteger))
     return MaxIndex;
 
@@ -691,6 +691,26 @@ const Array<double>& Molecule::occupancies() const
   return m_atomState.occupancies.array();
 }
 
+Array<std::string>& Molecule::disorderAssemblies()
+{
+  return m_atomState.disorderAssemblies.array();
+}
+
+const Array<std::string>& Molecule::disorderAssemblies() const
+{
+  return m_atomState.disorderAssemblies.array();
+}
+
+Array<std::string>& Molecule::disorderGroups()
+{
+  return m_atomState.disorderGroups.array();
+}
+
+const Array<std::string>& Molecule::disorderGroups() const
+{
+  return m_atomState.disorderGroups.array();
+}
+
 Array<signed char>& Molecule::formalCharges()
 {
   return m_atomState.formalCharges.array();
@@ -859,7 +879,7 @@ namespace {
 // are the ones this list is apt to miss. m_residues is residue-indexed but
 // the Atom proxies in its name maps store atom indices; m_constraints names
 // up to four atoms per constraint; and m_basisSet records the atom each basis
-// function is centred on. All three need reindexing all the same, and
+// function is centered on. All three need reindexing all the same, and
 // swapAtom() handles them explicitly at its end. So do the scan coordinates,
 // which name atoms as constraints do but live in the property map rather than
 // in a member of their own. removeAtom() handles the constraints and the scan
@@ -1107,7 +1127,7 @@ void Molecule::swapAtom(Index a, Index b)
   // helpers above: the array is residue-indexed, and it is the Atom proxies
   // inside each residue's name map that carry an atom index. Left alone, a
   // residue's atom names go on pointing at indices that now hold different
-  // atoms -- the residue silently adopts its neighbours.
+  // atoms -- the residue silently adopts its neighbors.
   for (auto& residue : m_residues) {
     for (auto& entry : residue.m_atomNameMap) {
       const Index index = entry.second.index();
@@ -1133,12 +1153,46 @@ void Molecule::swapAtom(Index a, Index b)
   remapAtomReferences(m_constraints, reindex);
   remapScanCoordinates(*this, reindex);
 
-  // A basis set records which atom each basis function is centred on. Only
+  // A basis set records which atom each basis function is centered on. Only
   // those recorded indices move: the basis functions keep their order, so
   // molecular orbital coefficients, which are indexed by basis function,
   // remain valid.
   if (m_basisSet != nullptr)
     basisSet()->swapAtomIndices(a, b);
+}
+
+Molecule::AtomArrayLengths Molecule::atomArrayLengths() const
+{
+  AtomArrayLengths lengths;
+  lengths.positions = m_positions3d.size();
+  lengths.forces = m_forceVectors.size();
+  lengths.coordinates.reserve(m_coordinates3d.size());
+  for (const auto& frame : m_coordinates3d)
+    lengths.coordinates.push_back(frame.size());
+  lengths.velocities.reserve(m_velocities.size());
+  for (const auto& frame : m_velocities)
+    lengths.velocities.push_back(frame.size());
+  return lengths;
+}
+
+void Molecule::trimAtomArrays(const AtomArrayLengths& lengths)
+{
+  if (m_positions3d.size() > lengths.positions)
+    m_positions3d.resize(lengths.positions);
+  if (m_forceVectors.size() > lengths.forces)
+    m_forceVectors.resize(lengths.forces);
+  const size_t sets =
+    std::min(m_coordinates3d.size(), lengths.coordinates.size());
+  for (size_t i = 0; i < sets; ++i) {
+    if (m_coordinates3d[i].size() > lengths.coordinates[i])
+      m_coordinates3d[i].resize(lengths.coordinates[i]);
+  }
+  const size_t velocities =
+    std::min(m_velocities.size(), lengths.velocities.size());
+  for (size_t i = 0; i < velocities; ++i) {
+    if (m_velocities[i].size() > lengths.velocities[i])
+      m_velocities[i].resize(lengths.velocities[i]);
+  }
 }
 
 bool Molecule::removeAtom(Index index)
@@ -1192,7 +1246,7 @@ bool Molecule::removeAtom(Index index)
   // Losing an atom makes this a different molecule, so anything calculated
   // from the old one goes rather than being reindexed. Contrast the members
   // above, which are either the structure itself or user state about it
-  // (labels, colours, selection, frozen atoms) and do follow their atoms.
+  // (labels, colors, selection, frozen atoms) and do follow their atoms.
   //
   // swapAtom() reindexes instead, and is right to: swapping two indices
   // relabels the same structure rather than changing it.
@@ -2021,9 +2075,11 @@ double Molecule::monoisotopicMass() const
 Vector3 Molecule::centerOfGeometry() const
 {
   Vector3 center(0.0, 0.0, 0.0);
+  if (atomCount() == 0)
+    return center;
   for (Index i = 0; i < atomCount(); ++i)
     center += atom(i).position3d();
-  return center / atomCount();
+  return center / static_cast<Real>(atomCount());
 }
 
 Vector3 Molecule::centerOfMass() const
@@ -2039,15 +2095,22 @@ Vector3 Molecule::centerOfMass() const
     center += (curr_atom.position3d() * mass);
     totalMass += mass;
   }
+  // No mass at all (no atoms, or only dummy atoms): fall back to the
+  // geometric center, which is zero for an empty molecule.
+  if (!(totalMass > 0.0))
+    return centerOfGeometry();
   center /= totalMass;
   return center;
 }
 
 double Molecule::radius() const
 {
+  // The largest distance of any atom center from the center of geometry.
   double radius = 0.0;
   if (atomCount() > 0) {
-    radius = (centerOfGeometry() - atom(0).position3d()).norm();
+    const Vector3 center = centerOfGeometry();
+    for (Index i = 0; i < atomCount(); ++i)
+      radius = std::max(radius, (atom(i).position3d() - center).norm());
   }
   return radius;
 }
@@ -2061,7 +2124,30 @@ std::pair<Vector3, Vector3> Molecule::bestFitPlane(const Array<Vector3>& pos)
 {
   // copy coordinates to matrix in Eigen format
   size_t num_atoms = pos.size();
-  assert(num_atoms >= 3);
+
+  // A plane is not determined by fewer than three points. Return the
+  // centroid with an arbitrary (but perpendicular, where possible) normal.
+  if (num_atoms < 3) {
+    Vector3 centroid = Vector3::Zero();
+    for (size_t i = 0; i < num_atoms; ++i)
+      centroid += pos[i];
+    if (num_atoms > 0)
+      centroid /= static_cast<Real>(num_atoms);
+
+    Vector3 normal = Vector3::UnitZ();
+    if (num_atoms == 2) {
+      const Vector3 axis = pos[1] - pos[0];
+      if (axis.norm() > 1.0e-10) {
+        // Cross with the Cartesian axis least aligned with the bond.
+        Index least = 0;
+        axis.cwiseAbs().minCoeff(&least);
+        const Vector3 perp = axis.cross(Vector3::Unit(least));
+        if (perp.norm() > 1.0e-10)
+          normal = perp.normalized();
+      }
+    }
+    return std::make_pair(centroid, normal);
+  }
   Eigen::Matrix<Vector3::Scalar, Eigen::Dynamic, Eigen::Dynamic> coord(
     3, num_atoms);
   for (size_t i = 0; i < num_atoms; ++i) {
@@ -2538,7 +2624,7 @@ void Molecule::perceiveBondOrders()
   perceiveBondOrders(BondOrderOptions());
 }
 
-void Molecule::perceiveBondsSimple(const double tolerance, const double min)
+void Molecule::perceiveBondsSimple(const double tolerance, const double minimum)
 {
   // check for coordinates
   if (m_positions3d.size() != atomCount() || m_positions3d.size() < 2)
@@ -2566,6 +2652,11 @@ void Molecule::perceiveBondsSimple(const double tolerance, const double min)
   // each pair only needs to be considered once, at min(i, j).
   const Array<Vector3>& positions = m_positions3d; // avoid copy-on-write checks
   Array<Index> neighbors;
+  // atoms in different disorder groups are alternatives and are never bonded;
+  // nothing is checked unless the molecule has some disorder
+  const bool anyDisorder = hasDisorder();
+  // compare squared distances to avoid an expensive square root per pair
+  const double minsq = minimum * minimum;
   for (Index i = 0; i < atomCount(); i++) {
     // Don't automatically bond nobel gases to anything
     const unsigned char iNumber = atomicNumber(i);
@@ -2606,8 +2697,11 @@ void Molecule::perceiveBondsSimple(const double tolerance, const double min)
       // check radius and add bond if needed
       double cutoffSq = cutoff * cutoff;
       double diffsq = diff.squaredNorm();
-      if (diffsq < cutoffSq && diffsq > min * min)
+      if (diffsq < cutoffSq && diffsq > minsq) {
+        if (anyDisorder && areDisorderAlternatives(i, j))
+          continue;
         addBond(atom(i), atom(j), 1);
+      }
     }
   }
 }
@@ -2801,9 +2895,20 @@ void Molecule::updateVelocityProperties()
   setData("temperatures", temperatures);
 }
 
+bool Molecule::isWaterOxygen(Index atomId) const
+{
+  if (atomId >= atomCount() || atomId >= m_graph.size() ||
+      atomicNumber(atomId) != 8)
+    return false;
+
+  const std::vector<size_t> neighbors = m_graph.neighbors(atomId);
+  return neighbors.size() == 2 && atomicNumber(neighbors[0]) == 1 &&
+         atomicNumber(neighbors[1]) == 1;
+}
+
 double Molecule::atomMass(Index atomId) const
 {
-  // A labelled atom weighs what its isotope weighs, which is the difference
+  // A labeled atom weighs what its isotope weighs, which is the difference
   // between a C-H and a C-D stretch -- and, here, between the right
   // temperature and one several percent out. Same rule as mass().
   if (isotope(atomId) > 0)

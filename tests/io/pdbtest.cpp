@@ -7,10 +7,12 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <iomanip>
 #include <sstream>
 
+#include <avogadro/core/conformerquantity.h>
 #include <avogadro/core/molecule.h>
 #include <avogadro/core/residue.h>
 
@@ -439,7 +441,7 @@ TEST(PdbTest, elementColumnWinsOverAtomName)
   // A name that would read as carbon by the column convention, but the file
   // says calcium, so calcium it is.
   contents += pdbAtomRecordWithElement(2, " CA ", "UNK", 1, 1.0, "CA", "  ");
-  // Lower case in the file is still a valid symbol once normalised.
+  // Lower case in the file is still a valid symbol once normalized.
   contents += pdbAtomRecordWithElement(3, "ZN  ", "UNK", 1, 2.0, "zn", "  ");
   contents += "END\n";
 
@@ -690,4 +692,71 @@ TEST(PdbTest, altLocOccupancyIsNotStored)
   ASSERT_EQ(molecule.atomCount(), 1);
   ASSERT_EQ(molecule.occupancies().size(), 1u);
   EXPECT_EQ(molecule.occupancy(0), 0.6);
+}
+
+// Reference values from an independent numpy calculation: equal weights over
+// the counted atoms, every model superposed to remove rigid-body motion.
+TEST(PdbTest, villinDeviationsAndFluctuations)
+{
+  using Avogadro::Index;
+
+  Molecule molecule;
+  ASSERT_TRUE(PdbFormat().readFile(
+    std::string(AVOGADRO_DATA) + "/data/pdb/villin_N68H.pdb", molecule));
+  ASSERT_EQ(molecule.coordinate3dCount(), static_cast<size_t>(10));
+
+  // The protein, without its water and ions.
+  auto counted = Avogadro::Core::conformerAtoms(molecule);
+  EXPECT_EQ(counted.scope, Avogadro::Core::ConformerAtomScope::Solute);
+  ASSERT_EQ(counted.indices.size(), static_cast<size_t>(582));
+  EXPECT_EQ(counted.indices.back(), static_cast<Index>(581));
+
+  auto values = Avogadro::Core::atomFluctuations(molecule, counted);
+  ASSERT_EQ(values.size(), molecule.atomCount());
+  double sum = 0.0;
+  for (Index i = 0; i < 582; ++i)
+    sum += values[i];
+  const auto begin = values.begin();
+  const auto extremes = std::minmax_element(begin, begin + 582);
+  EXPECT_NEAR(sum / 582.0, 0.5622, 0.001);
+  EXPECT_NEAR(*extremes.first, 0.2050, 0.001);
+  EXPECT_NEAR(*extremes.second, 1.7447, 0.001);
+  EXPECT_EQ(extremes.second - begin, 108);
+  EXPECT_NEAR(values[4], 0.5245, 0.001);
+  EXPECT_NEAR(values[23], 0.4773, 0.001);
+  EXPECT_NEAR(values[34], 0.3156, 0.001);
+  EXPECT_NEAR(values[563], 0.3607, 0.001);
+  EXPECT_TRUE(std::isnan(values[582]));
+
+  const Avogadro::Core::ConformerQuantity rmsd(
+    Avogadro::Core::ConformerQuantity::Type::Rmsd);
+  auto series = Avogadro::Core::evaluateConformerQuantity(molecule, rmsd);
+  ASSERT_EQ(series.size(), static_cast<size_t>(10));
+  const double protein[] = { 0.0,    0.6245, 0.7145, 0.8082, 0.8160,
+                             0.8438, 0.9044, 0.9975, 1.0430, 1.1087 };
+  for (size_t i = 0; i < 10; ++i)
+    EXPECT_NEAR(series[i], protein[i], 0.001) << "model " << i;
+
+  // Only part of the protein, fitted on itself.
+  Avogadro::Core::setConformerSelectionOnly(molecule, true);
+  for (Index i = 159; i <= 241; ++i)
+    molecule.setAtomSelected(i, true);
+  series = Avogadro::Core::evaluateConformerQuantity(molecule, rmsd);
+  const double selected[] = { 0.0,    0.4086, 0.6117, 0.5111, 0.6864,
+                              0.6327, 0.6598, 0.7580, 0.5087, 0.5864 };
+  ASSERT_EQ(series.size(), static_cast<size_t>(10));
+  for (size_t i = 0; i < 10; ++i)
+    EXPECT_NEAR(series[i], selected[i], 0.001) << "model " << i;
+
+  counted = Avogadro::Core::conformerAtoms(molecule);
+  values = Avogadro::Core::atomFluctuations(molecule, counted);
+  ASSERT_EQ(values.size(), molecule.atomCount());
+  sum = 0.0;
+  for (Index i = 159; i <= 241; ++i)
+    sum += values[i];
+  EXPECT_NEAR(sum / 83.0, 0.3754, 0.001);
+  EXPECT_NEAR(*std::max_element(values.begin() + 159, values.begin() + 242),
+              1.1707, 0.001);
+  EXPECT_TRUE(std::isnan(values[158]));
+  EXPECT_TRUE(std::isnan(values[242]));
 }

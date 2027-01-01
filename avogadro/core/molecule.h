@@ -313,6 +313,96 @@ public:
    */
   bool setOccupancy(Index atomId, double occupancy);
 
+  /**
+   * @return an array of the crystallographic disorder assembly labels of the
+   * atoms in the molecule, as in the CIF @c _atom_site_disorder_assembly. The
+   * array is empty unless some disorder has been set; an entry may be empty
+   * too (see disorderAssembly()). Use setDisorders() or setDisorder() to
+   * change it.
+   */
+  Array<std::string>& disorderAssemblies();
+
+  /** \overload */
+  const Array<std::string>& disorderAssemblies() const;
+
+  /**
+   * @return an array of the crystallographic disorder group labels of the
+   * atoms in the molecule, as in the CIF @c _atom_site_disorder_group. An
+   * empty label is an atom that is not disordered; the array is empty unless
+   * some disorder has been set.
+   */
+  Array<std::string>& disorderGroups();
+
+  /** \overload */
+  const Array<std::string>& disorderGroups() const;
+
+  /**
+   * Get the disorder assembly label of the requested atom. The labels are
+   * stored as the CIF file gives them. Atoms of one assembly that are in
+   * different disorder groups are alternatives to each other (see
+   * areDisorderAlternatives()); an empty assembly is the one implicit
+   * assembly of the structure.
+   * @param atomId The index of the atom.
+   * @return The assembly label, or an empty string if none has been set or
+   * @a atomId is invalid.
+   */
+  std::string disorderAssembly(Index atomId) const;
+
+  /**
+   * Get the disorder group label of the requested atom (for example "1" or
+   * "2", or a negative one such as "-1" for SHELX disorder across a symmetry
+   * element).
+   * @param atomId The index of the atom.
+   * @return The group label, or an empty string if the atom is not disordered,
+   * none has been set or @a atomId is invalid.
+   */
+  std::string disorderGroup(Index atomId) const;
+
+  /**
+   * Replace the disorder labels of all the atoms. The group array is what
+   * says an atom is disordered; an empty assembly array means that every atom
+   * is in the one implicit assembly.
+   * @param assemblies The assembly labels. Must be empty or of length
+   * atomCount().
+   * @param groups The group labels. Must be empty or of length atomCount().
+   * @return True on success, false (changing nothing) otherwise.
+   */
+  bool setDisorders(const Core::Array<std::string>& assemblies,
+                    const Core::Array<std::string>& groups);
+
+  /**
+   * Set the disorder labels of a single atom. Empty labels mean not
+   * disordered (an empty group) and the implicit assembly (an empty assembly).
+   * @param atomId The index of the atom to modify.
+   * @param assembly The disorder assembly label.
+   * @param group The disorder group label.
+   * @return True on success, false (changing nothing) otherwise.
+   */
+  bool setDisorder(Index atomId, const std::string& assembly,
+                   const std::string& group);
+
+  /**
+   * @return True if atoms @a atomA and @a atomB are alternatives of a
+   * disordered site: both are in a disorder group, the groups differ and they
+   * are in the same assembly. Alternatives are never bonded to each other.
+   * False if either index is invalid or the molecule has no disorder.
+   */
+  bool areDisorderAlternatives(Index atomA, Index atomB) const;
+
+  /**
+   * @return true if the molecule stores disorder labels (see disorderGroups()).
+   */
+  bool hasDisorder() const;
+
+  /**
+   * Copy the site occupancy and the disorder labels of atom @p sourceIndex of
+   * @p source to atom @p atomId of this molecule. Each is copied only if
+   * @p source stores it, so a molecule with neither does not start to. The
+   * source may be this molecule.
+   */
+  void copySiteProperties(Index atomId, const Molecule& source,
+                          Index sourceIndex);
+
   /** \returns a vector of colors for the atoms in the moleucle. */
   Array<Vector3ub>& colors();
 
@@ -442,6 +532,22 @@ public:
 
   /** @return whether the selection is empty or not */
   bool isSelectionEmpty() const;
+
+  /** @return the indices of the selected atoms, in ascending order. */
+  std::vector<Index> selectedAtoms() const;
+
+  /**
+   * @return true when the atom at @p atomId is an oxygen bonded to exactly two
+   * atoms, both hydrogen -- the oxygen of a water molecule.
+   */
+  bool isWaterOxygen(Index atomId) const;
+
+  /**
+   * @return the mass of the atom at @p atomId in amu, the mass of its isotope
+   * where one is set. The rule mass() uses, for anything that has to weigh
+   * the atoms one at a time.
+   */
+  double atomMass(Index atomId) const;
 
   /** A map of custom element atomic numbers to string identifiers. These ids
    * can be used to override the generic custom element names returned by the
@@ -838,7 +944,9 @@ public:
 
   /**
    * @return The center of mass of the molecule obtained by summing the
-   * coordinates of the atoms weighted by mass.
+   * coordinates of the atoms weighted by mass. If the total mass is not
+   * positive (no atoms, or only dummy atoms), the center of geometry is
+   * returned instead.
    */
   Vector3 centerOfMass() const;
 
@@ -1031,13 +1139,15 @@ public:
 
   /**
    * Perceives bonds in the molecule based on the 3D coordinates of the atoms.
-   *  atoms are considered bonded if within the sum of radii
-   *  plus a small @p tolerance.
-   * @param tolerance The calculation tolerance.
-   * @param minDistance = atoms closer than the square of this are ignored
+   *  atoms are considered bonded if within the sum of covalent radii
+   *  plus a small @p tolerance, except if they are closer than @p minimum.
+   * @param tolerance How much further apart (in angstrom) than the sums of the
+   * covalent radii a pair of atoms may be and yet still be perceived as bonded.
+   * @param minimum How far apart (in angstrom) a pair of atoms must be to be
+   * perceived as bonded.
    */
   void perceiveBondsSimple(const double tolerance = 0.45,
-                           const double minDistance = 0.32);
+                           const double minimum = 0.32);
 
   /**
    * Perceives bonds in the molecule based on preset residue data.
@@ -1512,6 +1622,29 @@ public:
   void swapAtom(Index a, Index b);
 
   /**
+   * How many atoms each of the optional position arrays covers: the active
+   * positions, the forces, and every coordinate set and set of velocities.
+   * swapAtom() pads one that reaches only one of the two atoms out to the
+   * other, with zeros, and swapping back cannot take the padding off again.
+   */
+  struct AtomArrayLengths
+  {
+    size_t positions = 0;
+    size_t forces = 0;
+    std::vector<size_t> coordinates;
+    std::vector<size_t> velocities;
+  };
+
+  /** @return the lengths to give to trimAtomArrays() once swaps are undone. */
+  AtomArrayLengths atomArrayLengths() const;
+
+  /**
+   * Cut every array swapAtom() has padded back to @p lengths. An array that
+   * is no longer than that, or that is not in @p lengths, is left alone.
+   */
+  void trimAtomArrays(const AtomArrayLengths& lengths);
+
+  /**
    * Drop everything that was calculated from the structure -- partial
    * charges, forces, velocities, normal modes and spectra. Call this from
    * any edit that changes which atoms or bonds exist: those results describe
@@ -1574,7 +1707,8 @@ protected:
   ElementMask m_elements; //!< Which elements this molecule contains (e.g., for
                           //!< force fields)
   // The optional per-atom columns that Molecule never indexes directly: 2D
-  // positions, labels, hybridizations, formal charges, isotopes, colors,
+  // positions, labels, hybridizations, formal charges, isotopes, occupancies,
+  // disorder labels, colors,
   // selection, the frozen mask and the custom properties. See atomstate.h.
   AtomState m_atomState;
   Array<Vector3> m_positions3d;
@@ -1623,13 +1757,6 @@ private:
    * the center-of-mass translation that was subtracted out.
    */
   double temperature(const Array<Vector3>& velocities) const;
-
-  /**
-   * @return the mass of the atom at @p atomId in amu, the mass of its isotope
-   * where one is set. The rule mass() uses, for anything that has to weigh
-   * the atoms one at a time.
-   */
-  double atomMass(Index atomId) const;
 
   /**
    * Take every data member except the layer state from @p other, leaving it
@@ -1771,6 +1898,73 @@ inline bool Molecule::setOccupancy(Index atomId, double occupancy)
   return m_atomState.occupancies.set(atomId, occupancy, atomCount(), 1.0);
 }
 
+inline std::string Molecule::disorderAssembly(Index atomId) const
+{
+  return m_atomState.disorderAssemblies.value(atomId, std::string());
+}
+
+inline std::string Molecule::disorderGroup(Index atomId) const
+{
+  return m_atomState.disorderGroups.value(atomId, std::string());
+}
+
+inline bool Molecule::setDisorders(const Core::Array<std::string>& assemblies,
+                                   const Core::Array<std::string>& groups)
+{
+  // check both before changing either
+  const Index count = atomCount();
+  if ((!assemblies.empty() && assemblies.size() != count) ||
+      (!groups.empty() && groups.size() != count))
+    return false;
+  // Copy first: the arguments may be this molecule's own columns, which the
+  // first setAll() would overwrite before the second one reads them.
+  const Core::Array<std::string> assemblyCopy = assemblies;
+  const Core::Array<std::string> groupCopy = groups;
+  m_atomState.disorderAssemblies.setAll(assemblyCopy, count, true);
+  m_atomState.disorderGroups.setAll(groupCopy, count, true);
+  return true;
+}
+
+inline bool Molecule::setDisorder(Index atomId, const std::string& assembly,
+                                  const std::string& group)
+{
+  if (atomId >= atomCount())
+    return false;
+  m_atomState.disorderAssemblies.set(atomId, assembly, atomCount());
+  m_atomState.disorderGroups.set(atomId, group, atomCount());
+  return true;
+}
+
+inline bool Molecule::areDisorderAlternatives(Index atomA, Index atomB) const
+{
+  const Array<std::string>& groups = m_atomState.disorderGroups.array();
+  if (atomA >= groups.size() || atomB >= groups.size() ||
+      groups[atomA].empty() || groups[atomB].empty() ||
+      groups[atomA] == groups[atomB])
+    return false;
+  return disorderAssembly(atomA) == disorderAssembly(atomB);
+}
+
+inline bool Molecule::hasDisorder() const
+{
+  return !m_atomState.disorderGroups.empty();
+}
+
+inline void Molecule::copySiteProperties(Index atomId, const Molecule& source,
+                                         Index sourceIndex)
+{
+  // read the values first: source may be this molecule and be reallocated
+  if (!source.m_atomState.occupancies.empty()) {
+    const double occupancy = source.occupancy(sourceIndex);
+    setOccupancy(atomId, occupancy);
+  }
+  if (source.hasDisorder()) {
+    const std::string assembly = source.disorderAssembly(sourceIndex);
+    const std::string group = source.disorderGroup(sourceIndex);
+    setDisorder(atomId, assembly, group);
+  }
+}
+
 inline const Molecule::ElementMask Molecule::elements() const
 {
   return m_elements;
@@ -1888,6 +2082,16 @@ inline bool Molecule::isSelectionEmpty() const
       return false;
   }
   return true;
+}
+
+inline std::vector<Index> Molecule::selectedAtoms() const
+{
+  std::vector<Index> selected;
+  for (Index i = 0; i < atomCount(); ++i) {
+    if (atomSelected(i))
+      selected.push_back(i);
+  }
+  return selected;
 }
 
 inline Vector3 Molecule::forceVector(Index atomId) const

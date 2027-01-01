@@ -36,7 +36,8 @@ QString highestVersionedDirectory(const QString& base)
 
   QString newest;
   QVersionNumber newestVersion;
-  for (const QString& candidate : dir.entryList(filters, QDir::Dirs)) {
+  const QStringList candidates = dir.entryList(filters, QDir::Dirs);
+  for (const QString& candidate : candidates) {
     // Only accept names that are entirely a version number, so that leftovers
     // such as "3.1.1-backup" are skipped rather than parsed as "3.1.1".
     const bool versionOnly =

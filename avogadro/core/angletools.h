@@ -134,7 +134,7 @@ inline Real outOfPlaneAngle(const Vector3& point, const Vector3& b,
 
 /**
  * Remove the jumps a periodic coordinate makes when it crosses the end of its
- * range, by taking the shortest step between each pair of neighbours.
+ * range, by taking the shortest step between each pair of neighbors.
  * @param values The series to unwrap, in place, in the order it was measured
  * @param period The period of the coordinate, e.g. 360 for degrees
  *
@@ -170,7 +170,7 @@ inline void unwrapPeriodicValues(std::vector<T>& values, T period)
 
 /**
  * Slide a periodic series by whole periods into the window that holds the most
- * of its values, breaking ties towards the centre of that window.
+ * of its values, breaking ties towards the center of that window.
  * @param values The series to shift, in place
  * @param period The period of the coordinate, e.g. 360 for degrees
  * @param minimum The lower edge of the preferred window, e.g. -180

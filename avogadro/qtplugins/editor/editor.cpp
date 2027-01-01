@@ -147,7 +147,7 @@ Editor::Editor(QObject* parent_)
     m_molecule(nullptr), m_glWidget(nullptr), m_renderer(nullptr),
     m_toolWidget(nullptr), m_pressedButtons(Qt::NoButton),
     m_clickedAtomicNumber(INVALID_ATOMIC_NUMBER), m_bondAdded(false),
-    m_fixValenceLater(false), m_dragCancelled(false), m_layerManager("Editor")
+    m_fixValenceLater(false), m_dragCanceled(false), m_layerManager("Editor")
 {
   QString shortcut = tr("Ctrl+2", "control-key 2");
   m_activateAction->setText(tr("Draw"));
@@ -325,11 +325,11 @@ QUndoCommand* Editor::mouseReleaseEvent(QMouseEvent* e)
 
   switch (e->button()) {
     case Qt::LeftButton: {
-      const bool cancelled = m_dragCancelled;
+      const bool canceled = m_dragCanceled;
       reset();
       e->accept();
       m_molecule->endMergeMode();
-      if (cancelled) {
+      if (canceled) {
         // Revert the drag's provisional edits, then drop the entry: an
         // obsolete command is deleted by redo() instead of re-applied.
         QUndoStack& stack = m_molecule->undoStack();
@@ -539,7 +539,7 @@ void Editor::reset()
   m_pressedButtons = Qt::NoButton;
   m_clickedAtomicNumber = INVALID_ATOMIC_NUMBER;
   m_bondAdded = false;
-  m_dragCancelled = false;
+  m_dragCanceled = false;
 
   m_bondDistance = 0.0f;
   emit drawablesChanged();
@@ -832,7 +832,7 @@ void Editor::atomLeftDrag(QMouseEvent* e)
 {
   // Always accept move events when atoms are clicked:
   e->accept();
-  m_dragCancelled = false;
+  m_dragCanceled = false;
 
   // Build up a MoleculeChanges bitfield
   Molecule::MoleculeChanges changes = Molecule::NoChange;
@@ -901,7 +901,7 @@ void Editor::atomLeftDrag(QMouseEvent* e)
     // adds nothing: no hydrogen fix-up, and the release drops the undo entry.
     if (overLockedAtom && m_clickedAtomicNumber == INVALID_ATOMIC_NUMBER) {
       m_fixValenceLater = false;
-      m_dragCancelled = true;
+      m_dragCanceled = true;
     }
 
     // If there is nothing to undo, do nothing.

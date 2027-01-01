@@ -20,6 +20,7 @@ set(tests
   Constraint
   ContrastColor
   ConformerQuantity
+  ConvexHull
   CoordinateBlockGenerator
   CoordinateSet
   CrystalTools
@@ -32,6 +33,7 @@ set(tests
   GaussianSet
   GaussianShellNormalization
   Graph
+  HiddenAtoms
   InternalCoordinates
   Kekulize
   Layer
@@ -45,6 +47,8 @@ set(tests
   Residue
   RingPerceiver
   SecondaryStructure
+  SlaterSet
+  Superposition
   Utilities
   UnitCell
   Variant

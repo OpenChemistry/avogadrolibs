@@ -7,6 +7,7 @@
 #include <avogadro/quantumio/gamessus.h>
 #include <avogadro/quantumio/gaussiancube.h>
 #include <avogadro/quantumio/gaussianfchk.h>
+#include <avogadro/quantumio/mkl.h>
 #include <avogadro/quantumio/molden.h>
 #include <avogadro/quantumio/mopacaux.h>
 #include <avogadro/quantumio/nwchemjson.h>
@@ -93,6 +94,7 @@ PYBIND11_MODULE(io, m)
   Io::FileFormatManager::registerFormat(new GAMESSUSOutput);
   Io::FileFormatManager::registerFormat(new GaussianFchk);
   Io::FileFormatManager::registerFormat(new GaussianCube);
+  Io::FileFormatManager::registerFormat(new MklFile);
   Io::FileFormatManager::registerFormat(new MoldenFile);
   Io::FileFormatManager::registerFormat(new MopacAux);
   Io::FileFormatManager::registerFormat(new NWChemJson);

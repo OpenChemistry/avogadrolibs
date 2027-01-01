@@ -11,7 +11,7 @@ name: Rendering Benchmark
 # * Median CPU stage timings are compared with a per-configuration baseline.
 #   A stage more than 25% slower is only a warning: shared runners are noisy.
 #   GPU timings are recorded but never compared, because with llvmpipe they
-#   measure the software rasteriser.
+#   measure the software rasterizer.
 #
 # Every run uploads candidate baselines (candidate-*.json) in the artifact.
 # To refresh a baseline, download them from a nightly run and commit them as

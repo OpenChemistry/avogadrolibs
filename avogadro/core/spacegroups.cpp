@@ -1007,18 +1007,34 @@ void removeIdentity(std::vector<SymmetryOperation>& ops)
   ops.erase(std::remove(ops.begin(), ops.end(), identity), ops.end());
 }
 
-// Add an atom of the given element at a cartesian position, with its isotope
-// (0 for the default) and its site occupancy (none if the molecule stores no
-// occupancies, so that it does not start to).
-void addImage(Molecule& mol, unsigned char atomicNum, unsigned short isotope,
-              std::optional<double> occupancy, const Vector3& position)
+// Add a copy of atom @p source of @p mol at a cartesian position, with the
+// same element, isotope, site occupancy and disorder labels. The copy joins
+// the layer of the atom it is an image of, unless the molecule has a single
+// layer (or the source is in none) and it stays in the active layer.
+void addImage(Molecule& mol, Index source, const Vector3& position)
 {
-  Atom newAtom = mol.addAtom(atomicNum);
+  Atom newAtom = mol.addAtom(mol.atomicNumber(source));
   newAtom.setPosition3d(position);
+  const unsigned short isotope = mol.isotope(source);
+  if (mol.layer().maxLayer() > 0) {
+    const size_t layer = mol.layer().getLayerID(source);
+    if (layer != MaxIndex)
+      mol.layer().addAtom(layer, newAtom.index());
+  }
   if (isotope != 0)
     newAtom.setIsotope(isotope);
-  if (occupancy)
-    newAtom.setOccupancy(*occupancy);
+  mol.copySiteProperties(newAtom.index(), mol, source);
+}
+
+// True if atom @p index carries the disorder labels of atom @p source. A
+// molecule without disorder labels matches everything, so coincident atoms
+// are merged as before.
+bool hasSameDisorder(const Molecule& mol, Index index, Index source)
+{
+  if (mol.disorderGroups().empty())
+    return true;
+  return mol.disorderAssembly(index) == mol.disorderAssembly(source) &&
+         mol.disorderGroup(index) == mol.disorderGroup(source);
 }
 
 // Remove every atom that is the image of an earlier atom of the same element
@@ -1082,20 +1098,12 @@ void fillWithTransforms(
   if (!uc)
     return;
 
-  Array<unsigned char> atomicNumbers = mol.atomicNumbers();
-  Array<unsigned short> isotopes = mol.isotopes(); // may be empty
-  Array<double> occupancies = mol.occupancies();   // may be empty
   Array<Vector3> positions = mol.atomPositions3d();
   Index numAtoms = mol.atomCount();
 
   // We are going to loop through the original atoms. That is why
   // we have numAtoms cached instead of using atomCount().
   for (Index i = 0; i < numAtoms; ++i) {
-    unsigned char atomicNum = atomicNumbers[i];
-    unsigned short isotope = i < isotopes.size() ? isotopes[i] : 0;
-    std::optional<double> occupancy;
-    if (!occupancies.empty())
-      occupancy = mol.occupancy(i);
     Vector3 pos = uc->toFractional(positions[i]);
 
     Array<Vector3> newAtoms = transformsOf(pos);
@@ -1113,7 +1121,7 @@ void fillWithTransforms(
       bool atomAlreadyPresent = false;
       for (Index k = 0; k < mol.atomCount(); k++) {
         Real distance = uc->distance(mol.atomPosition3d(k), newCandidate);
-        if (distance <= cartTol) {
+        if (distance <= cartTol && hasSameDisorder(mol, k, i)) {
           atomAlreadyPresent = true;
           break; // no need to keep looking
         }
@@ -1124,7 +1132,7 @@ void fillWithTransforms(
         continue;
 
       // If we got this far, add the atom!
-      addImage(mol, atomicNum, isotope, occupancy, newCandidate);
+      addImage(mol, i, newCandidate);
     }
   }
 
@@ -1308,17 +1316,9 @@ void SpaceGroups::fillTranslationalCopies(Molecule& mol, double cartTol)
     return;
   UnitCell* uc = mol.unitCell();
 
-  Array<unsigned char> atomicNumbers = mol.atomicNumbers();
-  Array<unsigned short> isotopes = mol.isotopes(); // may be empty
-  Array<double> occupancies = mol.occupancies();   // may be empty
   Array<Vector3> positions = mol.atomPositions3d();
   Index numAtoms = mol.atomCount();
   for (Index i = 0; i < numAtoms; ++i) {
-    unsigned char atomicNum = atomicNumbers[i];
-    unsigned short isotope = i < isotopes.size() ? isotopes[i] : 0;
-    std::optional<double> occupancy;
-    if (!occupancies.empty())
-      occupancy = mol.occupancy(i);
     Vector3 pos = uc->toFractional(positions[i]);
 
     Array<Vector3> newAtoms;
@@ -1367,7 +1367,7 @@ void SpaceGroups::fillTranslationalCopies(Molecule& mol, double cartTol)
       for (Index k = 0; k < mol.atomCount(); k++) {
         Real distSq = (mol.atomPosition3d(k) - newCandidate).squaredNorm();
 
-        if (distSq <= cartTolSq) {
+        if (distSq <= cartTolSq && hasSameDisorder(mol, k, i)) {
           atomAlreadyPresent = true;
           break;
         }
@@ -1378,7 +1378,7 @@ void SpaceGroups::fillTranslationalCopies(Molecule& mol, double cartTol)
         continue;
 
       // If we got this far, add the atom!
-      addImage(mol, atomicNum, isotope, occupancy, newCandidate);
+      addImage(mol, i, newCandidate);
     }
   }
 }

@@ -38,7 +38,7 @@ OBProcess::OBProcess(QObject* parent_)
     // If not overridden, look for an obabel next to the executable.
     QDir baseDir(QCoreApplication::applicationDirPath());
     if (!baseDir.absolutePath().startsWith("/usr/") &&
-        QFileInfo(baseDir.absolutePath() + '/' + m_obabelExecutable).exists()) {
+        QFileInfo::exists(baseDir.absolutePath() + '/' + m_obabelExecutable)) {
       m_obabelExecutable = baseDir.absolutePath() + '/' + m_obabelExecutable;
       QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
 
@@ -122,7 +122,7 @@ bool OBProcess::queryReadFormats()
           << "formats"
           << "read";
 
-  executeObabel(options, this, SLOT(queryReadFormatsPrepare()));
+  executeObabel(options, this, &OBProcess::queryReadFormatsPrepare);
   return true;
 }
 
@@ -139,7 +139,7 @@ bool OBProcess::queryWriteFormats()
           << "formats"
           << "write";
 
-  executeObabel(options, this, SLOT(queryWriteFormatsPrepare()));
+  executeObabel(options, this, &OBProcess::queryWriteFormatsPrepare);
   return true;
 }
 
@@ -154,7 +154,7 @@ void OBProcess::queryReadFormatsPrepare()
 
   QString output = QString::fromLatin1(m_process->readAllStandardOutput());
 
-  QRegularExpression parser(R"(\s*([^\s]+)\s+--\s+([^\n]+)\n)");
+  static const QRegularExpression parser(R"(\s*([^\s]+)\s+--\s+([^\n]+)\n)");
   QRegularExpressionMatch match;
   int pos = 0;
   while ((match = parser.match(output, pos)).hasMatch()) {
@@ -183,7 +183,7 @@ void OBProcess::queryWriteFormatsPrepare()
 
   QString output = QString::fromLatin1(m_process->readAllStandardOutput());
 
-  QRegularExpression parser(R"(\s*([^\s]+)\s+--\s+([^\n]+)\n)");
+  static const QRegularExpression parser(R"(\s*([^\s]+)\s+--\s+([^\n]+)\n)");
   QRegularExpressionMatch match;
   int pos = 0;
   while ((match = parser.match(output, pos)).hasMatch()) {
@@ -221,7 +221,7 @@ bool OBProcess::convert(const QByteArray& input, const QString& inFormat,
   realOptions << QString("-i%1").arg(inFormat) << QString("-o%1").arg(outFormat)
               << options;
 
-  executeObabel(realOptions, this, SLOT(convertPrepareOutput()), input);
+  executeObabel(realOptions, this, &OBProcess::convertPrepareOutput, input);
   return true;
 }
 
@@ -237,7 +237,7 @@ bool OBProcess::convert(const QString& filename, const QString& inFormat,
   realOptions << QString("-i%1").arg(inFormat) << filename
               << QString("-o%1").arg(outFormat) << options;
 
-  executeObabel(realOptions, this, SLOT(convertPrepareOutput()));
+  executeObabel(realOptions, this, &OBProcess::convertPrepareOutput);
   return true;
 }
 
@@ -253,9 +253,10 @@ void OBProcess::convertPrepareOutput()
 
   // Check for errors.
   QString errorOutput = QString::fromLatin1(m_process->readAllStandardError());
-  QRegularExpression errorChecker("\\b0 molecules converted\\b"
-                                  "|"
-                                  "obabel: cannot read input format!");
+  static const QRegularExpression errorChecker(
+    "\\b0 molecules converted\\b"
+    "|"
+    "obabel: cannot read input format!");
   if (!errorOutput.contains(errorChecker)) {
     if (m_process->exitStatus() == QProcess::NormalExit)
       output = m_process->readAllStandardOutput();
@@ -280,7 +281,7 @@ bool OBProcess::queryForceFields()
   options << "-L"
           << "forcefields";
 
-  executeObabel(options, this, SLOT(queryForceFieldsPrepare()));
+  executeObabel(options, this, &OBProcess::queryForceFieldsPrepare);
   return true;
 }
 
@@ -295,7 +296,8 @@ void OBProcess::queryForceFieldsPrepare()
 
   QString output = QString::fromLatin1(m_process->readAllStandardOutput());
 
-  QRegularExpression parser(R"(([^\s]+)\s+(\S[^\n]*[^\n\.]+)\.?\n)");
+  static const QRegularExpression parser(
+    R"(([^\s]+)\s+(\S[^\n]*[^\n\.]+)\.?\n)");
   QRegularExpressionMatch match;
   int pos = 0;
   while ((match = parser.match(output, pos)).hasMatch()) {
@@ -322,7 +324,7 @@ bool OBProcess::queryCharges()
   options << "-L"
           << "charges";
 
-  executeObabel(options, this, SLOT(queryChargesPrepare()));
+  executeObabel(options, this, &OBProcess::queryChargesPrepare);
   return true;
 }
 
@@ -337,7 +339,8 @@ void OBProcess::queryChargesPrepare()
 
   QString output = QString::fromLatin1(m_process->readAllStandardOutput());
 
-  QRegularExpression parser(R"(([^\s]+)\s+(\S[^\n]*[^\n\.]+)\.?\n)");
+  static const QRegularExpression parser(
+    R"(([^\s]+)\s+(\S[^\n]*[^\n\.]+)\.?\n)");
   QRegularExpressionMatch match;
   int pos = 0;
   while ((match = parser.match(output, pos)).hasMatch()) {
@@ -373,7 +376,7 @@ bool OBProcess::calculateCharges(const QByteArray& mol,
               << "--partialcharge" << type.c_str() << "--print";
 
   // Start the optimization
-  executeObabel(realOptions, this, SLOT(chargesPrepareOutput()), mol);
+  executeObabel(realOptions, this, &OBProcess::chargesPrepareOutput, mol);
   return true;
 }
 
@@ -389,9 +392,10 @@ void OBProcess::chargesPrepareOutput()
 
   // Check for errors.
   QString errorOutput = QString::fromLatin1(m_process->readAllStandardError());
-  QRegularExpression errorChecker("\\b0 molecules converted\\b"
-                                  "|"
-                                  "obabel: cannot read input format!");
+  static const QRegularExpression errorChecker(
+    "\\b0 molecules converted\\b"
+    "|"
+    "obabel: cannot read input format!");
   if (!errorOutput.contains(errorChecker)) {
     if (m_process->exitStatus() == QProcess::NormalExit)
       output = m_process->readAllStandardOutput();
@@ -440,15 +444,15 @@ bool OBProcess::optimizeGeometry(const QByteArray& mol,
               << "--log" << options;
 
   // We'll need to read the log (printed to stderr) to update progress
-  connect(m_process, SIGNAL(readyReadStandardError()),
-          SLOT(optimizeGeometryReadLog()));
+  connect(m_process, &QProcess::readyReadStandardError, this,
+          &OBProcess::optimizeGeometryReadLog);
 
   // Initialize the log reader ivars
   m_optimizeGeometryLog.clear();
   m_optimizeGeometryMaxSteps = -1;
 
   // Start the optimization
-  executeObabel(realOptions, this, SLOT(optimizeGeometryPrepare()), mol);
+  executeObabel(realOptions, this, &OBProcess::optimizeGeometryPrepare, mol);
   return true;
 }
 
@@ -503,15 +507,15 @@ bool OBProcess::generateConformers(const QByteArray& mol,
               << "--log" << options;
 
   // We'll need to read the log (printed to stderr) to update progress
-  connect(m_process, SIGNAL(readyReadStandardError()),
-          SLOT(conformerReadLog()));
+  connect(m_process, &QProcess::readyReadStandardError, this,
+          &OBProcess::conformerReadLog);
 
   // Initialize the log reader ivars
   m_optimizeGeometryLog.clear();
   m_maxConformers = -1;
 
   // Start the optimization
-  executeObabel(realOptions, this, SLOT(conformerPrepare()), mol);
+  executeObabel(realOptions, this, &OBProcess::conformerPrepare, mol);
   return true;
 }
 
@@ -568,7 +572,7 @@ void OBProcess::optimizeGeometryReadLog()
 
   // Search for the maximum number of steps if we haven't found it yet
   if (m_optimizeGeometryMaxSteps < 0) {
-    QRegularExpression maxStepsParser("\nSTEPS = ([0-9]+)\n\n");
+    static const QRegularExpression maxStepsParser("\nSTEPS = ([0-9]+)\n\n");
     QRegularExpressionMatch match;
     if ((match = maxStepsParser.match(m_optimizeGeometryLog)).hasMatch()) {
       m_optimizeGeometryMaxSteps = match.captured(1).toInt();
@@ -579,7 +583,7 @@ void OBProcess::optimizeGeometryReadLog()
 
   // Emit the last printed step
   if (m_optimizeGeometryMaxSteps >= 0) {
-    QRegularExpression lastStepParser(
+    static const QRegularExpression lastStepParser(
       R"(\n\s*([0-9]+)\s+([-0-9.]+)\s+([-0-9.]+)\n)");
     QRegularExpressionMatchIterator matchIterator =
       lastStepParser.globalMatch(m_optimizeGeometryLog);
@@ -606,7 +610,7 @@ void OBProcess::conformerReadLog()
 
   // Search for the maximum number of steps if we haven't found it yet
   if (m_optimizeGeometryMaxSteps < 0) {
-    QRegularExpression maxStepsParser("\nSTEPS = ([0-9]+)\n\n");
+    static const QRegularExpression maxStepsParser("\nSTEPS = ([0-9]+)\n\n");
     QRegularExpressionMatch match;
     if ((match = maxStepsParser.match(m_optimizeGeometryLog)).hasMatch()) {
       m_optimizeGeometryMaxSteps = match.captured(1).toInt();
@@ -617,7 +621,7 @@ void OBProcess::conformerReadLog()
 
   // Emit the last printed step
   if (m_optimizeGeometryMaxSteps >= 0) {
-    QRegularExpression lastStepParser(
+    static const QRegularExpression lastStepParser(
       R"(\n\s*([0-9]+)\s+([-0-9.]+)\s+([-0-9.]+)\n)");
     QRegularExpressionMatch match;
     if ((match = lastStepParser.match(m_optimizeGeometryLog)).hasMatch()) {
@@ -630,16 +634,15 @@ void OBProcess::conformerReadLog()
   }
 }
 
-void OBProcess::executeObabel(const QStringList& options, QObject* receiver,
-                              const char* slot, const QByteArray& obabelStdin)
+void OBProcess::executeObabel(const QStringList& options, OBProcess* receiver,
+                              void (OBProcess::*slot)(),
+                              const QByteArray& obabelStdin)
 {
   // Setup exit handler
   if (receiver) {
-    connect(m_process, SIGNAL(finished(int)), receiver, slot);
-    connect(m_process, SIGNAL(errorOccurred(QProcess::ProcessError)), receiver,
-            slot);
-    connect(m_process, SIGNAL(errorOccurred(QProcess::ProcessError)), this,
-            SLOT(obError()));
+    connect(m_process, &QProcess::finished, receiver, slot);
+    connect(m_process, &QProcess::errorOccurred, receiver, slot);
+    connect(m_process, &QProcess::errorOccurred, this, &OBProcess::obError);
   }
 
   // Start process
@@ -660,7 +663,7 @@ void OBProcess::resetState()
   m_aborted = false;
   m_process->disconnect(this);
   disconnect(m_process);
-  connect(this, SIGNAL(aborted()), m_process, SLOT(kill()));
+  connect(this, &OBProcess::aborted, m_process, &QProcess::kill);
 }
 
 } // namespace Avogadro::QtPlugins

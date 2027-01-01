@@ -388,7 +388,7 @@ private:
   MatrixX m_spinDensity; //! Spin Density matrix
 
   unsigned int m_numMOs; //! The number of GTOs (not always!)
-  bool m_init;           //! Has the calculation been initialised?
+  bool m_init;           //! Has the calculation been initialized?
 
   /**
    * Is the last entry of m_gtoIndices the end-of-primitives entry added by

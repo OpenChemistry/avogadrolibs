@@ -1,0 +1,37 @@
+$MKL
+$CHAR_MULT
+ 0 3
+$END
+$COORD
+ 1 0.0 0.0 0.0
+ 1 0.0 0.0 0.74
+$END
+$CHARGES
+ 0.0
+ 0.0
+$END
+$BASIS
+ 1 S 1.0
+ 1.0 1.0
+$$
+ 1 S 1.0
+ 1.0 1.0
+$END
+$COEFF_ALPHA
+ a1g a1g
+ -0.5 0.3
+ 0.7 0.7
+ 0.7 -0.7
+$END
+$OCC_ALPHA
+ 1.0 1.0
+$END
+$COEFF_BETA
+ a1g a1g
+ -0.4 0.4
+ 0.7 0.7
+ 0.7 -0.7
+$END
+$OCC_BETA
+ 0.0 0.0
+$END

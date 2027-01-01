@@ -7,11 +7,13 @@
 
 #include <gtest/gtest.h>
 
+#include <avogadro/core/conformerquantity.h>
 #include <avogadro/core/molecule.h>
 #include <avogadro/core/unitcell.h>
 #include <avogadro/core/utilities.h>
 #include <avogadro/core/vector.h>
 #include <avogadro/io/dcdformat.h>
+#include <avogadro/io/pdbformat.h>
 
 #include <algorithm>
 #include <array>
@@ -67,7 +69,7 @@ std::string headerWithNtitle(int32_t ntitle)
 
 using Frame = std::vector<std::array<float, 3>>;
 
-// Builds a DCD file in memory, in either byte order and either flavour, so the
+// Builds a DCD file in memory, in either byte order and either flavor, so the
 // reader can be tested against layouts we have no real files for.
 struct DcdBuilder
 {
@@ -353,7 +355,7 @@ TEST(DcdTest, timeStepsInPicoseconds)
   Molecule molecule;
   ASSERT_TRUE(dcd.readFile(villinPath(), molecule)) << dcd.error();
 
-  // This file is the CHARMM flavour, so its header DELTA is in AKMA time
+  // This file is the CHARMM flavor, so its header DELTA is in AKMA time
   // units: 0.04090966 AKMA is the 2 fs integration step it was run with. Every
   // thousandth step was written (NSAVC = 1000), which puts the frames 2 ps
   // apart, and it starts at step zero.
@@ -809,4 +811,32 @@ TEST(DcdTest, singularCellRejected)
   DcdFormat dcd;
   Molecule mol;
   EXPECT_FALSE(dcd.readString(b.build(), mol));
+}
+
+// The DCD trajectory over its PDB topology, which supplies the elements,
+// bonds and residues. The reference values are from an independent numpy
+// calculation on the same two files.
+TEST(DcdTest, villinRadiusOfGyration)
+{
+  using Avogadro::Core::ConformerQuantity;
+  const std::string data = std::string(AVOGADRO_DATA) + "/data/";
+  Molecule molecule;
+  Molecule frames;
+  ASSERT_TRUE(
+    Avogadro::Io::PdbFormat().readFile(data + "pdb/villin_N68H.pdb", molecule));
+  ASSERT_TRUE(DcdFormat().readFile(data + "dcd/villin_N68H.dcd", frames));
+  ASSERT_EQ(frames.atomCount(), molecule.atomCount());
+  ASSERT_EQ(frames.coordinate3dCount(), static_cast<size_t>(10));
+  for (size_t i = 0; i < frames.coordinate3dCount(); ++i)
+    molecule.setCoordinate3d(frames.coordinate3dRef(i), i);
+
+  const auto counted = Avogadro::Core::conformerAtoms(molecule);
+  EXPECT_EQ(counted.scope, Avogadro::Core::ConformerAtomScope::Solute);
+  EXPECT_EQ(counted.indices.size(), static_cast<size_t>(582));
+
+  const auto values = Avogadro::Core::evaluateConformerQuantity(
+    molecule, ConformerQuantity(ConformerQuantity::Type::RadiusOfGyration));
+  ASSERT_EQ(values.size(), static_cast<size_t>(10));
+  EXPECT_NEAR(values[0], 9.348, 0.005);
+  EXPECT_NEAR(values[9], 9.232, 0.005);
 }

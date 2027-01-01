@@ -5,6 +5,8 @@
 
 #include "plotconformer.h"
 
+#include "fluctuationdialog.h"
+
 #include <QAction>
 #include <QCheckBox>
 #include <QComboBox>
@@ -39,18 +41,6 @@ namespace Avogadro::QtPlugins {
 
 using Core::Array;
 using QtGui::EnergyUnits;
-
-// The selected atoms, in ascending index order. Molecule stores selection as a
-// flag per atom, so the order the user clicked them in is not available.
-static std::vector<Index> selectedAtoms(const QtGui::Molecule& molecule)
-{
-  std::vector<Index> selection;
-  for (Index i = 0; i < molecule.atomCount(); ++i) {
-    if (molecule.atomSelected(i))
-      selection.push_back(i);
-  }
-  return selection;
-}
 
 static bool bonded(const QtGui::Molecule& molecule, Index a, Index b)
 {
@@ -162,13 +152,20 @@ PlotConformer::PlotConformer(QObject* parent_)
     m_yAxisCombo(nullptr), m_xAxisCombo(nullptr), m_unitsCombo(nullptr),
     m_timeStepSpin(nullptr), m_targetUnitsCombo(nullptr),
     m_unwrapDihedralsCheck(nullptr), m_timeStepLabel(nullptr),
-    m_addSelectionButton(nullptr), m_frameLabel(nullptr)
+    m_addSelectionButton(nullptr), m_selectedOnlyCheck(nullptr),
+    m_countedAtomsLabel(nullptr), m_frameLabel(nullptr)
 {
   m_displayDialogAction->setText(tr("Plot Conformer Data…"));
   connect(m_displayDialogAction, &QAction::triggered, this,
           &PlotConformer::displayDialog);
   m_actions.push_back(m_displayDialogAction);
   m_displayDialogAction->setProperty("menu priority", -890);
+
+  auto* fluctuations = new QAction(tr("Plot Atomic Fluctuations…"), this);
+  fluctuations->setProperty("menu priority", -891);
+  connect(fluctuations, &QAction::triggered, this,
+          &PlotConformer::displayFluctuationDialog);
+  m_actions.push_back(fluctuations);
 
   updateActions();
 }
@@ -196,7 +193,8 @@ void PlotConformer::setMolecule(QtGui::Molecule* mol)
   m_molecule = mol;
 
   if (m_molecule)
-    connect(m_molecule, SIGNAL(changed(uint)), SLOT(moleculeChanged(uint)));
+    connect(m_molecule, &QtGui::Molecule::changed, this,
+            &PlotConformer::moleculeChanged);
 
   // Follow whichever conformer the new molecule is already showing.
   m_currentFrame = m_molecule ? m_molecule->coordinate3d() : 0;
@@ -206,6 +204,9 @@ void PlotConformer::setMolecule(QtGui::Molecule* mol)
   m_staleVelocities = true;
   m_timeStepSeeded = false;
   seedTimeStepFromMolecule();
+
+  if (m_fluctuationDialog)
+    m_fluctuationDialog->setMolecule(m_molecule);
 
   if (m_dialog && m_dialog->isVisible()) {
     if (m_molecule && m_molecule->coordinate3dCount() > 1) {
@@ -259,13 +260,19 @@ void PlotConformer::moleculeChanged(unsigned int c)
   }
 
   if (selectionChange && !structural && !constraintChange && !propertyChange) {
-    // Selecting atoms changes nothing that is plotted, only whether a new
-    // coordinate can be made from them.
     updateSelectionButton();
-    return;
+    // Selecting changes nothing that is plotted unless it says which atoms are
+    // counted, and an axis counts them. It can still change what is on offer.
+    const bool selectionOnly = Core::conformerSelectionOnly(*m_molecule);
+    if (!selectionOnly || !plotsConformerAtoms()) {
+      if (selectionOnly)
+        populateQuantityCombos();
+      updateSelectedOnly();
+      return;
+    }
   }
 
-  if (structural || constraintChange || propertyChange) {
+  if (structural || constraintChange || propertyChange || selectionChange) {
     // Atoms, coordinate sets, energies, constraints or scan coordinates may
     // all have changed under us, and deleting atoms can invalidate the
     // coordinate currently driving an axis.
@@ -414,7 +421,7 @@ void PlotConformer::updateSelectionButton()
     return;
   }
 
-  const size_t count = selectedAtoms(*m_molecule).size();
+  const size_t count = m_molecule->selectedAtoms().size();
   m_addSelectionButton->setEnabled(count >= 2 && count <= 4);
   m_addSelectionButton->setToolTip(
     tr("Select 2, 3 or 4 atoms to follow a distance, angle or dihedral "
@@ -426,7 +433,9 @@ void PlotConformer::addCoordinateFromSelection()
   if (!m_molecule)
     return;
 
-  std::vector<Index> atoms = selectedAtoms(*m_molecule);
+  // The selection is a flag per atom, so the order the user clicked them in is
+  // not available.
+  std::vector<Index> atoms = m_molecule->selectedAtoms();
   if (atoms.size() < 2 || atoms.size() > 4)
     return;
 
@@ -456,6 +465,47 @@ void PlotConformer::addCoordinateFromSelection()
   // Stored in the property map, so this is a property change. Handling it
   // repopulates the combos and replots.
   m_molecule->emitChanged(Molecule::Properties);
+}
+
+bool PlotConformer::plotsConformerAtoms() const
+{
+  const Core::ConformerQuantity* x = quantityAt(xQuantity());
+  const Core::ConformerQuantity* y = quantityAt(yQuantity());
+  return (x && x->usesConformerAtoms()) || (y && y->usesConformerAtoms());
+}
+
+void PlotConformer::updateSelectedOnly()
+{
+  if (!m_molecule || !m_selectedOnlyCheck || !m_countedAtomsLabel)
+    return;
+
+  const bool plotting = plotsConformerAtoms();
+  const bool selectionOnly = Core::conformerSelectionOnly(*m_molecule);
+  const bool hasSelection = !m_molecule->isSelectionEmpty();
+  // In a crystal the radius of gyration is only on offer for a selection, so
+  // this box has to work before it can be put on an axis.
+  const bool gyrationHidden =
+    m_molecule->unitCell() != nullptr &&
+    std::none_of(m_quantities.begin(), m_quantities.end(),
+                 [](const Core::ConformerQuantity& quantity) {
+                   return quantity.type() ==
+                          Core::ConformerQuantity::Type::RadiusOfGyration;
+                 });
+
+  QSignalBlocker blocker(m_selectedOnlyCheck);
+  m_selectedOnlyCheck->setChecked(selectionOnly);
+  // While it is on it can always be turned off again, even after clearing the
+  // selection has taken the radius of gyration off the axes.
+  m_selectedOnlyCheck->setEnabled(
+    selectionOnly || (hasSelection && (plotting || gyrationHidden)));
+
+  if (plotting) {
+    m_countedAtomsLabel->setText(
+      QtGui::ConformerQuantityTranslator::countedAtoms(
+        Core::conformerAtoms(*m_molecule)));
+  } else {
+    m_countedAtomsLabel->clear();
+  }
 }
 
 int PlotConformer::xQuantity() const
@@ -554,6 +604,17 @@ void PlotConformer::displayDialog()
       new QPushButton(tr("Add from Selection"), m_dialog.get());
     axisLayout->addWidget(m_addSelectionButton);
 
+    // Which atoms the whole-molecule quantities count.
+    QHBoxLayout* atomsLayout = new QHBoxLayout();
+    m_selectedOnlyCheck =
+      new QCheckBox(tr("Selected atoms only"), m_dialog.get());
+    m_countedAtomsLabel = new QLabel(m_dialog.get());
+    m_countedAtomsLabel->setTextFormat(Qt::PlainText);
+    atomsLayout->addWidget(m_selectedOnlyCheck);
+    atomsLayout->addWidget(m_countedAtomsLabel);
+    atomsLayout->addStretch();
+    mainLayout->addLayout(atomsLayout);
+
     m_unwrapDihedralsCheck =
       new QCheckBox(tr("Unwrap dihedral scans"), m_dialog.get());
     m_unwrapDihedralsCheck->setChecked(true);
@@ -649,6 +710,15 @@ void PlotConformer::displayDialog()
               Core::setFrameInterval(*m_molecule, interval);
               m_molecule->emitChanged(Molecule::Properties);
             });
+    connect(m_selectedOnlyCheck, &QCheckBox::toggled, this,
+            [this](bool checked) {
+              if (!m_molecule)
+                return;
+              // Stored on the molecule so the conformer table agrees; handling
+              // the change replots.
+              Core::setConformerSelectionOnly(*m_molecule, checked);
+              m_molecule->emitChanged(Molecule::Properties);
+            });
     connect(m_addSelectionButton, &QPushButton::clicked, this,
             &PlotConformer::addCoordinateFromSelection);
 
@@ -668,6 +738,22 @@ void PlotConformer::displayDialog()
   m_dialog->raise();
   m_dialog->activateWindow();
   m_chartWidget->setFocus();
+}
+
+void PlotConformer::displayFluctuationDialog()
+{
+  if (!m_molecule)
+    return;
+
+  if (!m_fluctuationDialog) {
+    m_fluctuationDialog = std::make_unique<FluctuationDialog>(
+      qobject_cast<QWidget*>(this->parent()));
+  }
+
+  m_fluctuationDialog->setMolecule(m_molecule);
+  m_fluctuationDialog->show();
+  m_fluctuationDialog->raise();
+  m_fluctuationDialog->activateWindow();
 }
 
 std::optional<PlotConformer::QuantitySeries> PlotConformer::evaluateQuantity(
@@ -762,6 +848,8 @@ void PlotConformer::updatePlot()
   const bool yIsTorsion = isTorsionQuantity(yq);
   if (m_unwrapDihedralsCheck)
     m_unwrapDihedralsCheck->setEnabled(xIsTorsion || yIsTorsion);
+
+  updateSelectedOnly();
 
   std::optional<QuantitySeries> xSeries = evaluateQuantity(xq);
   std::optional<QuantitySeries> ySeries = evaluateQuantity(yq);

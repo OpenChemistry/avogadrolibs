@@ -107,7 +107,21 @@ bool PluginLayerManager::atomEnabled(size_t layerFilter, Index atom) const
 
 bool PluginLayerManager::bondEnabled(Index atom1, Index atom2) const
 {
-  return atomEnabled(atom1) || atomEnabled(atom2);
+  // A bond is never drawn to an atom that is on a hidden layer, whichever
+  // plugin draws it; otherwise one end's layer having the plugin enabled is
+  // enough. "Hidden" is defined as atomEnabled() does: a layer past the
+  // visibility list, or an atom in no layer, is not visible.
+  auto molecule = activeMoleculeInfo();
+  if (molecule == nullptr)
+    return false;
+  auto it = molecule->enable.find(m_name);
+  if (it == molecule->enable.end())
+    return false;
+  const size_t layer1 = molecule->layer.getLayerID(atom1);
+  const size_t layer2 = molecule->layer.getLayerID(atom2);
+  return bondDrawn(
+    layerVisible(*molecule, layer1), layerVisible(*molecule, layer2),
+    layerEnabled(it->second, layer1), layerEnabled(it->second, layer2));
 }
 
 bool PluginLayerManager::activeLayerLocked() const

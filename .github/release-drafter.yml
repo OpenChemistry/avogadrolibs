@@ -7,7 +7,7 @@ categories:
       - 'enhancement'
   - title: '👁 Accessibility Improvements'
     labels:
-      'accessibility'
+      - 'accessibility'
   - title: '🐛 Bug Fixes'
     labels:
       - 'crash'
@@ -48,7 +48,7 @@ autolabeler:
       - '/Automated translation updates/i'
 exclude-labels:
   - 'dependencies'
-change-template: '- $TITLE @$AUTHOR (#$NUMBER)'
+change-template: '- $CHANGE_TITLE @$CHANGE_AUTHOR ($CHANGE_REFERENCE)'
 change-title-escapes: '\<*_&' # You can add # and @ to disable mentions, and add ` to disable code blocks.
 version-resolver:
   major:

@@ -217,7 +217,8 @@ BenchmarkResult benchmarkFile(const fs::path& moleculePath,
   result.gridPoints = cube.data()->size();
 
   // Pick the HOMO for MO benchmarking
-  int homo = basis->homo();
+  // homo() counts from one; the orbital calculation counts from zero
+  int homo = static_cast<int>(basis->homo()) - 1;
   if (homo < 0)
     homo = 0;
 

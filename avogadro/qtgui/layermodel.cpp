@@ -9,6 +9,7 @@
 #include "rwmolecule.h"
 
 #include <avogadro/core/avogadrocore.h>
+#include <avogadro/core/moleculeinfo.h>
 
 #include <QtCore/QDebug>
 #include <QtCore/QFileInfo>
@@ -119,6 +120,10 @@ QVariant LayerModel::data(const QModelIndex& idx, int role) const
     if (idx.column() == ColumnType::Name) {
       switch (role) {
         case Qt::DisplayRole: {
+          // A layer a file named (e.g. a CIF disorder group) shows its name
+          const std::string layerName = RWLayerManager::layerName(layer);
+          if (!layerName.empty())
+            return displayLayerName(layerName);
           return QString(tr("Layer %1"))
             .arg(layer + 1); // count starts at 0 internally
         }
@@ -167,6 +172,23 @@ QVariant LayerModel::data(const QModelIndex& idx, int role) const
   return QVariant();
 }
 
+QString LayerModel::displayLayerName(const std::string& name) const
+{
+  std::string label;
+  bool minorSites = false;
+  if (Core::parseDisorderLayerName(name, label, minorSites)) {
+    const QString text = QString::fromStdString(label);
+    if (minorSites)
+      return tr("Disorder group %1, minor sites",
+                "a crystallographic disorder group label from a CIF file")
+        .arg(text);
+    return tr("Disorder group %1",
+              "a crystallographic disorder group label from a CIF file")
+      .arg(text);
+  }
+  return QString::fromStdString(name);
+}
+
 QString LayerModel::getTranslatedName(const std::string& name) const
 {
   // This is a bad hack, but whatever..
@@ -186,12 +208,16 @@ QString LayerModel::getTranslatedName(const std::string& name) const
     return tr("Labels");
   else if (name == "Licorice")
     return tr("Licorice", "stick / licorice rendering");
-  else if (name == "Surfaces")
-    return tr("Surfaces");
   else if (name == "Non-Covalent")
     return tr("Non-Covalent");
+  else if (name == "Polyhedra")
+    return tr("Polyhedra");
   else if (name == "QTAIM")
     return tr("QTAIM", "quantum theory of atoms in molecules");
+  else if (name == "Reference Axes")
+    return tr("Reference Axes");
+  else if (name == "Surfaces")
+    return tr("Surfaces");
   else if (name == "Symmetry Elements")
     return tr("Symmetry Elements");
   else if (name == "Van der Waals")
@@ -202,8 +228,6 @@ QString LayerModel::getTranslatedName(const std::string& name) const
     return tr("Volumes", "volumetric clouds");
   else if (name == "Wireframe")
     return tr("Wireframe");
-  else if (name == "Reference Axes")
-    return tr("Reference Axes");
 
   qDebug() << "LayerModel: name didn't match: " << name.c_str();
 

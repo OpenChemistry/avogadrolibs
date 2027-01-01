@@ -10,6 +10,7 @@
 #include <avogadro/core/molecule.h>
 #include <avogadro/core/utilities.h>
 
+#include <algorithm>
 #include <cmath>
 #include <iomanip>
 #include <iostream>
@@ -28,6 +29,15 @@ using Core::BasisSet;
 using Core::GaussianSet;
 
 namespace {
+
+// Whether a section header selects spherical functions: [5D], [5D7F],
+// [5D10F], [7F] or [9G].
+bool isFunctionDirective(const string& line)
+{
+  const string header = Core::toLower(Core::trimmed(line));
+  return Core::contains(header, "5d") || Core::contains(header, "7f") ||
+         Core::contains(header, "9g");
+}
 
 // Self-overlap of a contracted shell of angular momentum l whose coefficients
 // belong to normalized primitives. The overlap of two normalized primitives
@@ -78,10 +88,20 @@ double orcaShellAdjustment(GaussianSet::orbital type, vector<size_t>& flips,
   }
 }
 
+// Electrons in one orbital, rounded to a whole number. An orbital holds zero
+// to two electrons, so clamp anything else: a damaged file could otherwise
+// overflow the electron counts, which are sums over all the orbitals.
+int orbitalElectrons(double occupation)
+{
+  if (std::isnan(occupation))
+    return 0;
+  return static_cast<int>(std::lround(std::clamp(occupation, 0.0, 2.0)));
+}
+
 } // namespace
 
 MoldenFile::MoldenFile()
-  : m_coordFactor(1.0), m_electrons(0), m_mode(Unrecognized)
+  : m_electrons(0), m_coordFactor(1.0), m_mode(Unrecognized)
 {
 }
 
@@ -109,14 +129,19 @@ bool MoldenFile::read(std::istream& in, Core::Molecule& molecule)
     processLine(in);
   }
 
+  return buildMolecule(molecule);
+}
+
+bool MoldenFile::buildMolecule(Core::Molecule& molecule, bool withBasis)
+{
   if (m_aPos.size() % 3 != 0) {
-    appendError("Invalid atom coordinate data in Molden file.");
+    appendError("Invalid atom coordinate data.");
     return false;
   }
 
   const size_t atomCount = m_aPos.size() / 3;
   if (m_aNums.size() < atomCount) {
-    appendError("Invalid atom list in Molden file.");
+    appendError("Invalid atom list.");
     return false;
   }
 
@@ -130,14 +155,16 @@ bool MoldenFile::read(std::istream& in, Core::Molecule& molecule)
   molecule.perceiveBondsSimple();
   molecule.perceiveBondOrders();
 
-  auto* basis = new GaussianSet;
-  if (!load(basis, atomCount)) {
-    delete basis;
-    return false;
-  }
+  if (withBasis) {
+    auto* basis = new GaussianSet;
+    if (!load(basis, atomCount)) {
+      delete basis;
+      return false;
+    }
 
-  molecule.setBasisSet(basis);
-  basis->setMolecule(&molecule);
+    molecule.setBasisSet(basis);
+    basis->setMolecule(&molecule);
+  }
 
   if (!m_frequencies.empty() &&
       m_frequencies.size() == m_vibDisplacements.size()) {
@@ -170,7 +197,7 @@ void MoldenFile::processLine(std::istream& in)
   // section tests below.
   if (m_mode == Title && Core::trimmed(line)[0] != '[') {
     if (Core::contains(line, "orca_2mkl"))
-      m_orcaTitle = true;
+      m_writtenByOrca = true;
     return;
   }
 
@@ -178,6 +205,11 @@ void MoldenFile::processLine(std::istream& in)
   // assigned again, and tokenize again afterwards.
   auto& list = m_tokens;
   Core::tokenize(line, list);
+
+  // The spherical-function directives are section headers like [5D7F]. A
+  // data line can contain the same characters, e.g. a Fortran exponent such
+  // as 1.5D-03 or a symmetry label.
+  const bool isSectionHeader = Core::trimmed(line)[0] == '[';
 
   // Big switch statement checking for various things we are interested in. The
   // Molden file format uses sections, each starts with a header line of the
@@ -200,20 +232,20 @@ void MoldenFile::processLine(std::istream& in)
     m_mode = VibrationalModes;
   } else if (Core::contains(line, "[INT]")) {
     m_mode = Intensities;
-  } else if (Core::contains(line, "5D") || Core::contains(line, "5d")) {
-    // Handles [5D], [5D7F], [5D7F11G], etc. (Dalton combined tokens)
-    m_cartesianD = false;
-    // Check for combined tokens like [5D7F] or [5D7F11G]
-    if (Core::contains(line, "7F") || Core::contains(line, "7f"))
+  } else if (isSectionHeader && isFunctionDirective(line)) {
+    // Molden format: "Use the keyword [5D] on a separate line to specify the
+    // use of 'spherical' D and F functions (5 D and 7 F functions)." [5D7F]
+    // is the same as [5D]. [5D10F] is spherical D with Cartesian F, [7F] is
+    // spherical F, and [9G] is spherical G (Cartesian by default).
+    const string header = Core::toLower(Core::trimmed(line));
+    if (Core::contains(header, "5d")) {
+      m_cartesianD = false;
+      m_cartesianF = Core::contains(header, "10f");
+    }
+    if (Core::contains(header, "7f"))
       m_cartesianF = false;
-    if (Core::contains(line, "9G") || Core::contains(line, "9g"))
+    if (Core::contains(header, "9g"))
       m_cartesianG = false;
-  } else if (Core::contains(line, "7F") || Core::contains(line, "7f")) {
-    m_cartesianF = false;
-    if (Core::contains(line, "9G") || Core::contains(line, "9g"))
-      m_cartesianG = false;
-  } else if (Core::contains(line, "9G") || Core::contains(line, "9g")) {
-    m_cartesianG = false;
   } else if (Core::contains(line, "[")) { // unknown section
     m_mode = Unrecognized;
   } else {
@@ -307,13 +339,18 @@ void MoldenFile::processLine(std::istream& in)
         string pendingSymmetry;
         bool havePendingSymmetry = false;
         bool pendingSpinBeta = m_currentSpinBeta; // default to current state
+        int pendingOccupation = 0;
+        bool havePendingOccupation = false;
 
         // Parse the occupation, spin, energy, etc (Occup, Spin, Ene).
         while (!line.empty() && Core::contains(line, "=")) {
-          if (Core::contains(line, "Occup"))
-            m_electrons +=
-              std::lround(Core::lexicalCast<double>(list.back()).value_or(0.0));
-          else if (Core::contains(line, "Ene")) {
+          if (Core::contains(line, "Occup")) {
+            // counted below, once the spin is known and (with a basis count)
+            // once the orbital is known not to be all-zero padding
+            pendingOccupation = orbitalElectrons(
+              Core::lexicalCast<double>(list.back()).value_or(0.0));
+            havePendingOccupation = true;
+          } else if (Core::contains(line, "Ene")) {
             pendingEnergy =
               Core::lexicalCast<double>(list.back()).value_or(0.0) *
               HARTREE_TO_EV_D;
@@ -330,6 +367,8 @@ void MoldenFile::processLine(std::istream& in)
             pendingSymmetry = string(list.back());
             havePendingSymmetry = true;
           }
+          // If no coefficients follow, this is the line to go back to.
+          currentPos = in.tellg();
           Core::getLine(in, line);
           line = Core::trimmed(line);
           Core::tokenize(line, list);
@@ -339,24 +378,29 @@ void MoldenFile::processLine(std::istream& in)
         // (no basis count) path below routes coefficients based on it.
         m_currentSpinBeta = pendingSpinBeta;
 
+        const auto commitHeader = [&]() {
+          const bool beta = m_currentSpinBeta;
+          m_electrons += pendingOccupation;
+          if (beta)
+            m_electronsBeta += pendingOccupation;
+          if (havePendingEnergy)
+            (beta ? m_betaOrbitalEnergy : m_orbitalEnergy)
+              .push_back(pendingEnergy);
+          if (havePendingOccupation)
+            (beta ? m_occupationBeta : m_occupationAlpha)
+              .push_back(pendingOccupation);
+          if (havePendingSymmetry)
+            (beta ? m_betaSymmetryLabels : m_symmetryLabels)
+              .push_back(pendingSymmetry);
+        };
+
         // For the legacy path (no basis count) commit the header fields now,
         // since coefficients are streamed directly and cannot be buffered.
         // For the normal path we defer the commit until after the
         // coefficients are read, so all-zero "padding" orbitals can be
         // dropped as a unit (see below).
         if (numBasisFunctions == 0) {
-          if (havePendingEnergy) {
-            if (m_currentSpinBeta)
-              m_betaOrbitalEnergy.push_back(pendingEnergy);
-            else
-              m_orbitalEnergy.push_back(pendingEnergy);
-          }
-          if (havePendingSymmetry) {
-            if (m_currentSpinBeta)
-              m_betaSymmetryLabels.push_back(pendingSymmetry);
-            else
-              m_symmetryLabels.push_back(pendingSymmetry);
-          }
+          commitHeader();
         }
 
         // Parse the molecular orbital coefficients.
@@ -410,18 +454,7 @@ void MoldenFile::processLine(std::istream& in)
           }
 
           if (!allZero) {
-            if (havePendingEnergy) {
-              if (m_currentSpinBeta)
-                m_betaOrbitalEnergy.push_back(pendingEnergy);
-              else
-                m_orbitalEnergy.push_back(pendingEnergy);
-            }
-            if (havePendingSymmetry) {
-              if (m_currentSpinBeta)
-                m_betaSymmetryLabels.push_back(pendingSymmetry);
-              else
-                m_symmetryLabels.push_back(pendingSymmetry);
-            }
+            commitHeader();
             if (m_currentSpinBeta)
               m_betaMOcoeffs.insert(m_betaMOcoeffs.end(),
                                     orbitalCoefficients.begin(),
@@ -458,6 +491,7 @@ void MoldenFile::processLine(std::istream& in)
         while (!line.empty() && !Core::contains(line, "[")) {
           if (Core::contains(line, "vibration")) {
             m_vibDisplacements.push_back(Core::Array<Vector3>());
+            currentPos = in.tellg();
             Core::getLine(in, line);
             line = Core::trimmed(line);
             while (!line.empty() && !Core::contains(line, "[") &&
@@ -492,6 +526,9 @@ void MoldenFile::processLine(std::istream& in)
             break;
           }
         }
+        // Do not swallow the header of the next section.
+        if (Core::contains(line, "["))
+          in.seekg(currentPos);
         break;
 
       case Intensities:
@@ -515,6 +552,9 @@ void MoldenFile::processLine(std::istream& in)
           Core::getLine(in, line);
           line = Core::trimmed(line);
         }
+        // Do not swallow the header of the next section.
+        if (Core::contains(line, "["))
+          in.seekg(currentPos);
         break;
       default:
         break;
@@ -642,25 +682,34 @@ bool MoldenFile::coefficientsIncludeRadialNormalization() const
 
 bool MoldenFile::load(GaussianSet* basis, size_t atomCount)
 {
-  // Now load up our basis set
-  basis->setElectronCount(m_electrons);
+  // Now load up our basis set. An open-shell file has separate alpha and beta
+  // orbitals, with different numbers of electrons.
+  if (m_openShell) {
+    basis->setElectronCount(
+      static_cast<unsigned int>(std::max(m_electrons - m_electronsBeta, 0)),
+      BasisSet::Alpha);
+    basis->setElectronCount(
+      static_cast<unsigned int>(std::max(m_electronsBeta, 0)), BasisSet::Beta);
+  } else {
+    basis->setElectronCount(m_electrons);
+  }
 
   if (m_shellTypes.size() != m_shellNums.size() ||
       m_shellTypes.size() != m_shelltoAtom.size()) {
-    appendError("Invalid basis set data in Molden file.");
+    appendError("Invalid basis set data.");
     return false;
   }
 
   // xtb and ORCA put the radial normalization into the coefficients.
   const bool radialIncluded = coefficientsIncludeRadialNormalization();
-  const bool orca = radialIncluded && m_orcaTitle;
+  const bool orca = radialIncluded && m_writtenByOrca;
   if (radialIncluded) {
     // (always accepted: unlike AsIs it works for spherical shells too)
     basis->setPrimitiveNormalization(
       GaussianSet::PrimitiveNormalization::RadialIncluded);
     // Informational only, so not an error() entry, which callers read as a
     // sign of trouble.
-    cout << "Molden: the contraction coefficients include the radial "
+    cout << "The contraction coefficients include the radial "
             "normalization ("
          << (orca ? "ORCA" : "xtb") << " convention).\n";
   }
@@ -676,7 +725,7 @@ bool MoldenFile::load(GaussianSet* basis, size_t atomCount)
   for (unsigned int i = 0; i < m_shellTypes.size(); ++i) {
     if (m_shelltoAtom[i] <= 0 ||
         static_cast<size_t>(m_shelltoAtom[i]) > atomCount) {
-      appendError("Invalid basis set atom index in Molden file.");
+      appendError("Invalid basis set atom index.");
       return false;
     }
 
@@ -688,11 +737,11 @@ bool MoldenFile::load(GaussianSet* basis, size_t atomCount)
       for (int j = 0; j < m_shellNums[i]; ++j) {
         if (static_cast<size_t>(nGTO) >= m_c.size() ||
             static_cast<size_t>(nGTO) >= m_a.size()) {
-          appendError("Invalid basis set coefficients in Molden file.");
+          appendError("Invalid basis set coefficients.");
           return false;
         }
         if (static_cast<size_t>(nSP) >= m_csp.size()) {
-          appendError("Invalid SP coefficients in Molden file.");
+          appendError("Invalid SP coefficients.");
           return false;
         }
         basis->addGto(s, m_c[nGTO], m_a[nGTO]);
@@ -737,7 +786,7 @@ bool MoldenFile::load(GaussianSet* basis, size_t atomCount)
       for (int j = 0; j < m_shellNums[i]; ++j) {
         if (static_cast<size_t>(nGTO) >= m_c.size() ||
             static_cast<size_t>(nGTO) >= m_a.size()) {
-          appendError("Invalid basis set coefficients in Molden file.");
+          appendError("Invalid basis set coefficients.");
           return false;
         }
         basis->addGto(b, m_c[nGTO] * scale, m_a[nGTO]);
@@ -746,7 +795,7 @@ bool MoldenFile::load(GaussianSet* basis, size_t atomCount)
     }
   }
   if (orcaCartesian)
-    appendError("Warning: Cartesian d, f or g shells in an ORCA Molden file "
+    appendError("Warning: Cartesian d, f or g shells in a file from ORCA "
                 "have not been checked; the orbitals may be wrong.");
 
   // The ORCA sign flips act on whole basis functions, in every orbital.
@@ -763,22 +812,30 @@ bool MoldenFile::load(GaussianSet* basis, size_t atomCount)
   if (m_openShell) {
     // Set SCF type to UHF for open-shell calculations
     basis->setScfType(Core::Uhf);
+    for (auto spin : { BasisSet::Alpha, BasisSet::Beta }) {
+      const bool beta = spin == BasisSet::Beta;
+      const auto& coefficients = beta ? m_betaMOcoeffs : m_MOcoeffs;
+      const auto& energies = beta ? m_betaOrbitalEnergy : m_orbitalEnergy;
+      const auto& labels = beta ? m_betaSymmetryLabels : m_symmetryLabels;
+      const auto& occupations = beta ? m_occupationBeta : m_occupationAlpha;
+      if (!coefficients.empty())
+        basis->setMolecularOrbitals(coefficients, spin);
+      if (!energies.empty())
+        basis->setMolecularOrbitalEnergy(energies, spin);
+      if (!labels.empty())
+        basis->setSymmetryLabels(labels, spin);
 
-    // Alpha orbitals (stored in m_MOcoeffs)
-    if (!m_MOcoeffs.empty())
-      basis->setMolecularOrbitals(m_MOcoeffs, BasisSet::Alpha);
-    if (!m_orbitalEnergy.empty())
-      basis->setMolecularOrbitalEnergy(m_orbitalEnergy, BasisSet::Alpha);
-    if (!m_symmetryLabels.empty())
-      basis->setSymmetryLabels(m_symmetryLabels, BasisSet::Alpha);
-
-    // Beta orbitals
-    if (!m_betaMOcoeffs.empty())
-      basis->setMolecularOrbitals(m_betaMOcoeffs, BasisSet::Beta);
-    if (!m_betaOrbitalEnergy.empty())
-      basis->setMolecularOrbitalEnergy(m_betaOrbitalEnergy, BasisSet::Beta);
-    if (!m_betaSymmetryLabels.empty())
-      basis->setSymmetryLabels(m_betaSymmetryLabels, BasisSet::Beta);
+      // Occupancies let BasisSet::homo() and lumo() find the frontier orbitals
+      // of each spin. Only set when they line up with that spin's orbitals.
+      if (!occupations.empty() && occupations.size() == energies.size()) {
+        vector<unsigned char> occupancy;
+        occupancy.reserve(occupations.size());
+        for (double occupation : occupations)
+          occupancy.push_back(
+            static_cast<unsigned char>(orbitalElectrons(occupation)));
+        basis->setMolecularOrbitalOccupancy(occupancy, spin);
+      }
+    }
   } else {
     // Closed-shell (RHF) - use Paired type
     basis->setScfType(Core::Rhf);
@@ -997,10 +1054,10 @@ void MoldenFile::writeMO(std::ostream& out, const Core::GaussianSet* basis)
         occup = occupancies[mo];
       } else if (!isOpenShell) {
         // For closed shell, assume doubly occupied up to HOMO
-        occup = (mo < basis->lumo(type)) ? 2 : 0;
+        occup = (mo < basis->homo(type)) ? 2 : 0;
       } else {
         // For open shell, assume singly occupied up to HOMO
-        occup = (mo < basis->lumo(type)) ? 1 : 0;
+        occup = (mo < basis->homo(type)) ? 1 : 0;
       }
       out << " Occup= " << occup << "\n";
 

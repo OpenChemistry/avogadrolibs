@@ -37,6 +37,10 @@ public:
   /** @return if @p layer is visible */
   bool visible(size_t layer) const;
 
+  /** @return the name of @p layer, or an empty string if it has none (or
+   * does not exist) */
+  std::string layerName(size_t layer) const;
+
 protected:
   /** @return if @p layer is locked */
   bool locked(size_t layer) const;

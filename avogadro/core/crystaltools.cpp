@@ -602,7 +602,7 @@ PeriodicBondKey periodicBondKey(Index atom1, Index atom2,
 } // namespace
 
 Array<CrystalTools::PeriodicBond> CrystalTools::perceivePeriodicBonds(
-  const Molecule& molecule, double tolerance)
+  const Molecule& molecule, double tolerance, bool insideCell)
 {
   Array<PeriodicBond> bonds;
 
@@ -666,7 +666,7 @@ Array<CrystalTools::PeriodicBond> CrystalTools::perceivePeriodicBonds(
   const Vector3 cVec = cell->cVector();
   const double volume = std::abs(aVec.dot(bVec.cross(cVec)));
   if (volume <= 0.0)
-    return bonds; // A degenerate cell has no meaningful periodic neighbours.
+    return bonds; // A degenerate cell has no meaningful periodic neighbors.
 
   // Perpendicular width of the cell along each axis - the distance between the
   // two faces, which is what actually limits how far a bond can reach, not the
@@ -676,7 +676,7 @@ Array<CrystalTools::PeriodicBond> CrystalTools::perceivePeriodicBonds(
                        volume / aVec.cross(bVec).norm());
 
   // A cell thinner than the bonding cutoff needs images beyond its immediate
-  // neighbours. The cap keeps a near-degenerate cell from generating an
+  // neighbors. The cap keeps a near-degenerate cell from generating an
   // unbounded number of images.
   constexpr int maxDepth = 5;
   std::array<int, 3> depth;
@@ -685,9 +685,22 @@ Array<CrystalTools::PeriodicBond> CrystalTools::perceivePeriodicBonds(
     depth[i] = std::max(1, std::min(depth[i], maxDepth));
   }
 
+  // Files can place atoms outside the cell. Search with every atom moved into
+  // it, or the neighbors of those atoms are missed, and correct the offsets.
+  Array<Vector3> searchPositions(positions);
+  std::vector<Vector3i> wraps(numAtoms, Vector3i(0, 0, 0));
+  for (Index i = 0; i < numAtoms; ++i) {
+    const Vector3 whole = frac[i].array().floor();
+    // also false for NaN
+    if (!(whole.cwiseAbs().maxCoeff() < 1.0e6) || whole.isZero(0.0))
+      continue;
+    wraps[i] = whole.cast<int>();
+    frac[i] -= whole;
+    searchPositions[i] = cell->toCartesian(frac[i]);
+  }
+
   // Build the shell of periodic images surrounding the cell, keeping only those
   // close enough to bond with something inside it.
-  Array<Vector3> searchPositions(positions);
   std::vector<std::pair<Index, Vector3i>> images;
   for (int oa = -depth[0]; oa <= depth[0]; ++oa) {
     for (int ob = -depth[1]; ob <= depth[1]; ++ob) {
@@ -710,15 +723,12 @@ Array<CrystalTools::PeriodicBond> CrystalTools::perceivePeriodicBonds(
           }
           if (!reachable)
             continue;
-          searchPositions.push_back(positions[j] + shift);
+          searchPositions.push_back(searchPositions[j] + shift);
           images.emplace_back(j, Vector3i(oa, ob, oc));
         }
       }
     }
   }
-
-  if (images.empty())
-    return bonds;
 
   const NeighborPerceiver perceiver(searchPositions,
                                     static_cast<float>(maxDistance));
@@ -726,27 +736,35 @@ Array<CrystalTools::PeriodicBond> CrystalTools::perceivePeriodicBonds(
   for (Index i = 0; i < numAtoms; ++i) {
     if (isNobleGas(molecule.atomicNumber(i)))
       continue;
-    perceiver.getNeighborsInclusiveInPlace(neighbors, positions[i]);
+    perceiver.getNeighborsInclusiveInPlace(neighbors, searchPositions[i]);
     for (Index n : neighbors) {
-      // Anything below numAtoms is a pair inside the cell, which is the
-      // molecule's own business.
-      if (n < numAtoms)
+      if (n == i)
         continue;
-      const Index j = images[n - numAtoms].first;
-      const Vector3i& offset = images[n - numAtoms].second;
+      const bool isImage = n >= numAtoms;
+      const Index j = isImage ? images[n - numAtoms].first : n;
+      Vector3i offset = wraps[i] - wraps[j];
+      if (isImage)
+        offset += images[n - numAtoms].second;
+      // A pair with no offset is the molecule's own business unless the caller
+      // asked for it.
+      if (!insideCell && offset.isZero())
+        continue;
       if (isNobleGas(molecule.atomicNumber(j)))
         continue;
       if (molecule.atomicNumber(i) == 1 && molecule.atomicNumber(j) == 1)
         continue;
+      // Alternative disorder sites are never bonded to each other.
+      if (molecule.areDisorderAlternatives(i, j))
+        continue;
 
       const double cutoff = radii[i] + radii[j] + tolerance;
       const double distanceSq =
-        (searchPositions[n] - positions[i]).squaredNorm();
+        (searchPositions[n] - searchPositions[i]).squaredNorm();
       if (distanceSq >= cutoff * cutoff ||
           distanceSq <= minDistance * minDistance)
         continue;
 
-      // Each crossing bond is found twice, once from either end.
+      // Each bond is found twice, once from either end.
       if (!seen.insert(periodicBondKey(i, j, offset)).second)
         continue;
 
@@ -790,8 +808,11 @@ public:
     m_bins[key(pos)].emplace_back(pos, index);
   }
 
-  // Returns true and sets @a index if an atom already sits at @a pos.
-  bool find(const Vector3& pos, Index& index) const
+  // Returns true and sets @a index if an atom within the tolerance of @a pos
+  // satisfies @a accept (called with the atom's index). Every candidate in
+  // range is examined, so an unacceptable atom does not hide a later one.
+  template <typename Predicate>
+  bool find(const Vector3& pos, Index& index, Predicate accept) const
   {
     const std::array<std::int64_t, 3> k = key(pos);
     for (std::int64_t i = -1; i <= 1; ++i) {
@@ -802,7 +823,7 @@ public:
           if (bin == m_bins.end())
             continue;
           for (const auto& entry : bin->second) {
-            if ((entry.first - pos).norm() < m_tol) {
+            if ((entry.first - pos).norm() < m_tol && accept(entry.second)) {
               index = entry.second;
               return true;
             }
@@ -923,9 +944,15 @@ bool CrystalTools::buildSupercell(Molecule& molecule, const Vector3& rangeMin,
   const Index numAtoms = molecule.atomCount();
   const Array<Vector3> atoms = molecule.atomPositions3d();
   const Array<unsigned char> atomicNums = molecule.atomicNumbers();
-  // Only carry site occupancies into the copies if there are any to carry
-  const bool hasOccupancies = !molecule.occupancies().empty();
-  const Array<double> occupancies = molecule.occupancies();
+  const bool hasDisorder = !molecule.disorderGroups().empty();
+  // A copy joins the layer of the atom it copies, which only
+  // matters once there are layers beyond the first (e.g. disorder groups)
+  std::vector<size_t> sourceLayers;
+  if (molecule.layer().maxLayer() > 0) {
+    sourceLayers.reserve(numAtoms);
+    for (Index i = 0; i < numAtoms; ++i)
+      sourceLayers.push_back(molecule.layer().getLayerID(i));
+  }
 
   // Fractional coordinates of the original atoms, used to decide which
   // translations of each atom land inside the requested range.
@@ -1001,14 +1028,23 @@ bool CrystalTools::buildSupercell(Molecule& molecule, const Vector3& rangeMin,
 
           const Vector3 newPos = atoms.at(i) + displacement;
           Index existingIdx = MaxIndex;
-          if (grid.find(newPos, existingIdx)) {
+          // Coincident atoms with different disorder labels are different
+          // sites (substitutional disorder), so only merge matching labels.
+          const std::string assembly = molecule.disorderAssembly(i);
+          const std::string group = molecule.disorderGroup(i);
+          auto sameLabels = [&](Index idx) {
+            return !hasDisorder ||
+                   (molecule.disorderAssembly(idx) == assembly &&
+                    molecule.disorderGroup(idx) == group);
+          };
+          if (grid.find(newPos, existingIdx, sameLabels)) {
             copyMap[i] = existingIdx;
           } else {
             Atom newAtom = molecule.addAtom(atomicNums.at(i));
             newAtom.setPosition3d(newPos);
-            if (hasOccupancies)
-              newAtom.setOccupancy(i < occupancies.size() ? occupancies[i]
-                                                          : 1.0);
+            molecule.copySiteProperties(newAtom.index(), molecule, i);
+            if (i < sourceLayers.size() && sourceLayers[i] != MaxIndex)
+              molecule.layer().addAtom(sourceLayers[i], newAtom.index());
             copyMap[i] = newAtom.index();
             grid.insert(newPos, newAtom.index());
           }

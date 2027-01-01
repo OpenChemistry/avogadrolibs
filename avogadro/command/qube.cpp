@@ -5,6 +5,7 @@
 #include <avogadro/io/fileformatmanager.h>
 #include <avogadro/quantumio/gamessus.h>
 #include <avogadro/quantumio/gaussianfchk.h>
+#include <avogadro/quantumio/mkl.h>
 #include <avogadro/quantumio/molden.h>
 #include <avogadro/quantumio/mopacaux.h>
 
@@ -40,6 +41,7 @@ int main(int argc, char* argv[])
   FileFormatManager& mgr = FileFormatManager::instance();
   mgr.registerFormat(new Avogadro::QuantumIO::GAMESSUSOutput);
   mgr.registerFormat(new Avogadro::QuantumIO::GaussianFchk);
+  mgr.registerFormat(new Avogadro::QuantumIO::MklFile);
   mgr.registerFormat(new Avogadro::QuantumIO::MoldenFile);
   mgr.registerFormat(new Avogadro::QuantumIO::MopacAux);
 

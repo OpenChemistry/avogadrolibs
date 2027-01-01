@@ -5,6 +5,7 @@
 
 #include "select.h"
 
+#include <avogadro/core/hiddenatoms.h>
 #include <avogadro/core/residue.h>
 #include <avogadro/core/elements.h>
 #include <avogadro/qtgui/commandregistry.h>
@@ -144,7 +145,15 @@ void Select::setMolecule(QtGui::Molecule* mol)
 
 bool Select::evalSelect(bool input, Index index) const
 {
-  return !m_layerManager.atomLocked(index) && input;
+  if (m_layerManager.atomLocked(index))
+    return false;
+
+  // Atoms on a hidden layer cannot be picked up by a selection command. One
+  // that was already selected when its layer was hidden stays as it is.
+  if (m_molecule != nullptr && Core::isAtomHidden(*m_molecule, index))
+    return m_molecule->atomSelected(index);
+
+  return input;
 }
 
 void Select::selectAll()
@@ -200,25 +209,6 @@ void Select::selectElement(int element)
   m_molecule->emitChanged(Molecule::Selection);
 }
 
-bool Select::isWaterOxygen(Index i)
-{
-  if (m_molecule->atomicNumber(i) != 8)
-    return false;
-
-  // check to see if it has two bonds
-  auto bonds = m_molecule->bonds(i);
-  if (bonds.size() != 2)
-    return false;
-
-  // check to see that both bonds are to hydrogens
-  for (auto& bond : bonds) {
-    if (m_molecule->atomicNumber(bond.getOtherAtom(i).index()) != 1)
-      return false;
-  }
-
-  return true;
-}
-
 void Select::selectWater()
 {
   if (m_molecule == nullptr || m_molecule->atomCount() == 0)
@@ -228,7 +218,7 @@ void Select::selectWater()
 
   for (Index i = 0; i < m_molecule->atomCount(); ++i) {
     auto atomicNumber = m_molecule->atomicNumber(i);
-    if (atomicNumber == 8 && isWaterOxygen(i)) {
+    if (atomicNumber == 8 && m_molecule->isWaterOxygen(i)) {
       m_molecule->undoMolecule()->setAtomSelected(i, evalSelect(true, i));
       continue;
     } else if (atomicNumber == 1) {
@@ -237,7 +227,7 @@ void Select::selectWater()
       bool isWater = false;
       // check the bonds for a water oxygen
       for (auto& bond : bonds) {
-        if (isWaterOxygen(bond.getOtherAtom(i).index())) {
+        if (m_molecule->isWaterOxygen(bond.getOtherAtom(i).index())) {
           m_molecule->undoMolecule()->setAtomSelected(i, evalSelect(true, i),
                                                       undoText);
           isWater = true;
@@ -522,7 +512,7 @@ void Select::selectResidue()
     }
 
     // okay it's not just a number, so see if it's HIS57, etc.
-    QRegularExpression re("([a-zA-Z]+)([0-9]+)");
+    static const QRegularExpression re("([a-zA-Z]+)([0-9]+)");
     QRegularExpressionMatch match = re.match(label);
     if (match.hasMatch()) {
       QString name = match.captured(1);

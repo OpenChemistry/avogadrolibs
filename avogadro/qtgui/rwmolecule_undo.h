@@ -302,7 +302,7 @@ public:
 } // namespace
 
 namespace {
-// Renumbering is stored as the sequence of transpositions that realises the
+// Renumbering is stored as the sequence of transpositions that realizes the
 // permutation rather than as the permutation itself. A transposition is its
 // own inverse, so undoing is the same sequence walked backwards, and there is
 // no second permutation to keep consistent with the first.
@@ -314,6 +314,11 @@ namespace {
 class ReorderAtomsCommand : public RWMolecule::UndoCommand
 {
   std::vector<std::pair<Index, Index>> m_swaps;
+  // swapAtom() pads an array that reaches only one of the two atoms, and
+  // swapping back leaves the padding. A position array that is short has not
+  // been set for the atoms past its end, which is not what zeros mean, so
+  // undo cuts them back to what redo found.
+  Core::Molecule::AtomArrayLengths m_lengths;
 
 public:
   ReorderAtomsCommand(RWMolecule& m,
@@ -324,6 +329,7 @@ public:
 
   void redo() override
   {
+    m_lengths = m_molecule.atomArrayLengths();
     for (const auto& swap : m_swaps)
       m_molecule.swapAtom(swap.first, swap.second);
     m_molecule.emitChanged(Molecule::Atoms | Molecule::Bonds |
@@ -334,6 +340,7 @@ public:
   {
     for (auto it = m_swaps.rbegin(); it != m_swaps.rend(); ++it)
       m_molecule.swapAtom(it->first, it->second);
+    m_molecule.trimAtomArrays(m_lengths);
     m_molecule.emitChanged(Molecule::Atoms | Molecule::Bonds |
                            Molecule::Modified | Molecule::Reordered);
   }
@@ -346,8 +353,8 @@ class SetAtomicNumberCommand : public RWMolecule::UndoCommand
   Index m_atomId;
   unsigned char m_oldAtomicNumber;
   unsigned char m_newAtomicNumber;
-  // Changing the element resets the atom's colour to the new element's, so
-  // a colour the user chose has to be put back by undo. As in
+  // Changing the element resets the atom's color to the new element's, so
+  // a color the user chose has to be put back by undo. As in
   // RemoveAtomCommand, only an atom that had one is given one.
   bool m_hasColor = false;
   Vector3ub m_color = Vector3ub(0, 0, 0);

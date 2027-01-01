@@ -54,6 +54,7 @@ avogadro_headers(Core
   bond.h
   bondstate.h
   conformerquantity.h
+  convexhull.h
   frozenmaskcolumn.h
   coordinateblockgenerator.h
   crystaltools.h
@@ -63,6 +64,7 @@ avogadro_headers(Core
   gaussianset.h
   gaussiansettools.h
   graph.h
+  hiddenatoms.h
   internalcoordinates.h
   kekulize.h
   layer.h
@@ -82,6 +84,7 @@ avogadro_headers(Core
   slatersettools.h
   spacegroups.h
   stereo.h
+  superposition.h
   symbolatomtyper.h
   unitcell.h
   variant.h
@@ -97,6 +100,7 @@ target_sources(Core PRIVATE
   bondordersolver_p.cpp
   bondordersolver_p.h
   conformerquantity.cpp
+  convexhull.cpp
   coordinateblockgenerator.cpp
   crystaltools.cpp
   cube.cpp
@@ -105,6 +109,7 @@ target_sources(Core PRIVATE
   gaussianset.cpp
   gaussiansettools.cpp
   graph.cpp
+  hiddenatoms.cpp
   internalcoordinates.cpp
   kekulize.cpp
   layer.cpp
@@ -123,6 +128,7 @@ target_sources(Core PRIVATE
   slatersettools.cpp
   spacegroups.cpp
   stereo.cpp
+  superposition.cpp
   symbolatomtyper.cpp
   unitcell.cpp
   utilities.cpp

@@ -55,7 +55,7 @@ while read -r name args; do
 
   log="$out/$name.log"
   echo "::group::$config / $name"
-  # 10 minutes per run; the software rasteriser can be very slow. stdin is
+  # 10 minutes per run; the software rasterizer can be very slow. stdin is
   # /dev/null so the benchmark cannot read the rest of workloads.txt.
   ${TIMEOUT:+"$TIMEOUT" --kill-after=30 600} "$BENCH_EXE" "${argv[@]}" \
     --size 1280x720 \
