@@ -746,3 +746,25 @@ TEST(CrystalToolsTest, perceivePeriodicBondsOneAtomCell)
   EXPECT_EQ(mol.bondCount(), 12u);
   EXPECT_NEAR(longestBond(mol), 2.5, 1e-6);
 }
+
+TEST(CrystalToolsTest, buildSupercellCarriesChargeAndIsotope)
+{
+  Molecule mol = cubicCell();
+  ASSERT_TRUE(mol.setFormalCharge(1, -2));
+  ASSERT_TRUE(mol.setIsotope(1, 18));
+  ASSERT_TRUE(CrystalTools::buildSupercell(mol, 2, 1, 1));
+  ASSERT_EQ(mol.atomCount(), 4u);
+  for (Index i = 0; i < mol.atomCount(); ++i) {
+    const bool oxygen = mol.atomicNumber(i) == 8;
+    EXPECT_EQ(mol.formalCharge(i), oxygen ? -2 : 0) << i;
+    EXPECT_EQ(mol.isotope(i), oxygen ? 18 : 0) << i;
+  }
+}
+
+TEST(CrystalToolsTest, buildSupercellWithoutChargeStoresNone)
+{
+  Molecule mol = cubicCell();
+  ASSERT_TRUE(CrystalTools::buildSupercell(mol, 2, 1, 1));
+  EXPECT_TRUE(mol.formalCharges().empty());
+  EXPECT_TRUE(mol.isotopes().empty());
+}

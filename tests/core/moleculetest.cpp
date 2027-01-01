@@ -6216,6 +6216,29 @@ TEST_F(MoleculeTest, copySiteProperties)
   other.copySiteProperties(0, plain, 0);
   EXPECT_TRUE(other.occupancies().empty());
   EXPECT_FALSE(other.hasDisorder());
+  EXPECT_TRUE(other.formalCharges().empty());
+  EXPECT_TRUE(other.isotopes().empty());
+}
+
+TEST_F(MoleculeTest, copySitePropertiesChargeAndIsotope)
+{
+  Molecule source;
+  source.addAtom(6);
+  source.addAtom(8);
+  source.setFormalCharge(1, -1);
+  source.setIsotope(1, 18);
+
+  Molecule dest;
+  dest.addAtom(8);
+  dest.copySiteProperties(0, source, 1);
+  EXPECT_EQ(dest.formalCharge(0), -1);
+  EXPECT_EQ(dest.isotope(0), 18);
+
+  // copying within one molecule
+  dest.addAtom(8);
+  dest.copySiteProperties(1, dest, 0);
+  EXPECT_EQ(dest.formalCharge(1), -1);
+  EXPECT_EQ(dest.isotope(1), 18);
 }
 
 namespace {

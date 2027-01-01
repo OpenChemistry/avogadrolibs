@@ -395,10 +395,10 @@ public:
   bool hasDisorder() const;
 
   /**
-   * Copy the site occupancy and the disorder labels of atom @p sourceIndex of
-   * @p source to atom @p atomId of this molecule. Each is copied only if
-   * @p source stores it, so a molecule with neither does not start to. The
-   * source may be this molecule.
+   * Copy the formal charge, isotope, site occupancy and disorder labels of
+   * atom @p sourceIndex of @p source to atom @p atomId of this molecule. Each
+   * is copied only if @p source stores it, so a molecule with none of them
+   * does not start to. The source may be this molecule.
    */
   void copySiteProperties(Index atomId, const Molecule& source,
                           Index sourceIndex);
@@ -1954,6 +1954,14 @@ inline void Molecule::copySiteProperties(Index atomId, const Molecule& source,
                                          Index sourceIndex)
 {
   // read the values first: source may be this molecule and be reallocated
+  if (!source.m_atomState.formalCharges.empty()) {
+    const signed char charge = source.formalCharge(sourceIndex);
+    setFormalCharge(atomId, charge);
+  }
+  if (!source.m_atomState.isotopes.empty()) {
+    const unsigned short isotope = source.isotope(sourceIndex);
+    setIsotope(atomId, isotope);
+  }
   if (!source.m_atomState.occupancies.empty()) {
     const double occupancy = source.occupancy(sourceIndex);
     setOccupancy(atomId, occupancy);

@@ -1008,21 +1008,18 @@ void removeIdentity(std::vector<SymmetryOperation>& ops)
 }
 
 // Add a copy of atom @p source of @p mol at a cartesian position, with the
-// same element, isotope, site occupancy and disorder labels. The copy joins
+// same element and site properties (see copySiteProperties()). The copy joins
 // the layer of the atom it is an image of, unless the molecule has a single
 // layer (or the source is in none) and it stays in the active layer.
 void addImage(Molecule& mol, Index source, const Vector3& position)
 {
   Atom newAtom = mol.addAtom(mol.atomicNumber(source));
   newAtom.setPosition3d(position);
-  const unsigned short isotope = mol.isotope(source);
   if (mol.layer().maxLayer() > 0) {
     const size_t layer = mol.layer().getLayerID(source);
     if (layer != MaxIndex)
       mol.layer().addAtom(layer, newAtom.index());
   }
-  if (isotope != 0)
-    newAtom.setIsotope(isotope);
   mol.copySiteProperties(newAtom.index(), mol, source);
 }
 

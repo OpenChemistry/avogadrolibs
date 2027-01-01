@@ -49,8 +49,6 @@ std::unique_ptr<QtGui::Molecule> selectionCopy(const QtGui::Molecule& mol)
       continue;
     auto a = copy->addAtom(mol.atomicNumber(i));
     a.setPosition3d(mol.atomPosition3d(i));
-    a.setFormalCharge(mol.formalCharge(i));
-    a.setIsotope(mol.isotope(i));
     copy->copySiteProperties(a.index(), mol, i);
     if (hasLayers && mol.layer(i) != MaxIndex)
       copy->layer().addAtom(mol.layer(i), a.index());

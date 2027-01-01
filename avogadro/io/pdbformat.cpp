@@ -684,10 +684,6 @@ bool PdbFormat::read(std::istream& in, Core::Molecule& mol)
           Vector3 transformed =
             mat.rotation * originalPositions[origIdx] + mat.translation;
           Atom newAtom = mol.addAtom(mol.atomicNumber(origIdx), transformed);
-          if (mol.formalCharge(origIdx) != 0)
-            mol.setFormalCharge(newAtom.index(), mol.formalCharge(origIdx));
-          if (mol.isotope(origIdx) != 0)
-            mol.setIsotope(newAtom.index(), mol.isotope(origIdx));
           mol.copySiteProperties(newAtom.index(), mol, origIdx);
           oldToNew[origIdx] = newAtom.index();
 

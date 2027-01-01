@@ -470,6 +470,23 @@ TEST(SpaceGroupTest, fillUnitCellKeepsCoincidentDisorderSites)
   EXPECT_EQ(group2, 2);
 }
 
+TEST(SpaceGroupTest, fillUnitCellKeepsChargeAndIsotope)
+{
+  Molecule mol;
+  UnitCell* uc = new UnitCell(Vector3(10.0, 0.0, 0.0), Vector3(0.0, 10.0, 0.0),
+                              Vector3(0.0, 0.0, 10.0));
+  mol.setUnitCell(uc);
+  mol.addAtom(26).setPosition3d(uc->toCartesian(Vector3(0.1, 0.2, 0.3)));
+  ASSERT_TRUE(mol.setFormalCharge(0, 2));
+  ASSERT_TRUE(mol.setIsotope(0, 57));
+
+  SpaceGroups::fillUnitCell(mol, 2, 1e-5);
+
+  ASSERT_EQ(mol.atomCount(), 2u);
+  EXPECT_EQ(mol.formalCharge(1), 2);
+  EXPECT_EQ(mol.isotope(1), 57);
+}
+
 TEST(SpaceGroupTest, reduceToAsymmetricUnit)
 {
   double cartTol = 1e-5;
