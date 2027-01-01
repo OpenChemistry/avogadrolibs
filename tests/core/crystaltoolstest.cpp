@@ -93,6 +93,20 @@ TEST(CrystalToolsTest, buildSupercellRejectsNonFinitePosition)
   EXPECT_NEAR(mol.unitCell()->a(), 5.0, 1e-6);
 }
 
+// A coordinate set from a file can be shorter than the atom list.
+TEST(CrystalToolsTest, buildSupercellRejectsMissingPositions)
+{
+  Molecule mol = cubicCell();
+  Array<Vector3> positions;
+  positions.push_back(Vector3(1.0, 1.0, 1.0));
+  mol.setCoordinate3d(positions, 0);
+  ASSERT_TRUE(mol.setCoordinate3d(0));
+  const Index before = mol.atomCount();
+  ASSERT_GT(before, mol.atomPositions3d().size());
+  EXPECT_FALSE(CrystalTools::buildSupercell(mol, 2, 2, 2));
+  EXPECT_EQ(mol.atomCount(), before);
+}
+
 // Finite but enormous coordinates overflow long in the grid's bin index unless
 // they are clamped; this must simply not crash.
 TEST(CrystalToolsTest, buildSupercellHugePosition)

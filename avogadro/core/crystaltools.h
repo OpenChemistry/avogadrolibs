@@ -198,7 +198,8 @@ public:
    * by a boundary is drawn whole wherever both of its halves are present.
    * @return True on success. False, leaving @a molecule unchanged, if it has
    * no unit cell, if any axis has an empty range (max <= min), if a value is
-   * not finite, or if no atom falls inside the range.
+   * not finite, if an atom has no position, or if no atom falls inside the
+   * range.
    */
   static bool buildSupercell(Molecule& molecule, const Vector3& rangeMin,
                              const Vector3& rangeMax, Options opts = None);

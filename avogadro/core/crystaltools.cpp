@@ -886,6 +886,13 @@ bool CrystalTools::buildSupercell(Molecule& molecule, const Vector3& rangeMin,
     }
   }
 
+  // Files can give fewer positions than atoms.
+  if (molecule.atomPositions3d().size() != molecule.atomCount()) {
+    std::cerr << "Warning: in buildSupercell(), some atoms have no position. "
+              << "Returning false.";
+    return false;
+  }
+
   // A non-finite range, cell or atom position has no meaningful supercell,
   // and would feed NaN into the integer conversions below. Leave the molecule
   // alone.
