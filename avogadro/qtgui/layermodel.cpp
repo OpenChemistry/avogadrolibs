@@ -208,12 +208,16 @@ QString LayerModel::getTranslatedName(const std::string& name) const
     return tr("Labels");
   else if (name == "Licorice")
     return tr("Licorice", "stick / licorice rendering");
-  else if (name == "Surfaces")
-    return tr("Surfaces");
   else if (name == "Non-Covalent")
     return tr("Non-Covalent");
+  else if (name == "Polyhedra")
+    return tr("Polyhedra");
   else if (name == "QTAIM")
     return tr("QTAIM", "quantum theory of atoms in molecules");
+  else if (name == "Reference Axes")
+    return tr("Reference Axes");
+  else if (name == "Surfaces")
+    return tr("Surfaces");
   else if (name == "Symmetry Elements")
     return tr("Symmetry Elements");
   else if (name == "Van der Waals")
@@ -224,8 +228,6 @@ QString LayerModel::getTranslatedName(const std::string& name) const
     return tr("Volumes", "volumetric clouds");
   else if (name == "Wireframe")
     return tr("Wireframe");
-  else if (name == "Reference Axes")
-    return tr("Reference Axes");
 
   qDebug() << "LayerModel: name didn't match: " << name.c_str();
 
