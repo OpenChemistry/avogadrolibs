@@ -341,7 +341,7 @@ public:
   bool isInteractive() const;
 
   void swapBond(Index a, Index b);
-  void swapAtom(Index a, Index b);
+  void swapAtom(Index a, Index b) override;
 
   /**
    * @name Animation frames

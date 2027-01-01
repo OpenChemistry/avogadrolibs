@@ -1972,12 +1972,15 @@ TEST(CifTest, tooManyDisorderGroupsLeaveEverythingOnLayerZero)
 TEST(CifTest, writeSupercell)
 {
   // A screw axis along b does not survive doubling b; inversion in P -1 does.
-  const std::pair<const char*, Vector3> cases[] = {
-    { "P -1", Vector3(2.0, 1.0, 1.0) }, { "P 1 21 1", Vector3(1.0, 2.0, 1.0) }
-  };
+  const struct
+  {
+    const char* spaceGroup;
+    unsigned int a;
+    unsigned int b;
+  } cases[] = { { "P -1", 2, 1 }, { "P 1 21 1", 1, 2 } };
   for (const auto& test : cases) {
-    SCOPED_TRACE(test.first);
-    const unsigned short hall = SpaceGroups::hallNumber(test.first);
+    SCOPED_TRACE(test.spaceGroup);
+    const unsigned short hall = SpaceGroups::hallNumber(test.spaceGroup);
     ASSERT_GT(hall, 1);
 
     Molecule molecule;
@@ -1989,9 +1992,8 @@ TEST(CifTest, writeSupercell)
     SpaceGroups::fillUnitCell(molecule, hall);
     ASSERT_EQ(molecule.atomCount(), 2u);
     molecule.setHallNumber(hall);
-    ASSERT_TRUE(Avogadro::Core::CrystalTools::buildSupercell(
-      molecule, static_cast<unsigned int>(test.second.x()),
-      static_cast<unsigned int>(test.second.y()), 1));
+    ASSERT_TRUE(Avogadro::Core::CrystalTools::buildSupercell(molecule, test.a,
+                                                             test.b, 1));
     ASSERT_EQ(molecule.atomCount(), 4u);
 
     CifFormat format;
@@ -1999,6 +2001,7 @@ TEST(CifTest, writeSupercell)
     ASSERT_TRUE(format.writeString(text, molecule)) << format.error();
     Molecule read;
     ASSERT_TRUE(format.readString(text, read)) << format.error();
-    EXPECT_EQ(read.atomCount(), 4u);
+    expectSameCell(*molecule.unitCell(), *read.unitCell());
+    expectSameAtoms(molecule, read);
   }
 }

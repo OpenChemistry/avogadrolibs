@@ -10,6 +10,7 @@
 
 #include <avogadro/core/cube.h>
 #include <avogadro/core/gaussianset.h>
+#include <avogadro/core/hiddenatoms.h>
 #include <avogadro/core/residue.h>
 #include <avogadro/core/spacegroups.h>
 #include <avogadro/core/unitcell.h>
@@ -4767,6 +4768,21 @@ TEST(RWMoleculeTest, setAtomPosition2dUndoRestoresEmptyArray)
   ASSERT_EQ(2, mol.atomPositions2d().size());
   EXPECT_EQ(Avogadro::Vector2(0, 0), mol.atomPosition2d(0));
   EXPECT_EQ(p, mol.atomPosition2d(1));
+}
+
+// Reordering the atoms that are left must take their unique ids along.
+TEST(RWMoleculeTest, removeAtomsKeepingOrderKeepsUniqueIds)
+{
+  Molecule mol;
+  for (unsigned char number : { 6, 7, 8, 9 })
+    mol.addAtom(number);
+  Avogadro::Core::removeAtomsKeepingOrder(mol, { true, false, false, false });
+  ASSERT_EQ(mol.atomCount(), 3u);
+  for (Index id = 1; id < 4; ++id) {
+    ASSERT_TRUE(mol.atomByUniqueId(id).isValid()) << id;
+    EXPECT_EQ(mol.atomByUniqueId(id).index(), id - 1) << id;
+    EXPECT_EQ(mol.atomByUniqueId(id).atomicNumber(), 6 + id) << id;
+  }
 }
 
 // A packing view removes the atoms outside the range, which must leave the

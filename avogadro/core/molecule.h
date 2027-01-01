@@ -1619,7 +1619,7 @@ public:
   // change the bond index position
   void swapBond(Index a, Index b);
   // change the Atom index position
-  void swapAtom(Index a, Index b);
+  virtual void swapAtom(Index a, Index b);
 
   /**
    * How many atoms each of the optional position arrays covers: the active

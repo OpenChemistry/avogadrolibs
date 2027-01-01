@@ -253,11 +253,11 @@ Eigen::VectorXd gatherCoordinates(const Eigen::VectorXd& full,
 namespace {
 
 // Remove the flagged atoms from @a molecule, keeping the order of the rest.
-// @a layers holds the layer each atom is meant to be in. Returns the old index
-// of every remaining atom.
+// The layer of each is taken from @a layerSource, which has the same atoms and
+// may be @a molecule itself. Returns the old index of every remaining atom.
 std::vector<Index> removeKeepingOrder(Molecule& molecule,
                                       const std::vector<bool>& remove,
-                                      const std::vector<size_t>& layers)
+                                      const Molecule& layerSource)
 {
   const Index count = molecule.atomCount();
 
@@ -265,6 +265,12 @@ std::vector<Index> removeKeepingOrder(Molecule& molecule,
   std::vector<Index> origin(count);
   for (Index i = 0; i < count; ++i)
     origin[i] = i;
+  if (std::find(remove.begin(), remove.end(), true) == remove.end())
+    return origin;
+
+  std::vector<size_t> layers(count);
+  for (Index i = 0; i < count; ++i)
+    layers[i] = layerSource.layer().getLayerID(i);
 
   // removeAtom() swaps the last atom into the hole, so go from the back: the
   // atom swapped in has already been judged and is kept.
@@ -311,20 +317,12 @@ std::vector<Index> removeKeepingOrder(Molecule& molecule,
   return origin;
 }
 
-std::vector<size_t> atomLayers(const Molecule& molecule)
-{
-  std::vector<size_t> layers(molecule.atomCount());
-  for (Index i = 0; i < layers.size(); ++i)
-    layers[i] = molecule.layer().getLayerID(i);
-  return layers;
-}
-
 } // namespace
 
 void removeAtomsKeepingOrder(Molecule& molecule,
                              const std::vector<bool>& remove)
 {
-  removeKeepingOrder(molecule, remove, atomLayers(molecule));
+  removeKeepingOrder(molecule, remove, molecule);
 }
 
 Molecule moleculeWithoutAtoms(const Molecule& molecule,
@@ -334,7 +332,7 @@ Molecule moleculeWithoutAtoms(const Molecule& molecule,
   Molecule result(molecule);
   // The layers come from the original: the copy constructor changes them.
   const std::vector<Index> origin =
-    removeKeepingOrder(result, remove, atomLayers(molecule));
+    removeKeepingOrder(result, remove, molecule);
   if (indexMap != nullptr)
     *indexMap = origin;
   return result;

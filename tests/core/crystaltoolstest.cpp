@@ -220,13 +220,20 @@ TEST(CrystalToolsTest, buildSupercellMergesDuplicateAtoms)
 
 namespace {
 
-// A CO unit split across the a boundary: 1.0 Angstrom apart under periodic
-// boundary conditions, but 9.0 Angstrom apart in plain Cartesian space.
-Molecule splitAcrossBoundary(bool withBond)
+// A 10 Angstrom cubic cell with no atoms.
+Molecule emptyTenCell()
 {
   Molecule mol;
   mol.setUnitCell(new UnitCell(Vector3(10.0, 0.0, 0.0), Vector3(0.0, 10.0, 0.0),
                                Vector3(0.0, 0.0, 10.0)));
+  return mol;
+}
+
+// A CO unit split across the a boundary: 1.0 Angstrom apart under periodic
+// boundary conditions, but 9.0 Angstrom apart in plain Cartesian space.
+Molecule splitAcrossBoundary(bool withBond)
+{
+  Molecule mol = emptyTenCell();
   Atom c = mol.addAtom(6);
   c.setPosition3d(Vector3(9.5, 5.0, 5.0));
   Atom o = mol.addAtom(8);
@@ -534,15 +541,6 @@ TEST(CrystalToolsTest, buildSupercellWithOneLayerStaysInTheActiveLayer)
 
 namespace {
 
-// A 10 Angstrom cubic cell with no atoms.
-Molecule emptyTenCell()
-{
-  Molecule mol;
-  mol.setUnitCell(new UnitCell(Vector3(10.0, 0.0, 0.0), Vector3(0.0, 10.0, 0.0),
-                               Vector3(0.0, 0.0, 10.0)));
-  return mol;
-}
-
 // Four atoms along a, of which C and O fall outside [-0.5, 0.5].
 Molecule chainCell()
 {
@@ -634,17 +632,15 @@ TEST(CrystalToolsTest, buildSupercellKeepsLayersAndDisorderWhenRemoving)
   ASSERT_TRUE(CrystalTools::buildSupercell(mol, Vector3(-0.5, 0.0, 0.0),
                                            Vector3(0.5, 1.0, 1.0)));
   ASSERT_EQ(mol.atomCount(), 4u);
+
+  // N and S stay, then the copies of C and O.
+  const size_t layers[] = { 0, 2, 0, 1 };
+  const char* assemblies[] = { "", "B", "", "A" };
+  const char* groups[] = { "", "2", "", "1" };
   for (Index i = 0; i < mol.atomCount(); ++i) {
-    const int number = mol.atomicNumber(i);
-    EXPECT_EQ(mol.layer(i), number == 8 ? 1u : number == 16 ? 2u : 0u) << i;
-    EXPECT_EQ(mol.disorderGroup(i), number == 8    ? "1"
-                                    : number == 16 ? "2"
-                                                   : "")
-      << i;
-    EXPECT_EQ(mol.disorderAssembly(i), number == 8    ? "A"
-                                       : number == 16 ? "B"
-                                                      : "")
-      << i;
+    EXPECT_EQ(mol.layer(i), layers[i]) << i;
+    EXPECT_EQ(mol.disorderAssembly(i), assemblies[i]) << i;
+    EXPECT_EQ(mol.disorderGroup(i), groups[i]) << i;
   }
 }
 

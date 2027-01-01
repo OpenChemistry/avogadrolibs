@@ -188,9 +188,8 @@ public:
    * the usual crystal packing view. The range is then treated as closed, so
    * atoms lying on either bounding face are included.
    *
-   * The atoms of @a molecule are the copies at translation (0, 0, 0). Those
-   * that do not fall inside the range are removed; the rest keep their order
-   * and come before the new copies.
+   * The original atoms come first, in their order, followed by the copies. A
+   * packing view removes the original atoms that are outside the range.
    *
    * @param rangeMin The lower fractional limit along a, b and c.
    * @param rangeMax The upper fractional limit along a, b and c.
