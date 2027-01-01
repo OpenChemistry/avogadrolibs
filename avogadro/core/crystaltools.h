@@ -85,7 +85,8 @@ public:
     /** Plain mean of the shifted positions of the visible atoms, or of all
      * atoms if none is visible. */
     Vector3 fractionalCentroid = Vector3::Zero();
-    /** Lower corner of the box around all the shifted positions. */
+    /** Lower corner of the box around the shifted positions of the visible
+     * atoms, or of all atoms if none is visible. */
     Vector3 fractionalMin = Vector3::Zero();
     /** Upper corner of that box. */
     Vector3 fractionalMax = Vector3::Zero();
@@ -291,6 +292,10 @@ public:
    * PackingMode::Atoms is buildSupercell(). The other modes keep the
    * components of periodicComponents() whole. Infinite components are packed
    * atom by atom instead.
+   *
+   * A molecule is judged by its visible atoms: its centroid, whether any atom
+   * and whether every atom is in the range ignore hidden ones, unless all of
+   * them are hidden. The copies placed include the hidden atoms.
    *
    * MoleculesCentroid with integer limits gives a true supercell, as
    * buildSupercell() does: the range is half-open, only its size matters, the

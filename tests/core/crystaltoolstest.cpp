@@ -1149,6 +1149,51 @@ TEST(CrystalToolsTest, packCrystalDisorderAndHiddenAtoms)
   EXPECT_FALSE(mol.layerInfo()->visible[1]);
 }
 
+// "Any atom" and "every atom" judge a molecule by what can be seen of it.
+TEST(CrystalToolsTest, packCrystalModesIgnoreHiddenAtoms)
+{
+  // Carbon at x = 0.75 and oxygen at 0.89 of the cell, on separate layers.
+  auto molecule = [](bool showCarbon, bool showOxygen) {
+    Molecule mol = boxCell(Vector3(8.0, 8.0, 8.0),
+                           { { 6, { 6.0, 2, 2 } }, { 8, { 7.1, 2, 2 } } });
+    mol.layer().addAtom(1, 1);
+    mol.layerInfo()->visible.resize(2, true);
+    mol.layerInfo()->locked.resize(2, false);
+    mol.layerInfo()->visible[0] = showCarbon;
+    mol.layerInfo()->visible[1] = showOxygen;
+    return mol;
+  };
+  auto packAlongA = [](Molecule& mol, PackingMode mode, double low,
+                       double high) {
+    return CrystalTools::packCrystal(mol, Vector3(low, 0.0, 0.0),
+                                     Vector3(high, 1.0, 1.0), mode);
+  };
+
+  // Only the oxygen reaches into this range.
+  Molecule any = molecule(true, true);
+  EXPECT_TRUE(
+    packAlongA(any, PackingMode::MoleculesAnyAtom, 0.85, 0.95).success);
+  any = molecule(true, false);
+  EXPECT_TRUE(
+    packAlongA(any, PackingMode::MoleculesAnyAtom, 0.85, 0.95).nothingFits);
+
+  // The oxygen sticks out of this one.
+  Molecule all = molecule(true, true);
+  EXPECT_TRUE(
+    packAlongA(all, PackingMode::MoleculesAllAtoms, 0.0, 0.8).nothingFits);
+  all = molecule(true, false);
+  ASSERT_TRUE(
+    packAlongA(all, PackingMode::MoleculesAllAtoms, 0.0, 0.8).success);
+  EXPECT_EQ(all.atomCount(), 2u); // the hidden atom comes along
+
+  // With nothing visible, every atom counts.
+  Molecule none = molecule(false, false);
+  EXPECT_TRUE(
+    packAlongA(none, PackingMode::MoleculesAllAtoms, 0.0, 0.8).nothingFits);
+  EXPECT_TRUE(
+    packAlongA(none, PackingMode::MoleculesAnyAtom, 0.85, 0.95).success);
+}
+
 TEST(CrystalToolsTest, packCrystalResidues)
 {
   Molecule mol = carbonMonoxideCell();

@@ -1420,14 +1420,21 @@ Array<CrystalTools::PeriodicComponent> findComponents(const Molecule& molecule,
     }
 
     component.fractionalCentroid = centroid;
-    component.fractionalMin = frac[seed] + shift[seed].cast<Real>();
-    component.fractionalMax = component.fractionalMin;
+    // The box covers the same atoms as the centroid.
+    bool boxStarted = false;
     component.atoms.reserve(members.size());
     component.shifts.reserve(members.size());
     for (Index i : members) {
       const Vector3 position = frac[i] + shift[i].cast<Real>();
-      component.fractionalMin = component.fractionalMin.cwiseMin(position);
-      component.fractionalMax = component.fractionalMax.cwiseMax(position);
+      if (visible == 0 || !hidden[i]) {
+        component.fractionalMin =
+          boxStarted ? Vector3(component.fractionalMin.cwiseMin(position))
+                     : position;
+        component.fractionalMax =
+          boxStarted ? Vector3(component.fractionalMax.cwiseMax(position))
+                     : position;
+        boxStarted = true;
+      }
       localIndex[i] = component.atoms.size();
       component.atoms.push_back(i);
       component.shifts.push_back(shift[i]);
@@ -1516,6 +1523,7 @@ double planPlacements(const Molecule& molecule,
     molecule.unitCell()->cellMatrix().inverse();
   double total = 0.0;
 
+  const std::vector<bool> hidden = hiddenAtomMask(molecule);
   placements.assign(components.size(), ComponentPlacement());
   std::vector<Vector3> positions;
   for (std::size_t n = 0; n < components.size(); ++n) {
@@ -1561,6 +1569,16 @@ double planPlacements(const Molecule& molecule,
 
     if (box.size() == 0.0)
       continue;
+    // "Any atom" means any visible atom, unless the whole molecule is hidden.
+    std::vector<Vector3> judged;
+    if (anyAtom) {
+      for (Index i = 0; i < size; ++i) {
+        if (!hidden[component.atoms[i]])
+          judged.push_back(positions[i]);
+      }
+      if (judged.empty())
+        judged = positions;
+    }
     // Every copy in an "any atom" box has to be tested, so limit the box too.
     const double expected = anyAtom ? box.size() : box.size() * size;
     if (expected > cap)
@@ -1572,7 +1590,7 @@ double planPlacements(const Molecule& molecule,
       if (anyAtom) {
         const Vector3 offset = t.cast<Real>();
         const bool inside = std::any_of(
-          positions.begin(), positions.end(), [&](const Vector3& position) {
+          judged.begin(), judged.end(), [&](const Vector3& position) {
             const Vector3 p = position + offset;
             return (p.array() >= rangeMin.array() - packingTolerance).all() &&
                    (p.array() <= rangeMax.array() + packingTolerance).all();
