@@ -75,15 +75,15 @@ public:
   void fixup(QString& input) const override;
   void stepBy(int steps) override;
 
-private:
   struct Parts
   {
     double mantissa = 0.0;
     int exponent = 0;
   };
-
-  void updateDecimals();
   Parts split(double value) const;
+
+private:
+  void updateDecimals();
   /** The double nearest to the displayed number @p parts stands for. */
   double compose(Parts parts) const;
   /** The displayed number closest to @p value that is not above it (or, when
