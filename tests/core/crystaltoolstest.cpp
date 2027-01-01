@@ -7,6 +7,7 @@
 
 #include <avogadro/core/crystaltools.h>
 #include <avogadro/core/molecule.h>
+#include <avogadro/core/spacegroups.h>
 #include <avogadro/core/unitcell.h>
 
 #include <algorithm>
@@ -661,5 +662,53 @@ TEST(CrystalToolsTest, buildSupercellRefusesToRemoveEveryAtom)
     expectAtoms(mol, { { 6, 1.0 }, { 8, 2.0 } });
     EXPECT_EQ(mol.bondCount(), 1);
     EXPECT_NEAR(mol.unitCell()->a(), 10.0, 1e-6);
+  }
+}
+
+TEST(CrystalToolsTest, buildSupercellDropsSpaceGroup)
+{
+  Molecule mol = cubicCell();
+  mol.setHallNumber(2);
+  ASSERT_TRUE(CrystalTools::buildSupercell(mol, 2, 1, 1));
+  EXPECT_EQ(mol.hallNumber(), 1);
+}
+
+TEST(CrystalToolsTest, buildSupercellDropsStoredSymmetry)
+{
+  Molecule operations = cubicCell();
+  ASSERT_TRUE(SpaceGroups::setStoredOperations(
+    operations, { "x,y,z", "-x+0.25,-y,-z" }, "P -1 (shifted)"));
+  ASSERT_TRUE(CrystalTools::buildSupercell(operations, 1, 1, 2));
+  EXPECT_EQ(operations.hallNumber(), 1);
+  EXPECT_FALSE(operations.hasData(SpaceGroups::operationsKey()));
+  EXPECT_FALSE(operations.hasData(SpaceGroups::fileNameKey()));
+
+  Molecule number = cubicCell();
+  number.setData(SpaceGroups::internationalNumberKey(), 227);
+  ASSERT_TRUE(CrystalTools::buildSupercell(number, 1, 2, 1));
+  EXPECT_EQ(number.hallNumber(), 1);
+  EXPECT_FALSE(number.hasData(SpaceGroups::internationalNumberKey()));
+
+  // Unknown symmetry stays unknown.
+  Molecule none = cubicCell();
+  ASSERT_TRUE(CrystalTools::buildSupercell(none, 2, 2, 2));
+  EXPECT_EQ(none.hallNumber(), 0);
+}
+
+// One cell, shifted by a lattice vector or not, and a packing view both keep
+// the space group.
+TEST(CrystalToolsTest, buildSupercellKeepsSpaceGroup)
+{
+  const std::pair<Vector3, Vector3> ranges[] = {
+    { Vector3(0.0, 0.0, 0.0), Vector3(1.0, 1.0, 1.0) },
+    { Vector3(1.0, 0.0, -1.0), Vector3(2.0, 1.0, 0.0) },
+    { Vector3(0.0, 0.0, 0.0), Vector3(2.5, 1.0, 1.0) }
+  };
+  for (const auto& range : ranges) {
+    SCOPED_TRACE(range.second.x());
+    Molecule mol = cubicCell();
+    mol.setHallNumber(2);
+    ASSERT_TRUE(CrystalTools::buildSupercell(mol, range.first, range.second));
+    EXPECT_EQ(mol.hallNumber(), 2);
   }
 }

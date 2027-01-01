@@ -1156,6 +1156,17 @@ bool CrystalTools::buildSupercell(Molecule& molecule, const Vector3& rangeMin,
     molecule.unitCell()->setAVector(oldA * (rangeMax[0] - rangeMin[0]));
     molecule.unitCell()->setBVector(oldB * (rangeMax[1] - rangeMin[1]));
     molecule.unitCell()->setCVector(oldC * (rangeMax[2] - rangeMin[2]));
+
+    // The symmetry of one cell does not hold for a cell made of several.
+    bool enlarged = false;
+    for (int i = 0; i < 3; ++i)
+      enlarged = enlarged || std::lround(rangeMax[i] - rangeMin[i]) > 1;
+    const bool hasSymmetry =
+      molecule.hallNumber() > 1 ||
+      molecule.hasData(SpaceGroups::operationsKey()) ||
+      molecule.hasData(SpaceGroups::internationalNumberKey());
+    if (enlarged && hasSymmetry)
+      molecule.setHallNumber(1);
   }
 
   // We're done!
