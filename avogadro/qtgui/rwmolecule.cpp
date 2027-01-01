@@ -1030,23 +1030,9 @@ void RWMolecule::setCellVolume(double newVolume, CrystalTools::Options options)
 
 void RWMolecule::buildSupercell(unsigned int a, unsigned int b, unsigned int c)
 {
-  // If there is no unit cell, there is nothing to do
-  if (!m_molecule.unitCell())
-    return;
-
-  // Make a copy of the molecule to edit so we can store the old one
-  // The unit cell and atom positions may change
-  cancelBackgroundCalculations();
-  Molecule newMolecule = m_molecule;
-
-  CrystalTools::buildSupercell(newMolecule, a, b, c);
-
-  // We will just modify the whole molecule since there may be many changes
-  Molecule::MoleculeChanges changes =
-    Molecule::UnitCell | Molecule::Modified | Molecule::Atoms | Molecule::Added;
-  QString undoText = tr("Build Super Cell");
-
-  modifyMolecule(newMolecule, changes, undoText);
+  buildSupercell(
+    Vector3::Zero(),
+    Vector3(static_cast<Real>(a), static_cast<Real>(b), static_cast<Real>(c)));
 }
 
 void RWMolecule::buildSupercell(const Vector3& rangeMin,

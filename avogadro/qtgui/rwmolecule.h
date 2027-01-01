@@ -694,7 +694,8 @@ public:
   void setCellVolume(double newVolume, Core::CrystalTools::Options options);
 
   /**
-   * Build a supercell. Changes are emitted.
+   * Build a supercell. Changes are emitted. Same as the form below with the
+   * range from (0, 0, 0) to (a, b, c).
    * @param a The final number of units along the A vector (at least 1).
    * @param b The final number of units along the B vector (at least 1).
    * @param c The final number of units along the C vector (at least 1).

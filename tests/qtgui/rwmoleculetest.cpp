@@ -4810,3 +4810,34 @@ TEST(RWMoleculeTest, buildSupercellRemovingAtomsUndoRedo)
   rw->undoStack().redo();
   EXPECT_EQ(mol.atomicNumber(0), 7);
 }
+
+// The integer form is the range form starting at the origin.
+TEST(RWMoleculeTest, buildSupercellIntegerRepeats)
+{
+  Molecule mol;
+  mol.setUnitCell(new Avogadro::Core::UnitCell(
+    Vector3(10.0, 0.0, 0.0), Vector3(0.0, 10.0, 0.0), Vector3(0.0, 0.0, 10.0)));
+  mol.addAtom(6).setPosition3d(Vector3(1.0, 1.0, 1.0));
+  mol.addAtom(8).setPosition3d(Vector3(2.2, 1.0, 1.0));
+  mol.addBond(Index(0), Index(1), 2);
+  RWMolecule* rw = mol.undoMolecule();
+
+  unsigned int changes = 0;
+  QObject::connect(&mol, &Molecule::changed,
+                   [&changes](unsigned int change) { changes |= change; });
+  rw->buildSupercell(2, 1, 1);
+  EXPECT_EQ(mol.atomCount(), 4u);
+  EXPECT_EQ(mol.bondCount(), 2u);
+  EXPECT_NEAR(mol.unitCell()->a(), 20.0, 1e-6);
+  EXPECT_TRUE(changes & Molecule::Bonds);
+  EXPECT_EQ(rw->undoStack().count(), 1);
+
+  // a repeat of zero is refused, without an undo step
+  rw->buildSupercell(0, 1, 1);
+  EXPECT_EQ(mol.atomCount(), 4u);
+  EXPECT_EQ(rw->undoStack().count(), 1);
+
+  rw->undoStack().undo();
+  EXPECT_EQ(mol.atomCount(), 2u);
+  EXPECT_NEAR(mol.unitCell()->a(), 10.0, 1e-6);
+}
