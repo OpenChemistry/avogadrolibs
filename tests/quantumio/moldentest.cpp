@@ -10,7 +10,6 @@
 #include <avogadro/core/atom.h>
 #include <avogadro/core/avogadrocore.h>
 #include <avogadro/core/cube.h>
-#include <avogadro/core/gaussiansettools.h>
 #include <avogadro/core/gaussianset.h>
 #include <avogadro/core/gaussiansettools.h>
 #include <avogadro/core/molecule.h>
@@ -1167,19 +1166,35 @@ TEST(MoldenTest, orbitalWithoutCoefficientsCountsOccupationOnce)
 {
   const std::string original =
     readTextFile(AVOGADRO_DATA "/data/molden/H2O.molden");
-  MoldenFile referenceFormat;
-  Molecule reference;
-  ASSERT_TRUE(referenceFormat.readString(original, reference));
-  const unsigned int electrons =
-    dynamic_cast<GaussianSet*>(reference.basisSet())->electronCount();
+  const auto gto = original.find("[GTO]");
+  const auto mo = original.find("[MO]");
+  ASSERT_NE(gto, std::string::npos);
+  ASSERT_NE(mo, std::string::npos);
+  ASSERT_LT(gto, mo);
 
-  const std::string text = original + "\nSym= 9a\nEne= 1.0\nSpin= Alpha\n"
-                                      "Occup= 2.0\n[FREQ]\n 1000.0\n";
-  MoldenFile format;
-  Molecule molecule;
-  ASSERT_TRUE(format.readString(text, molecule)) << format.error();
-  EXPECT_EQ(dynamic_cast<GaussianSet*>(molecule.basisSet())->electronCount(),
-            electrons + 2);
+  const auto electronCount = [](const std::string& text) {
+    MoldenFile format;
+    Molecule molecule;
+    EXPECT_TRUE(format.readString(text, molecule)) << format.error();
+    auto* basis = dynamic_cast<GaussianSet*>(molecule.basisSet());
+    EXPECT_NE(basis, nullptr);
+    return basis != nullptr ? basis->electronCount() : 0u;
+  };
+  const unsigned int electrons = electronCount(original);
+  ASSERT_GT(electrons, 0u);
+
+  const std::string emptyOrbital =
+    "\nSym= 9a\nEne= 1.0\nSpin= Alpha\nOccup= 2.0\n";
+
+  // With the basis known, it is dropped like an all-zero padding orbital.
+  EXPECT_EQ(electronCount(original + emptyOrbital + "[FREQ]\n 1000.0\n"),
+            electrons);
+
+  // With [MO] before [GTO], occupations are counted as they are read.
+  const std::string orbitalsFirst = original.substr(0, gto) +
+                                    original.substr(mo) + emptyOrbital +
+                                    original.substr(gto, mo - gto);
+  EXPECT_EQ(electronCount(orbitalsFirst), electrons + 2);
 }
 
 namespace {
@@ -1277,6 +1292,8 @@ TEST(MoldenTest, bareFiveDMakesFSpherical)
     if (mo > 0)
       EXPECT_NEAR(sum * voxel, 1.0, 0.02) << "MO " << mo + 1;
   }
+}
+
 // Occupations outside zero to two are clamped, so that a damaged file cannot
 // overflow the electron count (found by the fuzzer).
 TEST(MoldenTest, occupationsOutOfRange)
