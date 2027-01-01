@@ -6,8 +6,10 @@
 #include "crystaltools.h"
 
 #include "elements.h"
+#include "hiddenatoms.h"
 #include "molecule.h"
 #include "neighborperceiver.h"
+#include "spacegroups.h"
 #include "unitcell.h"
 
 #include <algorithm>
@@ -969,12 +971,38 @@ bool CrystalTools::buildSupercell(Molecule& molecule, const Vector3& rangeMin,
     }
   }
 
+  // True if a fractional coordinate lies inside the closed packing range.
+  auto inRange = [&](const Vector3& frac) {
+    for (int k = 0; k < 3; ++k) {
+      if (frac[k] < rangeMin[k] - fracTol || frac[k] > rangeMax[k] + fracTol)
+        return false;
+    }
+    return true;
+  };
+
+  // The original atoms are the copies at translation (0, 0, 0), so they stay
+  // only if that copy is wanted. The others are removed at the end, once the
+  // bonds have been copied.
+  bool originInCells = true;
+  for (int i = 0; i < 3; ++i)
+    originInCells = originInCells && tMin[i] <= 0 && tMax[i] >= 0;
+  std::vector<bool> removeOriginal(numAtoms, false);
+  Index removeCount = 0;
+  for (Index i = 0; i < numAtoms; ++i) {
+    if (isSupercell ? !originInCells : !inRange(fracCoords[i])) {
+      removeOriginal[i] = true;
+      ++removeCount;
+    }
+  }
+
   // Duplicate positions are possible: translational copies at fractional ~1.0
   // overlap with the next subcell's ~0.0.
   const double dupTol = 0.01;
   PositionGrid grid(dupTol);
-  for (Index i = 0; i < numAtoms; ++i)
-    grid.insert(atoms.at(i), i);
+  for (Index i = 0; i < numAtoms; ++i) {
+    if (!removeOriginal[i])
+      grid.insert(atoms.at(i), i);
+  }
 
   // For every translation, map each original atom onto the atom it became, so
   // the bonds can be copied even where duplicates were skipped. Absent atoms
@@ -996,21 +1024,10 @@ bool CrystalTools::buildSupercell(Molecule& molecule, const Vector3& rangeMin,
         std::vector<Index>& copyMap = indexMap.back();
 
         for (Index i = 0; i < numAtoms; ++i) {
-          if (!isSupercell) {
-            // Keep only the atoms whose translated fractional coordinates fall
-            // inside the requested range.
-            const Vector3 frac = fracCoords[i] + translation;
-            bool inRange = true;
-            for (int k = 0; k < 3; ++k) {
-              if (frac[k] < rangeMin[k] - fracTol ||
-                  frac[k] > rangeMax[k] + fracTol) {
-                inRange = false;
-                break;
-              }
-            }
-            if (!inRange)
-              continue;
-          }
+          // Keep only the atoms whose translated fractional coordinates fall
+          // inside the requested range.
+          if (!isSupercell && !inRange(fracCoords[i] + translation))
+            continue;
 
           const Vector3 newPos = atoms.at(i) + displacement;
           Index existingIdx = MaxIndex;
@@ -1037,6 +1054,15 @@ bool CrystalTools::buildSupercell(Molecule& molecule, const Vector3& rangeMin,
         }
       }
     }
+  }
+
+  // Nothing falls inside the range. No atom has been added, so the molecule
+  // is still as it was.
+  if (numAtoms > 0 && removeCount == numAtoms &&
+      molecule.atomCount() == numAtoms) {
+    std::cerr << "Warning: in buildSupercell(), no atoms fall inside the "
+              << "range. Returning false.";
+    return false;
   }
 
   // Now add the bonds using the index map
@@ -1111,6 +1137,10 @@ bool CrystalTools::buildSupercell(Molecule& molecule, const Vector3& rangeMin,
       }
     }
   }
+
+  // This invalidates the indices in indexMap.
+  if (removeCount > 0)
+    removeAtomsKeepingOrder(molecule, removeOriginal);
 
   if (isSupercell) {
     // Shift the atoms so that rangeMin sits at the new origin, then grow the

@@ -1068,7 +1068,7 @@ void RWMolecule::buildSupercell(const Vector3& rangeMin,
   // We will just modify the whole molecule since there may be many changes
   Molecule::MoleculeChanges changes = Molecule::UnitCell | Molecule::Modified |
                                       Molecule::Atoms | Molecule::Bonds |
-                                      Molecule::Added;
+                                      Molecule::Added | Molecule::Removed;
   QString undoText = tr("Build Super Cell");
 
   modifyMolecule(newMolecule, changes, undoText);

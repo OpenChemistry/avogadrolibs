@@ -180,13 +180,18 @@ public:
    * the usual crystal packing view. The range is then treated as closed, so
    * atoms lying on either bounding face are included.
    *
+   * The atoms of @a molecule are the copies at translation (0, 0, 0). Those
+   * that do not fall inside the range are removed; the rest keep their order
+   * and come before the new copies.
+   *
    * @param rangeMin The lower fractional limit along a, b and c.
    * @param rangeMax The upper fractional limit along a, b and c.
    * @param opts If PerceivePeriodicBonds is specified, the copies are bonded to
    * each other across the cell boundaries they share, so that a molecule split
    * by a boundary is drawn whole wherever both of its halves are present.
-   * @return True on success, false if @a molecule has no unit cell or if any
-   * axis has an empty range (max <= min).
+   * @return True on success. False, leaving @a molecule unchanged, if it has
+   * no unit cell, if any axis has an empty range (max <= min), if a value is
+   * not finite, or if no atom falls inside the range.
    */
   static bool buildSupercell(Molecule& molecule, const Vector3& rangeMin,
                              const Vector3& rangeMax, Options opts = None);

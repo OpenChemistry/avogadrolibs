@@ -4768,3 +4768,29 @@ TEST(RWMoleculeTest, setAtomPosition2dUndoRestoresEmptyArray)
   EXPECT_EQ(Avogadro::Vector2(0, 0), mol.atomPosition2d(0));
   EXPECT_EQ(p, mol.atomPosition2d(1));
 }
+
+// A packing view removes the atoms outside the range, which must leave the
+// unique ids consistent, and undo must bring them back.
+TEST(RWMoleculeTest, buildSupercellRemovingAtomsUndoRedo)
+{
+  Molecule mol;
+  mol.setUnitCell(new Avogadro::Core::UnitCell(
+    Vector3(10.0, 0.0, 0.0), Vector3(0.0, 10.0, 0.0), Vector3(0.0, 0.0, 10.0)));
+  mol.addAtom(6).setPosition3d(Vector3(8.0, 1.0, 1.0));
+  mol.addAtom(7).setPosition3d(Vector3(1.0, 1.0, 1.0));
+  RWMolecule* rw = mol.undoMolecule();
+  rw->buildSupercell(Vector3(-0.5, 0.0, 0.0), Vector3(0.5, 1.0, 1.0));
+
+  ASSERT_EQ(mol.atomCount(), 2u);
+  EXPECT_EQ(mol.atomicNumber(0), 7);
+  EXPECT_EQ(mol.atomicNumber(1), 6);
+  for (Index i = 0; i < mol.atomCount(); ++i)
+    EXPECT_EQ(mol.atomByUniqueId(mol.atomUniqueId(i)).index(), i);
+
+  rw->undoStack().undo();
+  ASSERT_EQ(mol.atomCount(), 2u);
+  EXPECT_EQ(mol.atomicNumber(0), 6);
+  EXPECT_NEAR(mol.atomPosition3d(0).x(), 8.0, 1e-6);
+  rw->undoStack().redo();
+  EXPECT_EQ(mol.atomicNumber(0), 7);
+}

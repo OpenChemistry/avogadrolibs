@@ -11,6 +11,8 @@
 
 #include <algorithm>
 #include <limits>
+#include <utility>
+#include <vector>
 
 using namespace Avogadro;
 using namespace Avogadro::Core;
@@ -527,4 +529,137 @@ TEST(CrystalToolsTest, buildSupercellWithOneLayerStaysInTheActiveLayer)
   ASSERT_TRUE(CrystalTools::buildSupercell(mol, 2, 1, 1));
   for (Index i = 0; i < mol.atomCount(); ++i)
     EXPECT_EQ(mol.layer(i), 0u);
+}
+
+namespace {
+
+// A 10 Angstrom cubic cell with no atoms.
+Molecule emptyTenCell()
+{
+  Molecule mol;
+  mol.setUnitCell(new UnitCell(Vector3(10.0, 0.0, 0.0), Vector3(0.0, 10.0, 0.0),
+                               Vector3(0.0, 0.0, 10.0)));
+  return mol;
+}
+
+// Four atoms along a, of which C and O fall outside [-0.5, 0.5].
+Molecule chainCell()
+{
+  Molecule mol = emptyTenCell();
+  mol.addAtom(6).setPosition3d(Vector3(7.0, 1.0, 1.0));
+  mol.addAtom(7).setPosition3d(Vector3(1.0, 1.0, 1.0));
+  mol.addAtom(8).setPosition3d(Vector3(8.2, 1.0, 1.0));
+  mol.addAtom(16).setPosition3d(Vector3(2.4, 1.0, 1.0));
+  mol.addBond(Index(0), Index(2), 2); // C-O, both removed
+  mol.addBond(Index(1), Index(3), 1); // N-S, both kept
+  mol.addBond(Index(0), Index(1), 1); // C removed, N kept
+  return mol;
+}
+
+// The atoms as (atomic number, x coordinate), in molecule order.
+void expectAtoms(const Molecule& mol,
+                 const std::vector<std::pair<int, double>>& atoms)
+{
+  ASSERT_EQ(mol.atomCount(), atoms.size());
+  for (Index i = 0; i < mol.atomCount(); ++i) {
+    EXPECT_EQ(mol.atomicNumber(i), atoms[i].first) << i;
+    EXPECT_NEAR(mol.atomPosition3d(i).x(), atoms[i].second, 1e-6) << i;
+  }
+}
+
+} // namespace
+
+TEST(CrystalToolsTest, buildSupercellRemovesOriginalsOutsideRange)
+{
+  Molecule mol = emptyTenCell();
+  mol.addAtom(6).setPosition3d(Vector3(1.0, 1.0, 1.0));
+  ASSERT_TRUE(CrystalTools::buildSupercell(mol, Vector3(0.5, 0.0, 0.0),
+                                           Vector3(1.5, 1.0, 1.0)));
+  expectAtoms(mol, { { 6, 11.0 } });
+}
+
+TEST(CrystalToolsTest, buildSupercellRemovesOriginalsOfShiftedSupercell)
+{
+  Molecule mol = emptyTenCell();
+  mol.addAtom(6).setPosition3d(Vector3(1.0, 1.0, 1.0));
+  ASSERT_TRUE(CrystalTools::buildSupercell(mol, Vector3(1.0, 0.0, 0.0),
+                                           Vector3(3.0, 1.0, 1.0)));
+  expectAtoms(mol, { { 6, 1.0 }, { 6, 11.0 } });
+  EXPECT_NEAR(mol.unitCell()->a(), 20.0, 1e-6);
+}
+
+TEST(CrystalToolsTest, buildSupercellKeepsOrderAndBondsWhenRemoving)
+{
+  for (int opts :
+       { int(CrystalTools::None), int(CrystalTools::PerceivePeriodicBonds) }) {
+    SCOPED_TRACE(opts);
+    Molecule mol = chainCell();
+    ASSERT_TRUE(CrystalTools::buildSupercell(mol, Vector3(-0.5, 0.0, 0.0),
+                                             Vector3(0.5, 1.0, 1.0), opts));
+
+    // N and S stay, then the copies of C and O one cell back.
+    expectAtoms(mol, { { 7, 1.0 }, { 16, 2.4 }, { 6, -3.0 }, { 8, -1.8 } });
+
+    EXPECT_TRUE(mol.bond(Index(0), Index(1)).isValid());
+    ASSERT_TRUE(mol.bond(Index(2), Index(3)).isValid());
+    EXPECT_EQ(mol.bond(Index(2), Index(3)).order(), 2);
+    // The copy of C reaches N only through the periodic form of their bond.
+    EXPECT_EQ(mol.bond(Index(2), Index(0)).isValid(), opts != 0);
+    EXPECT_EQ(mol.bondCount(), opts != 0 ? 3u : 2u);
+  }
+}
+
+// A stretched bond between a removed atom and a kept one is rerouted to the
+// copy of the removed atom.
+TEST(CrystalToolsTest, buildSupercellReroutesBondsWhenRemoving)
+{
+  Molecule mol = splitAcrossBoundary(true);
+  ASSERT_TRUE(CrystalTools::buildSupercell(
+    mol, Vector3(-0.5, 0.0, 0.0), Vector3(0.5, 1.0, 1.0),
+    CrystalTools::PerceivePeriodicBonds));
+  expectAtoms(mol, { { 8, 0.5 }, { 6, -0.5 } });
+  ASSERT_EQ(mol.bondCount(), 1);
+  EXPECT_EQ(mol.bondOrders()[0], 2);
+  EXPECT_NEAR(longestBond(mol), 1.0, 1e-6);
+}
+
+TEST(CrystalToolsTest, buildSupercellKeepsLayersAndDisorderWhenRemoving)
+{
+  Molecule mol = chainCell();
+  mol.layer().addAtom(1, 2); // the oxygen
+  mol.layer().addAtom(2, 3); // the sulfur
+  ASSERT_TRUE(mol.setDisorder(2, "A", "1"));
+  ASSERT_TRUE(mol.setDisorder(3, "B", "2"));
+  ASSERT_TRUE(CrystalTools::buildSupercell(mol, Vector3(-0.5, 0.0, 0.0),
+                                           Vector3(0.5, 1.0, 1.0)));
+  ASSERT_EQ(mol.atomCount(), 4u);
+  for (Index i = 0; i < mol.atomCount(); ++i) {
+    const int number = mol.atomicNumber(i);
+    EXPECT_EQ(mol.layer(i), number == 8 ? 1u : number == 16 ? 2u : 0u) << i;
+    EXPECT_EQ(mol.disorderGroup(i), number == 8    ? "1"
+                                    : number == 16 ? "2"
+                                                   : "")
+      << i;
+    EXPECT_EQ(mol.disorderAssembly(i), number == 8    ? "A"
+                                       : number == 16 ? "B"
+                                                      : "")
+      << i;
+  }
+}
+
+TEST(CrystalToolsTest, buildSupercellRefusesToRemoveEveryAtom)
+{
+  Molecule mol = emptyTenCell();
+  mol.addAtom(6).setPosition3d(Vector3(1.0, 1.0, 1.0));
+  mol.addAtom(8).setPosition3d(Vector3(2.0, 1.0, 1.0));
+  mol.addBond(Index(0), Index(1), 2);
+  for (int opts :
+       { int(CrystalTools::None), int(CrystalTools::PerceivePeriodicBonds) }) {
+    SCOPED_TRACE(opts);
+    EXPECT_FALSE(CrystalTools::buildSupercell(mol, Vector3(0.3, 0.0, 0.0),
+                                              Vector3(0.5, 1.0, 1.0), opts));
+    expectAtoms(mol, { { 6, 1.0 }, { 8, 2.0 } });
+    EXPECT_EQ(mol.bondCount(), 1);
+    EXPECT_NEAR(mol.unitCell()->a(), 10.0, 1e-6);
+  }
 }
