@@ -8,6 +8,10 @@
 
 #include <avogadro/qtgui/extensionplugin.h>
 
+namespace Avogadro::QtGui {
+class CommandArguments;
+}
+
 namespace Avogadro::QtPlugins {
 class UnitCellDialog;
 
@@ -62,6 +66,9 @@ private:
 
   /// Add every scripting command to the command registry.
   void registerCrystalCommands();
+
+  /// The buildSupercell command, once its options have passed validation.
+  void buildSupercellCommand(const QtGui::CommandArguments& args);
 };
 
 inline QString Crystal::description() const

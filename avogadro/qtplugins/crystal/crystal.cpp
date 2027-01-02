@@ -21,6 +21,8 @@
 #include <QMessageBox>
 #include <QStringList>
 
+#include <utility>
+
 using Avogadro::Core::CrystalTools;
 using Avogadro::QtGui::Molecule;
 
@@ -205,6 +207,132 @@ void Crystal::registerCrystalCommands()
     emit commandFinished();
   };
   commandRegistry().add(std::move(standardOrientation));
+
+  using QtGui::CommandArgumentSpec;
+  QtGui::CommandSpec supercell;
+  supercell.name = "buildSupercell";
+  supercell.description =
+    tr("Build a supercell or a packing view. Give a, b and c, or rangeMin "
+       "and rangeMax.");
+  supercell.needsMolecule = true;
+  for (const auto& [name, description] :
+       { std::pair{ "a", tr("Number of cells along a.") },
+         std::pair{ "b", tr("Number of cells along b.") },
+         std::pair{ "c", tr("Number of cells along c.") } }) {
+    supercell.arguments.push_back(
+      CommandArgumentSpec::integer(name, description).withRange(1, 100));
+  }
+  supercell.arguments.push_back(CommandArgumentSpec::vector3(
+    "rangeMin", tr("Lower fractional limit along a, b and c.")));
+  supercell.arguments.push_back(CommandArgumentSpec::vector3(
+    "rangeMax", tr("Upper fractional limit along a, b and c.")));
+  supercell.arguments.push_back(
+    CommandArgumentSpec::enumeration(
+      "packingMode", tr("What has to be inside the range."),
+      { "atoms", "centroid", "anyAtom", "allAtoms" })
+      .withDefault(QStringLiteral("atoms")));
+  supercell.arguments.push_back(CommandArgumentSpec::boolean(
+    "fillFromSymmetry",
+    tr("Fill the cell from its space group first. By default this is done "
+       "when possible.")));
+  supercell.arguments.push_back(
+    CommandArgumentSpec::boolean(
+      "periodicBonds",
+      tr("Bond copies across cell boundaries, when packing by atoms."))
+      .withDefault(true));
+  supercell.handler = [this](const QtGui::CommandArguments& args) {
+    buildSupercellCommand(args);
+  };
+  commandRegistry().add(std::move(supercell));
+}
+
+void Crystal::buildSupercellCommand(const QtGui::CommandArguments& args)
+{
+  const bool hasCounts = args.has("a") || args.has("b") || args.has("c");
+  const bool hasRange = args.has("rangeMin") || args.has("rangeMax");
+  if (hasCounts && hasRange) {
+    emit commandFailed(
+      tr("Give either a, b and c, or rangeMin and rangeMax, not both."));
+    return;
+  }
+  if (!hasCounts && !(args.has("rangeMin") && args.has("rangeMax"))) {
+    emit commandFailed(
+      tr("Give a, b or c, or else both rangeMin and rangeMax."));
+    return;
+  }
+  if (m_molecule->unitCell() == nullptr) {
+    emit commandFailed(tr("The molecule has no unit cell."));
+    return;
+  }
+
+  Vector3 rangeMin = Vector3::Zero();
+  Vector3 rangeMax = Vector3::Ones();
+  if (hasRange) {
+    rangeMin = args.vector3("rangeMin");
+    rangeMax = args.vector3("rangeMax");
+    if ((rangeMax.array() <= rangeMin.array()).any()) {
+      emit commandFailed(tr("The range is empty: each value of rangeMax must "
+                            "be greater than that of rangeMin."));
+      return;
+    }
+  } else {
+    const char* names[] = { "a", "b", "c" };
+    for (int i = 0; i < 3; ++i) {
+      if (args.has(names[i]))
+        rangeMax[i] = static_cast<double>(args.integer(names[i]));
+    }
+  }
+
+  const QString packing = args.string("packingMode");
+  auto mode = CrystalTools::PackingMode::Atoms;
+  if (packing == "centroid")
+    mode = CrystalTools::PackingMode::MoleculesCentroid;
+  else if (packing == "anyAtom")
+    mode = CrystalTools::PackingMode::MoleculesAnyAtom;
+  else if (packing == "allAtoms")
+    mode = CrystalTools::PackingMode::MoleculesAllAtoms;
+
+  const CrystalTools::FillStatus status =
+    CrystalTools::symmetryFillStatus(*m_molecule);
+  const QString problem = SupercellDialog::fillNote(status);
+  const bool explicitFill = args.has("fillFromSymmetry");
+  const bool wantsFill = !explicitFill || args.boolean("fillFromSymmetry");
+  if (explicitFill && wantsFill && !problem.isEmpty()) {
+    emit commandFailed(
+      status == CrystalTools::FillStatus::PrimitiveCell
+        ? tr("The cell cannot be filled: it looks primitive but the space "
+             "group is centered.")
+        : tr("The cell cannot be filled: the space group is not known."));
+    return;
+  }
+  CrystalTools::Options options = CrystalTools::None;
+  if (args.boolean("periodicBonds"))
+    options |= CrystalTools::PerceivePeriodicBonds;
+
+  const CrystalTools::PackingResult packed =
+    m_molecule->undoMolecule()->packCrystal(rangeMin, rangeMax, mode, wantsFill,
+                                            options);
+  if (!packed.success) {
+    if (packed.tooManyAtoms) {
+      emit commandFailed(
+        tr("This would build more than %1 atoms.")
+          .arg(static_cast<qulonglong>(CrystalTools::maxPackedAtoms)));
+    } else if (packed.nothingFits) {
+      emit commandFailed(tr("Nothing fits in the requested range."));
+    } else {
+      emit commandFailed(tr("The crystal could not be packed. Check the "
+                            "range, the unit cell and the atom positions."));
+    }
+    return;
+  }
+
+  QVariantMap result;
+  result.insert("atomCount", static_cast<qulonglong>(m_molecule->atomCount()));
+  result.insert("fellBackToAtoms", packed.hadPeriodicComponent);
+  result.insert("filledFromSymmetry", packed.filled);
+  if (!explicitFill && !problem.isEmpty())
+    result.insert("warning", problem);
+  emit commandFinished(QString(), result);
 }
 
 bool Crystal::handleCommand(const QString& command, const QVariantMap& options)
@@ -226,7 +354,7 @@ void Crystal::editUnitCell()
 
 void Crystal::buildSupercell()
 {
-  SupercellDialog d;
+  SupercellDialog d(qobject_cast<QWidget*>(parent()));
   d.buildSupercell(*m_molecule);
 }
 

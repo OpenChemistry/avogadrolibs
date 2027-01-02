@@ -400,6 +400,69 @@ class connect:
             return result_data(response)
         return response
 
+    def build_supercell(
+        self,
+        a=None,
+        b=None,
+        c=None,
+        *,
+        range_min=None,
+        range_max=None,
+        packing_mode=None,
+        fill_from_symmetry=None,
+        periodic_bonds=None,
+        wait=True,
+        timeout=None,
+    ):
+        """
+        Build a supercell or a packing view of the active crystal, as one
+        undo step.
+
+        Give either cell counts (``a``, ``b``, ``c``) or a fractional range
+        (``range_min`` and ``range_max``). Only the options given here are
+        sent, so Avogadro's defaults apply to the rest.
+
+        :param a: Number of cells along a, from 1 to 100 (default 1).
+        :param b: Number of cells along b, from 1 to 100 (default 1).
+        :param c: Number of cells along c, from 1 to 100 (default 1).
+        :param range_min: Lower fractional limit along a, b and c.
+        :param range_max: Upper fractional limit along a, b and c.
+        :param packing_mode: What has to be inside the range: "atoms" (the
+            default), or whole molecules by "centroid", "anyAtom" or
+            "allAtoms".
+        :param fill_from_symmetry: Fill the cell from its space group first.
+            If not given, this is done when possible.
+        :param periodic_bonds: Bond copies across cell boundaries when
+            packing by atoms (default True).
+        :param wait: If True (the default), return the command's data.
+        :param timeout: Seconds to allow the command, when wait is True.
+        :returns: With wait=True, a dict with ``atomCount``,
+            ``fellBackToAtoms``, ``filledFromSymmetry`` and, if the cell
+            could not be filled, ``warning``; with wait=False, the raw
+            response.
+        :raises RPCError: with code -2 if there is no unit cell, the range is
+            empty or invalid, nothing fits, or the result is too large.
+        """
+        options = {
+            "a": a,
+            "b": b,
+            "c": c,
+            "rangeMin": None if range_min is None else list(range_min),
+            "rangeMax": None if range_max is None else list(range_max),
+            "packingMode": packing_mode,
+            "fillFromSymmetry": fill_from_symmetry,
+            "periodicBonds": periodic_bonds,
+        }
+        response = self.send(
+            "buildSupercell",
+            {k: v for k, v in options.items() if v is not None},
+            wait=wait,
+            timeout=timeout,
+        )
+        if wait:
+            return result_data(response)
+        return response
+
     def version(self):
         """
         Report the versions Avogadro is running, for compatibility checks.

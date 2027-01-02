@@ -11,7 +11,7 @@
    </rect>
   </property>
   <property name="windowTitle">
-   <string>Supercell Parameters</string>
+   <string>Build Supercell</string>
   </property>
   <layout class="QVBoxLayout" name="verticalLayout_2">
    <item>
@@ -19,7 +19,7 @@
      <item row="0" column="0" colspan="2">
       <widget class="QGroupBox" name="groupBox">
        <property name="title">
-        <string>Super Cell Options</string>
+        <string>Range and Packing</string>
        </property>
        <layout class="QGridLayout">
         <item row="0" column="1">
@@ -47,10 +47,16 @@
           <property name="text">
            <string>A range:</string>
           </property>
+          <property name="buddy">
+           <cstring>aMinSpinBox</cstring>
+          </property>
          </widget>
         </item>
         <item row="1" column="1">
          <widget class="QDoubleSpinBox" name="aMinSpinBox">
+          <property name="accessibleName">
+           <string>A minimum</string>
+          </property>
           <property name="decimals">
            <number>2</number>
           </property>
@@ -70,6 +76,9 @@
         </item>
         <item row="1" column="2">
          <widget class="QDoubleSpinBox" name="aMaxSpinBox">
+          <property name="accessibleName">
+           <string>A maximum</string>
+          </property>
           <property name="decimals">
            <number>2</number>
           </property>
@@ -92,10 +101,16 @@
           <property name="text">
            <string>B range:</string>
           </property>
+          <property name="buddy">
+           <cstring>bMinSpinBox</cstring>
+          </property>
          </widget>
         </item>
         <item row="2" column="1">
          <widget class="QDoubleSpinBox" name="bMinSpinBox">
+          <property name="accessibleName">
+           <string>B minimum</string>
+          </property>
           <property name="decimals">
            <number>2</number>
           </property>
@@ -115,6 +130,9 @@
         </item>
         <item row="2" column="2">
          <widget class="QDoubleSpinBox" name="bMaxSpinBox">
+          <property name="accessibleName">
+           <string>B maximum</string>
+          </property>
           <property name="decimals">
            <number>2</number>
           </property>
@@ -137,10 +155,16 @@
           <property name="text">
            <string>C range:</string>
           </property>
+          <property name="buddy">
+           <cstring>cMinSpinBox</cstring>
+          </property>
          </widget>
         </item>
         <item row="3" column="1">
          <widget class="QDoubleSpinBox" name="cMinSpinBox">
+          <property name="accessibleName">
+           <string>C minimum</string>
+          </property>
           <property name="decimals">
            <number>2</number>
           </property>
@@ -160,6 +184,9 @@
         </item>
         <item row="3" column="2">
          <widget class="QDoubleSpinBox" name="cMaxSpinBox">
+          <property name="accessibleName">
+           <string>C maximum</string>
+          </property>
           <property name="decimals">
            <number>2</number>
           </property>
@@ -177,7 +204,40 @@
           </property>
          </widget>
         </item>
-        <item row="4" column="0" colspan="3">
+        <item row="4" column="0">
+         <widget class="QLabel" name="packingLabel">
+          <property name="text">
+           <string>Packing:</string>
+          </property>
+          <property name="buddy">
+           <cstring>packingComboBox</cstring>
+          </property>
+         </widget>
+        </item>
+        <item row="4" column="1" colspan="2">
+         <widget class="QComboBox" name="packingComboBox"/>
+        </item>
+        <item row="5" column="0" colspan="3">
+         <widget class="QCheckBox" name="fillCheckBox">
+          <property name="text">
+           <string>Fill the cell from symmetry first</string>
+          </property>
+          <property name="toolTip">
+           <string>Before packing, add the atoms that the space group implies and the cell does not have yet.</string>
+          </property>
+         </widget>
+        </item>
+        <item row="6" column="0" colspan="3">
+         <widget class="QLabel" name="fillNoteLabel">
+          <property name="text">
+           <string/>
+          </property>
+          <property name="wordWrap">
+           <bool>true</bool>
+          </property>
+         </widget>
+        </item>
+        <item row="7" column="0" colspan="3">
          <widget class="QCheckBox" name="periodicBondsCheckBox">
           <property name="text">
            <string>Bond copies across cell boundaries</string>
@@ -190,7 +250,7 @@
           </property>
          </widget>
         </item>
-        <item row="5" column="0" colspan="3">
+        <item row="8" column="0" colspan="3">
          <widget class="QLabel" name="hintLabel">
           <property name="text">
            <string>Whole-number ranges build a supercell; fractional ranges keep the original cell and pack copies around it.</string>
@@ -200,7 +260,7 @@
           </property>
          </widget>
         </item>
-        <item row="6" column="0" colspan="3">
+        <item row="9" column="0" colspan="3">
          <widget class="QLabel" name="warningLabel">
           <property name="text">
            <string/>
@@ -237,6 +297,17 @@
    </item>
   </layout>
  </widget>
+ <tabstops>
+  <tabstop>aMinSpinBox</tabstop>
+  <tabstop>aMaxSpinBox</tabstop>
+  <tabstop>bMinSpinBox</tabstop>
+  <tabstop>bMaxSpinBox</tabstop>
+  <tabstop>cMinSpinBox</tabstop>
+  <tabstop>cMaxSpinBox</tabstop>
+  <tabstop>packingComboBox</tabstop>
+  <tabstop>fillCheckBox</tabstop>
+  <tabstop>periodicBondsCheckBox</tabstop>
+ </tabstops>
  <resources/>
  <connections>
   <connection>

@@ -19,6 +19,22 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* Data, size_t Size)
   FuzzedDataProvider fdp(Data, Size);
 
   Molecule mol = FuzzHelpers::buildCrystalMolecule(fdp);
+
+  // Packing, before the operations below drop the bonds. Ranges stay small.
+  CrystalTools::periodicComponents(mol);
+  Vector3 low, high;
+  for (int i = 0; i < 3; ++i) {
+    low[i] = fdp.ConsumeIntegralInRange<int>(-4, 4) * 0.5;
+    high[i] = low[i] + fdp.ConsumeIntegralInRange<int>(0, 4) * 0.5;
+  }
+  const auto mode = static_cast<CrystalTools::PackingMode>(
+    fdp.ConsumeIntegralInRange<int>(0, 3));
+  Molecule packed = mol;
+  CrystalTools::packCrystal(packed, low, high, mode,
+                            fdp.ConsumeBool()
+                              ? CrystalTools::PerceivePeriodicBonds
+                              : CrystalTools::None);
+
   CrystalTools::wrapAtomsToUnitCell(mol);
   CrystalTools::rotateToStandardOrientation(mol, CrystalTools::TransformAtoms);
   float newVol = fdp.ConsumeFloatingPointInRange<float>(10.0f, 10000.0f);

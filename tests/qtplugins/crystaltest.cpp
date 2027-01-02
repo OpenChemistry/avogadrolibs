@@ -87,7 +87,8 @@ TEST_F(CrystalCommandTest, registersDocumentedCommands)
   EXPECT_TRUE(m_harness.registrationViolations().isEmpty())
     << m_harness.registrationViolations().join("; ").toStdString();
   EXPECT_EQ(registered.keys(),
-            QStringList({ "standardCrystalOrientation", "wrapUnitCell" }));
+            QStringList({ "buildSupercell", "standardCrystalOrientation",
+                          "wrapUnitCell" }));
 }
 
 TEST_F(CrystalCommandTest, wrapUnitCellUndoRedo)
@@ -151,7 +152,7 @@ TEST_F(CrystalCommandTest, unknownCommandIsNotClaimed)
 {
   buildCubicArgon();
   const MoleculeSnapshot before = m_harness.snapshot();
-  for (const char* name : { "notACommand", "WrapUnitCell", "buildSupercell" }) {
+  for (const char* name : { "notACommand", "WrapUnitCell" }) {
     const CommandOutcome out = m_harness.run(name);
     EXPECT_FALSE(out.claimed) << name;
     EXPECT_TRUE(out.clean()) << name << ": " << describe(out);
@@ -314,4 +315,123 @@ TEST_F(CrystalCommandTest, removeBondsThenWrapUndoUndoRedo)
   EXPECT_TRUE(m_harness.redo().isEmpty());
   EXPECT_EQ(bonds(), wrapped);
   EXPECT_EQ(position(5), wrappedH);
+}
+
+namespace {
+
+QVariantList triple(double value)
+{
+  return QVariantList{ value, value, value };
+}
+
+// A C=O molecule in a P 21/c cell (hall number 81): four once filled.
+void buildAsymmetricUnit(Avogadro::QtGui::Molecule& mol)
+{
+  mol.setUnitCell(new UnitCell(Vector3(9.0, 0.0, 0.0), Vector3(0.0, 10.0, 0.0),
+                               Vector3(0.0, 0.0, 11.0)));
+  mol.addAtom(6, Vector3(1.0, 1.5, 2.0));
+  mol.addAtom(8, Vector3(2.1, 1.5, 2.0));
+  mol.addBond(0, 1, 2);
+  mol.setHallNumber(81);
+}
+
+} // namespace
+
+TEST_F(CrystalCommandTest, buildSupercellCounts)
+{
+  buildAsymmetricUnit(*m_harness.molecule());
+  const MoleculeSnapshot before = m_harness.snapshot();
+
+  const CommandOutcome out = m_harness.run("buildSupercell", { { "a", 2 } });
+  ASSERT_EQ(out.status, CommandStatus::Finished) << describe(out);
+  EXPECT_EQ(out.result.value("atomCount").toInt(), 16);
+  EXPECT_TRUE(out.result.value("filledFromSymmetry").toBool());
+  EXPECT_FALSE(out.result.value("fellBackToAtoms").toBool());
+  EXPECT_FALSE(out.result.contains("warning"));
+  EXPECT_EQ(m_harness.snapshot().undoCount, before.undoCount + 1);
+
+  EXPECT_TRUE(m_harness.undo().isEmpty());
+  EXPECT_EQ(m_harness.snapshot().differences(before, false), QStringList());
+}
+
+TEST_F(CrystalCommandTest, buildSupercellRangeAndModes)
+{
+  for (const char* mode : { "atoms", "centroid", "anyAtom", "allAtoms" }) {
+    m_harness.buildEmpty();
+    buildAsymmetricUnit(*m_harness.molecule());
+    const CommandOutcome out =
+      m_harness.run("buildSupercell", { { "rangeMin", triple(-0.5) },
+                                        { "rangeMax", triple(1.5) },
+                                        { "packingMode", mode } });
+    EXPECT_EQ(out.status, CommandStatus::Finished) << mode << describe(out);
+    EXPECT_EQ(out.result.value("atomCount").toULongLong(),
+              m_harness.molecule()->atomCount());
+    EXPECT_GT(m_harness.molecule()->atomCount(), 8u) << mode;
+  }
+}
+
+TEST_F(CrystalCommandTest, buildSupercellWithoutSpaceGroup)
+{
+  buildAsymmetricUnit(*m_harness.molecule());
+  m_harness.molecule()->setHallNumber(0);
+
+  const MoleculeSnapshot before = m_harness.snapshot();
+  CommandOutcome out = m_harness.run(
+    "buildSupercell", { { "a", 2 }, { "fillFromSymmetry", true } });
+  EXPECT_EQ(out.status, CommandStatus::Failed) << describe(out);
+  EXPECT_EQ(m_harness.snapshot(), before);
+
+  out = m_harness.run("buildSupercell", { { "a", 2 } });
+  ASSERT_EQ(out.status, CommandStatus::Finished) << describe(out);
+  EXPECT_EQ(out.result.value("atomCount").toInt(), 4);
+  EXPECT_FALSE(out.result.value("filledFromSymmetry").toBool());
+  EXPECT_TRUE(out.result.contains("warning"));
+
+  out = m_harness.run("buildSupercell",
+                      { { "a", 1 }, { "fillFromSymmetry", false } });
+  ASSERT_EQ(out.status, CommandStatus::Finished) << describe(out);
+  EXPECT_FALSE(out.result.contains("warning"));
+}
+
+// P 1 has nothing to fill, which is not an error.
+TEST_F(CrystalCommandTest, buildSupercellP1)
+{
+  buildAsymmetricUnit(*m_harness.molecule());
+  m_harness.molecule()->setHallNumber(1);
+  const CommandOutcome out = m_harness.run(
+    "buildSupercell", { { "b", 2 }, { "fillFromSymmetry", true } });
+  ASSERT_EQ(out.status, CommandStatus::Finished) << describe(out);
+  EXPECT_EQ(out.result.value("atomCount").toInt(), 4);
+  EXPECT_FALSE(out.result.value("filledFromSymmetry").toBool());
+  EXPECT_FALSE(out.result.contains("warning"));
+}
+
+TEST_F(CrystalCommandTest, buildSupercellFailures)
+{
+  const QVariantMap range = { { "rangeMin", triple(0.4) },
+                              { "rangeMax", triple(0.5) },
+                              { "packingMode", "allAtoms" } };
+  const std::vector<std::pair<QVariantMap, QString>> cases = {
+    { {}, "Give a, b or c" },
+    { { { "rangeMin", triple(0) } }, "Give a, b or c" },
+    { { { "a", 2 }, { "rangeMax", triple(1) } }, "not both" },
+    { { { "rangeMin", triple(1) }, { "rangeMax", triple(1) } }, "empty" },
+    { { { "a", 0 } }, "" },
+    { { { "a", 101 } }, "" },
+    { range, "Nothing fits" },
+    { { { "a", 100 }, { "b", 100 }, { "c", 100 } }, "more than" },
+  };
+  buildAsymmetricUnit(*m_harness.molecule());
+  const MoleculeSnapshot before = m_harness.snapshot();
+  for (const auto& [options, message] : cases) {
+    const CommandOutcome out = m_harness.run("buildSupercell", options);
+    EXPECT_EQ(out.status, CommandStatus::Failed) << describe(out);
+    EXPECT_TRUE(out.message.contains(message)) << describe(out);
+  }
+  EXPECT_EQ(m_harness.snapshot(), before);
+
+  m_harness.buildEmpty();
+  m_harness.molecule()->addAtom(18, Vector3(1.0, 1.0, 1.0));
+  const CommandOutcome out = m_harness.run("buildSupercell", { { "a", 2 } });
+  EXPECT_EQ(out.message, QStringLiteral("The molecule has no unit cell."));
 }

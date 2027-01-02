@@ -8,10 +8,15 @@
 #include <avogadro/core/crystaltools.h>
 #include <avogadro/core/molecule.h>
 #include <avogadro/core/spacegroups.h>
+#include <avogadro/core/moleculeinfo.h>
+#include <avogadro/core/residue.h>
 #include <avogadro/core/unitcell.h>
 
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <limits>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -91,6 +96,20 @@ TEST(CrystalToolsTest, buildSupercellRejectsNonFinitePosition)
   EXPECT_FALSE(CrystalTools::buildSupercell(mol, 2, 2, 2));
   EXPECT_EQ(mol.atomCount(), before);
   EXPECT_NEAR(mol.unitCell()->a(), 5.0, 1e-6);
+}
+
+// A coordinate set from a file can be shorter than the atom list.
+TEST(CrystalToolsTest, buildSupercellRejectsMissingPositions)
+{
+  Molecule mol = cubicCell();
+  Array<Vector3> positions;
+  positions.push_back(Vector3(1.0, 1.0, 1.0));
+  mol.setCoordinate3d(positions, 0);
+  ASSERT_TRUE(mol.setCoordinate3d(0));
+  const Index before = mol.atomCount();
+  ASSERT_GT(before, mol.atomPositions3d().size());
+  EXPECT_FALSE(CrystalTools::buildSupercell(mol, 2, 2, 2));
+  EXPECT_EQ(mol.atomCount(), before);
 }
 
 // Finite but enormous coordinates overflow long in the grid's bin index unless
@@ -949,4 +968,676 @@ TEST(CrystalToolsTest, niggliReduceKeepsValidSymmetry)
   ASSERT_TRUE(CrystalTools::niggliReduce(unknown));
   EXPECT_EQ(unknown.hallNumber(), 0);
   EXPECT_EQ(unknown.atomCount(), 1u);
+}
+
+namespace {
+
+using PackingMode = CrystalTools::PackingMode;
+
+const std::vector<PackingMode> moleculeModes = {
+  PackingMode::MoleculesCentroid, PackingMode::MoleculesAnyAtom,
+  PackingMode::MoleculesAllAtoms
+};
+
+// A molecule with an a x b x c cell and atoms at Cartesian positions.
+Molecule boxCell(
+  const Vector3& size,
+  const std::vector<std::pair<unsigned char, Vector3>>& atoms = {})
+{
+  Molecule mol;
+  mol.setUnitCell(new UnitCell(Vector3(size.x(), 0.0, 0.0),
+                               Vector3(0.0, size.y(), 0.0),
+                               Vector3(0.0, 0.0, size.z())));
+  for (const auto& atom : atoms)
+    mol.addAtom(atom.first).setPosition3d(atom.second);
+  return mol;
+}
+
+CrystalTools::PackingResult pack(Molecule& mol, PackingMode mode, double low,
+                                 double high)
+{
+  return CrystalTools::packCrystal(mol, Vector3::Constant(low),
+                                   Vector3::Constant(high), mode);
+}
+
+// The atoms as rounded (element, x, y, z), in a fixed order.
+std::vector<std::array<long, 4>> atomSet(const Molecule& mol)
+{
+  std::vector<std::array<long, 4>> atoms;
+  for (Index i = 0; i < mol.atomCount(); ++i) {
+    const Vector3 p = mol.atomPosition3d(i) * 1000.0;
+    atoms.push_back({ mol.atomicNumber(i), std::lround(p.x()),
+                      std::lround(p.y()), std::lround(p.z()) });
+  }
+  std::sort(atoms.begin(), atoms.end());
+  return atoms;
+}
+
+// A 12-atom carbon chain over two cells long, each atom wrapped into the cell.
+Molecule longChain()
+{
+  Molecule mol = boxCell(Vector3(6.0, 20.0, 20.0));
+  for (int i = 0; i < 12; ++i) {
+    mol.addAtom(6).setPosition3d(
+      Vector3(std::fmod(0.2 + 1.3 * i, 6.0), 2.0 + 0.55 * i, 10.0));
+  }
+  return mol;
+}
+
+// C-O molecules, one lying across the a face.
+Molecule carbonMonoxideCell()
+{
+  return boxCell(Vector3(8.0, 8.0, 8.0), { { 6, Vector3(7.6, 2.0, 2.0) },
+                                           { 8, Vector3(0.7, 2.0, 2.0) },
+                                           { 6, Vector3(3.0, 5.0, 5.0) },
+                                           { 8, Vector3(4.1, 5.0, 5.0) } });
+}
+
+} // namespace
+
+TEST(CrystalToolsTest, periodicComponentsAcrossEachFace)
+{
+  for (int axis = 0; axis < 3; ++axis) {
+    for (int reversed = 0; reversed < 2; ++reversed) {
+      Vector3 first(3.0, 3.0, 3.0);
+      Vector3 second(3.0, 3.0, 3.0);
+      first[axis] = reversed ? 0.4 : 7.5;
+      second[axis] = reversed ? 7.5 : 0.4;
+      Molecule mol =
+        boxCell(Vector3(8.0, 8.0, 8.0), { { 6, first }, { 6, second } });
+
+      const auto components = CrystalTools::periodicComponents(mol);
+      ASSERT_EQ(components.size(), 1u) << axis << reversed;
+      const auto& component = components[0];
+      EXPECT_FALSE(component.isPeriodic);
+      ASSERT_EQ(component.atoms.size(), 2u);
+      ASSERT_EQ(component.bonds.size(), 1u);
+      EXPECT_EQ(component.bondOffsets[0], Vector3i::Zero());
+      EXPECT_GE(component.fractionalCentroid.minCoeff(), 0.0);
+      EXPECT_LT(component.fractionalCentroid.maxCoeff(), 1.0);
+      EXPECT_NEAR(component.fractionalMax[axis] - component.fractionalMin[axis],
+                  0.9 / 8.0, 1e-9);
+
+      ASSERT_TRUE(pack(mol, PackingMode::MoleculesCentroid, 0, 1).success);
+      ASSERT_EQ(mol.atomCount(), 2u);
+      ASSERT_EQ(mol.bondCount(), 1u);
+      EXPECT_NEAR(longestBond(mol), 0.9, 1e-6);
+    }
+  }
+}
+
+TEST(CrystalToolsTest, packCrystalTrueSupercell)
+{
+  Molecule mol = carbonMonoxideCell();
+  mol.setHallNumber(2);
+  ASSERT_TRUE(CrystalTools::packCrystal(mol, Vector3(-1.0, 0.0, 1.0),
+                                        Vector3(1.0, 3.0, 2.0),
+                                        PackingMode::MoleculesCentroid)
+                .success);
+  EXPECT_EQ(mol.atomCount(), 4u * 6);
+  EXPECT_EQ(mol.bondCount(), 2u * 6);
+  EXPECT_LT(longestBond(mol), 1.2);
+  EXPECT_NEAR(mol.unitCell()->a(), 16.0, 1e-9);
+  EXPECT_NEAR(mol.unitCell()->b(), 24.0, 1e-9);
+  EXPECT_NEAR(mol.unitCell()->c(), 8.0, 1e-9);
+  EXPECT_EQ(mol.hallNumber(), 1);
+
+  // One cell keeps its symmetry.
+  Molecule one = carbonMonoxideCell();
+  one.setHallNumber(2);
+  ASSERT_TRUE(pack(one, PackingMode::MoleculesCentroid, 0, 1).success);
+  EXPECT_EQ(one.hallNumber(), 2);
+  EXPECT_EQ(one.atomCount(), 4u);
+}
+
+TEST(CrystalToolsTest, packCrystalPackingViewKeepsCell)
+{
+  for (PackingMode mode : moleculeModes) {
+    Molecule mol = carbonMonoxideCell();
+    mol.setHallNumber(2);
+    ASSERT_TRUE(pack(mol, mode, -0.5, 1.5).success);
+    EXPECT_NEAR(mol.unitCell()->a(), 8.0, 1e-9);
+    EXPECT_EQ(mol.hallNumber(), 2);
+    EXPECT_EQ(mol.bondCount() * 2, mol.atomCount());
+    EXPECT_LT(longestBond(mol), 1.2);
+  }
+}
+
+TEST(CrystalToolsTest, packCrystalModes)
+{
+  // Centroid at 0.01875 of a: the molecule reaches from -0.05 to 0.09.
+  const Molecule cell =
+    boxCell(Vector3(8.0, 8.0, 8.0),
+            { { 6, Vector3(7.6, 4.0, 4.0) }, { 8, Vector3(0.7, 4.0, 4.0) } });
+  Molecule centroid = cell;
+  Molecule any = cell;
+  Molecule all = cell;
+  ASSERT_TRUE(pack(centroid, PackingMode::MoleculesCentroid, 0, 0.99).success);
+  ASSERT_TRUE(pack(any, PackingMode::MoleculesAnyAtom, 0, 0.99).success);
+  EXPECT_EQ(centroid.atomCount(), 2u);
+  EXPECT_EQ(any.atomCount(), 4u);
+  const auto result = pack(all, PackingMode::MoleculesAllAtoms, 0, 0.99);
+  EXPECT_TRUE(result.nothingFits);
+  EXPECT_FALSE(result.success);
+  EXPECT_EQ(atomSet(all), atomSet(cell));
+}
+
+TEST(CrystalToolsTest, packCrystalLongMolecule)
+{
+  Molecule mol = longChain();
+  auto components = CrystalTools::periodicComponents(mol);
+  ASSERT_EQ(components.size(), 1u);
+  EXPECT_FALSE(components[0].isPeriodic);
+  EXPECT_GT(components[0].fractionalMax.x() - components[0].fractionalMin.x(),
+            2.0);
+
+  ASSERT_TRUE(pack(mol, PackingMode::MoleculesCentroid, 0, 1).success);
+  EXPECT_EQ(mol.atomCount(), 12u);
+  EXPECT_EQ(mol.bondCount(), 11u);
+  EXPECT_LT(longestBond(mol), 1.5);
+
+  // Found although its ends are more than a cell from the range.
+  Molecule any = longChain();
+  ASSERT_TRUE(CrystalTools::packCrystal(any, Vector3(0.4, 0.0, 0.0),
+                                        Vector3(0.6, 1.0, 1.0),
+                                        PackingMode::MoleculesAnyAtom)
+                .success);
+  EXPECT_EQ(any.atomCount() % 12, 0u);
+  EXPECT_GE(any.atomCount(), 24u);
+  EXPECT_LT(longestBond(any), 1.5);
+
+  Molecule all = longChain();
+  EXPECT_TRUE(pack(all, PackingMode::MoleculesAllAtoms, 0, 1).nothingFits);
+}
+
+TEST(CrystalToolsTest, packCrystalPeriodicStructures)
+{
+  // one atom per cell along a
+  const Molecule chain =
+    boxCell(Vector3(1.5, 8.0, 8.0), { { 6, { 0, 1, 1 } } });
+
+  Molecule graphene;
+  graphene.setUnitCell(new UnitCell(
+    Vector3(2.46, 0, 0), Vector3(-1.23, 2.13042, 0), Vector3(0, 0, 8.0)));
+  graphene.addAtom(6).setPosition3d(
+    graphene.unitCell()->toCartesian(Vector3(0.0, 0.0, 0.5)));
+  graphene.addAtom(6).setPosition3d(
+    graphene.unitCell()->toCartesian(Vector3(1.0 / 3, 2.0 / 3, 0.5)));
+
+  Molecule salt = boxCell(Vector3(5.64, 5.64, 5.64));
+  Molecule diamond = boxCell(Vector3(3.567, 3.567, 3.567));
+  const std::vector<Vector3> fcc = {
+    { 0, 0, 0 }, { 0, .5, .5 }, { .5, 0, .5 }, { .5, .5, 0 }
+  };
+  for (const Vector3& f : fcc) {
+    salt.addAtom(11).setPosition3d(5.64 * f);
+    salt.addAtom(17).setPosition3d(
+      salt.unitCell()->wrapCartesian(5.64 * (f + Vector3(0.5, 0, 0))));
+    diamond.addAtom(6).setPosition3d(3.567 * f);
+    diamond.addAtom(6).setPosition3d(3.567 * (f + Vector3::Constant(0.25)));
+  }
+
+  for (const Molecule& cell :
+       std::vector<Molecule>{ chain, graphene, salt, diamond }) {
+    const auto components = CrystalTools::periodicComponents(cell);
+    ASSERT_EQ(components.size(), 1u);
+    EXPECT_TRUE(components[0].isPeriodic);
+
+    for (const auto& range : std::vector<std::pair<double, double>>{
+           { 0.0, 2.0 }, { -0.5, 1.5 } }) {
+      Molecule atoms = cell;
+      atoms.perceiveBondsSimple(); // buildSupercell() only adds crossing ones
+      ASSERT_TRUE(CrystalTools::buildSupercell(
+        atoms, Vector3::Constant(range.first), Vector3::Constant(range.second),
+        CrystalTools::PerceivePeriodicBonds));
+      for (PackingMode mode : moleculeModes) {
+        Molecule mol = cell;
+        const auto result = pack(mol, mode, range.first, range.second);
+        ASSERT_TRUE(result.success);
+        EXPECT_TRUE(result.hadPeriodicComponent);
+        if (range.first == 0.0 && mode != PackingMode::MoleculesCentroid)
+          continue; // a closed range, not the half-open supercell
+        EXPECT_EQ(atomSet(mol), atomSet(atoms));
+        EXPECT_EQ(mol.bondCount(), atoms.bondCount());
+        EXPECT_LT(longestBond(mol), 3.0);
+      }
+    }
+  }
+}
+
+TEST(CrystalToolsTest, packCrystalFrameworkWithGuest)
+{
+  // a chain along a, and a C=O across the b face
+  Molecule mol =
+    boxCell(Vector3(3.0, 10.0, 10.0), { { 6, { 0.0, 5.0, 5.0 } },
+                                        { 6, { 1.5, 5.0, 5.0 } },
+                                        { 6, { 1.0, 9.6, 1.0 } },
+                                        { 8, { 1.0, 0.7, 1.0 } } });
+  mol.addBond(Index(2), Index(3), 2);
+  const auto components = CrystalTools::periodicComponents(mol);
+  ASSERT_EQ(components.size(), 2u);
+  EXPECT_TRUE(components[0].isPeriodic);
+  EXPECT_FALSE(components[1].isPeriodic);
+
+  const auto result = pack(mol, PackingMode::MoleculesCentroid, 0, 2);
+  ASSERT_TRUE(result.success);
+  EXPECT_TRUE(result.hadPeriodicComponent);
+  EXPECT_EQ(mol.atomCount(), 4u * 8);
+  EXPECT_NEAR(mol.unitCell()->a(), 6.0, 1e-9);
+  Index doubleBonds = 0;
+  for (Index i = 0; i < mol.bondCount(); ++i)
+    doubleBonds += mol.bondOrder(i) == 2 ? 1 : 0;
+  EXPECT_EQ(doubleBonds, 8u);
+  // a chain of 4 atoms in each of the 4 rows, and the guests
+  EXPECT_EQ(mol.bondCount(), 3u * 4 + 8);
+  EXPECT_LT(longestBond(mol), 1.6);
+}
+
+TEST(CrystalToolsTest, packCrystalFileBondOrderAndCopiedData)
+{
+  // A double bond stored stretched across the cell.
+  Molecule mol = boxCell(Vector3(8.0, 8.0, 8.0),
+                         { { 7, { 7.6, 2, 2 } }, { 8, { 0.7, 2, 2 } } });
+  mol.addBond(Index(0), Index(1), 2);
+  mol.setFormalCharge(0, 1);
+  mol.setIsotope(1, 18);
+  mol.setOccupancy(1, 0.5);
+  mol.setData("name", "test");
+  ASSERT_TRUE(pack(mol, PackingMode::MoleculesCentroid, 0, 2).success);
+  ASSERT_EQ(mol.atomCount(), 16u);
+  ASSERT_EQ(mol.bondCount(), 8u);
+  for (Index i = 0; i < mol.bondCount(); ++i)
+    EXPECT_EQ(mol.bondOrder(i), 2);
+  EXPECT_LT(longestBond(mol), 1.2);
+  for (Index i = 0; i < mol.atomCount(); ++i) {
+    const bool nitrogen = mol.atomicNumber(i) == 7;
+    EXPECT_EQ(mol.formalCharge(i), nitrogen ? 1 : 0);
+    EXPECT_EQ(mol.isotope(i), nitrogen ? 0 : 18);
+    EXPECT_DOUBLE_EQ(mol.occupancy(i), nitrogen ? 1.0 : 0.5);
+  }
+  EXPECT_EQ(mol.data("name").toString(), "test");
+}
+
+TEST(CrystalToolsTest, packCrystalMergesCopies)
+{
+  // boundary copies, one just under a face, and one far outside the cell
+  Molecule mol = boxCell(Vector3(10.0, 10.0, 10.0), { { 6, { 0.0, 5, 5 } },
+                                                      { 6, { 10.0, 5, 5 } },
+                                                      { 6, { 9.999999, 5, 5 } },
+                                                      { 6, { -570.0, 15, 5 } },
+                                                      { 8, { 0.0, 5, 5 } } });
+  const auto components = CrystalTools::periodicComponents(mol);
+  Index sites = 0;
+  for (Index i = 0; i < components.size(); ++i)
+    sites += components[i].atoms.size();
+  EXPECT_EQ(sites, 2u);
+
+  ASSERT_TRUE(pack(mol, PackingMode::MoleculesCentroid, 0, 1).success);
+  EXPECT_EQ(mol.atomCount(), 2u);
+}
+
+TEST(CrystalToolsTest, packCrystalFarOutsideTheCell)
+{
+  Molecule mol = boxCell(Vector3(8.0, 8.0, 8.0),
+                         { { 6, { 8007.6, 2, 2 } }, { 8, { -799.3, 2, 2 } } });
+  ASSERT_TRUE(pack(mol, PackingMode::MoleculesCentroid, 0, 1).success);
+  ASSERT_EQ(mol.atomCount(), 2u);
+  EXPECT_NEAR(longestBond(mol), 1.1, 1e-6);
+  for (Index i = 0; i < mol.atomCount(); ++i)
+    EXPECT_LT(mol.atomPosition3d(i).cwiseAbs().maxCoeff(), 12.0);
+}
+
+// Filling adds the inversion image without bonds, yet both must stay whole.
+TEST(CrystalToolsTest, packCrystalFilledCell)
+{
+  Molecule mol = boxCell(Vector3(8.0, 8.0, 8.0), { { 6, { 1.0, 2.0, 2.0 } },
+                                                   { 8, { 2.1, 2.0, 2.0 } } });
+  mol.addBond(Index(0), Index(1), 3);
+  SpaceGroups::fillUnitCell(mol, 2, 0.25, true, false); // P -1
+  ASSERT_EQ(mol.atomCount(), 4u);
+  ASSERT_TRUE(pack(mol, PackingMode::MoleculesCentroid, 0, 1).success);
+  EXPECT_EQ(mol.atomCount(), 4u);
+  EXPECT_EQ(mol.bondCount(), 2u);
+  EXPECT_LT(longestBond(mol), 1.2);
+}
+
+TEST(CrystalToolsTest, packCrystalDisorderAndHiddenAtoms)
+{
+  // C with two alternative O sites; the minor one pulls the plain centroid
+  // across the face.
+  Molecule mol = boxCell(
+    Vector3(8.0, 8.0, 8.0),
+    { { 6, { 0.1, 2, 2 } }, { 8, { 1.1, 2, 2 } }, { 8, { 6.6, 2, 2 } } });
+  mol.setDisorder(1, "A", "1");
+  mol.setDisorder(2, "A", "2");
+  mol.addBond(Index(0), Index(2), 1);
+  mol.layer().addAtom(1, 2);
+  mol.layerInfo()->visible.resize(2, true);
+  mol.layerInfo()->locked.resize(2, false);
+
+  const auto all = CrystalTools::periodicComponents(mol);
+  ASSERT_EQ(all.size(), 1u);
+  ASSERT_EQ(all[0].bonds.size(), 2u); // never O to O
+  EXPECT_GT(all[0].fractionalCentroid.x(), 0.9);
+
+  mol.layerInfo()->visible[1] = false;
+  const auto visible = CrystalTools::periodicComponents(mol);
+  EXPECT_NEAR(visible[0].fractionalCentroid.x(), 0.6 / 8.0, 1e-9);
+
+  ASSERT_TRUE(pack(mol, PackingMode::MoleculesCentroid, 0, 2).success);
+  ASSERT_EQ(mol.atomCount(), 24u);
+  EXPECT_EQ(mol.bondCount(), 16u);
+  EXPECT_EQ(mol.layer().maxLayer(), 1u);
+  for (Index i = 0; i < mol.atomCount(); ++i) {
+    const bool minor = mol.disorderGroup(i) == "2";
+    EXPECT_EQ(mol.layer(i), minor ? 1u : 0u);
+  }
+  EXPECT_FALSE(mol.layerInfo()->visible[1]);
+}
+
+// "Any atom" and "every atom" judge a molecule by what can be seen of it.
+TEST(CrystalToolsTest, packCrystalModesIgnoreHiddenAtoms)
+{
+  // Carbon at x = 0.75 and oxygen at 0.89 of the cell, on separate layers.
+  auto molecule = [](bool showCarbon, bool showOxygen) {
+    Molecule mol = boxCell(Vector3(8.0, 8.0, 8.0),
+                           { { 6, { 6.0, 2, 2 } }, { 8, { 7.1, 2, 2 } } });
+    mol.layer().addAtom(1, 1);
+    mol.layerInfo()->visible.resize(2, true);
+    mol.layerInfo()->locked.resize(2, false);
+    mol.layerInfo()->visible[0] = showCarbon;
+    mol.layerInfo()->visible[1] = showOxygen;
+    return mol;
+  };
+  auto packAlongA = [](Molecule& mol, PackingMode mode, double low,
+                       double high) {
+    return CrystalTools::packCrystal(mol, Vector3(low, 0.0, 0.0),
+                                     Vector3(high, 1.0, 1.0), mode);
+  };
+
+  // Only the oxygen reaches into this range.
+  Molecule any = molecule(true, true);
+  EXPECT_TRUE(
+    packAlongA(any, PackingMode::MoleculesAnyAtom, 0.85, 0.95).success);
+  any = molecule(true, false);
+  EXPECT_TRUE(
+    packAlongA(any, PackingMode::MoleculesAnyAtom, 0.85, 0.95).nothingFits);
+
+  // The oxygen sticks out of this one.
+  Molecule all = molecule(true, true);
+  EXPECT_TRUE(
+    packAlongA(all, PackingMode::MoleculesAllAtoms, 0.0, 0.8).nothingFits);
+  all = molecule(true, false);
+  ASSERT_TRUE(
+    packAlongA(all, PackingMode::MoleculesAllAtoms, 0.0, 0.8).success);
+  EXPECT_EQ(all.atomCount(), 2u); // the hidden atom comes along
+
+  // With nothing visible, every atom counts.
+  Molecule none = molecule(false, false);
+  EXPECT_TRUE(
+    packAlongA(none, PackingMode::MoleculesAllAtoms, 0.0, 0.8).nothingFits);
+  EXPECT_TRUE(
+    packAlongA(none, PackingMode::MoleculesAnyAtom, 0.85, 0.95).success);
+}
+
+TEST(CrystalToolsTest, packCrystalResidues)
+{
+  Molecule mol = carbonMonoxideCell();
+  std::string name = "CO";
+  Index id = 7;
+  char chain = 'B';
+  Residue& residue = mol.addResidue(name, id, chain);
+  residue.addResidueAtom("C", mol.atom(0));
+  residue.addResidueAtom("O", mol.atom(1));
+  Array<Vector3> frame = mol.atomPositions3d();
+  mol.setCoordinate3d(frame, 0);
+  mol.setCoordinate3d(frame, 1);
+
+  ASSERT_TRUE(pack(mol, PackingMode::MoleculesCentroid, 0, 2).success);
+  ASSERT_EQ(mol.residueCount(), 1u);
+  EXPECT_EQ(mol.residue(0).residueName(), "CO");
+  EXPECT_EQ(mol.residue(0).residueId(), 7u);
+  const auto atoms = mol.residue(0).atomIndexMap();
+  ASSERT_EQ(atoms.size(), 2u);
+  EXPECT_EQ(mol.atomicNumber(atoms.at("C")), 6);
+  EXPECT_EQ(mol.atomicNumber(atoms.at("O")), 8);
+  EXPECT_TRUE(mol.bond(atoms.at("C"), atoms.at("O")).isValid());
+  EXPECT_EQ(mol.coordinate3dCount(), 0u);
+}
+
+TEST(CrystalToolsTest, packCrystalRefusals)
+{
+  Molecule empty = boxCell(Vector3(5.0, 5.0, 5.0));
+  for (PackingMode mode :
+       { PackingMode::Atoms, PackingMode::MoleculesCentroid }) {
+    EXPECT_TRUE(pack(empty, mode, 0, 2).nothingFits);
+    EXPECT_NEAR(empty.unitCell()->a(), 5.0, 1e-9);
+
+    Molecule noCell;
+    noCell.addAtom(6).setPosition3d(Vector3::Zero());
+    EXPECT_FALSE(pack(noCell, mode, 0, 1).success);
+  }
+  EXPECT_TRUE(CrystalTools::periodicComponents(empty).empty());
+
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double infinity = std::numeric_limits<double>::infinity();
+  std::vector<PackingMode> modes = moleculeModes;
+  modes.push_back(PackingMode::Atoms);
+  for (PackingMode mode : modes) {
+    Molecule mol = carbonMonoxideCell();
+    const auto before = atomSet(mol);
+    for (const auto& range :
+         std::vector<std::pair<double, double>>{ { 0.0, nan },
+                                                 { nan, 1.0 },
+                                                 { -infinity, 1.0 },
+                                                 { 0.0, 1e300 },
+                                                 { -1e300, 1.0 },
+                                                 { 1.0, 1.0 },
+                                                 { 1.0, 0.0 } }) {
+      const auto result = pack(mol, mode, range.first, range.second);
+      EXPECT_FALSE(result.success) << range.first << " " << range.second;
+      EXPECT_FALSE(result.nothingFits);
+    }
+    // over the atom cap
+    for (double high : { 200.0, 200.5, 999999.0 }) {
+      const auto result = pack(mol, mode, 0, high);
+      EXPECT_FALSE(result.success);
+      EXPECT_TRUE(result.tooManyAtoms) << high;
+    }
+    EXPECT_EQ(atomSet(mol), before);
+    EXPECT_EQ(mol.bondCount(), 0u);
+
+    Molecule bad = carbonMonoxideCell();
+    bad.setAtomPosition3d(0, Vector3(nan, 0, 0));
+    EXPECT_FALSE(pack(bad, mode, 0, 1).success);
+    bad.setAtomPosition3d(0, Vector3(1e300, 0, 0));
+    EXPECT_FALSE(pack(bad, mode, 0, 1).success);
+    EXPECT_TRUE(CrystalTools::periodicComponents(bad).empty());
+  }
+}
+
+namespace {
+
+using FillStatus = CrystalTools::FillStatus;
+
+// A C=O molecule in a P 21/c cell (hall number 81), four copies when filled.
+Molecule asymmetricUnit()
+{
+  Molecule mol =
+    boxCell(Vector3(9.0, 10.0, 11.0),
+            { { 6, { 1.0, 1.5, 2.0 } }, { 8, { 2.1, 1.5, 2.0 } } });
+  mol.setHallNumber(81);
+  mol.addBond(Index(0), Index(1), 2);
+  return mol;
+}
+
+// The bonds as (first atom, second atom, order), in a fixed order.
+std::vector<std::array<long, 7>> bondSet(const Molecule& mol)
+{
+  std::vector<std::array<long, 7>> bonds;
+  for (Index i = 0; i < mol.bondCount(); ++i) {
+    const auto pair = mol.bondPair(i);
+    Vector3 a = mol.atomPosition3d(pair.first) * 1000.0;
+    Vector3 b = mol.atomPosition3d(pair.second) * 1000.0;
+    std::array<long, 3> first = { std::lround(a.x()), std::lround(a.y()),
+                                  std::lround(a.z()) };
+    std::array<long, 3> second = { std::lround(b.x()), std::lround(b.y()),
+                                   std::lround(b.z()) };
+    if (second < first)
+      std::swap(first, second);
+    bonds.push_back({ first[0], first[1], first[2], second[0], second[1],
+                      second[2], mol.bondOrder(i) });
+  }
+  std::sort(bonds.begin(), bonds.end());
+  return bonds;
+}
+
+} // namespace
+
+TEST(CrystalToolsTest, symmetryFillStatus)
+{
+  Molecule mol = asymmetricUnit();
+  EXPECT_EQ(CrystalTools::symmetryFillStatus(mol), FillStatus::Available);
+  mol.setHallNumber(1);
+  EXPECT_EQ(CrystalTools::symmetryFillStatus(mol), FillStatus::NothingToFill);
+  mol.setHallNumber(0);
+  EXPECT_EQ(CrystalTools::symmetryFillStatus(mol),
+            FillStatus::UnknownSpaceGroup);
+  ASSERT_TRUE(SpaceGroups::setStoredOperations(mol, { "x,y,z", "-x+1/4,-y,-z" },
+                                               "shifted"));
+  EXPECT_EQ(CrystalTools::symmetryFillStatus(mol), FillStatus::Available);
+  ASSERT_TRUE(CrystalTools::fillFromSymmetry(mol).success);
+  EXPECT_EQ(mol.atomCount(), 4u);
+
+  // A centered space group on a cell with two oblique angles.
+  Molecule primitive = asymmetricUnit();
+  primitive.unitCell()->setCellParameters(5.0, 5.0, 5.0, 1.0, 1.0, 1.0);
+  primitive.setHallNumber(SpaceGroups::hallNumber("C 1 2/c 1"));
+  EXPECT_EQ(CrystalTools::symmetryFillStatus(primitive),
+            FillStatus::PrimitiveCell);
+  EXPECT_FALSE(CrystalTools::fillFromSymmetry(primitive).success);
+  EXPECT_EQ(primitive.atomCount(), 2u);
+
+  EXPECT_EQ(CrystalTools::symmetryFillStatus(Molecule()),
+            FillStatus::UnknownSpaceGroup);
+}
+
+TEST(CrystalToolsTest, fillFromSymmetry)
+{
+  Molecule mol = asymmetricUnit();
+  ASSERT_TRUE(CrystalTools::fillFromSymmetry(mol).success);
+  ASSERT_EQ(mol.atomCount(), 8u);
+  ASSERT_EQ(mol.bondCount(), 4u);
+  EXPECT_EQ(mol.bondOrder(0), 2);
+  EXPECT_NEAR(mol.atomPosition3d(0).x(), 1.0, 1e-9);
+
+  EXPECT_EQ(CrystalTools::uniqueSiteCount(mol), 8u);
+
+  // Nothing is added to a cell that is full, or to a packed view of it.
+  Molecule full(mol);
+  ASSERT_TRUE(CrystalTools::fillFromSymmetry(full).success);
+  EXPECT_EQ(full.atomCount(), 8u);
+  ASSERT_TRUE(pack(full, PackingMode::MoleculesCentroid, -0.5, 1.5).success);
+  const Index packed = full.atomCount();
+  EXPECT_EQ(CrystalTools::uniqueSiteCount(full), 8u);
+  ASSERT_TRUE(CrystalTools::fillFromSymmetry(full).success);
+  EXPECT_EQ(full.atomCount(), packed);
+
+  // Positions missing, as a damaged file can give.
+  Molecule damaged = asymmetricUnit();
+  damaged.addAtom(1);
+  EXPECT_FALSE(CrystalTools::fillFromSymmetry(damaged).success);
+  EXPECT_EQ(CrystalTools::suggestedPackingMode(damaged, true),
+            PackingMode::Atoms);
+}
+
+TEST(CrystalToolsTest, repackingEqualsPackingTheOriginal)
+{
+  Molecule original = asymmetricUnit();
+  ASSERT_TRUE(CrystalTools::fillFromSymmetry(original).success);
+  Molecule view(original);
+  ASSERT_TRUE(pack(view, PackingMode::MoleculesCentroid, -0.5, 1.5).success);
+
+  std::vector<PackingMode> modes = moleculeModes;
+  modes.push_back(PackingMode::Atoms);
+  for (PackingMode mode : modes) {
+    for (const auto& range : std::vector<std::pair<double, double>>{
+           { 0.0, 2.0 }, { -0.25, 1.25 } }) {
+      SCOPED_TRACE(static_cast<int>(mode));
+      SCOPED_TRACE(range.first);
+      auto build = [&](Molecule mol) {
+        EXPECT_TRUE(CrystalTools::fillFromSymmetry(mol).success);
+        EXPECT_TRUE(
+          CrystalTools::packCrystal(mol, Vector3::Constant(range.first),
+                                    Vector3::Constant(range.second), mode,
+                                    CrystalTools::PerceivePeriodicBonds)
+            .success);
+        return mol;
+      };
+      const Molecule expected = build(original);
+      const Molecule repacked = build(view);
+      EXPECT_EQ(atomSet(repacked), atomSet(expected));
+      EXPECT_EQ(bondSet(repacked), bondSet(expected));
+      EXPECT_EQ(repacked.unitCell()->cellMatrix(),
+                expected.unitCell()->cellMatrix());
+    }
+  }
+
+  // Without periodic bonds a repacked view has none across the faces.
+  ASSERT_TRUE(pack(view, PackingMode::Atoms, 0, 1).success);
+  EXPECT_EQ(view.atomCount(), 8u);
+  EXPECT_LT(longestBond(view), 1.2);
+}
+
+TEST(CrystalToolsTest, makesSupercell)
+{
+  const Vector3 low = Vector3::Zero();
+  const Vector3 whole(2.0, 1.0, 3.000001);
+  EXPECT_TRUE(CrystalTools::makesSupercell(low, whole, PackingMode::Atoms));
+  EXPECT_TRUE(
+    CrystalTools::makesSupercell(low, whole, PackingMode::MoleculesCentroid));
+  EXPECT_FALSE(
+    CrystalTools::makesSupercell(low, whole, PackingMode::MoleculesAnyAtom));
+  EXPECT_FALSE(
+    CrystalTools::makesSupercell(low, whole, PackingMode::MoleculesAllAtoms));
+  EXPECT_FALSE(CrystalTools::makesSupercell(low, Vector3(2.0, 1.5, 3.0),
+                                            PackingMode::Atoms));
+  EXPECT_FALSE(CrystalTools::makesSupercell(Vector3(-0.5, 0.0, 0.0), whole,
+                                            PackingMode::Atoms));
+  EXPECT_FALSE(CrystalTools::makesSupercell(
+    low, Vector3::Constant(std::numeric_limits<double>::quiet_NaN()),
+    PackingMode::Atoms));
+}
+
+TEST(CrystalToolsTest, suggestedPackingMode)
+{
+  const Molecule mol = asymmetricUnit();
+  EXPECT_EQ(CrystalTools::suggestedPackingMode(mol, true),
+            PackingMode::MoleculesCentroid);
+  EXPECT_EQ(CrystalTools::suggestedPackingMode(mol, true, 7),
+            PackingMode::Atoms);
+  EXPECT_EQ(CrystalTools::suggestedPackingMode(mol, false, 7),
+            PackingMode::MoleculesCentroid);
+  // single atoms, and a chain
+  EXPECT_EQ(CrystalTools::suggestedPackingMode(
+              boxCell(Vector3(8.0, 8.0, 8.0), { { 18, { 1, 1, 1 } } }), false),
+            PackingMode::Atoms);
+  EXPECT_EQ(CrystalTools::suggestedPackingMode(
+              boxCell(Vector3(1.4, 8.0, 8.0), { { 6, { 0, 0, 0 } } }), false),
+            PackingMode::Atoms);
+}
+
+// Perceiving bonds among every copy in a large view would take the square of
+// its size in memory, so this would not finish.
+TEST(CrystalToolsTest, repackLargeView)
+{
+  Molecule mol = asymmetricUnit();
+  ASSERT_TRUE(CrystalTools::fillFromSymmetry(mol).success);
+  ASSERT_TRUE(pack(mol, PackingMode::MoleculesCentroid, -0.25, 15.25).success);
+  ASSERT_GT(mol.atomCount(), 25000u);
+
+  ASSERT_TRUE(CrystalTools::fillFromSymmetry(mol).success);
+  ASSERT_TRUE(pack(mol, PackingMode::MoleculesCentroid, 0, 1).success);
+  EXPECT_EQ(mol.atomCount(), 8u);
+  EXPECT_EQ(mol.bondCount(), 4u);
 }
