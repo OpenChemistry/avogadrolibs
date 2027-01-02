@@ -4842,6 +4842,29 @@ TEST(RWMoleculeTest, buildSupercellIntegerRepeats)
   EXPECT_NEAR(mol.unitCell()->a(), 10.0, 1e-6);
 }
 
+// The reduction fills the cell first, which has to be one undo step.
+TEST(RWMoleculeTest, niggliReduceCellFillsAndUndoes)
+{
+  Molecule mol;
+  mol.setUnitCell(new Avogadro::Core::UnitCell(
+    Vector3(9.0, 0.0, 0.0), Vector3(0.0, 6.0, 0.0), Vector3(0.0, 0.0, 7.0)));
+  mol.addAtom(6).setPosition3d(Vector3(0.9, 1.2, 2.1));
+  const unsigned short hall =
+    Avogadro::Core::SpaceGroups::hallNumber("P 1 21 1");
+  mol.setHallNumber(hall);
+
+  RWMolecule* rw = mol.undoMolecule();
+  rw->niggliReduceCell();
+  EXPECT_EQ(mol.atomCount(), 2u);
+  EXPECT_EQ(mol.hallNumber(), 1);
+  EXPECT_EQ(rw->undoStack().count(), 1);
+
+  rw->undoStack().undo();
+  EXPECT_EQ(mol.atomCount(), 1u);
+  EXPECT_EQ(mol.hallNumber(), hall);
+  EXPECT_NEAR(mol.unitCell()->a(), 9.0, 1e-6);
+}
+
 namespace {
 
 using PackingMode = Avogadro::Core::CrystalTools::PackingMode;

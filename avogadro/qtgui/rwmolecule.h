@@ -735,7 +735,9 @@ public:
     Core::CrystalTools::Options options = Core::CrystalTools::None);
 
   /**
-   * Perform a Niggli reduction on the cell. Changes are emitted.
+   * Perform a Niggli reduction on the cell. Changes are emitted. A cell with a
+   * space group is filled first, and becomes P1.
+   * @sa Core::CrystalTools::niggliReduce
    */
   void niggliReduceCell();
 
