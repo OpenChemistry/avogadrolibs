@@ -1258,11 +1258,12 @@ bool Molecule::removeAtom(Index index)
   // different custom element still holding the shared bit is found.
   const unsigned char bitToRemove = elementBit(m_atomicNumbers[index]);
   bool foundAnother = false;
-  for (Index i = 0; i < atomCount(); ++i) {
-    if (i == index)
+  // Scan from the back: removing atoms from there is otherwise quadratic.
+  for (Index i = atomCount(); i > 0; --i) {
+    if (i - 1 == index)
       continue;
 
-    if (elementBit(m_atomicNumbers[i]) == bitToRemove) {
+    if (elementBit(m_atomicNumbers[i - 1]) == bitToRemove) {
       foundAnother = true;
       break; // we're done
     }
