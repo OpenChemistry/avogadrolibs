@@ -18,6 +18,7 @@ set(tests
   BondState
   Column
   Constraint
+  ConstraintTools
   ContrastColor
   ConformerQuantity
   ConvexHull

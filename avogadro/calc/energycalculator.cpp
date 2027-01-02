@@ -297,13 +297,16 @@ void EnergyCalculator::constraintGradients(const Eigen::VectorXd& x,
 
     const Vector3d vA = x.segment<3>(3 * a);
     const Vector3d vB = x.segment<3>(3 * b);
-    const Vector3d vAB = vA - vB;
-    const Real distance = vAB.norm();
+
+    Real distance = 0.0;
+    Vector3d aGrad, bGrad;
+    if (!distanceGradient(vA, vB, distance, aGrad, bGrad))
+      continue; // no direction to push coincident atoms in
     const Real delta = distance - constraint.value();
     const Real dE = constraint.k() * 2 * delta;
 
-    grad.segment<3>(3 * a) += (dE * vAB) / distance;
-    grad.segment<3>(3 * b) -= (dE * vAB) / distance;
+    grad.segment<3>(3 * a) += dE * aGrad;
+    grad.segment<3>(3 * b) += dE * bGrad;
   }
 
   for (const auto& constraint : m_angleConstraints) {

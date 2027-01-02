@@ -122,7 +122,7 @@ private slots:
   void freezeY();
   void freezeZ();
 
-  // fuse adds all pairwise distance constraints
+  // fuse adds a sparse rigid network of constraints
   void fuseSelected();
   void unfuseSelected();
   void updateActions();

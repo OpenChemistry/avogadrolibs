@@ -36,6 +36,7 @@
 #include <avogadro/calc/lennardjones.h>
 
 #include <avogadro/core/conformerquantity.h>
+#include <avogadro/core/constrainttools.h>
 #include <avogadro/core/hiddenatoms.h>
 
 #include <algorithm>
@@ -1694,19 +1695,8 @@ void Forcefield::unfuseSelected()
   if (m_molecule == nullptr || m_molecule->isSelectionEmpty())
     return; // nothing to do until there's a valid selection
 
-  auto numAtoms = m_molecule->atomCount();
-  // now remove constraints between the specified atoms
-  for (Index i = 0; i < numAtoms; ++i) {
-    if (m_molecule->atomSelected(i)) {
-      for (Index j = i + 1; j < numAtoms; ++j) {
-        if (m_molecule->atomSelected(j)) {
-          m_molecule->removeConstraint(i, j);
-        }
-      }
-    }
-  }
-
-  m_molecule->emitChanged(QtGui::Molecule::Constraints);
+  if (Core::unfuseAtoms(*m_molecule, m_molecule->selectedAtoms()) > 0)
+    m_molecule->emitChanged(QtGui::Molecule::Constraints);
 }
 
 void Forcefield::fuseSelected()
@@ -1714,27 +1704,8 @@ void Forcefield::fuseSelected()
   if (m_molecule == nullptr || m_molecule->isSelectionEmpty())
     return; // nothing to do until there's a valid selection
 
-  // loop through all selected atom pairs
-  auto numAtoms = m_molecule->atomCount();
-  for (Index i = 0; i < numAtoms; ++i) {
-    if (m_molecule->atomSelected(i)) {
-      Vector3 iPos = m_molecule->atomPosition3d(i);
-
-      for (Index j = i + 1; j < numAtoms; ++j) {
-        if (m_molecule->atomSelected(j)) {
-          // both selected, set the constraint
-          Vector3 jPos = m_molecule->atomPosition3d(j);
-          Real distance = (iPos - jPos).norm();
-          Core::Constraint constraint(i, j);
-          constraint.setValue(distance);
-
-          m_molecule->addConstraint(constraint);
-        }
-      }
-    }
-  }
-
-  m_molecule->emitChanged(QtGui::Molecule::Constraints);
+  if (Core::fuseAtoms(*m_molecule, m_molecule->selectedAtoms()) > 0)
+    m_molecule->emitChanged(QtGui::Molecule::Constraints);
 }
 
 #ifdef AVOGADRO_USE_SUBPROCESS

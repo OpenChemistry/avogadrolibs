@@ -54,6 +54,7 @@ avogadro_headers(Core
   bond.h
   bondstate.h
   conformerquantity.h
+  constrainttools.h
   convexhull.h
   frozenmaskcolumn.h
   coordinateblockgenerator.h
@@ -100,6 +101,7 @@ target_sources(Core PRIVATE
   bondordersolver_p.cpp
   bondordersolver_p.h
   conformerquantity.cpp
+  constrainttools.cpp
   convexhull.cpp
   coordinateblockgenerator.cpp
   crystaltools.cpp

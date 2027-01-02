@@ -15,10 +15,13 @@
 
 #include <avogadro/core/angletools.h>
 #include <avogadro/core/constraint.h>
+#include <avogadro/core/constrainttools.h>
 #include <avogadro/core/elements.h>
+#include <avogadro/core/hiddenatoms.h>
 #include <avogadro/core/molecule.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <functional>
 #include <limits>
@@ -1659,4 +1662,83 @@ TEST(EnergyOptimizerTest, HybridStartsFromTheFirstPreconditionerUpdate)
     return x;
   };
   EXPECT_LT((run(false) - run(true)).cwiseAbs().maxCoeff(), 1.0e-10);
+}
+
+TEST(EnergyOptimizerTest, FusedClusterTranslatesAndRotatesRigidly)
+{
+  // A 16-atom 3D Au nanoparticle cluster fused with sparse constraints next to
+  // a frozen interacting sulfur atom under UFF. The cluster should translate
+  // and rotate rigidly toward the favorable nonbonded interaction while
+  // preserving every internal pairwise distance (including unconstrained
+  // pairs).
+  Molecule mol;
+  std::vector<Index> clusterAtoms;
+  constexpr Real a = 4.08; // Au FCC lattice constant in Angstrom
+  const std::array<Vector3, 4> fccBasis = {
+    { Vector3(0.0, 0.0, 0.0), Vector3(0.5, 0.5, 0.0), Vector3(0.5, 0.0, 0.5),
+      Vector3(0.0, 0.5, 0.5) }
+  };
+  for (int ix = 0; ix < 2; ++ix) {
+    for (int iy = 0; iy < 2; ++iy) {
+      for (const Vector3& b : fccBasis) {
+        clusterAtoms.push_back(mol.atomCount());
+        mol.addAtom(79).setPosition3d(
+          Vector3(a * (ix + b.x()), a * (iy + b.y()), a * b.z()));
+      }
+    }
+  }
+  const Index frozenAtom = mol.atomCount();
+  mol.addAtom(16).setPosition3d(Vector3(10.5, 2.0, 1.0));
+  mol.setFrozenAtom(frozenAtom, true);
+
+  const std::vector<Constraint> constraints =
+    fuseConstraints(mol.atomPositions3d(), clusterAtoms);
+  ASSERT_LE(constraints.size(), 4u * clusterAtoms.size() - 4u);
+
+  const std::size_t nCluster = clusterAtoms.size();
+  const Array<Vector3> startPos = mol.atomPositions3d();
+  Vector3 startCom = Vector3::Zero();
+  for (Index i : clusterAtoms)
+    startCom += startPos[i];
+  startCom /= static_cast<Real>(nCluster);
+
+  Eigen::VectorXd x(static_cast<Eigen::Index>(3 * mol.atomCount()));
+  for (Index i = 0; i < mol.atomCount(); ++i)
+    x.segment<3>(3 * static_cast<Eigen::Index>(i)) = startPos[i];
+
+  UFF uff;
+  uff.setMolecule(&mol);
+  uff.setMask(frozenCoordinateMask(mol));
+  uff.setConstraints(constraints);
+  InternalPreconditioner preconditioner(mol, uff.mask(), constraints);
+
+  OptimizationOptions options;
+  options.algorithm = OptimizationAlgorithm::Hybrid;
+  options.chunkIterations = 400;
+  OptimizerState state;
+  ASSERT_TRUE(optimizeSteps(uff, x, options, &state, &preconditioner));
+
+  Vector3 endCom = Vector3::Zero();
+  for (Index i : clusterAtoms)
+    endCom += x.segment<3>(3 * static_cast<Eigen::Index>(i));
+  endCom /= static_cast<Real>(nCluster);
+
+  // Cluster moved noticeably toward the frozen atom.
+  EXPECT_GT((endCom - startCom).norm(), 0.2);
+
+  // Every single pairwise distance inside the cluster (including unconstrained
+  // pairs) must stay rigid.
+  Real maxDistDrift = 0.0;
+  for (std::size_t i = 0; i < nCluster; ++i) {
+    for (std::size_t j = i + 1; j < nCluster; ++j) {
+      const Real d0 =
+        (startPos[clusterAtoms[i]] - startPos[clusterAtoms[j]]).norm();
+      const Real d1 =
+        (x.segment<3>(3 * static_cast<Eigen::Index>(clusterAtoms[i])) -
+         x.segment<3>(3 * static_cast<Eigen::Index>(clusterAtoms[j])))
+          .norm();
+      maxDistDrift = std::max(maxDistDrift, std::abs(d1 - d0));
+    }
+  }
+  EXPECT_LT(maxDistDrift, 5.0e-3);
 }
