@@ -9,6 +9,7 @@
 
 #include <avogadro/core/angletools.h>
 #include <avogadro/core/constraint.h>
+#include <avogadro/core/constrainttools.h>
 #include <avogadro/core/elements.h>
 #include <avogadro/core/molecule.h>
 #include <avogadro/core/unitcell.h>
@@ -614,4 +615,35 @@ TEST(InternalPreconditionerTest, fusedSelectionStaysSparse)
     }
   }
   EXPECT_EQ(coupled, 5000);
+}
+
+TEST(InternalPreconditionerTest, sparseFuseConstraintsFitInBudget)
+{
+  SKIP_IF_UNAVAILABLE();
+  constexpr Index count = 200;
+  std::vector<std::pair<unsigned char, Vector3>> atoms;
+  std::vector<Index> selected;
+  for (Index i = 0; i < count; ++i) {
+    selected.push_back(i);
+    atoms.emplace_back(static_cast<unsigned char>(6),
+                       Vector3(2.0 * (i % 6) + 0.01 * i,
+                               2.0 * ((i / 6) % 6) + 0.003 * i,
+                               2.0 * (i / 36) + 0.002 * i));
+  }
+  const System system = makeSystem(atoms, {});
+  const std::vector<Constraint> constraints = Avogadro::Core::fuseConstraints(
+    system.molecule.atomPositions3d(), selected);
+  ASSERT_LE(constraints.size(), 4u * count - 4u);
+
+  const Eigen::MatrixXd model = hessian(system, constraints);
+  ASSERT_GT(model.size(), 0);
+  int coupled = 0;
+  for (Index i = 0; i < count; ++i) {
+    for (Index j = i + 1; j < count; ++j) {
+      if (model.block<3, 3>(3 * i, 3 * j).norm() > 1.0)
+        ++coupled;
+    }
+  }
+  // Every sparse fuse constraint must be represented in the preconditioner.
+  EXPECT_EQ(static_cast<std::size_t>(coupled), constraints.size());
 }

@@ -32,7 +32,7 @@ inline bool distanceGradient(const Vector3& a, const Vector3& b, Real& distance,
 
   const Vector3 ab = a - b;
   distance = ab.norm();
-  if (distance < 1e-3)
+  if (!std::isfinite(distance) || distance < 1e-3)
     return false;
 
   const Vector3 direction = ab / distance;

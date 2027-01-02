@@ -1137,6 +1137,20 @@ TEST(RestraintTest, BaseGradientDependsOnValueReportingRestraints)
   EXPECT_TRUE(grad.isApprox(2.0 * x, 1e-5));
 }
 
+TEST(RestraintTest, CoincidentDistanceConstraintProducesFiniteZeroGradient)
+{
+  Eigen::VectorXd x(6);
+  x << 1.0, 2.0, 3.0, 1.0, 2.0, 3.0;
+
+  RestraintOnlyCalculator calc;
+  calc.setConstraints({ Constraint(0, 1, MaxIndex, MaxIndex, 0.0) });
+
+  Eigen::VectorXd grad = Eigen::VectorXd::Zero(6);
+  calc.constraintGradients(x, grad);
+  EXPECT_TRUE(grad.allFinite());
+  EXPECT_TRUE(grad.isZero(0.0));
+}
+
 // Mask Tests
 
 TEST_F(EnergyCalculatorTest, SetAndGetMask)
