@@ -23,8 +23,6 @@
 #include <QtWidgets/QMessageBox>
 #include <QtWidgets/QPushButton>
 
-#include <cmath>
-
 namespace Avogadro::QtPlugins {
 
 using Core::CrystalTools;
@@ -68,6 +66,31 @@ CrystalTools::PackingMode SupercellDialog::packingMode() const
     m_ui->packingComboBox->currentData().toInt());
 }
 
+Vector3 SupercellDialog::rangeMin() const
+{
+  return Vector3(m_ui->aMinSpinBox->value(), m_ui->bMinSpinBox->value(),
+                 m_ui->cMinSpinBox->value());
+}
+
+Vector3 SupercellDialog::rangeMax() const
+{
+  return Vector3(m_ui->aMaxSpinBox->value(), m_ui->bMaxSpinBox->value(),
+                 m_ui->cMaxSpinBox->value());
+}
+
+QString SupercellDialog::fillNote(CrystalTools::FillStatus status)
+{
+  if (status == CrystalTools::FillStatus::UnknownSpaceGroup) {
+    return tr("The space group is not known, so only the atoms present will "
+              "be packed.");
+  }
+  if (status == CrystalTools::FillStatus::PrimitiveCell) {
+    return tr("The cell looks primitive but the space group is centered, so "
+              "only the atoms present will be packed.");
+  }
+  return QString();
+}
+
 void SupercellDialog::setMolecule(QtGui::Molecule& mol)
 {
   m_molecule = &mol;
@@ -78,14 +101,7 @@ void SupercellDialog::setMolecule(QtGui::Molecule& mol)
   m_ui->fillCheckBox->setEnabled(canFill);
   m_ui->fillCheckBox->setChecked(canFill);
 
-  QString note;
-  if (status == CrystalTools::FillStatus::UnknownSpaceGroup) {
-    note = tr("The space group is not known, so only the atoms present will "
-              "be packed.");
-  } else if (status == CrystalTools::FillStatus::PrimitiveCell) {
-    note = tr("The cell looks primitive but the space group is centered, so "
-              "only the atoms present will be packed.");
-  }
+  const QString note = fillNote(status);
   m_ui->fillNoteLabel->setText(note);
   m_ui->fillNoteLabel->setVisible(!note.isEmpty());
   m_ui->fillCheckBox->setAccessibleDescription(note);
@@ -102,8 +118,9 @@ void SupercellDialog::packingChanged()
   m_ui->periodicBondsCheckBox->setEnabled(mode ==
                                           CrystalTools::PackingMode::Atoms);
 
-  const bool keepsCell = mode == CrystalTools::PackingMode::MoleculesAnyAtom ||
-                         mode == CrystalTools::PackingMode::MoleculesAllAtoms;
+  // Some packings keep the cell even when the limits are whole numbers.
+  const bool keepsCell =
+    !CrystalTools::makesSupercell(Vector3::Zero(), Vector3::Ones(), mode);
   m_ui->hintLabel->setText(
     keepsCell ? tr("This packing keeps the original cell, even with "
                    "whole-number ranges.")
@@ -115,31 +132,18 @@ void SupercellDialog::packingChanged()
 
 void SupercellDialog::rangeChanged()
 {
-  const QDoubleSpinBox* mins[3] = { m_ui->aMinSpinBox, m_ui->bMinSpinBox,
-                                    m_ui->cMinSpinBox };
-  const QDoubleSpinBox* maxes[3] = { m_ui->aMaxSpinBox, m_ui->bMaxSpinBox,
-                                     m_ui->cMaxSpinBox };
-  bool ordered = true;
-  bool wholeNumbers = true;
-  double cells = 1.0;
-  for (int i = 0; i < 3; ++i) {
-    const double low = mins[i]->value();
-    const double high = maxes[i]->value();
-    ordered = ordered && high > low;
-    wholeNumbers =
-      wholeNumbers && low == std::round(low) && high == std::round(high);
-    cells *= high - low;
-  }
+  const Vector3 low = rangeMin();
+  const Vector3 high = rangeMax();
+  const bool ordered = (high.array() > low.array()).all();
+  const Vector3 size = high - low;
+  const double cells = size[0] * size[1] * size[2];
 
   // Only a supercell has a size that is known before packing it. Anything
   // else is judged when it is packed.
-  const CrystalTools::PackingMode mode = packingMode();
   const double atoms = cells * static_cast<double>(m_siteCount);
   const double limit = static_cast<double>(CrystalTools::maxPackedAtoms);
   const bool tooLarge =
-    ordered && wholeNumbers &&
-    (mode == CrystalTools::PackingMode::Atoms ||
-     mode == CrystalTools::PackingMode::MoleculesCentroid) &&
+    ordered && CrystalTools::makesSupercell(low, high, packingMode()) &&
     atoms > limit;
 
   m_ui->warningLabel->setText(
@@ -193,11 +197,6 @@ void SupercellDialog::accept()
     return;
   }
 
-  const Vector3 rangeMin(m_ui->aMinSpinBox->value(), m_ui->bMinSpinBox->value(),
-                         m_ui->cMinSpinBox->value());
-  const Vector3 rangeMax(m_ui->aMaxSpinBox->value(), m_ui->bMaxSpinBox->value(),
-                         m_ui->cMaxSpinBox->value());
-
   const CrystalTools::PackingMode mode = packingMode();
   CrystalTools::Options options = CrystalTools::None;
   if (m_ui->periodicBondsCheckBox->isChecked())
@@ -206,7 +205,7 @@ void SupercellDialog::accept()
   QGuiApplication::setOverrideCursor(Qt::WaitCursor);
   const CrystalTools::PackingResult result =
     m_molecule->undoMolecule()->packCrystal(
-      rangeMin, rangeMax, mode, m_ui->fillCheckBox->isChecked(), options);
+      rangeMin(), rangeMax(), mode, m_ui->fillCheckBox->isChecked(), options);
   QGuiApplication::restoreOverrideCursor();
 
   if (!result.success) {

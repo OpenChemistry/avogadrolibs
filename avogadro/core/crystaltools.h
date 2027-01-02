@@ -104,6 +104,10 @@ public:
     /** True if the result was refused as larger than maxPackedAtoms. The
      * molecule is unchanged. */
     bool tooManyAtoms = false;
+    /** True if RWMolecule::packCrystal() filled the cell from its symmetry
+     * before packing it. packCrystal() and fillFromSymmetry() leave it
+     * false. */
+    bool filled = false;
   };
 
   /** Whether fillFromSymmetry() can be used on a molecule. */
@@ -344,6 +348,13 @@ public:
   static PackingResult packCrystal(Molecule& molecule, const Vector3& rangeMin,
                                    const Vector3& rangeMax, PackingMode mode,
                                    Options opts = None);
+
+  /**
+   * @return Whether packCrystal() turns this range into a true supercell: every
+   * limit is an integer and @a mode is Atoms or MoleculesCentroid.
+   */
+  static bool makesSupercell(const Vector3& rangeMin, const Vector3& rangeMax,
+                             PackingMode mode);
 
   /**
    * @return The number of atoms of @a molecule that are not lattice

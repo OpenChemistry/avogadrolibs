@@ -8,6 +8,7 @@
 
 #include <avogadro/core/avogadrocore.h>
 #include <avogadro/core/crystaltools.h>
+#include <avogadro/core/vector.h>
 
 #include <avogadro/qtgui/molecule.h>
 
@@ -43,6 +44,9 @@ public:
   /** Set up the controls and their defaults for @a mol. */
   void setMolecule(Avogadro::QtGui::Molecule& mol);
 
+  /** @return Why only the atoms present will be packed, or an empty string. */
+  static QString fillNote(Core::CrystalTools::FillStatus status);
+
 protected:
   void showEvent(QShowEvent* event) override;
 
@@ -62,6 +66,10 @@ private slots:
 
 private:
   Core::CrystalTools::PackingMode packingMode() const;
+  /** The lower fractional limits in the spin boxes. */
+  Vector3 rangeMin() const;
+  /** The upper fractional limits in the spin boxes. */
+  Vector3 rangeMax() const;
 
   /** Make room for the wrapped text, which a layout does not do by itself. */
   void fitHeight();

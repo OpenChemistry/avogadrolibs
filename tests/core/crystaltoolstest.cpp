@@ -1589,6 +1589,26 @@ TEST(CrystalToolsTest, repackingEqualsPackingTheOriginal)
   EXPECT_LT(longestBond(view), 1.2);
 }
 
+TEST(CrystalToolsTest, makesSupercell)
+{
+  const Vector3 low = Vector3::Zero();
+  const Vector3 whole(2.0, 1.0, 3.000001);
+  EXPECT_TRUE(CrystalTools::makesSupercell(low, whole, PackingMode::Atoms));
+  EXPECT_TRUE(
+    CrystalTools::makesSupercell(low, whole, PackingMode::MoleculesCentroid));
+  EXPECT_FALSE(
+    CrystalTools::makesSupercell(low, whole, PackingMode::MoleculesAnyAtom));
+  EXPECT_FALSE(
+    CrystalTools::makesSupercell(low, whole, PackingMode::MoleculesAllAtoms));
+  EXPECT_FALSE(CrystalTools::makesSupercell(low, Vector3(2.0, 1.5, 3.0),
+                                            PackingMode::Atoms));
+  EXPECT_FALSE(CrystalTools::makesSupercell(Vector3(-0.5, 0.0, 0.0), whole,
+                                            PackingMode::Atoms));
+  EXPECT_FALSE(CrystalTools::makesSupercell(
+    low, Vector3::Constant(std::numeric_limits<double>::quiet_NaN()),
+    PackingMode::Atoms));
+}
+
 TEST(CrystalToolsTest, suggestedPackingMode)
 {
   const Molecule mol = asymmetricUnit();

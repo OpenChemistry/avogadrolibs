@@ -1109,14 +1109,19 @@ CrystalTools::PackingResult RWMolecule::packCrystal(
   const Core::Molecule& current = m_molecule;
   Core::Molecule packed(current);
 
+  bool filled = false;
   if (fillFromSymmetry && CrystalTools::symmetryFillStatus(packed) ==
                             CrystalTools::FillStatus::Available) {
     result = CrystalTools::fillFromSymmetry(packed);
     if (!result.success)
       return result;
+    filled = true;
   }
   result = CrystalTools::packCrystal(packed, rangeMin, rangeMax, mode, options);
-  if (!result.success || sameStructure(packed, current))
+  if (!result.success)
+    return result;
+  result.filled = filled;
+  if (sameStructure(packed, current))
     return result;
 
   Molecule::MoleculeChanges changes = Molecule::UnitCell | Molecule::Modified |

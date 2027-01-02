@@ -4929,12 +4929,10 @@ void expectUndoRedo(Molecule& mol, const Structure& before)
   const Structure after(mol);
   stack.undo();
   EXPECT_TRUE(Structure(mol) == before);
-  for (Index i = 0; i < mol.atomCount(); ++i)
-    EXPECT_EQ(mol.atomByUniqueId(mol.atomUniqueId(i)).index(), i);
+  expectIdsConsistent(mol);
   stack.redo();
   EXPECT_TRUE(Structure(mol) == after);
-  for (Index i = 0; i < mol.atomCount(); ++i)
-    EXPECT_EQ(mol.atomByUniqueId(mol.atomUniqueId(i)).index(), i);
+  expectIdsConsistent(mol);
 }
 
 } // namespace
@@ -4956,6 +4954,25 @@ TEST(RWMoleculeTest, packCrystalFillUndoRedo)
   for (Index i = 0; i < mol.atomCount(); ++i)
     EXPECT_EQ(mol.layer(i), mol.atomicNumber(i) == 8 ? 1u : 0u);
   expectUndoRedo(mol, before);
+}
+
+TEST(RWMoleculeTest, packCrystalReportsFilling)
+{
+  Molecule mol;
+  buildAsymmetricUnit(mol);
+  EXPECT_FALSE(
+    packInto(mol, PackingMode::MoleculesCentroid, 0, 2, false).filled);
+  mol.undoMolecule()->undoStack().undo();
+  EXPECT_TRUE(packInto(mol, PackingMode::MoleculesCentroid, 0, 2, true).filled);
+  // The cell is P1 now, so there is nothing to fill.
+  EXPECT_FALSE(packInto(mol, PackingMode::Atoms, 0, 2, true).filled);
+
+  // Not reported if the packing fails, as nothing was changed.
+  mol.undoMolecule()->undoStack().undo();
+  mol.undoMolecule()->undoStack().undo();
+  const auto failed = packInto(mol, PackingMode::Atoms, 0, 10000, true);
+  EXPECT_TRUE(failed.tooManyAtoms);
+  EXPECT_FALSE(failed.filled);
 }
 
 TEST(RWMoleculeTest, packCrystalStoredOperationsUndoRedo)

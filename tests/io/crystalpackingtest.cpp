@@ -77,10 +77,7 @@ void compareWithMercury(const std::string& id, const std::string& range,
                         const std::string& name, PackingMode mode)
 {
   const std::string base = std::string(AVOGADRO_DATA) + "/data/packing/" + id;
-  std::string path = base + "-" + range + "-" + name + ".xyz";
-  // an early export without the range in its name
-  if (!exists(path) && range == "01")
-    path = base + "-" + name + ".xyz";
+  const std::string path = base + "-" + range + "-" + name + ".xyz";
   if (!exists(path) || !exists(cifPath(id)))
     GTEST_SKIP() << "no reference data for " << id << " " << range << " "
                  << name;

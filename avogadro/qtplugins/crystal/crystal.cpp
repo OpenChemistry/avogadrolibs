@@ -294,16 +294,10 @@ void Crystal::buildSupercellCommand(const QtGui::CommandArguments& args)
 
   const CrystalTools::FillStatus status =
     CrystalTools::symmetryFillStatus(*m_molecule);
-  QString problem;
-  if (status == CrystalTools::FillStatus::UnknownSpaceGroup) {
-    problem = tr("The space group is not known, so only the atoms present "
-                 "will be packed.");
-  } else if (status == CrystalTools::FillStatus::PrimitiveCell) {
-    problem = tr("The cell looks primitive but the space group is centered, "
-                 "so only the atoms present will be packed.");
-  }
+  const QString problem = SupercellDialog::fillNote(status);
   const bool explicitFill = args.has("fillFromSymmetry");
-  if (explicitFill && args.boolean("fillFromSymmetry") && !problem.isEmpty()) {
+  const bool wantsFill = !explicitFill || args.boolean("fillFromSymmetry");
+  if (explicitFill && wantsFill && !problem.isEmpty()) {
     emit commandFailed(
       status == CrystalTools::FillStatus::PrimitiveCell
         ? tr("The cell cannot be filled: it looks primitive but the space "
@@ -311,15 +305,12 @@ void Crystal::buildSupercellCommand(const QtGui::CommandArguments& args)
         : tr("The cell cannot be filled: the space group is not known."));
     return;
   }
-  const bool fill = status == CrystalTools::FillStatus::Available &&
-                    (!explicitFill || args.boolean("fillFromSymmetry"));
-
   CrystalTools::Options options = CrystalTools::None;
   if (args.boolean("periodicBonds"))
     options |= CrystalTools::PerceivePeriodicBonds;
 
   const CrystalTools::PackingResult packed =
-    m_molecule->undoMolecule()->packCrystal(rangeMin, rangeMax, mode, fill,
+    m_molecule->undoMolecule()->packCrystal(rangeMin, rangeMax, mode, wantsFill,
                                             options);
   if (!packed.success) {
     if (packed.tooManyAtoms) {
@@ -338,7 +329,7 @@ void Crystal::buildSupercellCommand(const QtGui::CommandArguments& args)
   QVariantMap result;
   result.insert("atomCount", static_cast<qulonglong>(m_molecule->atomCount()));
   result.insert("fellBackToAtoms", packed.hadPeriodicComponent);
-  result.insert("filledFromSymmetry", fill);
+  result.insert("filledFromSymmetry", packed.filled);
   if (!explicitFill && !problem.isEmpty())
     result.insert("warning", problem);
   emit commandFinished(QString(), result);
